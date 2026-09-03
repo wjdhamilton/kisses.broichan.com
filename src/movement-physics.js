@@ -36,16 +36,21 @@ function limitMagnitude(vector, maximum) {
   return { x: vector.x * scale, y: vector.y * scale };
 }
 
-export function nextVelocity({ velocity, input, sprinting, material, dt, massKg = PLAYER_MASS_KG }) {
+export function nextVelocity({ velocity, input, sprinting, coasting = false, material, dt, massKg = PLAYER_MASS_KG }) {
   const profile = SURFACE_PHYSICS[material] || SURFACE_PHYSICS.brick;
   const inputLength = Math.hypot(input.x, input.y);
 
   if (inputLength === 0) {
-    return moveTowards(velocity, { x: 0, y: 0 }, profile.coastDeceleration * dt);
+    return coasting
+      ? moveTowards(velocity, { x: 0, y: 0 }, profile.coastDeceleration * dt)
+      : { x: 0, y: 0 };
   }
 
   const direction = { x: input.x / inputLength, y: input.y / inputLength };
   const targetSpeed = sprinting ? SPRINT_SPEED : WALK_SPEED;
+  // Walking is deliberately crisp: Broichan only carries momentum when he
+  // sprints. This preserves sprint skid without giving ordinary movement ice.
+  if (!sprinting) return { x: direction.x * targetSpeed, y: direction.y * targetSpeed };
   const driveAcceleration = (sprinting ? SPRINT_DRIVE_FORCE : WALK_DRIVE_FORCE) / massKg;
   const longitudinalGrip = sprinting ? profile.sprintLongitudinalGrip : profile.walkLongitudinalGrip;
   const lateralGrip = sprinting ? profile.sprintLateralGrip : profile.walkLateralGrip;

@@ -7,6 +7,22 @@ import {
   IMPACT_RESPONSE_MIN_SPEED,
   collisionResponse,
 } from "./collision-response.js?v=65-impact-1";
+import {
+  crawlDepth,
+  crawlSpeedAtDepth,
+  furnitureDepthRange,
+  inwardDistanceFromEntry,
+  nextCrawlMotion,
+} from "./crawl-physics.js?v=69-consistent-controls-1";
+import {
+  beginRestrictedReturn,
+  detectionAt,
+  findForcedReturnRoute,
+  initialWatcherState,
+  isPlayerControlLocked,
+  nextWatcherPatrolStep,
+  nextForcedReturnStep,
+} from "./restricted-wing.js?v=3-axis-route-1";
 
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
@@ -17,6 +33,7 @@ const progressValue = document.querySelector("#progress-value");
 const statusText = document.querySelector("#status-text");
 const restartButton = document.querySelector("#restart-button");
 const dropButton = document.querySelector("#drop-button");
+const debugTimerToggle = document.querySelector("#debug-timer-toggle");
 const controlsPanel = document.querySelector("#controls-panel");
 const controlsToggle = document.querySelector("#controls-toggle");
 const controlsClose = document.querySelector("#controls-close");
@@ -28,6 +45,9 @@ const carriedName = document.querySelector("#carried-name");
 const { layers, world } = LEVEL_DATA;
 const furnitureById = new Map(layers.furniture.map((entity) => [entity.id, entity]));
 const fixturesById = new Map(layers.fixedFixtures.map((entity) => [entity.id, entity]));
+const concealmentById = new Map(layers.concealmentZones.map((zone) => [zone.id, zone]));
+const restrictedRegions = layers.restrictedRegions ?? [];
+const watchers = layers.detectionGeometry?.watchers ?? [];
 const scenario = new URLSearchParams(window.location.search).get("scenario");
 
 const MATERIALS = {
@@ -107,16 +127,40 @@ function hasFloorAt(x, y, radius) {
   ));
 }
 
-function hitsSolid(x, y, radius) {
+function hitsSolid(x, y, radius, ignoredSolidIds = new Set()) {
   return solids.some((solid) => (
-    solid.type === "rect"
+    !ignoredSolidIds.has(solid.id) &&
+    (solid.type === "rect"
       ? circleTouchesRect(x, y, radius, solid)
-      : circleTouchesCircle(x, y, radius, solid)
+      : circleTouchesCircle(x, y, radius, solid))
   ));
 }
 
+function pointInsideRect(point, shape) {
+  return point.x >= shape.x && point.x <= shape.x + shape.width &&
+    point.y >= shape.y && point.y <= shape.y + shape.height;
+}
+
+function distanceToEntry(point, zone) {
+  if (!zone.entryRegion) return Math.hypot(zone.entryPoint.x - point.x, zone.entryPoint.y - point.y);
+  const nearestX = Math.max(zone.entryRegion.x, Math.min(point.x, zone.entryRegion.x + zone.entryRegion.width));
+  const nearestY = Math.max(zone.entryRegion.y, Math.min(point.y, zone.entryRegion.y + zone.entryRegion.height));
+  return Math.hypot(point.x - nearestX, point.y - nearestY);
+}
+
 function canStandAt(x, y, radius) {
-  return hasFloorAt(x, y, radius) && !hitsSolid(x, y, radius);
+  const activeCrawlSpace = state?.player?.crawlSpaceId
+    ? concealmentById.get(state.player.crawlSpaceId)
+    : null;
+  const insideCrawlTunnel = activeCrawlSpace && pointInsideRect({ x, y }, activeCrawlSpace.traversalRect);
+  // The entry strip doubles as the one permitted way back out. It remains
+  // data-authored, so crawling cannot leak through another side of furniture.
+  const insideCrawlEntry = activeCrawlSpace?.entryRegion && pointInsideRect({ x, y }, activeCrawlSpace.entryRegion);
+  if (activeCrawlSpace && !insideCrawlTunnel && !insideCrawlEntry) return false;
+  const ignoredSolidIds = insideCrawlTunnel || insideCrawlEntry
+    ? new Set([activeCrawlSpace.furnitureId])
+    : new Set();
+  return hasFloorAt(x, y, radius) && !hitsSolid(x, y, radius, ignoredSolidIds);
 }
 
 function scenarioConfig() {
@@ -128,7 +172,19 @@ function scenarioConfig() {
     return { time: 90, threshold: 4.12, label: "Tolerance QA scenario: Lorna's pressure threshold is deliberately tight." };
   }
   if (scenario === "completion") {
-    return { time: 90, threshold: pressure.tolerancePressureThreshold, label: "Completion QA scenario: only the loose shoe remains." };
+    return { time: 90, threshold: pressure.tolerancePressureThreshold, label: "Completion QA scenario: only the hidden shoe remains." };
+  }
+  if (scenario === "restricted") {
+    return { time: 180, threshold: pressure.tolerancePressureThreshold, label: "Restricted-wing QA scenario: Broichan starts unseen in the lower bedroom corridor." };
+  }
+  if (scenario === "hide") {
+    return { time: 180, threshold: pressure.tolerancePressureThreshold, label: "Hide QA scenario: Broichan starts beside Lucy's bed before Lorna enters the corridor." };
+  }
+  if (scenario === "hide-carry") {
+    return { time: 180, threshold: pressure.tolerancePressureThreshold, label: "Hide-with-item QA scenario: Broichan starts beside Lucy's bed with the loose shoe in his mouth." };
+  }
+  if (scenario === "carry") {
+    return { time: 90, threshold: pressure.tolerancePressureThreshold, label: "Carry QA scenario: Broichan starts with the loose shoe in his mouth." };
   }
   return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold, label: "Starting at Broichan’s Bed." };
 }
@@ -136,7 +192,15 @@ function scenarioConfig() {
 function newState() {
   const config = scenarioConfig();
   const impactQa = scenario === "impact";
-  const looseItems = layers.looseObjects.map((item) => ({ ...item, position: clonePoint(item.position), state: "loose" }));
+  const restrictedQa = scenario === "restricted";
+  const hideQa = scenario === "hide";
+  const hideCarryQa = scenario === "hide-carry";
+  const carryQa = scenario === "carry";
+  const looseItems = layers.looseObjects.map((item) => ({
+    ...item,
+    position: clonePoint(item.position),
+    state: item.initialState ?? "loose",
+  }));
   if (scenario === "completion") {
     for (const item of looseItems.filter((candidate) => candidate.id !== "loose-shoe")) {
       const destination = layers.storageDestinations.find((candidate) => candidate.id === item.correctStorageId);
@@ -144,7 +208,7 @@ function newState() {
       item.position = clonePoint(destination.position);
     }
   }
-  if (impactQa) {
+  if (impactQa || carryQa || hideCarryQa) {
     looseItems.find((item) => item.id === "loose-shoe").state = "carried";
   }
   const originalItemCount = looseItems.filter((item) => item.required).length;
@@ -158,17 +222,21 @@ function newState() {
   });
   return {
     player: {
-      ...(impactQa ? { x: 680, y: 1734 } : clonePoint(LEVEL_DATA.startingLocation.spawn)),
+      ...(impactQa ? { x: 680, y: 1734 } : restrictedQa ? { x: 145, y: 1360 } : hideQa || hideCarryQa ? { x: 365, y: 1413 } : clonePoint(LEVEL_DATA.startingLocation.spawn)),
       radius: layers.collisionGeometry.playerRadius,
       facing: impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
       velocity: impactQa ? { x: 330, y: 0 } : { x: 0, y: 0 },
       massKg: PLAYER_MASS_KG,
-      carryingId: impactQa ? "loose-shoe" : null,
+      carryingId: impactQa || carryQa || hideCarryQa ? "loose-shoe" : null,
+      wasSprinting: impactQa,
+      crawlSpaceId: null,
       impactRecovery: 0,
       impactBounceRemaining: 0,
+      forcedReturn: null,
     },
     camera: clonePoint(LEVEL_DATA.startingLocation.spawn),
     looseItems,
+    watcherStates: Object.fromEntries(watchers.map((watcher) => [watcher.id, initialWatcherState(watcher)])),
     timeLeft: config.time,
     originalTime: config.time,
     originalItemCount,
@@ -180,6 +248,8 @@ function newState() {
     message: config.label,
     lastRejectedDestinationId: null,
     pickupBlockedId: null,
+    sniffPulse: 0,
+    debugTimerFrozen: false,
     lastTimestamp: null,
   };
 }
@@ -268,21 +338,38 @@ function movePlayer(dx, dy) {
 }
 
 function nudgePlayer(key) {
-  if (state.status !== "playing" || !controlsPanel.hidden) return;
+  if (state.status !== "playing" || !controlsPanel.hidden || isPlayerControlLocked(state.player)) return;
   const direction = {
     w: { x: 0, y: -1 },
     a: { x: -1, y: 0 },
     s: { x: 0, y: 1 },
     d: { x: 1, y: 0 },
   }[key];
-  state.player.facing = direction;
-  movePlayer(direction.x * 24, direction.y * 24);
+  if (state.player.crawlSpaceId) {
+    const context = activeCrawlContext();
+    // A deliberate tap must clear the entry lip as well as held movement does.
+    const nudgeDistance = Math.max(14, crawlSpeedAtDepth(context.depth) * 0.2);
+    state.player.facing = direction;
+    movePlayer(direction.x * nudgeDistance, direction.y * nudgeDistance);
+  } else {
+    state.player.facing = direction;
+    // A normal keyboard tap must not inherit residual sprint or collision
+    // velocity before its following animation frame.
+    state.player.velocity = { x: 0, y: 0 };
+    state.player.wasSprinting = false;
+    movePlayer(direction.x * 24, direction.y * 24);
+  }
+  updateCrawlState();
   maybePickUp();
   maybeStore();
   updateHud();
 }
 
 function updatePlayer(dt) {
+  if (state.player.forcedReturn) {
+    updateForcedReturn(dt);
+    return;
+  }
   if (state.player.impactRecovery > 0) {
     state.player.impactRecovery = Math.max(0, state.player.impactRecovery - dt);
     if (state.player.impactBounceRemaining > 0) {
@@ -307,23 +394,39 @@ function updatePlayer(dt) {
   if (heldKeys.has("d")) horizontal += 1;
   if (heldKeys.has("w")) vertical -= 1;
   if (heldKeys.has("s")) vertical += 1;
-  const hasInput = horizontal !== 0 || vertical !== 0;
-  if (hasInput) {
-    const length = Math.hypot(horizontal, vertical);
-    horizontal /= length;
-    vertical /= length;
-    state.player.facing = { x: horizontal, y: vertical };
-  }
-
   const material = floorMaterialAt(state.player.x, state.player.y);
-  state.player.velocity = nextVelocity({
-    velocity: state.player.velocity,
-    input: { x: horizontal, y: vertical },
-    sprinting: heldKeys.has("shift") && hasInput,
-    material,
-    dt,
-    massKg: state.player.massKg,
-  });
+  const isCrawling = Boolean(state.player.crawlSpaceId);
+  if (isCrawling) {
+    const motion = nextCrawlMotion({
+      facing: state.player.facing,
+      velocity: state.player.velocity,
+      input: { x: horizontal, y: vertical },
+      depth: activeCrawlContext().depth,
+      dt,
+    });
+    state.player.facing = motion.facing;
+    state.player.velocity = motion.velocity;
+  } else {
+    const hasInput = horizontal !== 0 || vertical !== 0;
+    const sprinting = heldKeys.has("shift") && hasInput;
+    const coasting = !hasInput && state.player.wasSprinting;
+    if (hasInput) {
+      const length = Math.hypot(horizontal, vertical);
+      horizontal /= length;
+      vertical /= length;
+      state.player.facing = { x: horizontal, y: vertical };
+    }
+    state.player.velocity = nextVelocity({
+      velocity: state.player.velocity,
+      input: { x: horizontal, y: vertical },
+      sprinting,
+      coasting,
+      material,
+      dt,
+      massKg: state.player.massKg,
+    });
+    state.player.wasSprinting = sprinting || (coasting && Math.hypot(state.player.velocity.x, state.player.velocity.y) > 0.001);
+  }
 
   const incomingVelocity = { ...state.player.velocity };
   const incomingSpeed = Math.hypot(incomingVelocity.x, incomingVelocity.y);
@@ -367,6 +470,111 @@ function updatePlayer(dt) {
       );
     }
   }
+  updateCrawlState();
+}
+
+function beginBedroomWingReturn(watcher, region) {
+  heldKeys.clear();
+  state.player.crawlSpaceId = null;
+  state.player.impactRecovery = 0;
+  state.player.impactBounceRemaining = 0;
+  const route = findForcedReturnRoute({
+    start: state.player,
+    returnData: region.forcedReturn,
+    isWalkable: (position) => canStandAt(position.x, position.y, state.player.radius),
+    canTraverse: (from, to) => canTraverseReturnRoute(from, to),
+  });
+  if (!route) {
+    setMessage("Lorna spotted Broichan, but he cannot find a clear route back to the corridor doorway.");
+    return;
+  }
+  Object.assign(state.player, beginRestrictedReturn(state.player, { ...region.forcedReturn, route }));
+  setMessage(`Spotted in the restricted bedroom wing by ${watcher.label}. Broichan is running back to the bedroom-corridor doorway.`);
+}
+
+function canTraverseReturnRoute(from, to) {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y);
+  const steps = Math.max(1, Math.ceil(distance / 3));
+  for (let step = 1; step <= steps; step += 1) {
+    const fraction = step / steps;
+    if (!canStandAt(
+      from.x + (to.x - from.x) * fraction,
+      from.y + (to.y - from.y) * fraction,
+      state.player.radius,
+    )) return false;
+  }
+  return true;
+}
+
+function updateForcedReturn(dt) {
+  const player = state.player;
+  const previousPosition = { x: player.x, y: player.y };
+  const step = nextForcedReturnStep({
+    position: player,
+    forcedReturn: player.forcedReturn,
+    dt,
+  });
+  const movement = movePlayer(step.position.x - player.x, step.position.y - player.y);
+  if (!movement.movedX || !movement.movedY) {
+    // A furniture collision can invalidate a route only if the level changes
+    // underneath this rule. Re-plan from his actual physical position rather
+    // than converting a catch into an unrelated level failure.
+    const route = findForcedReturnRoute({
+      start: player,
+      returnData: player.forcedReturn.returnData,
+      isWalkable: (position) => canStandAt(position.x, position.y, player.radius),
+      canTraverse: (from, to) => canTraverseReturnRoute(from, to),
+    });
+    if (route) {
+      player.forcedReturn = {
+        ...player.forcedReturn,
+        routeIndex: 0,
+        returnData: { ...player.forcedReturn.returnData, route },
+      };
+      setMessage("Broichan is finding a clear route back to the bedroom-corridor doorway.");
+      return;
+    }
+    player.velocity = { x: 0, y: 0 };
+    setMessage("Broichan needs a clear route to the bedroom-corridor doorway before he can return.");
+    return;
+  }
+  player.facing = step.facing;
+  player.velocity = {
+    x: (step.position.x - previousPosition.x) / dt,
+    y: (step.position.y - previousPosition.y) / dt,
+  };
+  // Advance through every authored/grid route waypoint. Without this, a
+  // multi-waypoint return reaches the first turn and remains locked there.
+  player.forcedReturn = step.forcedReturn;
+  if (step.complete) {
+    player.x = step.position.x;
+    player.y = step.position.y;
+    player.velocity = { x: 0, y: 0 };
+    player.forcedReturn = null;
+    setMessage("Broichan is back at the bedroom-corridor doorway. Player control restored.");
+  }
+}
+
+function checkRestrictedDetection() {
+  const crawlSpace = state.player.crawlSpaceId ? concealmentById.get(state.player.crawlSpaceId) : null;
+  if (state.player.forcedReturn || crawlSpace?.hidesFromWatchers) return;
+  for (const region of restrictedRegions) {
+    const detection = detectionAt(state.player, region, watchers, state.watcherStates, solids);
+    if (detection) {
+      beginBedroomWingReturn(detection.watcher, region);
+      return;
+    }
+  }
+}
+
+function updateWatchers(dt) {
+  for (const watcher of watchers) {
+    state.watcherStates[watcher.id] = nextWatcherPatrolStep({
+      watcher,
+      watcherState: state.watcherStates[watcher.id],
+      dt,
+    });
+  }
 }
 
 function floorMaterialAt(x, y) {
@@ -379,6 +587,97 @@ function floorMaterialAt(x, y) {
     ) return surface.material;
   }
   return "brick";
+}
+
+function concealedItemsIn(zone) {
+  return zone.itemIds
+    .map((id) => state.looseItems.find((item) => item.id === id))
+    .filter(Boolean);
+}
+
+function activeCrawlContext() {
+  const zone = concealmentById.get(state.player.crawlSpaceId);
+  const furniture = zone ? furnitureById.get(zone.furnitureId) : null;
+  return {
+    zone,
+    furniture,
+    depth: zone && furniture?.rect
+      ? crawlDepth(state.player, zone.entryPoint, zone.entryNormal, furniture.rect)
+      : 0,
+  };
+}
+
+function updateCrawlState() {
+  const crawlSpace = concealmentById.get(state.player.crawlSpaceId);
+  if (!crawlSpace) return;
+  const furniture = furnitureById.get(crawlSpace.furnitureId);
+  const outwardDistance =
+    (state.player.x - crawlSpace.entryPoint.x) * crawlSpace.entryNormal.x +
+    (state.player.y - crawlSpace.entryPoint.y) * crawlSpace.entryNormal.y;
+  const inwardDistance = inwardDistanceFromEntry(state.player, crawlSpace.entryPoint, crawlSpace.entryNormal);
+  const furnitureDepth = furnitureDepthRange(furniture.rect, crawlSpace.entryPoint, crawlSpace.entryNormal);
+  const exitedOriginalSide = outwardDistance >= 10;
+  const exitedFarSide = inwardDistance >= furnitureDepth.far + state.player.radius + 2;
+  if (!exitedOriginalSide && !exitedFarSide && pointInsideRect(state.player, crawlSpace.traversalRect)) return;
+  state.player.crawlSpaceId = null;
+  state.player.velocity = { x: 0, y: 0 };
+  setMessage(
+    exitedFarSide
+      ? `Broichan squeezed through and crawled out the far side of ${crawlSpace.label.toLowerCase()}.`
+      : `Broichan crawled backwards out from ${crawlSpace.label.toLowerCase()}.`,
+  );
+}
+
+function useDogAction() {
+  if (state.status !== "playing" || !controlsPanel.hidden || isPlayerControlLocked(state.player)) return;
+  state.sniffPulse = 0.65;
+  if (state.player.crawlSpaceId) {
+    setMessage("Broichan is already underneath the sofa — crawl back out with WASD.");
+    return;
+  }
+
+  const nearbyZones = layers.concealmentZones
+    .map((zone) => ({
+      zone,
+      distance: distanceToEntry(state.player, zone),
+    }))
+    .sort((left, right) => left.distance - right.distance);
+  const hiddenTarget = nearbyZones.find(({ zone, distance }) => (
+    distance <= zone.sniffRadius && concealedItemsIn(zone).some((item) => item.state === "hidden")
+  ));
+  if (hiddenTarget) {
+    const revealedItems = concealedItemsIn(hiddenTarget.zone).filter((item) => item.state === "hidden");
+    for (const item of revealedItems) item.state = "revealed";
+    const itemLabel = revealedItems.length === 1 ? revealedItems[0].label.toLowerCase() : "some hidden items";
+    setMessage(`Broichan sniffed out the ${itemLabel} beneath the grey sofa. Move to the highlighted opening and press Space.`);
+    return;
+  }
+
+  const crawlTarget = nearbyZones.find(({ zone, distance }) => (
+    distance <= zone.entryRadius && (zone.allowsHiding || concealedItemsIn(zone).some((item) => item.state === "revealed"))
+  ));
+  if (crawlTarget) {
+    if (state.player.carryingId && !crawlTarget.zone.allowsHiding) {
+      setMessage("Broichan needs an empty mouth before crawling under the sofa.");
+      return;
+    }
+    state.player.facing = {
+      x: -crawlTarget.zone.entryNormal.x,
+      y: -crawlTarget.zone.entryNormal.y,
+    };
+    state.player.x = crawlTarget.zone.entryPoint.x;
+    state.player.y = crawlTarget.zone.entryPoint.y;
+    state.player.velocity = { x: 0, y: 0 };
+    state.player.crawlSpaceId = crawlTarget.zone.id;
+    setMessage(
+      crawlTarget.zone.hidesFromWatchers
+        ? "Broichan is hidden under Lucy's bed. WASD controls are unchanged while he hides."
+        : "Broichan is crawling under the grey sofa. WASD controls are unchanged while he crawls.",
+    );
+    return;
+  }
+
+  setMessage("Broichan had a good sniff, but found nothing hidden nearby.");
 }
 
 function maybePickUp() {
@@ -394,7 +693,9 @@ function maybePickUp() {
     ) state.pickupBlockedId = null;
   }
   const item = state.looseItems.find((candidate) => (
-    candidate.state === "loose" &&
+    (candidate.state === "loose" || (
+      candidate.state === "revealed" && candidate.concealmentZoneId === state.player.crawlSpaceId
+    )) &&
     candidate.id !== state.pickupBlockedId &&
     Math.hypot(candidate.position.x - state.player.x, candidate.position.y - state.player.y) <= candidate.radius + state.player.radius
   ));
@@ -432,6 +733,11 @@ function releaseCarriedItem() {
 }
 
 function dropCarriedItem() {
+  if (isPlayerControlLocked(state.player)) return;
+  if (state.player.crawlSpaceId) {
+    setMessage("Broichan must crawl back out before dropping what is in his mouth.");
+    return;
+  }
   const item = releaseCarriedItem();
   if (!item) return;
   setMessage(`${item.label} dropped. Move away before picking it up again.`);
@@ -479,12 +785,17 @@ function fail(reason) {
 
 function update(dt) {
   if (state.status !== "playing" || !controlsPanel.hidden) return;
+  state.sniffPulse = Math.max(0, state.sniffPulse - dt);
+  updateWatchers(dt);
   updatePlayer(dt);
-  maybePickUp();
-  maybeStore();
+  checkRestrictedDetection();
+  if (!state.player.forcedReturn) {
+    maybePickUp();
+    maybeStore();
+  }
   if (state.status !== "playing") return;
 
-  state.timeLeft = Math.max(0, state.timeLeft - dt);
+  if (!state.debugTimerFrozen) state.timeLeft = Math.max(0, state.timeLeft - dt);
   const remainingItems = requiredItems().length - completedItems().length;
   const toleranceState = toleranceForState({
     remainingItems,
@@ -497,7 +808,7 @@ function update(dt) {
   state.timeProportion = toleranceState.timeProportion;
   state.tolerance = toleranceState.tolerance;
 
-  if (toleranceState.failed) {
+  if (!state.debugTimerFrozen && toleranceState.failed) {
     fail("Lorna’s pressure exceeded her window of tolerance. Level failed.");
   }
 }
@@ -508,7 +819,12 @@ function updateHud() {
   toleranceValue.textContent = `${Math.ceil(state.tolerance)}%`;
   toleranceFill.style.width = `${Math.max(0, state.tolerance)}%`;
   const pressureLabel = Number.isFinite(state.pressureScore) ? state.pressureScore.toFixed(2) : "∞";
-  toleranceNote.textContent = `Pressure: ${total - complete} items ÷ ${Math.round(state.timeProportion * 100)}% time = ${pressureLabel} / ${state.toleranceThreshold.toFixed(2)}`;
+  toleranceNote.textContent = `${state.debugTimerFrozen ? "DEBUG — timer frozen. " : ""}Pressure: ${total - complete} items ÷ ${Math.round(state.timeProportion * 100)}% time = ${pressureLabel} / ${state.toleranceThreshold.toFixed(2)}`;
+  debugTimerToggle.classList.toggle("is-frozen", state.debugTimerFrozen);
+  debugTimerToggle.setAttribute("aria-pressed", String(state.debugTimerFrozen));
+  debugTimerToggle.textContent = state.debugTimerFrozen
+    ? "Debug: resume tolerance timer"
+    : "Debug: freeze tolerance timer";
   progressValue.textContent = `${complete} / ${total}`;
   statusText.textContent = state.message;
   const carriedItem = state.looseItems.find((item) => item.id === state.player.carryingId);
@@ -653,6 +969,44 @@ function drawStaticEntities() {
   for (const item of layers.furniture) fillRectShape(item, furnitureColor(item), "#394652", 2);
 }
 
+function drawConcealmentZones() {
+  for (const zone of layers.concealmentZones) {
+    const items = concealedItemsIn(zone);
+    const isHideZone = Boolean(zone.allowsHiding);
+    if (!isHideZone && !items.some((item) => item.state === "revealed")) continue;
+    const furniture = furnitureById.get(zone.furnitureId);
+    if (!furniture?.rect) continue;
+
+    const tunnelLeft = Math.max(furniture.rect.x, zone.traversalRect.x);
+    const tunnelTop = Math.max(furniture.rect.y, zone.traversalRect.y);
+    const tunnelRight = Math.min(furniture.rect.x + furniture.rect.width, zone.traversalRect.x + zone.traversalRect.width);
+    const tunnelBottom = Math.min(furniture.rect.y + furniture.rect.height, zone.traversalRect.y + zone.traversalRect.height);
+    context.fillStyle = isHideZone ? "rgba(26, 93, 88, 0.62)" : "rgba(19, 33, 43, 0.62)";
+    context.fillRect(tunnelLeft, tunnelTop, tunnelRight - tunnelLeft, tunnelBottom - tunnelTop);
+
+    const pulse = 0.5 + Math.sin(performance.now() / 230) * 0.15;
+    context.save();
+    context.setLineDash([5, 4]);
+    context.strokeStyle = isHideZone ? `rgba(129, 241, 204, ${pulse})` : `rgba(112, 209, 244, ${pulse})`;
+    context.lineWidth = 2;
+    if (zone.entryRegion) {
+      context.strokeRect(zone.entryRegion.x, zone.entryRegion.y, zone.entryRegion.width, zone.entryRegion.height);
+    } else {
+      context.beginPath();
+      context.arc(zone.entryPoint.x, zone.entryPoint.y, zone.entryRadius, 0, Math.PI * 2);
+      context.stroke();
+    }
+    context.restore();
+    context.fillStyle = isHideZone ? "#c6ffe9" : "#d6f5ff";
+    context.font = "800 9px system-ui, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    const labelX = zone.entryRegion ? zone.entryRegion.x + zone.entryRegion.width / 2 : zone.entryPoint.x;
+    const labelY = zone.entryRegion ? zone.entryRegion.y - 9 : zone.entryPoint.y + zone.entryRadius + 10;
+    context.fillText(isHideZone ? "SPACE • HIDE" : "SPACE • CRAWL", labelX, labelY);
+  }
+}
+
 function drawLabels(view) {
   const labelSize = Math.max(11, 15 / view.scale * 0.62);
   context.font = `800 ${labelSize}px system-ui, sans-serif`;
@@ -667,6 +1021,71 @@ function drawLabels(view) {
   context.font = `800 ${labelSize * 0.8}px system-ui, sans-serif`;
   context.fillStyle = "#782f42";
   context.fillText("BROICHAN'S BED", bed.rect.x + 20, bed.rect.y + 64);
+}
+
+function drawRestrictedWing() {
+  for (const region of restrictedRegions) {
+    if (region.shape.type !== "rect") continue;
+    context.save();
+    context.fillStyle = "rgba(213, 94, 75, 0.075)";
+    context.fillRect(region.shape.x, region.shape.y, region.shape.width, region.shape.height);
+    context.strokeStyle = "rgba(255, 158, 118, 0.72)";
+    context.lineWidth = 2;
+    context.setLineDash([8, 6]);
+    context.strokeRect(region.shape.x, region.shape.y, region.shape.width, region.shape.height);
+    context.setLineDash([]);
+    context.font = "800 12px system-ui, sans-serif";
+    context.fillStyle = "rgba(255, 218, 194, 0.92)";
+    context.textAlign = "center";
+    context.fillText("RESTRICTED BEDROOM WING", region.shape.x + region.shape.width / 2, region.shape.y + region.shape.height - 18);
+    const boundary = region.permittedBoundary;
+    context.strokeStyle = "#ffd080";
+    context.lineWidth = 4;
+    context.beginPath();
+    context.moveTo(boundary.portal.x, boundary.portal.y);
+    context.lineTo(boundary.portal.x + boundary.portal.width, boundary.portal.y);
+    context.stroke();
+    context.restore();
+  }
+  for (const watcher of watchers) {
+    const watcherState = state.watcherStates[watcher.id];
+    if (!watcherState) continue;
+    context.save();
+    const coneHalfAngle = watcher.sight.fieldOfViewRadians / 2;
+    const nearRange = 150;
+    context.fillStyle = "rgba(255, 213, 93, 0.18)";
+    context.strokeStyle = "rgba(255, 227, 130, 0.84)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(watcherState.position.x, watcherState.position.y);
+    context.arc(
+      watcherState.position.x,
+      watcherState.position.y,
+      nearRange,
+      Math.atan2(watcherState.facing.y, watcherState.facing.x) - coneHalfAngle,
+      Math.atan2(watcherState.facing.y, watcherState.facing.x) + coneHalfAngle,
+    );
+    context.closePath();
+    context.fill();
+    context.stroke();
+    context.setLineDash([8, 5]);
+    context.beginPath();
+    context.moveTo(watcherState.position.x, watcherState.position.y);
+    context.lineTo(
+      watcherState.position.x + watcherState.facing.x * watcher.sight.range,
+      watcherState.position.y + watcherState.facing.y * watcher.sight.range,
+    );
+    context.stroke();
+    context.setLineDash([]);
+    context.fillStyle = "#fff0ae";
+    context.beginPath();
+    context.arc(watcherState.position.x, watcherState.position.y, 10, 0, Math.PI * 2);
+    context.fill();
+    context.font = "800 10px system-ui, sans-serif";
+    context.textAlign = "left";
+    context.fillText("LORNA • PATROL", watcherState.position.x + 14, watcherState.position.y + 4);
+    context.restore();
+  }
 }
 
 function drawStorageDestination(destination) {
@@ -747,11 +1166,33 @@ function drawCarriedItemIcon(item) {
 }
 
 function drawLooseItem(item) {
-  if (item.state === "stored" || item.state === "carried") return;
+  if (item.state === "stored" || item.state === "carried" || item.state === "hidden") return;
   context.save();
   context.translate(item.position.x, item.position.y);
   context.rotate(Math.PI / 8);
+  if (item.state === "revealed") {
+    context.globalAlpha = 0.84;
+    context.strokeStyle = "#75d9ff";
+    context.lineWidth = 2;
+    context.setLineDash([4, 3]);
+    context.beginPath();
+    context.arc(0, 0, item.radius + 8, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+  }
   drawItemToken(item);
+  context.restore();
+}
+
+function drawSniffPulse() {
+  if (state.sniffPulse <= 0) return;
+  const progress = 1 - state.sniffPulse / 0.65;
+  context.save();
+  context.strokeStyle = `rgba(132, 224, 255, ${0.7 * (1 - progress)})`;
+  context.lineWidth = 3;
+  context.beginPath();
+  context.arc(state.player.x, state.player.y, 28 + progress * 82, 0, Math.PI * 2);
+  context.stroke();
   context.restore();
 }
 
@@ -784,6 +1225,7 @@ function drawStunStars(player) {
 
 function drawBroichan() {
   const { player } = state;
+  const isCrawling = Boolean(player.crawlSpaceId);
   const mouthX = player.x + player.facing.x * (player.radius - 2);
   const mouthY = player.y + player.facing.y * (player.radius - 2);
 
@@ -805,11 +1247,19 @@ function drawBroichan() {
       context.stroke();
     }
   }
-  context.fillStyle = "#98aab5";
+  context.fillStyle = isCrawling ? "#8299a8" : "#98aab5";
   context.strokeStyle = "#2b3a43";
   context.lineWidth = 3;
   context.beginPath();
-  context.ellipse(0, isSitting ? 5 : 2, isSitting ? player.radius : player.radius + 5, isSitting ? player.radius + 5 : player.radius, 0, 0, Math.PI * 2);
+  context.ellipse(
+    0,
+    isSitting ? 5 : 2,
+    isSitting ? player.radius : isCrawling ? player.radius + 2 : player.radius + 5,
+    isSitting ? player.radius + 5 : isCrawling ? player.radius * 0.62 : player.radius,
+    0,
+    0,
+    Math.PI * 2,
+  );
   context.fill();
   context.stroke();
   context.beginPath();
@@ -858,7 +1308,10 @@ function drawBroichan() {
   context.fillStyle = "#f2f8fb";
   context.font = "700 12px system-ui, sans-serif";
   context.textAlign = "center";
-  context.fillText(player.impactRecovery > 0 ? "BROICHAN • STUNNED" : "BROICHAN", player.x, player.y - (player.impactRecovery > 0 ? 38 : 28));
+  const playerLabel = player.impactRecovery > 0
+    ? "BROICHAN • STUNNED"
+    : player.forcedReturn ? "BROICHAN • RETURNING" : isCrawling ? "BROICHAN • CRAWLING" : "BROICHAN";
+  context.fillText(playerLabel, player.x, player.y - (player.impactRecovery > 0 ? 38 : 28));
 }
 
 function drawOverlay(metrics) {
@@ -888,10 +1341,13 @@ function draw() {
   drawWalls();
   drawWindowsAndDoors();
   drawStaticEntities();
+  drawConcealmentZones();
+  drawRestrictedWing();
   drawLabels(view);
   for (const destination of layers.storageDestinations) drawStorageDestination(destination);
   for (const item of state.looseItems) drawLooseItem(item);
   drawBroichan();
+  drawSniffPulse();
   drawOverlay(metrics);
 }
 
@@ -918,6 +1374,16 @@ function setControlsOpen(open) {
   updateHud();
 }
 
+function toggleDebugTimer() {
+  state.debugTimerFrozen = !state.debugTimerFrozen;
+  setMessage(
+    state.debugTimerFrozen
+      ? "Debug timer frozen. Lorna can still spot Broichan and force a return."
+      : "Debug timer resumed.",
+  );
+  updateHud();
+}
+
 window.addEventListener("keydown", (event) => {
   const key = normaliseKey(event.key);
   if (event.key === "Shift") {
@@ -937,6 +1403,10 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
     if (!event.repeat) dropCarriedItem();
   }
+  if (event.code === "Space") {
+    event.preventDefault();
+    if (!event.repeat) useDogAction();
+  }
   if (event.key.toLowerCase() === "h") {
     event.preventDefault();
     if (!event.repeat) setControlsOpen(controlsPanel.hidden);
@@ -947,12 +1417,20 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("keyup", (event) => {
   const key = normaliseKey(event.key);
   if (event.key === "Shift") heldKeys.delete("shift");
-  if (key) heldKeys.delete(key);
+  if (key) {
+    heldKeys.delete(key);
+    const stillWalking = ["w", "a", "s", "d"].some((movementKey) => heldKeys.has(movementKey));
+    if (!heldKeys.has("shift") && !stillWalking) {
+      state.player.velocity = { x: 0, y: 0 };
+      state.player.wasSprinting = false;
+    }
+  }
 });
 
 window.addEventListener("blur", () => heldKeys.clear());
 restartButton.addEventListener("click", resetGame);
 dropButton.addEventListener("click", dropCarriedItem);
+debugTimerToggle.addEventListener("click", toggleDebugTimer);
 controlsToggle.addEventListener("click", () => setControlsOpen(controlsPanel.hidden));
 controlsClose.addEventListener("click", () => setControlsOpen(false));
 

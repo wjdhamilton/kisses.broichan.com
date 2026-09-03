@@ -19,6 +19,11 @@ if (PLAYER_MASS_KG !== 25) throw new Error(`Expected a 25 kg Labrador; found ${P
 const walking = advance({ velocity: { x: 0, y: 0 }, input: { x: 1, y: 0 }, sprinting: false, material: "brick", seconds: 0.25 });
 if (Math.abs(Math.hypot(walking.x, walking.y) - WALK_SPEED) > 0.01) throw new Error("Normal walking is no longer responsive.");
 
+const walkingTurn = nextVelocity({ velocity: { x: 0, y: WALK_SPEED }, input: { x: 1, y: 0 }, sprinting: false, material: "oak", dt: 1 / 60 });
+if (walkingTurn.x !== WALK_SPEED || walkingTurn.y !== 0) throw new Error("Walking still skids sideways during a direction change.");
+const walkingStop = nextVelocity({ velocity: { x: WALK_SPEED, y: 0 }, input: { x: 0, y: 0 }, sprinting: false, material: "oak", dt: 1 / 60 });
+if (walkingStop.x !== 0 || walkingStop.y !== 0) throw new Error("Walking still coasts after input is released.");
+
 const fullSprint = advance({ velocity: { x: 0, y: 0 }, input: { x: 1, y: 0 }, sprinting: true, material: "brick", seconds: 1 });
 if (Math.abs(Math.hypot(fullSprint.x, fullSprint.y) - SPRINT_SPEED) > 0.01) throw new Error("Broichan cannot reach sprint speed on brick.");
 
@@ -44,8 +49,11 @@ if (woodAboutTurnDistance > 50 || brickAboutTurnDistance > 50) {
   throw new Error(`About-turn braking still slides too far: wood ${woodAboutTurnDistance.toFixed(1)}, brick ${brickAboutTurnDistance.toFixed(1)}.`);
 }
 
-const woodCoast = advance({ velocity: { x: SPRINT_SPEED, y: 0 }, input: { x: 0, y: 0 }, sprinting: false, material: "herringbone-oak", seconds: 0.25 });
-const brickCoast = advance({ velocity: { x: SPRINT_SPEED, y: 0 }, input: { x: 0, y: 0 }, sprinting: false, material: "brick", seconds: 0.25 });
+function coastFromSprint(material) {
+  return nextVelocity({ velocity: { x: SPRINT_SPEED, y: 0 }, input: { x: 0, y: 0 }, sprinting: false, coasting: true, material, dt: 0.25 });
+}
+const woodCoast = coastFromSprint("herringbone-oak");
+const brickCoast = coastFromSprint("brick");
 if (!(woodCoast.x > brickCoast.x)) throw new Error("Wood does not preserve momentum longer than brick.");
 
 console.log(

@@ -63,6 +63,21 @@ h1 {
 
 .restart-button:hover, .move-button:hover, .drop-button:not(:disabled):hover { background: #34516a; }
 
+.debug-timer-button {
+  border: 1px solid #8b7452;
+  border-radius: 9px;
+  padding: 9px 12px;
+  color: #fff4cf;
+  background: #4b3922;
+  cursor: pointer;
+}
+
+.debug-timer-button.is-frozen {
+  border-color: #d8af5c;
+  color: #201506;
+  background: #f2c86b;
+}
+
 kbd {
   display: inline-block;
   min-width: 1.35em;
@@ -429,7 +444,7 @@ body { overflow: hidden; background: #101720; }
 
 .controls-panel .d-pad { margin: 15px 0; }
 
-.controls-panel .drop-button, .controls-panel .restart-button {
+.controls-panel .drop-button, .controls-panel .debug-timer-button, .controls-panel .restart-button {
   display: block;
   width: 100%;
   margin: 0 0 12px;

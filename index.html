@@ -11,7 +11,7 @@
     <main class="app-shell">
       <section class="play-area" aria-label="Playable overhead house map">
         <div class="canvas-frame">
-          <canvas id="game-canvas" aria-label="Overhead greybox house. Use WASD to move Broichan, Shift to sprint, Q to drop an item, and H for controls."></canvas>
+          <canvas id="game-canvas" aria-label="Overhead greybox house. Use WASD to move Broichan, Shift to sprint, Space to sniff or crawl, Q to drop an item, and H for controls."></canvas>
         </div>
 
         <div class="top-hud" aria-label="Level status">
@@ -41,7 +41,7 @@
             <button id="controls-close" class="close-button" type="button" aria-label="Hide controls">×</button>
           </div>
           <h2>Controls</h2>
-          <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. Press <kbd>H</kbd> to hide or show this panel.</p>
+          <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to sniff or crawl at a revealed opening, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
           <div class="d-pad" aria-label="Direction controls">
             <button class="move-button up" type="button" data-key="w" aria-label="Move up">▲</button>
             <button class="move-button left" type="button" data-key="a" aria-label="Move left">◀</button>
@@ -50,14 +50,15 @@
           </div>
           <button id="drop-button" class="drop-button" type="button" disabled>Drop it <kbd>Q</kbd></button>
           <p id="tolerance-note" class="pressure-detail">Pressure: 4 items ÷ 100% time = 4.00 / 8.00</p>
+          <button id="debug-timer-toggle" class="debug-timer-button" type="button" aria-pressed="false">Debug: freeze tolerance timer</button>
           <button id="restart-button" class="restart-button" type="button">Restart level <kbd>R</kbd></button>
           <details class="qa-details">
             <summary>Prototype QA scenarios</summary>
-            <p><a href="?scenario=completion">Completion</a> starts at 3/4 with only the shoe remaining. <a href="?scenario=tolerance">Tolerance failure</a> uses a deliberately tight pressure threshold.</p>
+            <p><a href="?scenario=completion">Completion</a> starts at 3/4 with only the hidden shoe remaining. <a href="?scenario=tolerance">Tolerance failure</a> uses a deliberately tight pressure threshold. <a href="?scenario=restricted">Restricted wing</a> starts unseen in the lower bedroom corridor. <a href="?scenario=hide">Hide</a> starts beside Lucy's bed. <a href="?scenario=carry">Carry</a> starts with the shoe held.</p>
           </details>
         </aside>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=66-held-slot-1"></script>
+    <script type="module" src="src/game.js?v=76-debug-timer-1"></script>
   </body>
 </html>

@@ -291,15 +291,104 @@ export const LEVEL_DATA = {
       ],
     },
 
+    // This gameplay rule is separate from both the architectural plan and
+    // collision geometry. The wing remains physically traversable; entering
+    // it only becomes consequential if Broichan crosses a sightline.
+    restrictedRegions: [
+      {
+        id: "bedroom-wing",
+        label: "Restricted bedroom wing",
+        shape: { type: "rect", ...rect(108, 88, 354, 1399) },
+        permittedBoundary: {
+          id: "bedroom-corridor-exit",
+          label: "Bedroom corridor doorway",
+          doorId: "corridor-reading-door",
+          portal: rect(100, 1491, 90, 8),
+          // On the permitted reading-room side of the doorway, not merely at
+          // the north edge of it, so Lorna cannot instantly see him again.
+          safeReturnPoint: point(145, 1515),
+        },
+        forcedReturn: {
+          // Return intent is data-authored; navigation is resolved only across
+          // these collision-aware cells, not by drawing coordinates or a
+          // straight line through a bedroom wall.
+          route: [point(145, 1515)],
+          safeReturnPoint: point(145, 1515),
+          runSpeed: 220,
+          navigation: {
+            bounds: rect(80, 60, 420, 1500),
+            cellSize: 10,
+          },
+        },
+      },
+    ],
+    detectionGeometry: {
+      // Detection references collision solids for occlusion but does not add
+      // collision of its own. Furniture is therefore real cover, not a magic
+      // hidden-zone exception.
+      occluderSources: ["structuralSolids", "closedFixtureIds", "furnitureSolidIds"],
+      watchers: [
+        {
+          id: "lorna-bedroom-patrol",
+          label: "Lorna",
+          futureActorId: "lorna",
+          regionId: "bedroom-wing",
+          patrol: {
+            // Starts in Elizabeth's bedroom, enters the corridor, then scans
+            // its whole clear length in both directions.
+            waypoints: [point(270, 820), point(145, 758), point(145, 470), point(145, 1420), point(145, 758)],
+            speed: 90,
+          },
+          sight: { range: 1050, fieldOfViewRadians: 1.9 },
+          note: "Greybox patrol and sight hook for a future Lorna actor, not finished character AI.",
+        },
+      ],
+    },
+
+    // Gameplay-authored access beneath furniture. These volumes do not alter
+    // the accepted furniture footprint or SVG; they selectively permit the
+    // player to ignore one furniture collider while crawling through its
+    // designated tunnel.
+    concealmentZones: [
+      {
+        id: "living-grey-sofa-under",
+        label: "Under the grey living-room sofa",
+        furnitureId: "living-grey-sofa",
+        itemIds: ["loose-shoe"],
+        traversalRect: groundRect(520, 1008, 70, 97),
+        entryPoint: groundPoint(555, 1084),
+        entryNormal: { x: 0, y: 1 },
+        entryRadius: 28,
+        sniffRadius: 110,
+      },
+      {
+        id: "lucy-daybed-under",
+        label: "Under Lucy's bed",
+        furnitureId: "lucy-daybed",
+        itemIds: [],
+        traversalRect: rect(300, 1415, 130, 72),
+        // The entire accessible north side is a hide entry, rather than one
+        // precise tile in the middle of the bed.
+        entryRegion: rect(300, 1388, 130, 25),
+        entryPoint: point(365, 1425),
+        entryNormal: { x: 0, y: -1 },
+        entryRadius: 30,
+        allowsHiding: true,
+        hidesFromWatchers: true,
+      },
+    ],
+
     looseObjects: [
       {
         id: "loose-shoe",
         label: "Loose shoe",
         type: "shoe",
-        position: groundPoint(610, 1208),
+        position: groundPoint(555, 1046),
         radius: 11,
         color: "#dba64a",
         correctStorageId: "boot-lobby-shoe-shelf-storage",
+        initialState: "hidden",
+        concealmentZoneId: "living-grey-sofa-under",
         required: true,
       },
       {
@@ -373,6 +462,7 @@ export const LEVEL_DATA = {
     ],
     interactionPoints: [
       { id: "broichan-bed-start", label: "Broichan's Bed", position: groundPoint(670, 1190), radius: 22, type: "named-start", note: "Clear approach immediately north-west of the bed." },
+      { id: "living-grey-sofa-crawl-entry", label: "Crawl beneath grey sofa", position: groundPoint(555, 1084), radius: 28, type: "crawl-entry", concealmentZoneId: "living-grey-sofa-under" },
       { id: "boot-lobby-shoe-shelf-interaction", label: "Store shoe", position: groundPoint(1348, 1035), radius: 25, type: "storage" },
       { id: "library-bookcase-interaction", label: "Store paperback", position: point(145, 1570), radius: 25, type: "storage" },
       { id: "bathroom-towel-rail-interaction", label: "Store hand towel", position: groundPoint(1244, 1170), radius: 25, type: "storage" },

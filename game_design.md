@@ -78,12 +78,15 @@ Pa is an advanced supporting character. He is capable of performing most tidying
 - Directly overhead camera.
 - WASD movement.
 - Automatic pickup when Broichan runs over an eligible loose item.
+- `Space` makes Broichan sniff for nearby concealed items. Once an item is revealed, the same button lets him enter a designated furniture crawl opening. Under furniture, normal WASD controls remain unchanged; he cannot sprint, and movement falls continuously with depth. He can reverse out or accept the increasing time cost and squeeze through the far side.
 - `Q` drops the carried item so Broichan can change items.
-- The carried item is shown beneath the top HUD using the same recognisable icon as its world object, with its name underneath.
+- The permanent held-item slot at the top-left shows the same recognisable icon as the carried world object, with its name underneath.
 - Opening the controls panel pauses movement and Lorna's internal pressure clock.
 - Walking collisions retain a forgiving edge slide. Sprint collisions respond to impact angle: glancing hits deflect Broichan while preserving tangent movement, especially on wood. A high-speed impact within ±45 degrees of the obstacle normal rebounds him, makes him drop any carried item, briefly leaves him sitting, and shows spinning stars. More oblique or sideways contacts do not stun him.
 - Movement traction is anisotropic: Broichan has strong longitudinal grip for accelerating, braking, and about-turns, but weaker lateral grip when changing direction. Wood retains more lateral skid than brick without making straight-line reversals excessively long.
 - Additional keyboard controls for special moves.
+
+The first concealed-item test uses the loose shoe beneath the grey living-room sofa. It remains part of the initial mess count while hidden, and the two-exit crawl tunnel is authored as gameplay data without changing the accepted sofa geometry.
 
 ### Supporting Characters
 
