@@ -1,0 +1,80 @@
+export const PLAYER_MASS_KG = 25;
+export const WALK_SPEED = 215;
+export const SPRINT_SPEED = 355;
+
+const WALK_DRIVE_FORCE = 40000;
+const SPRINT_DRIVE_FORCE = 18000;
+
+export const SURFACE_PHYSICS = {
+  carpet: { walkLongitudinalGrip: 2000, walkLateralGrip: 1700, sprintLongitudinalGrip: 1700, sprintLateralGrip: 820, coastDeceleration: 1100 },
+  oak: { walkLongitudinalGrip: 1800, walkLateralGrip: 1100, sprintLongitudinalGrip: 1500, sprintLateralGrip: 320, coastDeceleration: 240 },
+  "herringbone-oak": { walkLongitudinalGrip: 1800, walkLateralGrip: 1100, sprintLongitudinalGrip: 1500, sprintLateralGrip: 320, coastDeceleration: 240 },
+  brick: { walkLongitudinalGrip: 1900, walkLateralGrip: 1500, sprintLongitudinalGrip: 1700, sprintLateralGrip: 540, coastDeceleration: 700 },
+  "dark-brick": { walkLongitudinalGrip: 1850, walkLateralGrip: 1450, sprintLongitudinalGrip: 1650, sprintLateralGrip: 510, coastDeceleration: 650 },
+  slate: { walkLongitudinalGrip: 1700, walkLateralGrip: 1250, sprintLongitudinalGrip: 1550, sprintLateralGrip: 430, coastDeceleration: 480 },
+  "bathroom-tile": { walkLongitudinalGrip: 1650, walkLateralGrip: 1200, sprintLongitudinalGrip: 1500, sprintLateralGrip: 380, coastDeceleration: 420 },
+};
+
+function moveTowards(current, target, maximumDelta) {
+  const deltaX = target.x - current.x;
+  const deltaY = target.y - current.y;
+  const distance = Math.hypot(deltaX, deltaY);
+  if (distance === 0 || distance <= maximumDelta) return { ...target };
+  const scale = maximumDelta / distance;
+  return { x: current.x + deltaX * scale, y: current.y + deltaY * scale };
+}
+
+function moveScalarTowards(current, target, maximumDelta) {
+  if (Math.abs(target - current) <= maximumDelta) return target;
+  return current + Math.sign(target - current) * maximumDelta;
+}
+
+function limitMagnitude(vector, maximum) {
+  const magnitude = Math.hypot(vector.x, vector.y);
+  if (magnitude <= maximum || magnitude === 0) return vector;
+  const scale = maximum / magnitude;
+  return { x: vector.x * scale, y: vector.y * scale };
+}
+
+export function nextVelocity({ velocity, input, sprinting, material, dt, massKg = PLAYER_MASS_KG }) {
+  const profile = SURFACE_PHYSICS[material] || SURFACE_PHYSICS.brick;
+  const inputLength = Math.hypot(input.x, input.y);
+
+  if (inputLength === 0) {
+    return moveTowards(velocity, { x: 0, y: 0 }, profile.coastDeceleration * dt);
+  }
+
+  const direction = { x: input.x / inputLength, y: input.y / inputLength };
+  const targetSpeed = sprinting ? SPRINT_SPEED : WALK_SPEED;
+  const driveAcceleration = (sprinting ? SPRINT_DRIVE_FORCE : WALK_DRIVE_FORCE) / massKg;
+  const longitudinalGrip = sprinting ? profile.sprintLongitudinalGrip : profile.walkLongitudinalGrip;
+  const lateralGrip = sprinting ? profile.sprintLateralGrip : profile.walkLateralGrip;
+
+  const longitudinalSpeed = velocity.x * direction.x + velocity.y * direction.y;
+  const longitudinalVelocity = {
+    x: direction.x * longitudinalSpeed,
+    y: direction.y * longitudinalSpeed,
+  };
+  const lateralVelocity = {
+    x: velocity.x - longitudinalVelocity.x,
+    y: velocity.y - longitudinalVelocity.y,
+  };
+
+  // Reversing or slowing in the direction of travel uses Broichan's stronger
+  // fore-aft grip. Ordinary acceleration remains limited by his drive force.
+  const isLongitudinalBraking = longitudinalSpeed < 0 || longitudinalSpeed > targetSpeed;
+  const longitudinalAcceleration = isLongitudinalBraking
+    ? longitudinalGrip
+    : Math.min(driveAcceleration, longitudinalGrip);
+  const nextLongitudinalSpeed = moveScalarTowards(
+    longitudinalSpeed,
+    targetSpeed,
+    longitudinalAcceleration * dt,
+  );
+  const nextLateralVelocity = moveTowards(lateralVelocity, { x: 0, y: 0 }, lateralGrip * dt);
+
+  return limitMagnitude({
+    x: direction.x * nextLongitudinalSpeed + nextLateralVelocity.x,
+    y: direction.y * nextLongitudinalSpeed + nextLateralVelocity.y,
+  }, targetSpeed);
+}

@@ -1,0 +1,584 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1950" viewBox="0 0 1600 1950">
+  <title>Architecturally dimensioned level layout, draft 59</title>
+  <desc>Top-down house plan reconciled with the labelled architectural drawing, nineteen numbered reference photographs, and the annotated room-placement workbook. Camera references are retained in a hidden layer.</desc>
+  <defs>
+    <style>
+      .label { font: 700 18px Arial, sans-serif; fill: #182335; }
+      .zone-label { font: 700 15px Arial, sans-serif; fill: #182335; }
+      .small { font: 14px Arial, sans-serif; fill: #26364d; }
+      .tiny { font: 11px Arial, sans-serif; fill: #26364d; }
+      .micro { font: 9px Arial, sans-serif; fill: #40536d; }
+      .note { font: 13px Arial, sans-serif; fill: #52647c; }
+      .floor-label { font: 700 16px Arial, sans-serif; fill: #b42332; }
+      .room { stroke: #182335; stroke-width: 4; }
+      .wall { stroke: #111827; stroke-width: 7; fill: none; stroke-linecap: square; }
+      .internal-wall { stroke: #182335; stroke-width: 4; fill: none; }
+      .divider-band { fill: #f8fafc; stroke: #111827; stroke-width: 3; }
+      .brick-wall-band { fill: url(#brick); stroke: #111827; stroke-width: 3; }
+      .service-wall-band { fill: #ffffff; stroke: #111827; stroke-width: 3; }
+      .divider-fitting { fill: #f8fafc; stroke: #334155; stroke-width: 2; }
+      .door { stroke: #2563eb; stroke-width: 3; fill: none; }
+      .door-leaf { stroke: #2563eb; stroke-width: 4; fill: none; stroke-linecap: round; }
+      .hinge { fill: #2563eb; stroke: #ffffff; stroke-width: 1.5; }
+      .furniture { fill: #f7f4ee; stroke: #334155; stroke-width: 2.5; }
+      .fixed-wood { fill: #8a674c; stroke: #3f342d; stroke-width: 2.5; }
+      .soft-grey { fill: #89919a; stroke: #334155; stroke-width: 2.5; }
+      .soft-green { fill: #718477; stroke: #334155; stroke-width: 2.5; }
+      .soft-red { fill: #a9484b; stroke: #633238; stroke-width: 2.5; }
+      .soft-floral { fill: #d7c5bb; stroke: #6f5c55; stroke-width: 2.5; }
+      .bed-unit { fill: #f8fafc; stroke: #334155; stroke-width: 2.5; }
+      .bed-surface { fill: #d9e2ec; stroke: #334155; stroke-width: 2.5; }
+      .rug { fill: url(#rug); stroke: #49566a; stroke-width: 2; }
+      .window { fill: #dceef8; stroke: #334155; stroke-width: 2; }
+      .counter { fill: #d7d0c7; stroke: #334155; stroke-width: 2.5; }
+      .appliance { fill: #4b5563; stroke: #1f2937; stroke-width: 2; }
+      .shelf-line { stroke: #d8c5ac; stroke-width: 2; }
+      .built-in-oak { fill: #9a7659; stroke: #3f342d; stroke-width: 2; }
+      .music-storage { fill: #a63f4b; stroke: #5f2730; stroke-width: 2; }
+      .towel-rail { fill: #20252b; stroke: #111827; stroke-width: 2; }
+      .bed-label { font: 700 15px Arial, sans-serif; fill: #b42345; }
+      .camera-dot { fill: #c92c3d; stroke: #ffffff; stroke-width: 2; }
+      .camera-number { font: 700 12px Arial, sans-serif; fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+      .camera-ray { stroke: #c92c3d; stroke-width: 3; fill: none; marker-end: url(#camera-arrow); }
+      .movable-furniture { }
+    </style>
+
+    <pattern id="brick" patternUnits="userSpaceOnUse" width="52" height="52">
+      <rect width="52" height="52" fill="#ad664f"/>
+      <path d="M-13 13L13 39M0 0L26 26M13-13L39 13M26 26L52 0M39 39L65 13M0 52L26 26M26 52L52 26" stroke="#ddc1aa" stroke-width="2.4" fill="none" opacity="0.88"/>
+      <path d="M7 8l7 1M34 9l8 2M16 36l8 1M40 40l6 1" stroke="#49342e" stroke-width="2" opacity="0.3"/>
+    </pattern>
+    <pattern id="darkBrick" patternUnits="userSpaceOnUse" width="54" height="30">
+      <rect width="54" height="30" fill="#503733"/>
+      <path d="M0 0H54M0 30H54M0 0V30M27 0V15M54 15H0M13 15V30M41 15V30" stroke="#bea895" stroke-width="2.4"/>
+      <rect x="4" y="4" width="16" height="7" fill="#20232a" opacity="0.34"/>
+      <rect x="31" y="18" width="15" height="7" fill="#20232a" opacity="0.34"/>
+    </pattern>
+    <pattern id="slate" patternUnits="userSpaceOnUse" width="56" height="40">
+      <rect width="56" height="40" fill="#55616c"/>
+      <path d="M0 0H56M0 40H56M0 0V40M28 0V40" stroke="#b8c3cf" stroke-width="2" opacity="0.52"/>
+      <rect x="5" y="6" width="17" height="8" fill="#27313f" opacity="0.25"/>
+      <rect x="33" y="24" width="14" height="7" fill="#27313f" opacity="0.2"/>
+    </pattern>
+    <pattern id="woodLong" patternUnits="userSpaceOnUse" width="42" height="96">
+      <rect width="42" height="96" fill="#d8ae72"/>
+      <path d="M0 0V96M42 0V96M0 48H42" stroke="#9a6d3e" stroke-width="1.4" opacity="0.7"/>
+      <path d="M8 6c10 8 16-4 27 5M7 61c8 7 17-5 28 3" stroke="#a27442" stroke-width="1.2" fill="none" opacity="0.55"/>
+    </pattern>
+    <pattern id="woodHerringbone" patternUnits="userSpaceOnUse" width="56" height="56">
+      <rect width="56" height="56" fill="#ddb67c"/>
+      <g fill="none" stroke="#9d7043" stroke-width="1.6" opacity="0.7">
+        <path d="M-14 14L14 42M0 0L28 28M14-14L42 14M28 28L56 0M42 42L70 14M0 56L28 28M28 56L56 28"/>
+        <path d="M-8 20L20 48M36 48L64 20" opacity="0.45"/>
+      </g>
+    </pattern>
+    <pattern id="carpet" patternUnits="userSpaceOnUse" width="20" height="20">
+      <rect width="20" height="20" fill="#bdb3ad"/>
+      <circle cx="5" cy="7" r="1.1" fill="#817872" opacity="0.4"/>
+      <circle cx="15" cy="14" r="1.1" fill="#817872" opacity="0.4"/>
+    </pattern>
+    <pattern id="cupboard" patternUnits="userSpaceOnUse" width="12" height="12">
+      <rect width="12" height="12" fill="#e4eaf0"/>
+      <path d="M-2 12L12 -2M4 14L14 4" stroke="#6b7f98" stroke-width="2"/>
+    </pattern>
+    <pattern id="rug" patternUnits="userSpaceOnUse" width="32" height="32">
+      <rect width="32" height="32" fill="#675b70"/>
+      <path d="M0 8h32M0 24h32M8 0v32M24 0v32" stroke="#b45e62" stroke-width="5" opacity="0.85"/>
+      <path d="M0 0l32 32M32 0L0 32" stroke="#c3a05e" stroke-width="3" opacity="0.8"/>
+    </pattern>
+    <marker id="camera-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#c92c3d"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="1950" fill="#f4f7fb"/>
+  <text x="60" y="54" class="label">Level Layout Draft v66</text>
+  <text x="335" y="54" class="note">Architectural dimensions and corrected furniture and fixture placements.</text>
+
+  <g id="architecture-and-floors">
+    <rect x="100" y="430" width="90" height="1065" fill="url(#woodLong)" class="room"/>
+    <text x="142" y="940" class="label" transform="rotate(90 142 940)">Bedroom Corridor</text>
+
+    <rect x="100" y="80" width="370" height="350" fill="url(#carpet)" class="room"/>
+    <rect x="190" y="430" width="89" height="108" fill="url(#cupboard)" class="room"/>
+    <rect x="279" y="430" width="191" height="108" fill="#f8fafc" class="room"/>
+
+    <rect x="190" y="538" width="140" height="161" fill="#f8fafc" class="room"/>
+    <rect x="330" y="649" width="140" height="50" fill="url(#cupboard)" class="room"/>
+    <rect x="190" y="699" width="280" height="212" fill="url(#carpet)" class="room"/>
+
+    <rect x="190" y="911" width="280" height="211" fill="url(#carpet)" class="room"/>
+    <rect x="190" y="1122" width="135" height="116" fill="#f8fafc" class="room"/>
+    <rect x="190" y="1238" width="135" height="45" fill="url(#cupboard)" class="room"/>
+    <rect x="325" y="1122" width="145" height="45" fill="url(#cupboard)" class="room"/>
+    <rect x="325" y="1167" width="145" height="116" fill="#f8fafc" class="room"/>
+
+    <rect x="190" y="1283" width="280" height="212" fill="url(#carpet)" class="room"/>
+
+    <rect x="100" y="1495" width="285" height="370" fill="url(#woodHerringbone)" class="room"/>
+    <rect x="385" y="1495" width="820" height="370" fill="url(#brick)" class="room"/>
+    <rect x="1205" y="1495" width="320" height="370" fill="url(#slate)" class="room"/>
+    <rect x="1205" y="1495" width="320" height="157" fill="url(#darkBrick)"/>
+  </g>
+
+  <g id="bedroom-furniture">
+    <text x="122" y="116" class="label">Master Bedroom</text>
+    <g aria-label="Master west-wall storage unit">
+      <title>Storage unit projecting from the west wall, centred between the window and cupboard divider</title>
+      <rect x="100" y="195" width="50" height="106" rx="3" fill="url(#cupboard)" stroke="#334155" stroke-width="2.5"/>
+      <path d="M106 217H144M106 241H144M106 265H144M106 289H144" class="shelf-line"/>
+    </g>
+    <g aria-label="Master bed and bedside tables" class="movable-furniture">
+      <title>Superking bed shown at the architectural 1800 by 2000 millimetre proportion</title>
+      <rect x="240" y="155" width="150" height="150" rx="5" class="bed-surface"/>
+      <rect x="240" y="291" width="150" height="14" rx="3" fill="#555b67" stroke="#334155" stroke-width="2"/>
+      <rect x="249" y="255" width="64" height="30" rx="7" fill="#edf1f5" stroke="#8290a0"/>
+      <rect x="317" y="255" width="64" height="30" rx="7" fill="#edf1f5" stroke="#8290a0"/>
+      <rect x="210" y="255" width="24" height="36" rx="2" class="fixed-wood"/>
+      <rect x="396" y="255" width="24" height="36" rx="2" class="fixed-wood"/>
+    </g>
+    <rect x="206" y="305" width="206" height="34" fill="url(#cupboard)" stroke="#334155" stroke-width="3"/>
+    <text x="249" y="327" class="tiny">cupboard divider</text>
+    <rect x="426" y="382" width="36" height="40" rx="3" class="fixed-wood movable-furniture" aria-label="Master changing-area chest"/>
+    <text x="270" y="405" class="small">changing area</text>
+    <text x="210" y="488" class="tiny">store</text>
+    <text x="355" y="488" class="tiny">master en-suite</text>
+    <rect x="300" y="448" width="52" height="30" rx="4" class="furniture" aria-label="Master en-suite basin"/>
+    <ellipse cx="420" cy="500" rx="23" ry="17" class="furniture" aria-label="Master en-suite toilet"/>
+
+    <text x="285" y="735" class="zone-label">Elizabeth's Bedroom</text>
+    <text x="205" y="562" class="tiny">Elizabeth's en-suite</text>
+    <rect x="205" y="582" width="48" height="28" rx="4" class="furniture" aria-label="Elizabeth en-suite toilet"/>
+    <rect x="260" y="612" width="56" height="70" fill="#f7f4ee" stroke="#334155" stroke-width="2" aria-label="Elizabeth en-suite shower"/>
+    <path d="M264 616L312 678M312 616L264 678" stroke="#8bc4df" stroke-width="1.5"/>
+    <text x="358" y="681" class="tiny">cupboards</text>
+    <g aria-label="Elizabeth bunk bed with east-end ladder and separate storage" class="movable-furniture">
+      <title>Top-down bunk-bed footprint; furniture beneath is obscured and the ladder is at the east end</title>
+      <rect x="286" y="839" width="154" height="72" rx="4" class="bed-unit"/>
+      <rect x="294" y="847" width="138" height="56" rx="4" class="bed-surface"/>
+      <path d="M428 847V903M436 847V903M428 856H436M428 866H436M428 876H436M428 886H436M428 896H436" stroke="#52647c" stroke-width="2"/>
+      <rect x="200" y="860" width="50" height="42" rx="3" class="fixed-wood"/>
+      <path d="M206 873H244M206 885H244" class="shelf-line"/>
+      <text x="208" y="885" class="micro" style="fill:#f8fafc">storage</text>
+      <rect x="442" y="853" width="28" height="50" rx="3" fill="url(#cupboard)" stroke="#334155" stroke-width="2"/>
+    </g>
+
+    <text x="284" y="1076" class="zone-label">Julia's Bedroom</text>
+    <g aria-label="Julia bunk bed with west-end ladder and north-east storage" class="movable-furniture">
+      <title>Top-down bunk-bed footprint; the chair and furniture beneath are obscured and the ladder is at the west end</title>
+      <rect x="286" y="911" width="154" height="72" rx="4" class="bed-unit"/>
+      <rect x="296" y="919" width="137" height="56" rx="4" class="bed-surface"/>
+      <path d="M289 919V975M297 919V975M289 928H297M289 938H297M289 948H297M289 958H297M289 968H297" stroke="#52647c" stroke-width="2"/>
+      <rect x="442" y="917" width="28" height="58" rx="3" fill="url(#cupboard)" stroke="#334155" stroke-width="2"/>
+    </g>
+    <text x="202" y="1144" class="tiny">Julia's en-suite</text>
+    <rect x="204" y="1162" width="46" height="28" rx="4" class="furniture" aria-label="Julia en-suite toilet"/>
+    <rect x="260" y="1142" width="52" height="70" fill="#f7f4ee" stroke="#334155" stroke-width="2" aria-label="Julia en-suite shower"/>
+    <path d="M264 1146L308 1208M308 1146L264 1208" stroke="#8bc4df" stroke-width="1.5"/>
+    <text x="218" y="1266" class="tiny">Julia cupboards</text>
+    <text x="350" y="1148" class="tiny">Lucy cupboards</text>
+    <text x="342" y="1190" class="tiny">Lucy's en-suite</text>
+    <rect x="340" y="1200" width="48" height="28" rx="4" class="furniture" aria-label="Lucy en-suite toilet"/>
+    <rect x="404" y="1194" width="52" height="70" fill="#f7f4ee" stroke="#334155" stroke-width="2" aria-label="Lucy en-suite shower"/>
+    <path d="M408 1198L452 1260M452 1198L408 1260" stroke="#8bc4df" stroke-width="1.5"/>
+
+    <text x="284" y="1330" class="zone-label">Lucy's Bedroom</text>
+    <g aria-label="Lucy's raised daybed, desk, and south-east shelving" class="movable-furniture">
+      <title>Lucy's raised daybed, ladder, and desk treated as one compound unit</title>
+      <rect x="288" y="1425" width="154" height="70" rx="4" class="bed-unit"/>
+      <rect x="300" y="1433" width="132" height="50" rx="5" class="bed-surface"/>
+      <path d="M300 1458H432" stroke="#aab6c4" stroke-width="3"/>
+      <path d="M300 1483H432" stroke="#d08d9a" stroke-width="3" stroke-dasharray="8 7"/>
+      <rect x="200" y="1459" width="88" height="36" rx="3" class="furniture"/>
+      <rect x="442" y="1437" width="28" height="58" rx="3" fill="url(#cupboard)" stroke="#334155" stroke-width="2"/>
+      <path d="M290 1433V1493M298 1433V1493M290 1445H298M290 1457H298M290 1469H298M290 1481H298" stroke="#52647c" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g id="bedroom-door-layer">
+    <rect x="100" y="426" width="60" height="8" fill="url(#carpet)"/>
+    <rect x="364" y="426" width="60" height="8" fill="url(#carpet)"/>
+    <rect x="186" y="725" width="8" height="65" fill="url(#carpet)"/>
+    <rect x="190" y="695" width="65" height="8" fill="url(#carpet)"/>
+    <rect x="186" y="1057" width="8" height="65" fill="url(#carpet)"/>
+    <rect x="190" y="1118" width="65" height="8" fill="url(#carpet)"/>
+    <rect x="186" y="1305" width="8" height="65" fill="url(#carpet)"/>
+    <rect x="405" y="1279" width="65" height="8" fill="url(#carpet)"/>
+    <rect x="100" y="1491" width="90" height="8" fill="url(#woodLong)"/>
+
+    <path d="M100 430L100 370" class="door-leaf"/>
+    <path d="M160 430 A60 60 0 0 0 100 370" class="door"/>
+    <circle cx="100" cy="430" r="4" class="hinge"/>
+    <path d="M364 430L364 370" class="door-leaf"/>
+    <path d="M424 430 A60 60 0 0 0 364 370" class="door"/>
+    <circle cx="364" cy="430" r="4" class="hinge"/>
+    <path d="M190 790L255 790" class="door-leaf"/>
+    <path d="M190 725 A65 65 0 0 1 255 790" class="door"/>
+    <circle cx="190" cy="790" r="4" class="hinge"/>
+    <path d="M190 699L190 634" class="door-leaf"/>
+    <path d="M255 699 A65 65 0 0 1 190 634" class="door"/>
+    <circle cx="190" cy="699" r="4" class="hinge"/>
+    <g aria-label="Julia bedroom door">
+      <title>Julia's bedroom door from the west corridor</title>
+      <path d="M190 1122L255 1122" class="door-leaf"/>
+      <path d="M190 1057 A65 65 0 0 1 255 1122" class="door"/>
+      <circle cx="190" cy="1122" r="4" class="hinge"/>
+    </g>
+    <g aria-label="Julia en-suite door" opacity="0.78">
+      <title>Julia's en-suite door; its swing overlaps the bedroom door</title>
+      <path d="M190 1122L190 1057" class="door-leaf"/>
+      <path d="M255 1122 A65 65 0 0 0 190 1057" class="door"/>
+      <circle cx="190" cy="1122" r="4" class="hinge"/>
+    </g>
+    <path d="M190 1370L255 1370" class="door-leaf"/>
+    <path d="M190 1305 A65 65 0 0 1 255 1370" class="door"/>
+    <circle cx="190" cy="1370" r="4" class="hinge"/>
+    <path d="M470 1283L470 1348" class="door-leaf"/>
+    <path d="M405 1283 A65 65 0 0 0 470 1348" class="door"/>
+    <circle cx="470" cy="1283" r="4" class="hinge"/>
+    <path d="M100 1495L100 1405" class="door-leaf"/>
+    <path d="M190 1495 A90 90 0 0 0 100 1405" class="door"/>
+    <circle cx="100" cy="1495" r="4" class="hinge"/>
+  </g>
+
+  <g id="reading-and-circulation-furniture">
+    <path d="M170 1573H385" class="internal-wall" opacity="0.6"/>
+    <g aria-label="Built-in bookcase above the stair enclosure">
+      <title>North-side library shelving above the stair enclosure</title>
+      <rect x="170" y="1573" width="205" height="31" fill="url(#cupboard)" stroke="#334155" stroke-width="2"/>
+      <path d="M204 1575V1602M238 1575V1602M272 1575V1602M306 1575V1602M340 1575V1602" stroke="#65788f" stroke-width="1.5"/>
+      <text x="272" y="1593" class="micro" text-anchor="middle">north shelving</text>
+    </g>
+    <g aria-label="Built-in shelving on the south wall of the reading room">
+      <title>South-side library shelving, clear of the red reading chair</title>
+      <rect x="190" y="1834" width="185" height="31" fill="url(#cupboard)" stroke="#334155" stroke-width="2"/>
+      <path d="M221 1836V1863M252 1836V1863M283 1836V1863M314 1836V1863M345 1836V1863" stroke="#65788f" stroke-width="1.5"/>
+      <text x="282" y="1854" class="micro" text-anchor="middle">south shelving</text>
+    </g>
+    <text x="190" y="1528" class="zone-label">Library passage</text>
+    <text x="122" y="1554" class="floor-label">Oak herringbone</text>
+
+    <rect x="170" y="1604" width="205" height="125" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+    <path d="M190 1618V1715M216 1618V1715M242 1618V1715M268 1618V1715M294 1618V1715M320 1618V1715M346 1618V1715" stroke="#65788f" stroke-width="2"/>
+    <path d="M178 1720L367 1612" stroke="#334155" stroke-width="2"/>
+    <text x="260" y="1668" class="small">stairs</text>
+
+    <g aria-label="Built-in shelving on the north wall of the reading room">
+      <title>North-wall library shelving on the south side of the stair enclosure</title>
+      <rect x="190" y="1729" width="185" height="31" fill="url(#cupboard)" stroke="#334155" stroke-width="2"/>
+      <path d="M221 1731V1758M252 1731V1758M283 1731V1758M314 1731V1758M345 1731V1758" stroke="#65788f" stroke-width="1.5"/>
+      <text x="282" y="1749" class="micro" text-anchor="middle">north-wall shelving</text>
+    </g>
+
+    <g aria-label="Reading room keyboard and piano stool" class="movable-furniture">
+      <title>Keyboard on the west wall directly opposite the stairs</title>
+      <rect x="106" y="1597" width="30" height="118" rx="3" class="appliance"/>
+      <path d="M111 1607H131M111 1617H131M111 1627H131M111 1637H131M111 1647H131M111 1657H131M111 1667H131M111 1677H131M111 1687H131M111 1697H131M111 1707H131" stroke="#f8fafc" stroke-width="2"/>
+      <circle cx="158" cy="1656" r="14" fill="#303742" stroke="#111827" stroke-width="2"/>
+    </g>
+    <g transform="rotate(45 145 1800)" aria-label="Red reading chair facing north-east" class="movable-furniture">
+      <title>The red reading chair faces north-east</title>
+      <rect x="118" y="1765" width="54" height="70" rx="18" class="soft-red"/>
+      <path d="M124 1828H166" stroke="#633238" stroke-width="3"/>
+    </g>
+    <text x="205" y="1808" class="zone-label">Reading / music room</text>
+  </g>
+
+  <g id="main-brick-run-furniture" transform="matrix(1 0 0 1.088235 0 439.412)">
+    <text x="405" y="998" class="zone-label">Living</text>
+    <text x="808" y="998" class="zone-label">Dining</text>
+    <text x="1015" y="998" class="zone-label">Kitchen</text>
+
+    <rect x="712" y="1018" width="42" height="232" class="divider-band"/>
+    <rect x="712" y="1018" width="42" height="232" class="divider-fitting"/>
+    <rect x="934" y="1018" width="47" height="292" class="divider-band"/>
+    <rect x="934" y="1018" width="7" height="292" class="brick-wall-band"/>
+    <rect x="974" y="1018" width="7" height="292" class="brick-wall-band"/>
+    <rect x="934" y="1018" width="47" height="292" class="divider-fitting"/>
+    <circle cx="957" cy="1138" r="11" class="appliance"/>
+    <circle cx="957" cy="1186" r="11" class="appliance"/>
+    <rect x="1159" y="1018" width="46" height="292" class="divider-band"/>
+    <rect x="1159" y="1018" width="7" height="292" class="brick-wall-band"/>
+    <rect x="1198" y="1018" width="7" height="292" class="brick-wall-band"/>
+    <rect x="1159" y="1018" width="46" height="292" fill="#d8d2ca" stroke="#334155" stroke-width="2"/>
+
+    <g aria-label="Living-room stove">
+      <title>Fixed stove on the east side of the living room</title>
+      <circle cx="694" cy="1218" r="15" fill="#343a40" stroke="#111827" stroke-width="3"/>
+      <path d="M694 1203V1184" stroke="#111827" stroke-width="6"/>
+    </g>
+
+    <g id="living-room-furniture" class="movable-furniture">
+      <title>Living-room furniture placed from the annotated workbook correction</title>
+      <rect x="466" y="1060" width="180" height="180" rx="5" class="rug" aria-label="Large rug"/>
+      <g aria-label="Media sideboard on west wall">
+        <rect x="392" y="1080" width="36" height="112" rx="2" class="fixed-wood"/>
+        <path d="M394 1108H426M394 1136H426M394 1164H426" stroke="#d8c5ac" stroke-width="2"/>
+        <path d="M410 1082V1190" stroke="#5b4334" stroke-width="1.5"/>
+      </g>
+      <g aria-label="Grey sofa on north side of rug">
+        <rect x="480" y="1023" width="150" height="48" rx="12" class="soft-grey"/>
+        <path d="M505 1027V1067M542 1027V1067M579 1027V1067" stroke="#c4c9ce" stroke-width="2" opacity="0.65"/>
+        <path d="M487 1028H623" stroke="#596674" stroke-width="3" opacity="0.7"/>
+      </g>
+      <g aria-label="Red recliner on east side facing west">
+        <rect x="638" y="1107" width="66" height="52" rx="18" class="soft-red"/>
+        <path d="M699 1114V1152" stroke="#633238" stroke-width="3"/>
+      </g>
+      <g aria-label="Green loveseat on south-east side facing north">
+        <rect x="584" y="1244" width="76" height="45" rx="14" class="soft-green"/>
+        <path d="M591 1284H653" stroke="#425047" stroke-width="3"/>
+      </g>
+      <g aria-label="Black recliner on south side facing north">
+        <rect x="527" y="1236" width="54" height="64" rx="17" fill="#303a40" stroke="#111827" stroke-width="2.5"/>
+        <path d="M533 1294H575" stroke="#111827" stroke-width="3"/>
+      </g>
+      <ellipse cx="554" cy="1179" rx="23" ry="15" fill="#303a40" stroke="#111827" stroke-width="2.5" aria-label="Black ottoman"/>
+      <g aria-label="Floral armchair A on south side facing north">
+        <rect x="486" y="1244" width="38" height="50" rx="11" class="soft-floral"/>
+        <path d="M492 1289H518" stroke="#6f5c55" stroke-width="3"/>
+      </g>
+      <g aria-label="Floral armchair B on south-west side facing north">
+        <rect x="445" y="1244" width="38" height="50" rx="11" class="soft-floral"/>
+        <path d="M451 1289H477" stroke="#6f5c55" stroke-width="3"/>
+      </g>
+      <g aria-label="Nesting tables in south-west corner">
+        <circle cx="444" cy="1208" r="14" class="fixed-wood"/>
+        <circle cx="458" cy="1220" r="11" class="fixed-wood"/>
+      </g>
+      <g aria-label="Corner storage unit on east side">
+        <rect x="670" y="1035" width="34" height="64" rx="2" class="built-in-oak"/>
+        <path d="M672 1051H702M672 1067H702M672 1083H702" class="shelf-line"/>
+      </g>
+    </g>
+
+    <g id="broichan-bed" class="movable-furniture">
+      <rect x="713" y="1260" width="40" height="44" rx="8" fill="#f5c7cf" stroke="#b42345" stroke-width="4"/>
+      <text x="684" y="1375" class="bed-label">Broichan's Bed</text>
+      <path d="M733 1306V1360" stroke="#b42345" stroke-width="3" fill="none"/>
+    </g>
+
+    <g id="dining-room-furniture" class="movable-furniture">
+      <title>Dining table and eight chairs from photo 4 and the annotated workbook</title>
+      <rect x="808" y="1081" width="70" height="166" rx="4" fill="#9a7659" stroke="#4b372b" stroke-width="3"/>
+      <path d="M818 1094H868M818 1234H868" class="shelf-line"/>
+      <circle cx="790" cy="1106" r="12" class="fixed-wood"/>
+      <circle cx="790" cy="1164" r="12" class="fixed-wood"/>
+      <circle cx="790" cy="1222" r="12" class="fixed-wood"/>
+      <circle cx="896" cy="1106" r="12" class="fixed-wood"/>
+      <circle cx="896" cy="1164" r="12" class="fixed-wood"/>
+      <circle cx="896" cy="1222" r="12" class="fixed-wood"/>
+      <circle cx="843" cy="1060" r="12" class="fixed-wood"/>
+      <circle cx="843" cy="1268" r="12" class="fixed-wood"/>
+      <text x="821" y="1170" class="tiny">dining table</text>
+    </g>
+
+    <g aria-label="Dining display cabinet in west-divider alcove">
+      <title>Fixed tall display cabinet set into the west divider</title>
+      <rect x="716" y="1038" width="34" height="136" rx="2" class="built-in-oak"/>
+      <path d="M718 1072H748M718 1106H748M718 1140H748" class="shelf-line"/>
+      <text x="740" y="1162" class="micro" fill="#ffffff" text-anchor="end" transform="rotate(-90 740 1162)">display cabinet</text>
+    </g>
+    <g aria-label="Dining built-in cupboard door">
+      <title>Built-in cupboard door at the south-east of the dining room</title>
+      <path d="M934 1280L908 1280" class="door-leaf"/>
+      <path d="M934 1254 A26 26 0 0 0 908 1280" class="door"/>
+      <circle cx="934" cy="1280" r="3" class="hinge"/>
+    </g>
+
+    <g id="kitchen-fixtures">
+      <title>Kitchen cabinetry, island, and stools from photos 13 and 14</title>
+      <rect x="981" y="1046" width="143" height="76" rx="4" class="counter"/>
+      <rect x="989" y="1054" width="127" height="60" rx="2" fill="#ece8e2" stroke="#98a0a8" stroke-width="1.5"/>
+      <rect x="981" y="1026" width="143" height="20" fill="#f5f3ef" stroke="#334155" stroke-width="2"/>
+      <g class="movable-furniture" aria-label="Five kitchen counter stools">
+        <circle cx="1004" cy="1020" r="10" fill="#343a40" stroke="#111827" stroke-width="2"/>
+        <circle cx="1052" cy="1020" r="10" fill="#343a40" stroke="#111827" stroke-width="2"/>
+        <circle cx="1100" cy="1020" r="10" fill="#343a40" stroke="#111827" stroke-width="2"/>
+        <circle cx="1140" cy="1060" r="10" fill="#343a40" stroke="#111827" stroke-width="2"/>
+        <circle cx="1140" cy="1100" r="10" fill="#343a40" stroke="#111827" stroke-width="2"/>
+      </g>
+      <text x="1032" y="1088" class="tiny">island</text>
+
+      <rect x="981" y="1268" width="178" height="38" class="counter"/>
+      <path d="M1048 1268V1306M1114 1268V1306" stroke="#64748b" stroke-width="2"/>
+      <rect x="1066" y="1274" width="38" height="24" rx="5" fill="#f8fafc" stroke="#334155" stroke-width="2"/>
+      <circle cx="1096" cy="1286" r="4" fill="none" stroke="#334155" stroke-width="2"/>
+      <rect x="981" y="1302" width="178" height="8" fill="#f8fafc" stroke="#334155" stroke-width="2"/>
+      <text x="1031" y="1258" class="micro">sink and cabinet run under window</text>
+      <text x="1168" y="1197" class="micro" transform="rotate(90 1168 1197)">larder / tall units</text>
+    </g>
+  </g>
+
+  <g id="lobby-and-service-furniture" transform="matrix(1 0 0 1.088235 0 439.412)">
+    <text x="1230" y="1000" class="zone-label">Boot lobby</text>
+    <text x="1230" y="1019" class="floor-label">dark glazed brick</text>
+    <rect x="1262" y="966" width="172" height="10" class="window"/>
+    <g aria-label="Shoe shelf on north wall" class="movable-furniture">
+      <title>Shoe shelf on the wall opposite the bench, beneath the north window</title>
+      <rect x="1281" y="978" width="134" height="28" rx="2" class="fixed-wood"/>
+      <path d="M1285 992H1411M1315 980V1004M1348 980V1004M1381 980V1004" class="shelf-line"/>
+      <text x="1348" y="997" class="micro" style="fill:#ffffff" text-anchor="middle">shoe shelf</text>
+    </g>
+    <g aria-label="Bench on south wall" class="movable-furniture">
+      <title>Boot-lobby bench on the south wall</title>
+      <rect x="1292" y="1078" width="156" height="36" rx="3" class="fixed-wood"/>
+      <rect x="1300" y="1084" width="140" height="19" rx="5" fill="#b89b78" stroke="#4b372b" stroke-width="2"/>
+      <path d="M1306 1103V1111M1434 1103V1111" stroke="#4b372b" stroke-width="5"/>
+      <text x="1370" y="1098" class="micro" fill="#ffffff" text-anchor="middle">bench</text>
+    </g>
+    <g aria-label="Wall-mounted coat hooks">
+      <title>Fixed coat-hook rail, drawn as hooks rather than a furniture block</title>
+      <path d="M1218 1036H1276" stroke="#20252b" stroke-width="4"/>
+      <path d="M1228 1036V1047Q1228 1055 1234 1055M1247 1036V1047Q1247 1055 1253 1055M1266 1036V1047Q1266 1055 1272 1055" stroke="#20252b" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <text x="1247" y="1027" class="micro" text-anchor="middle">coat hooks</text>
+    </g>
+    <rect x="1269" y="1114" width="191" height="10" class="service-wall-band"/>
+    <rect x="1208" y="1298" width="317" height="12" class="service-wall-band"/>
+    <rect x="1205" y="1110" width="64" height="18" fill="url(#slate)"/>
+    <rect x="1460" y="1110" width="65" height="18" fill="url(#slate)"/>
+    <rect x="1519" y="970" width="12" height="64" fill="url(#darkBrick)"/>
+    <rect x="1360" y="1114" width="12" height="196" class="service-wall-band"/>
+
+    <text x="1218" y="1150" class="zone-label">Bathroom</text>
+    <g aria-label="Wall-mounted bathroom towel rail">
+      <title>Black towel rail mounted flush to the west wall</title>
+      <rect x="1207" y="1162" width="13" height="78" class="towel-rail"/>
+      <path d="M1209 1171H1218M1209 1187H1218M1209 1203H1218M1209 1219H1218M1209 1235H1218" stroke="#7d8792" stroke-width="1.5"/>
+      <text x="1226" y="1201" class="micro" transform="rotate(90 1226 1201)">towel rail</text>
+    </g>
+    <g aria-label="Bathroom north-east alcove cupboard">
+      <rect x="1302" y="1124" width="48" height="62" fill="url(#cupboard)" stroke="#334155" stroke-width="2.5"/>
+      <text x="1326" y="1157" class="micro" text-anchor="middle">cupboard</text>
+    </g>
+    <g aria-label="Bathroom toilet in south-west area">
+      <rect x="1233" y="1211" width="42" height="27" rx="3" class="furniture"/>
+      <ellipse cx="1254" cy="1256" rx="23" ry="19" class="furniture"/>
+      <text x="1254" y="1290" class="micro" text-anchor="middle">toilet</text>
+    </g>
+    <g aria-label="Bathroom shower in south-east corner">
+      <rect x="1304" y="1193" width="46" height="101" fill="#f7f4ee" stroke="#334155" stroke-width="2.5"/>
+      <path d="M1308 1198L1346 1289M1346 1198L1308 1289" stroke="#8bc4df" stroke-width="1.5"/>
+      <text x="1327" y="1253" class="micro" text-anchor="middle">shower</text>
+    </g>
+    <g aria-label="Bathroom sink beside shower">
+      <rect x="1278" y="1260" width="24" height="34" rx="3" class="counter"/>
+      <circle cx="1290" cy="1278" r="6" fill="#f8fafc" stroke="#334155" stroke-width="2"/>
+      <text x="1290" y="1252" class="micro" text-anchor="middle">sink</text>
+    </g>
+    <g aria-label="Bathroom shelves on south wall">
+      <path d="M1218 1291H1230M1218 1280H1230M1218 1269H1230" stroke="#d8c5ac" stroke-width="3"/>
+      <path d="M1217 1265V1296M1231 1265V1296" stroke="#4b372b" stroke-width="2"/>
+      <text x="1224" y="1257" class="micro" text-anchor="middle">shelves</text>
+    </g>
+
+    <text x="1415" y="1137" class="zone-label shell-omit">Utility</text>
+    <rect x="1372" y="1124" width="36" height="144" class="counter"/>
+    <circle cx="1390" cy="1184" r="8" fill="#f8fafc" stroke="#334155" stroke-width="2"/>
+    <text x="1375" y="1210" class="micro">sink run</text>
+    <g aria-label="Permanent laundry drying racks">
+      <title>Two permanent laundry racks retained as fixtures from photo 11</title>
+      <rect x="1420" y="1142" width="40" height="104" rx="2" fill="none" stroke="#e8eef4" stroke-width="3"/>
+      <path d="M1424 1152L1456 1236M1456 1152L1424 1236M1423 1170H1457M1423 1192H1457M1423 1214H1457" stroke="#e8eef4" stroke-width="2"/>
+      <rect x="1472" y="1138" width="40" height="112" rx="2" fill="none" stroke="#e8eef4" stroke-width="3"/>
+      <path d="M1476 1148L1508 1240M1508 1148L1476 1240M1475 1168H1509M1475 1192H1509M1475 1216H1509" stroke="#e8eef4" stroke-width="2"/>
+      <text x="1418" y="1262" class="micro" fill="#f8fafc">2 permanent drying racks</text>
+    </g>
+    <rect x="1372" y="1268" width="153" height="42" fill="#d9dee4" stroke="#111827" stroke-width="3"/>
+    <text x="1400" y="1294" class="tiny">utility cupboard</text>
+
+    <path d="M1205 1114L1205 1178" class="door-leaf"/>
+    <path d="M1269 1114 A64 64 0 0 1 1205 1178" class="door"/>
+    <circle cx="1205" cy="1114" r="4" class="hinge"/>
+    <path d="M1525 1114L1525 1179" class="door-leaf"/>
+    <path d="M1460 1114 A65 65 0 0 0 1525 1179" class="door"/>
+    <circle cx="1525" cy="1114" r="4" class="hinge"/>
+    <path d="M1525 970L1589 970" class="door-leaf"/>
+    <path d="M1525 1034 A64 64 0 0 0 1589 970" class="door"/>
+    <circle cx="1525" cy="970" r="4" class="hinge"/>
+  </g>
+
+  <g id="wall-and-boundary-layer">
+    <rect x="100" y="80" width="370" height="1415" class="wall"/>
+    <rect x="100" y="1495" width="285" height="370" class="wall"/>
+    <rect x="385" y="1495" width="1140" height="370" class="wall"/>
+    <path d="M190 911H470" class="internal-wall"/>
+  </g>
+
+  <g id="corrected-architectural-openings">
+    <title>Openings corrected from the annotated workbook and architectural floor plan</title>
+    <rect x="95" y="126" width="11" height="68" class="window" aria-label="Master bedroom west window"/>
+
+    <g transform="matrix(1 0 0 1.088235 0 439.412)">
+    <g aria-label="Living north doorway and paired windows">
+      <rect x="470" y="963" width="50" height="14" fill="url(#brick)" stroke="none" aria-label="Living north doorway opening"/>
+      <path d="M470 970L470 920" class="door-leaf"/>
+      <path d="M520 970 A50 50 0 0 0 470 920" class="door"/>
+      <circle cx="470" cy="970" r="4" class="hinge"/>
+      <rect x="530" y="964" width="32" height="12" class="window" aria-label="Living north-west window"/>
+      <rect x="562" y="963" width="16" height="14" fill="#111827" aria-label="Column between living north windows"/>
+      <rect x="578" y="964" width="66" height="12" class="window" aria-label="Living north-east window"/>
+    </g>
+
+    <rect x="397" y="1303" width="43" height="14" fill="url(#brick)" stroke="none" aria-label="Living south outward-opening door"/>
+    <path d="M397 1310L397 1353" class="door-leaf"/>
+    <path d="M440 1310 A43 43 0 0 1 397 1353" class="door"/>
+    <circle cx="397" cy="1310" r="4" class="hinge"/>
+    <rect x="454" y="1304" width="85" height="13" class="window" aria-label="Living south-west window"/>
+    <rect x="539" y="1303" width="13" height="14" fill="#111827" aria-label="Column between living south windows"/>
+    <rect x="552" y="1304" width="100" height="13" class="window" aria-label="Living south-east window"/>
+
+    <rect x="790" y="964" width="110" height="12" class="window" aria-label="Dining north window"/>
+    <rect x="790" y="1304" width="110" height="13" class="window" aria-label="Dining south window"/>
+    <rect x="1000" y="964" width="145" height="12" class="window" aria-label="Kitchen north window"/>
+    <rect x="1000" y="1304" width="145" height="13" class="window" aria-label="Kitchen south window"/>
+    </g>
+  </g>
+
+  <g id="camera-reference-layer" data-layer="camera" style="display:none" aria-hidden="true">
+    <g transform="translate(400 990) rotate(22)"><circle r="15" class="camera-dot"/><text class="camera-number">1</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(724 990) rotate(150)"><circle r="15" class="camera-dot"/><text class="camera-number">2</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(390 1294) rotate(-28)"><circle r="15" class="camera-dot"/><text class="camera-number">3</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(846 990) rotate(88)"><circle r="15" class="camera-dot"/><text class="camera-number">4</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(220 890)"><circle r="15" class="camera-dot"/><text class="camera-number">5</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(462 650) rotate(205)"><circle r="15" class="camera-dot"/><text class="camera-number">6</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(220 480)"><circle r="15" class="camera-dot"/><text class="camera-number">7</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(444 104) rotate(138)"><circle r="15" class="camera-dot"/><text class="camera-number">8</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(110 300) rotate(-18)"><circle r="15" class="camera-dot"/><text class="camera-number">9</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(1510 1040) rotate(180)"><circle r="15" class="camera-dot"/><text class="camera-number">10</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(1510 1120) rotate(90)"><circle r="15" class="camera-dot"/><text class="camera-number">11</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(1280 1130) rotate(90)"><circle r="15" class="camera-dot"/><text class="camera-number">12</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(1145 990) rotate(118)"><circle r="15" class="camera-dot"/><text class="camera-number">13</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(1190 990) rotate(145)"><circle r="15" class="camera-dot"/><text class="camera-number">14</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(380 992) rotate(180)"><circle r="15" class="camera-dot"/><text class="camera-number">15</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(378 1250) rotate(180)"><circle r="15" class="camera-dot"/><text class="camera-number">16</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(112 980) rotate(-90)"><circle r="15" class="camera-dot"/><text class="camera-number">17</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(112 1025) rotate(90)"><circle r="15" class="camera-dot"/><text class="camera-number">18</text><path d="M18 0H70" class="camera-ray"/></g>
+    <g transform="translate(112 1285) rotate(-90)"><circle r="15" class="camera-dot"/><text class="camera-number">19</text><path d="M18 0H70" class="camera-ray"/></g>
+  </g>
+
+  <g id="legend">
+    <rect x="1030" y="105" width="470" height="360" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+    <text x="1060" y="145" class="label">Legend</text>
+    <rect x="1060" y="174" width="48" height="28" fill="url(#brick)" stroke="#334155"/>
+    <text x="1125" y="195" class="small">herringbone brick</text>
+    <rect x="1060" y="216" width="48" height="28" fill="url(#slate)" stroke="#334155"/>
+    <text x="1125" y="237" class="small">slate floor</text>
+    <rect x="1060" y="258" width="48" height="28" fill="url(#woodLong)" stroke="#334155"/>
+    <text x="1125" y="279" class="small">straight oak corridor</text>
+    <rect x="1060" y="300" width="48" height="28" fill="url(#woodHerringbone)" stroke="#334155"/>
+    <text x="1125" y="321" class="small">oak herringbone</text>
+    <rect x="1060" y="342" width="48" height="28" fill="url(#carpet)" stroke="#334155"/>
+    <text x="1125" y="363" class="small">bedroom carpet</text>
+    <rect x="1060" y="384" width="48" height="22" fill="url(#cupboard)" stroke="#334155"/>
+    <text x="1125" y="401" class="small">built-in cupboards</text>
+    <rect x="1060" y="420" width="48" height="20" fill="#f5c7cf" stroke="#b42345" stroke-width="3"/>
+    <text x="1125" y="436" class="small">Broichan's bed location</text>
+
+    <rect x="1030" y="490" width="470" height="150" fill="#eef6f2" stroke="#b7d6c5" stroke-width="2"/>
+    <text x="1060" y="528" class="label">Reference Status</text>
+    <text x="1060" y="560" class="small">19/19 numbered photographs mapped</text>
+    <text x="1060" y="590" class="small">Camera-reference layer retained but hidden</text>
+    <text x="1060" y="620" class="small">Annotated placements applied; temporary clutter omitted</text>
+  </g>
+</svg>

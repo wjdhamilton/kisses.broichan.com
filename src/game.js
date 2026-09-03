@@ -1,0 +1,979 @@
+import { LEVEL_DATA } from "./level-data.js?v=65-fullscreen-1";
+import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, nextVelocity } from "./movement-physics.js?v=65-grip-1";
+import { toleranceForState } from "./pressure-model.js?v=65-fullscreen-1";
+import {
+  DIRECT_IMPACT_BOUNCE_SECONDS,
+  DIRECT_IMPACT_RECOVERY_SECONDS,
+  IMPACT_RESPONSE_MIN_SPEED,
+  collisionResponse,
+} from "./collision-response.js?v=65-impact-1";
+
+const canvas = document.querySelector("#game-canvas");
+const context = canvas.getContext("2d");
+const toleranceValue = document.querySelector("#tolerance-value");
+const toleranceFill = document.querySelector("#tolerance-fill");
+const toleranceNote = document.querySelector("#tolerance-note");
+const progressValue = document.querySelector("#progress-value");
+const statusText = document.querySelector("#status-text");
+const restartButton = document.querySelector("#restart-button");
+const dropButton = document.querySelector("#drop-button");
+const controlsPanel = document.querySelector("#controls-panel");
+const controlsToggle = document.querySelector("#controls-toggle");
+const controlsClose = document.querySelector("#controls-close");
+const carriedIndicator = document.querySelector("#carried-indicator");
+const carriedIcon = document.querySelector("#carried-icon");
+const carriedIconContext = carriedIcon.getContext("2d");
+const carriedName = document.querySelector("#carried-name");
+
+const { layers, world } = LEVEL_DATA;
+const furnitureById = new Map(layers.furniture.map((entity) => [entity.id, entity]));
+const fixturesById = new Map(layers.fixedFixtures.map((entity) => [entity.id, entity]));
+const scenario = new URLSearchParams(window.location.search).get("scenario");
+
+const MATERIALS = {
+  carpet: "#a9a7a2",
+  oak: "#c99f68",
+  "herringbone-oak": "#b88a58",
+  brick: "#a66d57",
+  "dark-brick": "#624750",
+  slate: "#65717b",
+  "bathroom-tile": "#e6ebee",
+};
+
+// Keep roughly one living-room footprint on screen. The camera only moves
+// when Broichan leaves its central dead zone, so nearby activity stays legible
+// without pinning him rigidly to the centre of the view.
+const CAMERA_WORLD_WIDTH = 855;
+const CAMERA_WORLD_HEIGHT = 630;
+const CAMERA_BASE_EDGE_MARGIN = 92;
+const CAMERA_DEAD_ZONE_SCALE = 0.6;
+
+const SHAPES = {
+  wall: "#1a222c",
+  fixture: "#7b8791",
+  storage: "#9c8059",
+  furniture: "#b7bcc0",
+  bed: "#c6d4df",
+  dogBed: "#e79aa6",
+  chair: "#8792a0",
+  counter: "#d2cbc2",
+};
+
+function clonePoint(value) {
+  return { x: value.x, y: value.y };
+}
+
+function entityCollider(entity) {
+  if (entity.rect) return { type: "rect", ...entity.rect };
+  if (entity.circle) return { type: "circle", ...entity.circle };
+  if (entity.ellipse) return { type: "circle", x: entity.ellipse.x, y: entity.ellipse.y, radius: Math.max(entity.ellipse.radiusX, entity.ellipse.radiusY) };
+  return null;
+}
+
+function makeSolids() {
+  const geometry = layers.collisionGeometry;
+  const solids = geometry.structuralSolids.map((shape, index) => ({ id: `wall-${index}`, type: "rect", ...shape }));
+  for (const id of geometry.closedFixtureIds) {
+    const shape = entityCollider(fixturesById.get(id));
+    if (shape) solids.push({ id, ...shape });
+  }
+  for (const id of geometry.furnitureSolidIds) {
+    const shape = entityCollider(furnitureById.get(id));
+    if (shape) solids.push({ id, ...shape });
+  }
+  return solids;
+}
+
+const solids = makeSolids();
+
+function circleTouchesRect(x, y, radius, shape) {
+  const closestX = Math.max(shape.x, Math.min(x, shape.x + shape.width));
+  const closestY = Math.max(shape.y, Math.min(y, shape.y + shape.height));
+  return (x - closestX) ** 2 + (y - closestY) ** 2 < radius ** 2;
+}
+
+function circleTouchesCircle(x, y, radius, shape) {
+  return Math.hypot(x - shape.x, y - shape.y) < radius + shape.radius;
+}
+
+function hasFloorAt(x, y, radius) {
+  const regions = [
+    ...layers.collisionGeometry.walkableRegions,
+    ...layers.collisionGeometry.doorwayBridges.map((bridge) => bridge.rect),
+  ];
+  return regions.some((region) => (
+    x >= region.x + radius && x <= region.x + region.width - radius &&
+    y >= region.y + radius && y <= region.y + region.height - radius
+  ));
+}
+
+function hitsSolid(x, y, radius) {
+  return solids.some((solid) => (
+    solid.type === "rect"
+      ? circleTouchesRect(x, y, radius, solid)
+      : circleTouchesCircle(x, y, radius, solid)
+  ));
+}
+
+function canStandAt(x, y, radius) {
+  return hasFloorAt(x, y, radius) && !hitsSolid(x, y, radius);
+}
+
+function scenarioConfig() {
+  const pressure = LEVEL_DATA.pressure;
+  if (scenario === "impact") {
+    return { time: 90, threshold: pressure.tolerancePressureThreshold, label: "Impact QA scenario." };
+  }
+  if (scenario === "tolerance") {
+    return { time: 90, threshold: 4.12, label: "Tolerance QA scenario: Lorna's pressure threshold is deliberately tight." };
+  }
+  if (scenario === "completion") {
+    return { time: 90, threshold: pressure.tolerancePressureThreshold, label: "Completion QA scenario: only the loose shoe remains." };
+  }
+  return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold, label: "Starting at Broichan’s Bed." };
+}
+
+function newState() {
+  const config = scenarioConfig();
+  const impactQa = scenario === "impact";
+  const looseItems = layers.looseObjects.map((item) => ({ ...item, position: clonePoint(item.position), state: "loose" }));
+  if (scenario === "completion") {
+    for (const item of looseItems.filter((candidate) => candidate.id !== "loose-shoe")) {
+      const destination = layers.storageDestinations.find((candidate) => candidate.id === item.correctStorageId);
+      item.state = "stored";
+      item.position = clonePoint(destination.position);
+    }
+  }
+  if (impactQa) {
+    looseItems.find((item) => item.id === "loose-shoe").state = "carried";
+  }
+  const originalItemCount = looseItems.filter((item) => item.required).length;
+  const remainingItemCount = looseItems.filter((item) => item.required && item.state !== "stored").length;
+  const initialTolerance = toleranceForState({
+    remainingItems: remainingItemCount,
+    originalItems: originalItemCount,
+    timeLeft: config.time,
+    originalTime: config.time,
+    failureThreshold: config.threshold,
+  });
+  return {
+    player: {
+      ...(impactQa ? { x: 680, y: 1734 } : clonePoint(LEVEL_DATA.startingLocation.spawn)),
+      radius: layers.collisionGeometry.playerRadius,
+      facing: impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
+      velocity: impactQa ? { x: 330, y: 0 } : { x: 0, y: 0 },
+      massKg: PLAYER_MASS_KG,
+      carryingId: impactQa ? "loose-shoe" : null,
+      impactRecovery: 0,
+      impactBounceRemaining: 0,
+    },
+    camera: clonePoint(LEVEL_DATA.startingLocation.spawn),
+    looseItems,
+    timeLeft: config.time,
+    originalTime: config.time,
+    originalItemCount,
+    toleranceThreshold: config.threshold,
+    pressureScore: initialTolerance.pressure,
+    timeProportion: initialTolerance.timeProportion,
+    tolerance: initialTolerance.tolerance,
+    status: "playing",
+    message: config.label,
+    lastRejectedDestinationId: null,
+    pickupBlockedId: null,
+    lastTimestamp: null,
+  };
+}
+
+let state = newState();
+const heldKeys = new Set();
+
+function requiredItems() {
+  return state.looseItems.filter((item) => item.required);
+}
+
+function completedItems() {
+  return requiredItems().filter((item) => item.state === "stored");
+}
+
+function setMessage(message) {
+  state.message = message;
+  statusText.textContent = message;
+}
+
+function resetGame() {
+  heldKeys.clear();
+  state = newState();
+  setMessage(state.message);
+  updateHud();
+}
+
+function contactNormalAt(x, y, radius, movement) {
+  const contacts = [];
+  for (const solid of solids) {
+    const touching = solid.type === "rect"
+      ? circleTouchesRect(x, y, radius, solid)
+      : circleTouchesCircle(x, y, radius, solid);
+    if (!touching) continue;
+
+    let offsetX;
+    let offsetY;
+    if (solid.type === "rect") {
+      const closestX = Math.max(solid.x, Math.min(x, solid.x + solid.width));
+      const closestY = Math.max(solid.y, Math.min(y, solid.y + solid.height));
+      offsetX = x - closestX;
+      offsetY = y - closestY;
+    } else {
+      offsetX = x - solid.x;
+      offsetY = y - solid.y;
+    }
+    const length = Math.hypot(offsetX, offsetY);
+    if (length > 0.001) contacts.push({ x: offsetX / length, y: offsetY / length });
+  }
+
+  if (contacts.length === 0) {
+    const movementLength = Math.hypot(movement.x, movement.y) || 1;
+    return { x: -movement.x / movementLength, y: -movement.y / movementLength };
+  }
+  const sum = contacts.reduce((total, contact) => ({ x: total.x + contact.x, y: total.y + contact.y }), { x: 0, y: 0 });
+  const sumLength = Math.hypot(sum.x, sum.y);
+  if (sumLength <= 0.001) {
+    const movementLength = Math.hypot(movement.x, movement.y) || 1;
+    return { x: -movement.x / movementLength, y: -movement.y / movementLength };
+  }
+  return { x: sum.x / sumLength, y: sum.y / sumLength };
+}
+
+function movePlayer(dx, dy) {
+  const { player } = state;
+  let movedX = dx === 0;
+  let movedY = dy === 0;
+  const collisionNormals = [];
+  if (dx !== 0) {
+    if (canStandAt(player.x + dx, player.y, player.radius)) {
+      player.x += dx;
+      movedX = true;
+    } else {
+      collisionNormals.push(contactNormalAt(player.x + dx, player.y, player.radius, { x: dx, y: 0 }));
+    }
+  }
+  if (dy !== 0) {
+    if (canStandAt(player.x, player.y + dy, player.radius)) {
+      player.y += dy;
+      movedY = true;
+    } else {
+      collisionNormals.push(contactNormalAt(player.x, player.y + dy, player.radius, { x: 0, y: dy }));
+    }
+  }
+  return { movedX, movedY, collisionNormals };
+}
+
+function nudgePlayer(key) {
+  if (state.status !== "playing" || !controlsPanel.hidden) return;
+  const direction = {
+    w: { x: 0, y: -1 },
+    a: { x: -1, y: 0 },
+    s: { x: 0, y: 1 },
+    d: { x: 1, y: 0 },
+  }[key];
+  state.player.facing = direction;
+  movePlayer(direction.x * 24, direction.y * 24);
+  maybePickUp();
+  maybeStore();
+  updateHud();
+}
+
+function updatePlayer(dt) {
+  if (state.player.impactRecovery > 0) {
+    state.player.impactRecovery = Math.max(0, state.player.impactRecovery - dt);
+    if (state.player.impactBounceRemaining > 0) {
+      const bounceDt = Math.min(dt, state.player.impactBounceRemaining);
+      state.player.impactBounceRemaining = Math.max(0, state.player.impactBounceRemaining - dt);
+      const movement = movePlayer(state.player.velocity.x * bounceDt, state.player.velocity.y * bounceDt);
+      if (!movement.movedX) state.player.velocity.x = 0;
+      if (!movement.movedY) state.player.velocity.y = 0;
+      const damping = Math.max(0, 1 - bounceDt * 7);
+      state.player.velocity.x *= damping;
+      state.player.velocity.y *= damping;
+    } else {
+      state.player.velocity = { x: 0, y: 0 };
+    }
+    if (state.player.impactRecovery === 0) setMessage("Broichan is back on his paws.");
+    return;
+  }
+
+  let horizontal = 0;
+  let vertical = 0;
+  if (heldKeys.has("a")) horizontal -= 1;
+  if (heldKeys.has("d")) horizontal += 1;
+  if (heldKeys.has("w")) vertical -= 1;
+  if (heldKeys.has("s")) vertical += 1;
+  const hasInput = horizontal !== 0 || vertical !== 0;
+  if (hasInput) {
+    const length = Math.hypot(horizontal, vertical);
+    horizontal /= length;
+    vertical /= length;
+    state.player.facing = { x: horizontal, y: vertical };
+  }
+
+  const material = floorMaterialAt(state.player.x, state.player.y);
+  state.player.velocity = nextVelocity({
+    velocity: state.player.velocity,
+    input: { x: horizontal, y: vertical },
+    sprinting: heldKeys.has("shift") && hasInput,
+    material,
+    dt,
+    massKg: state.player.massKg,
+  });
+
+  const incomingVelocity = { ...state.player.velocity };
+  const incomingSpeed = Math.hypot(incomingVelocity.x, incomingVelocity.y);
+  const distanceX = state.player.velocity.x * dt;
+  const distanceY = state.player.velocity.y * dt;
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(distanceX), Math.abs(distanceY)) / 5));
+  const collisionNormals = [];
+  for (let step = 0; step < steps; step += 1) {
+    const movement = movePlayer(distanceX / steps, distanceY / steps);
+    collisionNormals.push(...movement.collisionNormals);
+    if (incomingSpeed < IMPACT_RESPONSE_MIN_SPEED) {
+      if (!movement.movedX) state.player.velocity.x = 0;
+      if (!movement.movedY) state.player.velocity.y = 0;
+    }
+  }
+
+  if (collisionNormals.length > 0 && incomingSpeed >= IMPACT_RESPONSE_MIN_SPEED) {
+    const combined = collisionNormals.reduce(
+      (total, normal) => ({ x: total.x + normal.x, y: total.y + normal.y }),
+      { x: 0, y: 0 },
+    );
+    if (Math.hypot(combined.x, combined.y) <= 0.001) {
+      combined.x = -incomingVelocity.x;
+      combined.y = -incomingVelocity.y;
+    }
+    const response = collisionResponse({
+      velocity: incomingVelocity,
+      normal: combined,
+      material,
+      massKg: state.player.massKg,
+    });
+    state.player.velocity = response.velocity;
+    if (response.direct) {
+      const droppedItem = releaseCarriedItem();
+      state.player.impactRecovery = DIRECT_IMPACT_RECOVERY_SECONDS;
+      state.player.impactBounceRemaining = DIRECT_IMPACT_BOUNCE_SECONDS;
+      setMessage(
+        droppedItem
+          ? `Oof! Broichan hit that square on, dropped the ${droppedItem.label.toLowerCase()}, and sat down.`
+          : "Oof! Broichan hit that square on and sat down.",
+      );
+    }
+  }
+}
+
+function floorMaterialAt(x, y) {
+  const surfaces = [...layers.architecture.floorZones, ...layers.architecture.floorTransitions];
+  for (let index = surfaces.length - 1; index >= 0; index -= 1) {
+    const surface = surfaces[index];
+    if (
+      x >= surface.rect.x && x <= surface.rect.x + surface.rect.width &&
+      y >= surface.rect.y && y <= surface.rect.y + surface.rect.height
+    ) return surface.material;
+  }
+  return "brick";
+}
+
+function maybePickUp() {
+  if (state.player.carryingId) return;
+  if (state.pickupBlockedId) {
+    const blockedItem = state.looseItems.find((candidate) => candidate.id === state.pickupBlockedId);
+    const clearDistance = blockedItem
+      ? blockedItem.radius + state.player.radius + 8
+      : 0;
+    if (
+      !blockedItem || blockedItem.state !== "loose" ||
+      Math.hypot(blockedItem.position.x - state.player.x, blockedItem.position.y - state.player.y) > clearDistance
+    ) state.pickupBlockedId = null;
+  }
+  const item = state.looseItems.find((candidate) => (
+    candidate.state === "loose" &&
+    candidate.id !== state.pickupBlockedId &&
+    Math.hypot(candidate.position.x - state.player.x, candidate.position.y - state.player.y) <= candidate.radius + state.player.radius
+  ));
+  if (!item) return;
+  item.state = "carried";
+  state.player.carryingId = item.id;
+  state.lastRejectedDestinationId = null;
+  setMessage(`${item.label} picked up — it is now in Broichan’s mouth.`);
+}
+
+function releaseCarriedItem() {
+  if (state.status !== "playing" || !controlsPanel.hidden || !state.player.carryingId) return;
+  const item = state.looseItems.find((candidate) => candidate.id === state.player.carryingId);
+  if (!item) return;
+
+  const { player } = state;
+  const distance = player.radius + item.radius + 6;
+  const side = { x: -player.facing.y, y: player.facing.x };
+  const directions = [
+    { x: -player.facing.x, y: -player.facing.y },
+    side,
+    { x: -side.x, y: -side.y },
+    player.facing,
+  ];
+  const dropPosition = directions
+    .map((direction) => ({ x: player.x + direction.x * distance, y: player.y + direction.y * distance }))
+    .find((position) => canStandAt(position.x, position.y, item.radius)) ?? clonePoint(player);
+
+  item.position = dropPosition;
+  item.state = "loose";
+  state.player.carryingId = null;
+  state.pickupBlockedId = item.id;
+  state.lastRejectedDestinationId = null;
+  return item;
+}
+
+function dropCarriedItem() {
+  const item = releaseCarriedItem();
+  if (!item) return;
+  setMessage(`${item.label} dropped. Move away before picking it up again.`);
+  updateHud();
+}
+
+function maybeStore() {
+  if (!state.player.carryingId) return;
+  const item = state.looseItems.find((candidate) => candidate.id === state.player.carryingId);
+  const destination = layers.storageDestinations.find((candidate) => (
+    Math.hypot(candidate.position.x - state.player.x, candidate.position.y - state.player.y) <= candidate.radius
+  ));
+  if (!destination) {
+    state.lastRejectedDestinationId = null;
+    return;
+  }
+
+  const isCorrectDestination = destination.id === item.correctStorageId && destination.accepts.includes(item.type);
+  if (!isCorrectDestination) {
+    if (state.lastRejectedDestinationId !== destination.id) {
+      setMessage(`${item.label} does not belong in the ${destination.label}. Follow its highlighted storage marker.`);
+    }
+    state.lastRejectedDestinationId = destination.id;
+    return;
+  }
+
+  item.state = "stored";
+  item.position = clonePoint(destination.position);
+  state.player.carryingId = null;
+  state.lastRejectedDestinationId = null;
+  if (completedItems().length === requiredItems().length) {
+    state.status = "success";
+    setMessage("House ready! Every required item is put away before the guests arrive.");
+  } else {
+    setMessage(`${item.label} stored in the ${destination.label}.`);
+  }
+}
+
+function fail(reason) {
+  if (state.status !== "playing") return;
+  state.status = "failure";
+  heldKeys.clear();
+  setMessage(reason);
+}
+
+function update(dt) {
+  if (state.status !== "playing" || !controlsPanel.hidden) return;
+  updatePlayer(dt);
+  maybePickUp();
+  maybeStore();
+  if (state.status !== "playing") return;
+
+  state.timeLeft = Math.max(0, state.timeLeft - dt);
+  const remainingItems = requiredItems().length - completedItems().length;
+  const toleranceState = toleranceForState({
+    remainingItems,
+    originalItems: state.originalItemCount,
+    timeLeft: state.timeLeft,
+    originalTime: state.originalTime,
+    failureThreshold: state.toleranceThreshold,
+  });
+  state.pressureScore = toleranceState.pressure;
+  state.timeProportion = toleranceState.timeProportion;
+  state.tolerance = toleranceState.tolerance;
+
+  if (toleranceState.failed) {
+    fail("Lorna’s pressure exceeded her window of tolerance. Level failed.");
+  }
+}
+
+function updateHud() {
+  const complete = completedItems().length;
+  const total = requiredItems().length;
+  toleranceValue.textContent = `${Math.ceil(state.tolerance)}%`;
+  toleranceFill.style.width = `${Math.max(0, state.tolerance)}%`;
+  const pressureLabel = Number.isFinite(state.pressureScore) ? state.pressureScore.toFixed(2) : "∞";
+  toleranceNote.textContent = `Pressure: ${total - complete} items ÷ ${Math.round(state.timeProportion * 100)}% time = ${pressureLabel} / ${state.toleranceThreshold.toFixed(2)}`;
+  progressValue.textContent = `${complete} / ${total}`;
+  statusText.textContent = state.message;
+  const carriedItem = state.looseItems.find((item) => item.id === state.player.carryingId);
+  carriedIndicator.classList.toggle("is-empty", !carriedItem);
+  carriedIndicator.setAttribute("aria-label", carriedItem ? `Held item: ${carriedItem.label}` : "Held item: empty");
+  if (carriedItem) {
+    carriedName.textContent = carriedItem.label;
+    if (carriedIndicator.dataset.itemId !== carriedItem.id) {
+      drawCarriedItemIcon(carriedItem);
+      carriedIndicator.dataset.itemId = carriedItem.id;
+    }
+  } else {
+    carriedName.textContent = "";
+    carriedIconContext.clearRect(0, 0, carriedIcon.width, carriedIcon.height);
+    delete carriedIndicator.dataset.itemId;
+  }
+  dropButton.disabled = state.status !== "playing" || !controlsPanel.hidden || !state.player.carryingId;
+}
+
+function canvasMetrics() {
+  const bounds = canvas.getBoundingClientRect();
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.max(1, Math.round(bounds.width));
+  const height = Math.max(1, Math.round(bounds.height));
+  if (canvas.width !== width * ratio || canvas.height !== height * ratio) {
+    canvas.width = width * ratio;
+    canvas.height = height * ratio;
+  }
+  return { width, height, ratio };
+}
+
+function viewFor(metrics) {
+  const scale = Math.max(metrics.height / CAMERA_WORLD_HEIGHT, metrics.width / CAMERA_WORLD_WIDTH);
+  const visibleWidth = metrics.width / scale;
+  const visibleHeight = metrics.height / scale;
+  const halfWidth = visibleWidth / 2;
+  const halfHeight = visibleHeight / 2;
+  const baseHorizontalMargin = Math.min(CAMERA_BASE_EDGE_MARGIN, visibleWidth * 0.24);
+  const baseVerticalMargin = Math.min(CAMERA_BASE_EDGE_MARGIN, visibleHeight * 0.24);
+  const horizontalMargin = (visibleWidth - (visibleWidth - baseHorizontalMargin * 2) * CAMERA_DEAD_ZONE_SCALE) / 2;
+  const verticalMargin = (visibleHeight - (visibleHeight - baseVerticalMargin * 2) * CAMERA_DEAD_ZONE_SCALE) / 2;
+  let centerX = state.camera.x;
+  let centerY = state.camera.y;
+
+  const leftTrigger = centerX - halfWidth + horizontalMargin;
+  const rightTrigger = centerX + halfWidth - horizontalMargin;
+  const topTrigger = centerY - halfHeight + verticalMargin;
+  const bottomTrigger = centerY + halfHeight - verticalMargin;
+
+  if (state.player.x < leftTrigger) centerX -= leftTrigger - state.player.x;
+  if (state.player.x > rightTrigger) centerX += state.player.x - rightTrigger;
+  if (state.player.y < topTrigger) centerY -= topTrigger - state.player.y;
+  if (state.player.y > bottomTrigger) centerY += state.player.y - bottomTrigger;
+
+  centerX = visibleWidth >= world.width
+    ? world.width / 2
+    : Math.max(halfWidth, Math.min(world.width - halfWidth, centerX));
+  centerY = visibleHeight >= world.height
+    ? world.height / 2
+    : Math.max(halfHeight, Math.min(world.height - halfHeight, centerY));
+  state.camera = { x: centerX, y: centerY };
+  return { scale, offsetX: metrics.width / 2 - centerX * scale, offsetY: metrics.height / 2 - centerY * scale };
+}
+
+function withWorldTransform(metrics, view) {
+  context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
+  context.translate(view.offsetX, view.offsetY);
+  context.scale(view.scale, view.scale);
+}
+
+function fillRectShape(shape, fill, stroke = null, lineWidth = 2) {
+  context.beginPath();
+  if (shape.rect) context.rect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
+  else if (shape.circle) context.arc(shape.circle.x, shape.circle.y, shape.circle.radius, 0, Math.PI * 2);
+  else if (shape.ellipse) context.ellipse(shape.ellipse.x, shape.ellipse.y, shape.ellipse.radiusX, shape.ellipse.radiusY, 0, 0, Math.PI * 2);
+  else return;
+  context.fillStyle = fill;
+  context.fill();
+  if (stroke) {
+    context.strokeStyle = stroke;
+    context.lineWidth = lineWidth;
+    context.stroke();
+  }
+}
+
+function drawFloor(zone) {
+  context.fillStyle = MATERIALS[zone.material] || "#7f8992";
+  context.fillRect(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height);
+  context.fillStyle = "rgba(255,255,255,0.05)";
+  const firstGridX = Math.ceil(zone.rect.x / 32) * 32;
+  const firstGridY = Math.ceil(zone.rect.y / 32) * 32;
+  for (let x = firstGridX; x < zone.rect.x + zone.rect.width; x += 32) context.fillRect(x, zone.rect.y, 1, zone.rect.height);
+  for (let y = firstGridY; y < zone.rect.y + zone.rect.height; y += 32) context.fillRect(zone.rect.x, y, zone.rect.width, 1);
+}
+
+function drawWalls() {
+  context.fillStyle = SHAPES.wall;
+  for (const wall of layers.architecture.wallSegments) context.fillRect(wall.rect.x, wall.rect.y, wall.rect.width, wall.rect.height);
+  for (const column of layers.architecture.columns) context.fillRect(column.rect.x, column.rect.y, column.rect.width, column.rect.height);
+}
+
+function drawWindowsAndDoors() {
+  for (const window of layers.architecture.windows) {
+    context.fillStyle = "#a7d7ee";
+    context.fillRect(window.rect.x, window.rect.y, window.rect.width, window.rect.height);
+    context.strokeStyle = "#344b60";
+    context.lineWidth = 2;
+    context.strokeRect(window.rect.x, window.rect.y, window.rect.width, window.rect.height);
+  }
+  context.strokeStyle = "#68a5e7";
+  context.lineWidth = 2;
+  for (const door of layers.architecture.doors) {
+    const portal = door.portal;
+    context.strokeRect(portal.x + 1, portal.y + 1, Math.max(1, portal.width - 2), Math.max(1, portal.height - 2));
+    context.fillStyle = "#68a5e7";
+    context.beginPath();
+    context.arc(door.hinge.x, door.hinge.y, 3, 0, Math.PI * 2);
+    context.fill();
+  }
+}
+
+function fixtureColor(fixture) {
+  if (fixture.kind === "storage" || fixture.kind === "bookcase" || fixture.kind === "shelf" || fixture.kind === "cupboard") return SHAPES.storage;
+  if (fixture.kind === "counter" || fixture.kind === "sink") return SHAPES.counter;
+  if (fixture.kind === "bathroom" || fixture.kind === "shower" || fixture.kind === "toilet") return "#d4dce1";
+  if (fixture.kind === "drying-rack") return "#e8eef4";
+  if (fixture.kind === "stove") return "#404952";
+  return SHAPES.fixture;
+}
+
+function furnitureColor(item) {
+  if (item.kind === "dog-bed") return SHAPES.dogBed;
+  if (item.kind === "bed") return SHAPES.bed;
+  if (item.kind === "sofa" || item.kind === "chair" || item.kind === "ottoman") return SHAPES.chair;
+  if (item.kind === "table" || item.kind === "tables" || item.kind === "desk") return "#a78365";
+  if (item.kind === "rug") return "#74677a";
+  return SHAPES.furniture;
+}
+
+function drawStaticEntities() {
+  for (const fixture of layers.fixedFixtures) fillRectShape(fixture, fixtureColor(fixture), "#394652", 2);
+  for (const item of layers.furniture) fillRectShape(item, furnitureColor(item), "#394652", 2);
+}
+
+function drawLabels(view) {
+  const labelSize = Math.max(11, 15 / view.scale * 0.62);
+  context.font = `800 ${labelSize}px system-ui, sans-serif`;
+  context.fillStyle = "rgba(20, 31, 42, 0.8)";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  for (const zone of layers.architecture.floorZones) {
+    if (zone.rect.width < 130 || zone.rect.height < 90) continue;
+    context.fillText(zone.label, zone.rect.x + zone.rect.width / 2, zone.rect.y + 20);
+  }
+  const bed = furnitureById.get("broichan-bed");
+  context.font = `800 ${labelSize * 0.8}px system-ui, sans-serif`;
+  context.fillStyle = "#782f42";
+  context.fillText("BROICHAN'S BED", bed.rect.x + 20, bed.rect.y + 64);
+}
+
+function drawStorageDestination(destination) {
+  const isActive = state.player.carryingId && state.looseItems.find((item) => item.id === state.player.carryingId)?.correctStorageId === destination.id;
+  const wasRejected = state.lastRejectedDestinationId === destination.id;
+  context.save();
+  context.translate(destination.position.x, destination.position.y);
+  context.strokeStyle = wasRejected ? "#ff7278" : isActive ? "#f1f8b5" : "#8ee089";
+  context.fillStyle = wasRejected ? "rgba(220, 63, 77, 0.45)" : isActive ? "rgba(188, 229, 107, 0.4)" : "rgba(91, 184, 103, 0.26)";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.arc(0, 0, destination.radius, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.fillStyle = "#eaf9e3";
+  context.font = "800 9px system-ui, sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(wasRejected ? "WRONG" : destination.shortLabel, 0, 1);
+  context.restore();
+}
+
+function drawItemToken(item, compact = false, renderContext = context) {
+  const size = compact ? 8 : item.radius;
+  renderContext.fillStyle = item.color;
+  renderContext.strokeStyle = "#1b607f";
+  renderContext.lineWidth = 2;
+  renderContext.beginPath();
+  if (item.type === "mug") {
+    renderContext.arc(-1, 0, size * 0.68, 0, Math.PI * 2);
+    renderContext.fill();
+    renderContext.stroke();
+    renderContext.beginPath();
+    renderContext.arc(size * 0.62, 0, size * 0.42, -Math.PI / 2, Math.PI / 2);
+    renderContext.stroke();
+  } else if (item.type === "shoe") {
+    renderContext.moveTo(-size * 0.92, -size * 0.68);
+    renderContext.lineTo(-size * 0.18, -size * 0.58);
+    renderContext.lineTo(size * 0.14, size * 0.05);
+    renderContext.lineTo(size * 0.92, size * 0.24);
+    renderContext.quadraticCurveTo(size * 1.08, size * 0.62, size * 0.58, size * 0.72);
+    renderContext.lineTo(-size * 0.7, size * 0.55);
+    renderContext.closePath();
+    renderContext.fill();
+    renderContext.stroke();
+  } else if (item.type === "towel") {
+    renderContext.rect(-size * 0.82, -size * 0.82, size * 1.64, size * 1.64);
+    renderContext.fill();
+    renderContext.stroke();
+    renderContext.beginPath();
+    renderContext.moveTo(-size * 0.65, size * 0.35);
+    renderContext.lineTo(size * 0.65, size * 0.35);
+    renderContext.stroke();
+  } else {
+    const height = item.type === "book" ? size * 1.4 : size * 1.15;
+    renderContext.rect(-size, -height / 2, size * 2, height);
+    renderContext.fill();
+    renderContext.stroke();
+    if (item.type === "book") {
+      renderContext.beginPath();
+      renderContext.moveTo(0, -height / 2);
+      renderContext.lineTo(0, height / 2);
+      renderContext.stroke();
+    }
+  }
+}
+
+function drawCarriedItemIcon(item) {
+  const width = carriedIcon.width;
+  const height = carriedIcon.height;
+  carriedIconContext.setTransform(1, 0, 0, 1, 0, 0);
+  carriedIconContext.clearRect(0, 0, width, height);
+  carriedIconContext.save();
+  carriedIconContext.translate(width / 2, height / 2);
+  carriedIconContext.scale(1.45, 1.45);
+  drawItemToken(item, false, carriedIconContext);
+  carriedIconContext.restore();
+}
+
+function drawLooseItem(item) {
+  if (item.state === "stored" || item.state === "carried") return;
+  context.save();
+  context.translate(item.position.x, item.position.y);
+  context.rotate(Math.PI / 8);
+  drawItemToken(item);
+  context.restore();
+}
+
+function drawStunStars(player) {
+  if (player.impactRecovery <= 0) return;
+  const phase = performance.now() / 210;
+  context.save();
+  context.fillStyle = "#ffe06a";
+  context.strokeStyle = "#805b18";
+  context.lineWidth = 1.2;
+  for (let starIndex = 0; starIndex < 3; starIndex += 1) {
+    const angle = phase + starIndex * (Math.PI * 2 / 3);
+    const starX = player.x + Math.cos(angle) * 25;
+    const starY = player.y - 19 + Math.sin(angle) * 7;
+    context.beginPath();
+    for (let pointIndex = 0; pointIndex < 10; pointIndex += 1) {
+      const pointAngle = -Math.PI / 2 + pointIndex * Math.PI / 5 + angle * 0.25;
+      const radius = pointIndex % 2 === 0 ? 5 : 2.2;
+      const x = starX + Math.cos(pointAngle) * radius;
+      const y = starY + Math.sin(pointAngle) * radius;
+      if (pointIndex === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    }
+    context.closePath();
+    context.fill();
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawBroichan() {
+  const { player } = state;
+  const mouthX = player.x + player.facing.x * (player.radius - 2);
+  const mouthY = player.y + player.facing.y * (player.radius - 2);
+
+  context.save();
+  context.translate(player.x, player.y);
+  const movementSpeed = Math.hypot(player.velocity.x, player.velocity.y);
+  const isSitting = player.impactRecovery > 0 && player.impactBounceRemaining === 0;
+  if (!isSitting && movementSpeed > WALK_SPEED * 1.12) {
+    const trailX = -player.velocity.x / movementSpeed;
+    const trailY = -player.velocity.y / movementSpeed;
+    const sideX = -trailY;
+    const sideY = trailX;
+    context.strokeStyle = "rgba(216, 235, 247, 0.58)";
+    context.lineWidth = 2;
+    for (const offset of [-7, 0, 7]) {
+      context.beginPath();
+      context.moveTo(trailX * 16 + sideX * offset, trailY * 16 + sideY * offset);
+      context.lineTo(trailX * 30 + sideX * offset, trailY * 30 + sideY * offset);
+      context.stroke();
+    }
+  }
+  context.fillStyle = "#98aab5";
+  context.strokeStyle = "#2b3a43";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.ellipse(0, isSitting ? 5 : 2, isSitting ? player.radius : player.radius + 5, isSitting ? player.radius + 5 : player.radius, 0, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.beginPath();
+  context.arc(player.facing.x * 7, player.facing.y * 7 - 1, player.radius - 1, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  const sideX = -player.facing.y;
+  const sideY = player.facing.x;
+  context.fillStyle = "#647783";
+  for (const sign of [-1, 1]) {
+    context.beginPath();
+    context.ellipse(player.facing.x * 4 + sideX * sign * 9, player.facing.y * 4 + sideY * sign * 9, 5, 8, Math.atan2(player.facing.y, player.facing.x), 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+
+  context.fillStyle = "#182127";
+  context.beginPath();
+  context.arc(mouthX, mouthY, 3, 0, Math.PI * 2);
+  context.fill();
+
+  const carried = state.looseItems.find((item) => item.id === player.carryingId);
+  if (carried) {
+    let carryDistance = player.radius + 11;
+    let carryX = player.x;
+    let carryY = player.y;
+    while (carryDistance > 0) {
+      const candidateX = player.x + player.facing.x * carryDistance;
+      const candidateY = player.y + player.facing.y * carryDistance;
+      if (!hitsSolid(candidateX, candidateY, 10) && hasFloorAt(candidateX, candidateY, 6)) {
+        carryX = candidateX;
+        carryY = candidateY;
+        break;
+      }
+      carryDistance -= 1;
+    }
+    context.save();
+    context.translate(carryX, carryY);
+    context.rotate(Math.atan2(player.facing.y, player.facing.x));
+    drawItemToken(carried, true);
+    context.restore();
+  }
+
+  drawStunStars(player);
+
+  context.fillStyle = "#f2f8fb";
+  context.font = "700 12px system-ui, sans-serif";
+  context.textAlign = "center";
+  context.fillText(player.impactRecovery > 0 ? "BROICHAN • STUNNED" : "BROICHAN", player.x, player.y - (player.impactRecovery > 0 ? 38 : 28));
+}
+
+function drawOverlay(metrics) {
+  context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
+  if (state.status === "playing") return;
+  context.fillStyle = "rgba(8, 13, 19, 0.64)";
+  context.fillRect(0, 0, metrics.width, metrics.height);
+  context.textAlign = "center";
+  context.fillStyle = state.status === "success" ? "#d7f5be" : "#ffd3d6";
+  context.font = "800 26px system-ui, sans-serif";
+  context.fillText(state.status === "success" ? "HOUSE READY" : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
+  context.fillStyle = "#f0f5f9";
+  context.font = "500 15px system-ui, sans-serif";
+  context.fillText("Press R or Restart to try again.", metrics.width / 2, metrics.height / 2 + 18);
+}
+
+function draw() {
+  const metrics = canvasMetrics();
+  const view = viewFor(metrics);
+  context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
+  context.clearRect(0, 0, metrics.width, metrics.height);
+  context.fillStyle = "#2a333b";
+  context.fillRect(0, 0, metrics.width, metrics.height);
+  withWorldTransform(metrics, view);
+  for (const zone of layers.architecture.floorZones) drawFloor(zone);
+  for (const transition of layers.architecture.floorTransitions) drawFloor(transition);
+  drawWalls();
+  drawWindowsAndDoors();
+  drawStaticEntities();
+  drawLabels(view);
+  for (const destination of layers.storageDestinations) drawStorageDestination(destination);
+  for (const item of state.looseItems) drawLooseItem(item);
+  drawBroichan();
+  drawOverlay(metrics);
+}
+
+function frame(timestamp) {
+  if (state.lastTimestamp === null) state.lastTimestamp = timestamp;
+  const dt = Math.min((timestamp - state.lastTimestamp) / 1000, 0.05);
+  state.lastTimestamp = timestamp;
+  update(dt);
+  updateHud();
+  draw();
+  requestAnimationFrame(frame);
+}
+
+function normaliseKey(key) {
+  const lower = key.toLowerCase();
+  return ["w", "a", "s", "d"].includes(lower) ? lower : null;
+}
+
+function setControlsOpen(open) {
+  heldKeys.clear();
+  controlsPanel.hidden = !open;
+  controlsToggle.setAttribute("aria-expanded", String(open));
+  controlsToggle.setAttribute("aria-label", open ? "Hide controls" : "Show controls");
+  updateHud();
+}
+
+window.addEventListener("keydown", (event) => {
+  const key = normaliseKey(event.key);
+  if (event.key === "Shift") {
+    event.preventDefault();
+    heldKeys.add("shift");
+  }
+  if (key) {
+    event.preventDefault();
+    if (!event.repeat && !heldKeys.has("shift")) nudgePlayer(key);
+    heldKeys.add(key);
+  }
+  if (event.key.toLowerCase() === "r") {
+    event.preventDefault();
+    resetGame();
+  }
+  if (event.key.toLowerCase() === "q") {
+    event.preventDefault();
+    if (!event.repeat) dropCarriedItem();
+  }
+  if (event.key.toLowerCase() === "h") {
+    event.preventDefault();
+    if (!event.repeat) setControlsOpen(controlsPanel.hidden);
+  }
+  if (event.key === "Escape") setControlsOpen(false);
+});
+
+window.addEventListener("keyup", (event) => {
+  const key = normaliseKey(event.key);
+  if (event.key === "Shift") heldKeys.delete("shift");
+  if (key) heldKeys.delete(key);
+});
+
+window.addEventListener("blur", () => heldKeys.clear());
+restartButton.addEventListener("click", resetGame);
+dropButton.addEventListener("click", dropCarriedItem);
+controlsToggle.addEventListener("click", () => setControlsOpen(controlsPanel.hidden));
+controlsClose.addEventListener("click", () => setControlsOpen(false));
+
+for (const button of document.querySelectorAll(".move-button")) {
+  const key = button.dataset.key;
+  const press = (event) => {
+    event.preventDefault();
+    heldKeys.add(key);
+    button.setPointerCapture?.(event.pointerId);
+  };
+  const release = (event) => {
+    event.preventDefault();
+    heldKeys.delete(key);
+  };
+  button.addEventListener("pointerdown", press);
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointercancel", release);
+  button.addEventListener("pointerleave", release);
+  // A tap is also useful on phones, where a sustained directional press is less precise.
+  button.addEventListener("click", () => nudgePlayer(key));
+}
+
+updateHud();
+requestAnimationFrame(frame);

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1d2938" />
+    <title>Broichan's Big Tidy — Greybox</title>
+    <link rel="stylesheet" href="styles.css?v=66-held-slot-1" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="play-area" aria-label="Playable overhead house map">
+        <div class="canvas-frame">
+          <canvas id="game-canvas" aria-label="Overhead greybox house. Use WASD to move Broichan, Shift to sprint, Q to drop an item, and H for controls."></canvas>
+        </div>
+
+        <div class="top-hud" aria-label="Level status">
+          <span class="meter-title">Lorna’s window of tolerance</span>
+          <div class="meter" aria-label="Lorna's window of tolerance">
+            <div id="tolerance-fill" class="meter-fill"></div>
+          </div>
+          <strong id="tolerance-value">100%</strong>
+          <span id="progress-value" class="progress-value">0 / 4</span>
+        </div>
+
+        <div id="carried-indicator" class="carried-indicator is-empty" aria-label="Held item: empty" aria-live="polite">
+          <small class="carried-slot-label">Held item</small>
+          <canvas id="carried-icon" width="48" height="48" aria-hidden="true"></canvas>
+          <span id="carried-name" class="carried-name"></span>
+        </div>
+
+        <p id="status-text" class="status-toast" aria-live="polite">Starting at Broichan’s Bed.</p>
+        <button id="controls-toggle" class="corner-button" type="button" aria-controls="controls-panel" aria-expanded="false" aria-label="Show controls">?<span>H</span></button>
+
+        <aside id="controls-panel" class="controls-panel" hidden>
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">FIRST PLAYABLE GREYBOX</p>
+              <h1>Broichan’s Big Tidy</h1>
+            </div>
+            <button id="controls-close" class="close-button" type="button" aria-label="Hide controls">×</button>
+          </div>
+          <h2>Controls</h2>
+          <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. Press <kbd>H</kbd> to hide or show this panel.</p>
+          <div class="d-pad" aria-label="Direction controls">
+            <button class="move-button up" type="button" data-key="w" aria-label="Move up">▲</button>
+            <button class="move-button left" type="button" data-key="a" aria-label="Move left">◀</button>
+            <button class="move-button down" type="button" data-key="s" aria-label="Move down">▼</button>
+            <button class="move-button right" type="button" data-key="d" aria-label="Move right">▶</button>
+          </div>
+          <button id="drop-button" class="drop-button" type="button" disabled>Drop it <kbd>Q</kbd></button>
+          <p id="tolerance-note" class="pressure-detail">Pressure: 4 items ÷ 100% time = 4.00 / 8.00</p>
+          <button id="restart-button" class="restart-button" type="button">Restart level <kbd>R</kbd></button>
+          <details class="qa-details">
+            <summary>Prototype QA scenarios</summary>
+            <p><a href="?scenario=completion">Completion</a> starts at 3/4 with only the shoe remaining. <a href="?scenario=tolerance">Tolerance failure</a> uses a deliberately tight pressure threshold.</p>
+          </details>
+        </aside>
+      </section>
+    </main>
+    <script type="module" src="src/game.js?v=66-held-slot-1"></script>
+  </body>
+</html>
