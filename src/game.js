@@ -178,7 +178,8 @@ function canStandAt(x, y, radius) {
     ? new Set([activeCrawlSpace.furnitureId])
     : new Set();
   const james = state?.james;
-  const blockedByJames = james && Math.hypot(x - james.x, y - james.y) < radius + james.radius;
+  const jamesAtFloorLevel = james && !["lounging", "getting-up"].includes(james.mode);
+  const blockedByJames = jamesAtFloorLevel && Math.hypot(x - james.x, y - james.y) < radius + james.radius;
   return !blockedByJames && hasFloorAt(x, y, radius) && !hitsSolid(x, y, radius, ignoredSolidIds);
 }
 
@@ -273,7 +274,8 @@ function newState() {
     camera: clonePoint(LEVEL_DATA.startingLocation.spawn),
     looseItems,
     james: !scenario || scenario === "james" ? createJames({ ...(scenario === "james" ? jamesEncounter : JAMES_ENCOUNTER),
-      preferredItemIds: scenario === "james" ? ["james-paperback", "james-atlas"] : undefined }) : null,
+      preferredItemIds: scenario === "james" ? ["james-paperback", "james-atlas"] : undefined,
+      random: Math.random }) : null,
     watcherStates: Object.fromEntries(watchers.map((watcher) => [watcher.id, initialWatcherState(watcher)])),
     timeLeft: config.time,
     originalTime: config.time,
@@ -466,7 +468,7 @@ function updatePlayer(dt) {
       origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
     });
     setMessage(reaction || (state.james
-      ? ["obstruct", "pondering", "distracted"].includes(state.james.mode)
+      ? ["lounging", "getting-up", "obstruct", "pondering", "distracted"].includes(state.james.mode)
         ? "Face James in clear view, a few steps away. He needs to see the light."
         : "James is already helping."
       : sounded ? "Aaaah! The magnificent bum-tache." : "The magnificent bum-tache!"));
@@ -1037,20 +1039,22 @@ function updateJamesHud() {
   jamesReadout.hidden = !james;
   if (!james) return;
   const hints = {
+    lounging: "James is lying on the sofa, feet to the west. Move nearby and he will get up.",
+    "getting-up": "James is getting off the sofa and into Broichan’s way.",
     obstruct: "James is in the way. Face him, press B, and wait for the light.",
     reaction: james.speech,
     seeking: "James is choosing something to put away. Give him room to pass.",
-    "to-ponder": "He’s carrying something… but where does it belong? Follow him.",
-    pondering: "Stuck thinking! Approach, face James and flash B to get him moving.",
+    "to-ponder": "He’s carrying something… but has started to lose the thread. Follow him.",
+    pondering: "James is stuck pondering. Approach, face him and flash B to get him moving.",
     storing: "He’s putting it away. Leave the passage clear.",
-    "after-first-store": "The first item is away. James pauses before something else catches his eye.",
+    "after-store": "That item is away. James pauses before choosing what to do next.",
     "to-distraction": "One item away. Now what has caught his eye? Give him room to pass.",
     distracted: "He’s hoovering a clean cushion’s tassel! Face him and flash B again.",
     idle: "James is looking for more loose items to put away.",
   };
   jamesReadout.textContent = `JAMES · ${james.completedCount} put away\n${hints[james.mode] ?? james.speech}`;
   if (scenario === "james") {
-    jamesReadout.textContent += `\n${jamesEncounter.label} · Recruit → interrupt pondering → book away → hoover distraction → B again`;
+    jamesReadout.textContent += `\n${jamesEncounter.label} · Recruit → leave him working → watch for stuck pondering or the hoover`;
   }
   if (state.status === "success") {
     jamesReadout.textContent = `JAMES · ${james.completedCount} put away\nEverything is stored. Press R to play again.`;

@@ -4,16 +4,16 @@ Current character and gameplay decisions are recorded in [CHARACTER_DESIGN.md](C
 
 ## James's recruitment encounter
 
-Open James practice in the **[tight library passage](?scenario=james&position=passage)**, a **[spacious living-room start](?scenario=james&position=open)**, or **[opposite sides of a wall](?scenario=james&position=wall)**. All three use the same two-book loop and existing shelving destination without changing accepted house geometry. The tolerance timer starts frozen. The saved Lorna switch and wood-friction slider still work. James also appears in the ordinary game; the other focused QA scenarios retain their existing setups.
+Open James practice with the **[sofa-to-library start](?scenario=james&position=passage)**, a **[spacious living-room start](?scenario=james&position=open)**, or **[opposite sides of a wall](?scenario=james&position=wall)**. All three use the same two-book loop and existing shelving destination without changing accepted house geometry. The tolerance timer starts frozen. The saved Lorna switch and wood-friction slider still work. James also appears in the ordinary game; the other focused QA scenarios retain their existing setups.
 
-1. Walk left into James: he physically gets in Broichan's way. Face him and press **B**, staying still until the light appears. He reacts, then chooses a book himself.
-2. Follow him towards the BOOKS marker. He carries the book to an inconvenient spot and ponders for ten seconds. Face him from nearby and **B** again to snap him out of it early. Give him room to reach the shelving; the real tidy count increases.
-3. James confirms the first book is put away, pauses, then walks back to the parked hoover and gets absorbed in vacuuming a **clean cushion's tassel**. Its visible tugging repeats without tidying anything. Approach in his view, face him and **B** again: he switches the hoover off and resumes putting things away.
-4. Let him deliver the other book. He can ponder again; wait or flash to hurry him along. **R** restarts the whole encounter. Leave the books for him during this demonstration; Broichan can still carry and store them normally.
+1. James begins lying east-west on the grey sofa, with his feet pointing west. Move nearby; he gets up and puts himself in Broichan's way. Face him and press **B**, staying still until the light appears. He reacts, then chooses a book himself.
+2. James usually carries a chosen item straight to its storage, so Broichan can leave him working. Each pickup has an 18% chance of sending him to the inconvenient pondering spot instead. That ponder is stuck until Broichan approaches in view and flashes **B**.
+3. After each completed delivery, James pauses on the real tidy count. If more work remains, there is a separate 28% chance that he wanders to the parked hoover and gets absorbed in vacuuming a **clean cushion's tassel**. Its visible tugging repeats without tidying anything. Flash **B** in his view to recover him.
+4. The ordinary browser game uses fresh random rolls, so neither failure follows a fixed item sequence. **R** restarts the encounter. Broichan can carry and store the same books normally; shared ownership still prevents duplicate progress.
 
 The light recruits only at the existing reveal moment, within 145 world units and a 30-degree half-cone. At close range, James's visible body may intersect the cone even if its centre does not. James must be looking towards it, with no wall or solid furniture in the way. Moving before the reveal cancels it. There are no task commands or tool assignments. Both carriers use the same exclusive item ownership and one-time completion rules.
 
-Run `node scripts/verify-james-recruitment.mjs` for the full encounter and ownership/visibility/routing regressions. The complete regression command is below. The downward bum-tache, pouting animation and Lucy's-bed refinements remain in [TODO.md](TODO.md).
+Run `node scripts/verify-james-recruitment.mjs` for the full encounter and ownership/visibility/routing regressions. The test injects fixed rolls to cover both rare failures without making browser play deterministic. The complete regression command is below. The downward bum-tache, pouting animation and Lucy's-bed refinements remain in [TODO.md](TODO.md).
 
 ## Broichan character prototype
 

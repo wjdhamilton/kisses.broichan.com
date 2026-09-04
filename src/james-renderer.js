@@ -69,13 +69,15 @@ function speechBubble(ctx, text, x, y, reacting) {
 }
 
 const LABELS = {
+  lounging: "ON THE SOFA",
+  "getting-up": "GETTING UP",
   obstruct: "IN THE WAY",
   reaction: "OH! RIGHT!",
   seeking: "HELPING",
   "to-ponder": "CARRYING",
   pondering: "PONDERING…",
   storing: "PUTTING AWAY",
-  "after-first-store": "ITEM AWAY",
+  "after-store": "ITEM AWAY",
   "to-distraction": "SPOTTED SOMETHING",
   distracted: "DISTRACTED",
   idle: "HELPED!",
@@ -92,7 +94,8 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ellipse(ctx, james.x, james.y + 4, 19, 14, "rgba(26,34,44,0.22)");
+  const lying = (james.lyingAmount ?? 0) > 0.45;
+  ellipse(ctx, james.x, james.y + 4, lying ? 26 : 19, lying ? 10 : 14, "rgba(26,34,44,0.22)");
 
   if (reacting) {
     ctx.strokeStyle = "#ffdf68";
@@ -113,6 +116,24 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
   ctx.translate(james.x, james.y);
   ctx.rotate(angle);
   ctx.lineWidth = 1.4;
+  if (lying) {
+    // The head points east, so the extended legs and feet point west.
+    line(ctx, [[-4, -5], [-21, -6]], "#485360", 7);
+    line(ctx, [[-4, 5], [-21, 6]], "#485360", 7);
+    ellipse(ctx, -24, -6, 5, 3, "#27313c", "#18242d");
+    ellipse(ctx, -24, 6, 5, 3, "#27313c", "#18242d");
+    ellipse(ctx, -1, 0, 13, 9, "#6a91b0", "#334e68");
+    line(ctx, [[-2, -8], [9, -11]], "#496f8d", 5);
+    line(ctx, [[-2, 8], [9, 11]], "#496f8d", 5);
+    ellipse(ctx, 10, -11, 3, 3, "#e1b594", "#785d4a");
+    ellipse(ctx, 10, 11, 3, 3, "#e1b594", "#785d4a");
+    ellipse(ctx, 14, 0, 8, 7, "#e1b594", "#785d4a");
+    ellipse(ctx, 11, 0, 5.6, 6.5, "#66564b");
+    ellipse(ctx, 21, 0, 2.2, 2.4, "#e1b594", "#785d4a");
+    ellipse(ctx, 18.5, -4, 0.8, 0.9, "#29323a");
+    ellipse(ctx, 18.5, 4, 0.8, 0.9, "#29323a");
+    ctx.restore();
+  } else {
   // Shoes and trouser legs advance out of phase, underneath a blue shirt.
   line(ctx, [[-5, -6], [-12 + walk * 4, -7]], "#485360", 6);
   line(ctx, [[-5, 6], [-12 - walk * 4, 7]], "#485360", 6);
@@ -160,6 +181,7 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     ctx.restore();
   }
   ctx.restore();
+  }
 
   if (pondering) {
     ctx.font = "900 21px system-ui, sans-serif";
