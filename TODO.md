@@ -2,6 +2,8 @@
 
 ## Gameplay
 
+- [ ] PlayStation controller support — recorded 4 September 2026.
+
 - [ ] **Lucy's bed: natural entry and lying-down concealment** — recorded 4 September 2026.
   - Reported behaviour: pressing Space within the bed's hide zone teleports Broichan underneath it.
   - Lucy's bed is high enough for Broichan to walk underneath normally; entry should use continuous movement, without teleporting or requiring a crawl.
