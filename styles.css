@@ -511,3 +511,45 @@ body { overflow: hidden; background: #101720; }
 }
 .carried-indicator.is-empty canvas,
 .carried-indicator.is-empty .carried-name { visibility: hidden; }
+
+.dog-actions {
+  position: absolute;
+  z-index: 3;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+}
+.dog-actions button {
+  border: 1px solid #90734c;
+  border-radius: 9px;
+  padding: 8px 12px;
+  color: #fff2db;
+  background: #30261e;
+  cursor: pointer;
+  font-size: 0.76rem;
+}
+.dog-actions button:hover, .dog-actions button[aria-pressed="true"] { background: #78512a; }
+.dog-actions button:disabled { opacity: 0.4; cursor: default; }
+.dog-actions #sound-toggle { font-size: 0.68rem; }
+.status-toast { bottom: 64px; }
+.character-readout {
+  position: absolute;
+  top: 60px;
+  left: 12px;
+  padding: 5px 9px;
+  border-radius: 5px;
+  background: rgba(12, 21, 29, 0.85);
+  color: #edc88e;
+  font-size: 0.66rem;
+  pointer-events: none;
+}
+@media (max-width: 540px) {
+  .dog-actions { gap: 4px; }
+  .dog-actions button { padding: 8px 6px; font-size: 0.66rem; }
+  .dog-actions kbd { display: none; }
+  .status-toast { max-width: calc(100% - 24px); }
+}

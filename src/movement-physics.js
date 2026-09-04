@@ -1,5 +1,6 @@
 export const PLAYER_MASS_KG = 25;
 export const WALK_SPEED = 215;
+export const SNIFF_SPEED = 100;
 export const SPRINT_SPEED = 355;
 
 const WALK_DRIVE_FORCE = 40000;
@@ -36,7 +37,24 @@ function limitMagnitude(vector, maximum) {
   return { x: vector.x * scale, y: vector.y * scale };
 }
 
-export function nextVelocity({ velocity, input, sprinting, skidding = false, material, dt, massKg = PLAYER_MASS_KG, woodFriction = 1 }) {
+// Velocity already brakes through a reversal. The body must also turn over
+// time, rather than instantly pointing backwards while it still travels on.
+// Walking and starting from rest retain their immediate response.
+export function nextMovementFacing({ facing, input, hasMomentum, dt }) {
+  const length = Math.hypot(input.x, input.y);
+  if (length === 0) return { ...facing };
+  const target = { x: input.x / length, y: input.y / length };
+  if (!hasMomentum) return target;
+  const from = Math.atan2(facing.y, facing.x);
+  const to = Math.atan2(target.y, target.x);
+  const difference = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  const maximumTurn = 14 * Math.max(0, dt);
+  if (Math.abs(difference) <= maximumTurn) return target;
+  const angle = from + Math.sign(difference) * maximumTurn;
+  return { x: Math.cos(angle), y: Math.sin(angle) };
+}
+
+export function nextVelocity({ velocity, input, sprinting, sniffing = false, skidding = false, slowingFromSprint = false, material, dt, massKg = PLAYER_MASS_KG, woodFriction = 1 }) {
   const profile = SURFACE_PHYSICS[material] || SURFACE_PHYSICS.brick;
   // Relative to the original wood profile: tune braking and skid together,
   // without changing powered acceleration, top speed or other floor finishes.
@@ -51,10 +69,18 @@ export function nextVelocity({ velocity, input, sprinting, skidding = false, mat
   }
 
   const direction = { x: input.x / inputLength, y: input.y / inputLength };
-  const targetSpeed = sprinting ? SPRINT_SPEED : WALK_SPEED;
-  // Walking is deliberately crisp: Broichan only carries momentum when he
-  // sprints. This preserves sprint skid without giving ordinary movement ice.
-  if (!sprinting) return { x: direction.x * targetSpeed, y: direction.y * targetSpeed };
+  const targetSpeed = sprinting ? SPRINT_SPEED : sniffing ? SNIFF_SPEED : WALK_SPEED;
+  // Starting ordinary walking remains immediate. Coming down from a sprint
+  // retains velocity and brakes towards walking speed using the floor grip.
+  if (!sprinting) {
+    const target = { x: direction.x * targetSpeed, y: direction.y * targetSpeed };
+    if (slowingFromSprint || Math.hypot(velocity.x, velocity.y) > targetSpeed + 0.001) {
+      const reversing = velocity.x * direction.x + velocity.y * direction.y < 0;
+      const deceleration = reversing ? profile.walkLongitudinalGrip : profile.skidDeceleration;
+      return moveTowards(velocity, target, deceleration * friction * dt);
+    }
+    return target;
+  }
   const driveAcceleration = (sprinting ? SPRINT_DRIVE_FORCE : WALK_DRIVE_FORCE) / massKg;
   const longitudinalGrip = sprinting ? profile.sprintLongitudinalGrip : profile.walkLongitudinalGrip;
   const lateralGrip = sprinting ? profile.sprintLateralGrip : profile.walkLateralGrip;

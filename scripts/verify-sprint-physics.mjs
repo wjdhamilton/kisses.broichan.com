@@ -4,6 +4,8 @@ import {
   WALK_SPEED,
   nextVelocity,
 } from "../src/movement-physics.js";
+import assert from "node:assert/strict";
+import {advanceLocomotion} from "../src/broichan-locomotion.js";
 
 function advance({ velocity, input, sprinting, material, seconds }) {
   const dt = 1 / 60;
@@ -68,14 +70,41 @@ for (const material of ["oak", "herringbone-oak"]) {
 for (const options of [
   {material:"brick", velocity:{x:SPRINT_SPEED,y:0}, input:{x:0,y:1}, sprinting:true},
   {material:"oak", velocity:{x:0,y:0}, input:{x:1,y:0}, sprinting:true},
-  {material:"oak", velocity:{x:SPRINT_SPEED,y:0}, input:{x:0,y:1}, sprinting:false},
+  {material:"oak", velocity:{x:WALK_SPEED,y:0}, input:{x:0,y:1}, sprinting:false},
 ]) {
   const step = woodFriction => JSON.stringify(nextVelocity({...options, dt:0.1, woodFriction}));
   if (step(0.25) !== step(6)) throw new Error("Wood tuning changes non-target movement.");
 }
+
+// Releasing Shift while retaining movement must decelerate, without changing
+// the instant response of ordinary walking. Cover signed directions and fps.
+for(const material of ["oak","brick","carpet"]) for(const fps of [30,60,144]) for(const sign of [-1,1]) {
+  let velocity={x:sign*SPRINT_SPEED,y:0};
+  let motion={state:"run",phase:0,sit:0,crouch:0,run:1,moving:true};
+  let priorSpeed=SPRINT_SPEED;
+  let previousRun=1;
+  for(let frame=0;frame<fps;frame++) {
+    velocity=nextVelocity({velocity,input:{x:sign,y:0},sprinting:false,slowingFromSprint:true,material,dt:1/fps});
+    const speed=Math.hypot(velocity.x,velocity.y);
+    if(frame===0) assert.ok(speed>WALK_SPEED && speed<SPRINT_SPEED,"Sprint-to-walk must reduce speed gradually from the first frame.");
+    assert.ok(speed<=priorSpeed && speed>=WALK_SPEED,"Deceleration must be monotonic and settle exactly at walking speed.");
+    motion=advanceLocomotion(motion,{velocity,sprinting:false}, {},1/fps,speed/fps);
+    assert.ok(motion.run<=previousRun+1e-9,"The gallop must blend down with speed during deceleration.");
+    priorSpeed=speed;previousRun=motion.run;
+  }
+  assert.equal(priorSpeed,WALK_SPEED);
+  assert.ok(motion.run<1e-10);
+}
+const slowdown=material=>nextVelocity({velocity:{x:-SPRINT_SPEED,y:0},input:{x:-1,y:0},sprinting:false,material,dt:.1});
+assert.ok(Math.abs(slowdown("oak").x)>Math.abs(slowdown("brick").x),"Wood must retain running momentum longer than brick during sprint-to-walk braking.");
 
 console.log(
   `Sprint physics PASS: ${PLAYER_MASS_KG} kg mass, ${WALK_SPEED}/${SPRINT_SPEED} walk/sprint speeds, ` +
   `wood retains more lateral turning momentum than brick, and about-turn stopping distances are ` +
   `${woodAboutTurnDistance.toFixed(1)}/${brickAboutTurnDistance.toFixed(1)} world units on wood/brick.`,
 );
+
+for(const material of ["oak", "herringbone-oak"]) {
+  const slow = woodFriction => nextVelocity({velocity:{x:SPRINT_SPEED,y:0},input:{x:1,y:0},sprinting:false,slowingFromSprint:true,material,dt:1/60,woodFriction}).x;
+  assert.ok(slow(3.35)<slow(1) && slow(3.35)>WALK_SPEED, "Restored friction must tune gradual run-to-walk braking.");
+}

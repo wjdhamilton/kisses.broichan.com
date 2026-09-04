@@ -2,7 +2,7 @@
 
 Recorded 4 September 2026 from James's character-design task, `01a06bd3-bf5b-7401-a082-b8ea70965b45`.
 
-This is the current design record, not a claim that these behaviours are implemented or playtested. It supersedes conflicting character, recruitment, progression and premise statements in the older `game_design.md`. The game is called **Kisses**, not Broichan's Big Tidy.
+This is the current design record. Implementation status is recorded separately below; the full cast and encounters are not yet implemented or playtested. It supersedes conflicting character, recruitment, progression and premise statements in the older `game_design.md`. The game is called **Kisses**, not Broichan's Big Tidy.
 
 ## Scope and premise
 
@@ -17,14 +17,17 @@ This is the current design record, not a claim that these behaviours are impleme
 - He is a **fox-red Labrador**. The current grey/blue placeholder colour is wrong.
 - He needs a visible, articulated tail and a body that can bend round, with a head that can look back over his shoulder.
 - Sweeping and bum-tache poses must remain readable from the normal overhead view.
+- The bum-tache bends his existing Labrador body without elongating it into a sausage-dog shape. The implemented bend uses a fixed-length curved spine and a continuously sampled body outline, avoiding kinked curve joins.
+- Looking back is an automatic part of sweeping and bum-tache, **not a separately controlled movement** (James's correction during implementation).
+- Ordinary movement has four animation states: sitting when stationary, walking, running and crouching. Sitting must be still, including the tail. Under furniture he stays crouched when stopped. Walking and running need distinct canine gaits. Visual transitions must not delay movement input.
 - He carries ordinary loose items in his mouth. Lego is cleared using his tail.
 - Cats intimidate him and can obstruct his route. A nearby operating hoover provokes him to attack; recruitment never gives him direct control of the hoover.
 
 ## Bum-tache and recruitment
 
 - Broichan flashes the moustache-shaped hair around his bottom to recruit a character.
-- He plants his feet, bends round to look back at the audience and lifts his tail to present it.
-- A glorious ray of light illuminates its beauty, accompanied by an angelic **"aaaah!"** This is a special power granted by Our Lord.
+- When B is pressed, his current facing direction determines the audience direction X. He plants his feet, turns side-on to X, curls his body so both his nose and bum point towards X, and lifts his tail to present it. The raised tail folds away from X over his rump. Its visible silhouette must always point away from the target, including when the target is north; it must not resemble another nose growing out of the tache. This supersedes the earlier instruction to point the tail base towards X. The tache must not occlude the tail.
+- The glorious light **emits from his bum towards X**, accompanied by an angelic **"aaaah!"** It is not a shaft shining down onto him. This is a special power granted by Our Lord. The aaaah should arrive promptly as the presentation settles, without a noticeable pause.
 - The target visibly notices. Once involved, the character acts according to their own nature; Broichan does not assign tools, destinations or tasks.
 - Bum-tache and farting are distinct actions: the display recruits, the fart drives people away or releases him from cuddles.
 - Exact controls, targeting, timing and following behaviour are still prototype decisions.
@@ -97,4 +100,68 @@ For the film/takeaway scenario, James specified Lorna initially in the bathtub, 
 
 Test readable poses, useful recruitment, gas boundaries, resource exhaustion/cuddle escape, Lego completion, and the ability to finish an encounter. Use small encounters before detailed level assembly. None of these new behaviours has been verified in play during this discussion.
 
-The user authorised recording these decisions and refreshing the instruction on 4 September 2026. That is not permission to implement gameplay changes in this task. Obtain permission before subsequent file edits unless a later request authorises them.
+## First character implementation — 4 September 2026
+
+James subsequently authorised branch creation and implementation with “OK, off you go then”. Work is on `codex/broichan-character`. Layout data remains unchanged, so this can be combined with the separate layout-refresh work later.
+
+Implemented: fox-red articulated Labrador, automatic over-shoulder glance/body bend, tail lifting/sweeping, bum-tache reveal/light, temporary synthesised choir, B/T controls and buttons, mute, interruption and integration with carrying/crawling/sitting. Looking back has no separate key or button. Existing movement/collision logic and collision radius remain in place.
+
+Directional refinement: B remembers the original audience direction, rotates Broichan broadside and points both nose and rear towards it. The beam is emitted from the rear, directed outwards. Nose/bum/body geometry and the actual drawn beam are checked across eight directions by `verify-bumtache-direction.mjs`; north/east presentations were inspected in the browser. Carried items follow the turned nose. The raised tail folds away from the audience and draws above the rump. Its height is illustrated away from the audience in the overhead view, keeping its visible tip behind the tache in every facing direction. The choir cue is now 20 ms after the pose settles, with a 100 ms attack.
+
+Further correction: the broadside bend keeps his current body length. Walking starts immediately on key-down at its ordinary speed. Tap detection happens only on release, without delaying held movement. A quick release within 140 ms finishes a four-world-unit step only when the press has not already moved him that far; distance already walked counts towards those four units. The remaining distance animates over a short stride, and a new held input takes over immediately. This replaces the earlier forced 180 ms opening stride. A completed held walk adds no tap on release. The body, immediate input and tap completion are covered by `verify-compact-pose-and-taps.mjs`.
+
+Verified: nine regression scripts pass; browser inspection confirms poses/light, audio scheduling, held-item attachment/drop, pause, movement interruption, and pose rejection under furniture followed by restoration on exit. The sound is a temporary synthesised choir; its timbre awaits James's listening review.
+
+Not yet implemented: James or other recruits, farting/resources/training, Lego sweeping physics, full level encounters or the Kisses completion sequence. The next character is James for recruitment/help/distraction/re-recruitment testing.
+
+### Locomotion implementation
+
+Walk and Gallop leg curves are extracted from the CC0 Quaternius Husky rig, with separate shoulder/elbow/paw and hip/stifle/hock/paw chains. They drive the existing 2D drawing; no 3D renderer is introduced. See `assets/animation-reference/README.md` for source and extraction provenance. Sitting and crouching are authored adaptations, with shorter Walk-derived steps while crouched. Visual sit/stand transitions take approximately 160 ms without gating movement. Gait phase advances by actual travelled distance; sitting and stationary crouching freeze it. B/T take priority over seated idle. `character-motion-review.html` provides an enlarged comparison of the four locomotion states plus sniffing and the bum-tache tail with pause and facing controls. This is the first movement pass; The first photo-based appearance pass is recorded below.
+
+Movement refinement from James’s overhead photographs: keep upright walking and running paws close beneath the flanks, not splayed like a lizard. Crouching deliberately uses a wider, splayed bent-leg stance. The body must sway sideways and rise/fall with each gait. Shoulder/hip sway, elevation and yaw are now extracted alongside the leg curves, with a stronger running bound and subdued crouching motion. The head, tail and carried-mouth anchor follow the torso; leg roots follow it while paws stay grounded. Sitting remains still.
+
+Running-to-walking refinement: releasing Shift while a direction remains held must decelerate the actual velocity gradually to walking speed, with surface-dependent braking and gait blending driven by that speed. At 1.00× wood friction, wood retains momentum longer than brick; the restored slider scales wood braking. Releasing direction during this slowdown preserves sprint coasting. Ordinary walking still starts immediately. Sprint intent selects the running gait in every heading as soon as Broichan moves. The movement comparison now includes a “Slow to a walk” control.
+
+Left/right symmetry correction: ordinary left-facing poses mirror the corresponding right-facing poses horizontally, including footwork, torso sway, vertical bounce and mouth attachments. The earlier 180-degree rotation reversed sway against the screen-vertical bounce and made leftward running visibly flatter. Height now projects consistently through the mirrored transform. B/T retain their audience-relative geometry. `scripts/verify-locomotion-mirroring.mjs` checks the transformed drawing geometry and anchors for 1,152 paired poses across sitting, walking, running, crouching and transitions, including diagonal headings.
+
+Bedroom-wing return: when Lorna sends Broichan back, he runs along the collision-aware return route at a configured speed of 355 world units/second. Forced return explicitly selects the gallop, including shortened waypoint approaches without Shift input. Arrival ends the running state and restores player control at the safe doorway.
+
+### Integration with the refreshed main branch
+
+The character branch was fast-forwarded to main at `7b5c9f1`, then the saved character changes were reapplied and overlapping edits reconciled. The refreshed v66 gameplay geometry, rotated-chair collision, patrol route and hiding exits are retained. Controls again includes the saved **Lorna enabled** switch (off by default) and **Wood friction** slider (3.35× default). The newer four-unit animated taps, immediate held movement, run-to-walk deceleration, mirrored gaits, B/T actions and running forced return are preserved. Wood friction now also scales run-to-walk braking. The original layout record remains in `LAYOUT_REFRESH.md`; its historical six-unit tap description is superseded by the character refinement above.
+
+### Sniffing and curved bum-tache tail
+
+Space now plays a 1.35-second authored sniff: head lowering, short nose movements and a return to the standing pose. It plays for a successful reveal or an empty search. Sniffing overlays a slower walk (100 world units/second, versus the ordinary 215), including footwork and torso motion, and allows steering and short taps. Walking and running both decelerate towards this pace using floor physics. When Space is pressed during a run, momentum is retained and the existing floor physics decelerates him to walking speed before the sniff animation clock starts. Held Shift is overridden until the sniff finishes, then resumes running if still held. A second Space still enters a revealed crawl opening without waiting. The carried-mouth anchor follows the head.
+
+The CC0 reference has six tail joints (Tail1–Tail6). Their relative link lengths are extracted into `src/canine-tail-data.js`; the raised pose rotates these fixed-length links and draws a smooth, tapered curve through their projected positions. Lift is distributed from the base to a vertical final link, with a visible side bend. The silhouette remains folded away from the audience in all eight tested directions and draws above the tache. The source supplies a rig, not anatomical movement limits; these presentation angles are authored, not a claim of a validated canine range of motion.
+
+The movement study includes looping enlarged sniff and bum-tache cards. `verify-sniff-and-tail.mjs` checks sniff motion, mirroring and cancellation, all six joints, fixed segment lengths across the lift and a visibly curved rearward projection. Runtime checks cover walking and tap preservation, gradual braking before sniffing in four headings, held-Shift override/resumption, and sniff-to-crawl entry.
+
+### First photo-based appearance pass
+
+James authorised this pass after providing seven photos. The renderer remains a stylised overhead drawing, with the existing animation rig and gameplay collision radius.
+
+- Photo 2 (`9F76B292-0707-4671-8C3C-A2C2D656E6B1_1_105_c.jpeg`) guides the full shoulders/ribcage, tucked waist, rounded haunches, close ears and visible collar.
+- Photo 4 (`7C9EBEA2-4B99-4E13-864C-D8200F316FE0_1_105_c.jpeg`) guides his lean standing proportions and the tail's taper and length.
+- Photo 7 (`884B4F35-4D49-4189-854A-8F5819206C72_1_105_c.jpeg`) guides the warm copper coat, softer lighter muzzle, brown-pink nose with dark nostrils, brown eyes and woven dark collar with pale crossings.
+
+The body now has a shaped waist and ribcage instead of an ellipse. The head is one continuous skull/muzzle silhouette, with rounded folded ears and smaller eyes. Its length is scaled relative to its width to avoid an oversized head. The mouth attachment uses the same scale. Thinner outlines, low-contrast coat shading and deterministic short fur marks replace the thick outline and bright stripe. The ordinary tail has a fuller root and shorter rounded taper; the raised tail retains its six-joint curve and vertical tip. The photographed white chest marking is underneath, not a white patch on the overhead back.
+
+All details follow the existing body/head transforms. Physics, action timing, controls, collision and the master layout are unchanged by this appearance pass. `character-motion-review.html` now includes tail sweep and a Game size / Enlarged / Detail selector, alongside the facing and pause controls. Browser inspection covered the actual game scale and enlarged movement, sniff, bum-tache and sweep poses. Existing checks cover mirror symmetry, fixed spinal length, directional attachments, tail geometry, locomotion and the gameplay interaction routes. The likeness remains open to James's visual review.
+
+Appearance correction: James found the first pass too broad around the shoulders. The front-body outline is now about one fifth narrower at its fullest shoulder section, tapering into the neck while retaining the haunches, fixed spine and animation anchors. Coat shading follows this revised outline.
+
+Back-shading correction: James found the coat too flat. Darker flanks and dorsal fur now contrast with lighter shoulder and haunch planes, giving the back visible volume. These layered shapes follow the same skin deformation through bum-tache and sweeping; the narrowed outline is retained.
+
+Adult-head refinement: James found the head too puppy-like. The head is now slightly longer and narrower, with a less domed crown, longer muzzle bridge, ears tucked closer to the cheeks and smaller eyes/highlights. The substantial brown-pink nose and gentle expression remain. Mouth attachment shares the revised length scale for carrying and turned poses.
+
+Eye refinement: the reduced eyes became dots at gameplay scale. They are now slightly larger, with a warmer visible iris, dark pupil/rim and clearer catchlight, retaining the adult skull and muzzle proportions.
+
+Muzzle proportion correction from overhead photos 2 and 5: retain the near-equal muzzle/skull lengths and blunt nose, but narrow the bridge and middle of the muzzle below the eyes. The mid-muzzle half-width is reduced from 3.8 to 3.3 local units; muzzle shading and cheek contours follow it. Nose, eye size and mouth attachment stay as accepted.
+
+Facial-form refinement: James's seated frontal photo (photo 1, supplied again as a screenshot) shows a clearer distinction between the head, forehead and muzzle. Shaped crown and brow planes now sit above soft cheek/stop shadows. A short central fur groove ends at the brow; a narrower copper bridge leads into the blunt nose, with lighter fur confined to the muzzle sides and jowls. These surfaces replace the single pale muzzle patch without hard internal outlines. The accepted outer proportions, readable eyes and mouth attachment are retained. The motion study was inspected across locomotion, sniffing and turned action poses; the 1,152-pose drawing/attachment mirror check passes.
+
+Further lean-body correction: James still found the torso too broad in the game. Torso width is reduced another 14%, preserving its length and shoulder/waist taper; dorsal shading and fur marks follow that width. Upright leg roots and the seated stance are brought closer underneath him, with less seated haunch spread. Crouching retains its deliberately splayed legs. The head proportions are retained.
+
+Running reversal correction: James reported an instantaneous vertical reversal in the playable game. The tested velocity traces were equal across axes, but the body heading was assigned immediately from input, so it flipped before momentum had finished braking. Running/momentum turns now rotate at a bounded 14 radians/second (about 0.22 seconds for an about-turn), while ordinary walking and movement from rest retain immediate facing. Existing surface-dependent velocity braking is retained. The runtime regression now checks actual Shift/WASD events, velocity and body heading together in all four reversals on clear wood/brick patches at 30/60/120 fps, using the default 3.35 wood friction. This verifies the removed heading snap; the original direction-specific velocity discrepancy was not reproduced.

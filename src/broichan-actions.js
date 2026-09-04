@@ -1,0 +1,57 @@
+// Poses are independent of position/collision. No action moves the dog or an NPC.
+export const ACTION_DURATIONS = Object.freeze({ sweep: 1.85, bumtache: 3.4, sniff: 1.35 });
+export const POSE_SETTLE_TIME = 0.38;
+export const REVEAL_TIME = POSE_SETTLE_TIME + 0.02;
+const RELEASE_TIME = 0.16;
+const smooth = (value) => {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+};
+
+export function canPerformAction(player) {
+  return !player.crawlSpaceId && !player.forcedReturn && !(player.impactRecovery > 0);
+}
+
+export function startAction(kind, player) {
+  if (!Object.hasOwn(ACTION_DURATIONS, kind) || !canPerformAction(player)) return null;
+  const length = Math.hypot(player.facing.x, player.facing.y) || 1;
+  return {
+    kind, elapsed: 0, release: null, soundTriggered: false,
+    targetFacing: { x: player.facing.x / length, y: player.facing.y / length },
+  };
+}
+
+export function actionPose(action) {
+  if (!action) return { kind: "idle", amount: 0, sweep: 0, glory: 0 };
+  const end = ACTION_DURATIONS[action.kind];
+  const amount = smooth(action.elapsed / (action.kind === "sniff" ? 0.22 : POSE_SETTLE_TIME)) * smooth((end - action.elapsed) / 0.4);
+  const release = action.release === null ? 1 : 1 - smooth(action.release / RELEASE_TIME);
+  return {
+    kind: action.kind,
+    targetFacing: action.targetFacing,
+    amount: amount * release,
+    sniff: action.kind === "sniff" ? Math.sin(Math.max(0, action.elapsed - 0.22) * Math.PI * 9) * amount * release : 0,
+    sweep: action.kind === "sweep" ? Math.sin(Math.max(0, action.elapsed - 0.25) * Math.PI * 3) * amount * release : 0,
+    glory: action.kind === "bumtache"
+      ? smooth((action.elapsed - REVEAL_TIME) / 0.12) * smooth((end - action.elapsed) / 0.5) * release : 0,
+  };
+}
+
+export function releaseAction(action) {
+  return action && action.release === null ? { ...action, release: 0 } : action;
+}
+
+export function advanceAction(action, dt) {
+  if (!action) return { action: null, reveal: false };
+  const delta = Math.max(0, dt);
+  const next = { ...action };
+  if (next.release !== null) {
+    next.release += delta;
+    return { action: next.release >= RELEASE_TIME ? null : next, reveal: false };
+  }
+  next.elapsed += delta;
+  if (next.elapsed >= ACTION_DURATIONS[next.kind]) return { action: null, reveal: false };
+  const reveal = next.kind === "bumtache" && !next.soundTriggered && next.elapsed >= REVEAL_TIME;
+  if (reveal) next.soundTriggered = true;
+  return { action: next, reveal };
+}

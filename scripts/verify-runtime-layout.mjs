@@ -8,6 +8,11 @@ import * as crawl from '../src/crawl-physics.js';
 import * as collision from '../src/collision-response.js';
 import * as pressure from '../src/pressure-model.js';
 import * as restricted from '../src/restricted-wing.js';
+import * as actions from '../src/broichan-actions.js';
+import * as locomotion from '../src/broichan-locomotion.js';
+import * as renderer from '../src/broichan-renderer.js';
+import * as input from '../src/movement-input.js';
+import { createBumtacheAudio } from '../src/bumtache-audio.js';
 
 // Run the actual game functions offline with a minimal DOM. This is an
 // automated engine regression, separate from the browser play record.
@@ -25,6 +30,7 @@ const element = id => {
 };
 const sandbox = vm.createContext({
   LEVEL_DATA, ...geometry, ...movement, ...crawl, ...collision, ...pressure, ...restricted,
+  ...actions, ...locomotion, ...renderer, ...input, createBumtacheAudio,
   URLSearchParams, performance:{now:()=>0}, requestAnimationFrame(){},
   window:{location:{search:''},addEventListener:(type, callback)=>windowListeners.set(type, callback), localStorage:{getItem:key=>savedSettings.get(key),setItem:(key,value)=>savedSettings.set(key,value)}},
   document:{querySelector:element,querySelectorAll:()=>[]},
@@ -33,13 +39,21 @@ const source = readFileSync(new URL('../src/game.js',import.meta.url),'utf8')
   .replace(/^import [\s\S]*? from "[^"]+";\n/gm,'');
 vm.runInContext(source,sandbox);
 const run = text => vm.runInContext(text,sandbox);
+// Complete a real release-triggered animated tap; advance the engine so
+// movement, collision, crawl exit and pickup all run together.
+run(`function tap(key) {
+  beginMovementPress(key); endMovementPress(key);
+  let frames=0;
+  do { update(1/60); if(++frames>300) throw new Error('Tap failed to finish'); }
+  while(state.player.tapStep || state.player.tapQueue.length);
+}`);
 
 assert.equal(run('tuning.woodFriction'),3.35,'old saved grip overrides the newly chosen default');
-run('state.player.x=550; state.player.y=1680; nudgePlayer("d")');
-assert.ok(Math.abs(run('state.player.x')-556)<1e-9, 'fine positioning tap must move six units');
+run('state.player.x=550; state.player.y=1680; tap("d")');
+assert.ok(Math.abs(run('state.player.x')-554)<1e-9, 'fine positioning tap must move four units');
 // The old all-or-nothing 24-unit nudge was stuck here: north endpoint was
 // beyond floor padding and east endpoint touched the first kitchen stool.
-run('state.player.x=982; state.player.y=1526.6; for(let i=0;i<4;i++) nudgePlayer("w"); for(let i=0;i<48;i++) nudgePlayer("d")');
+run('state.player.x=982; state.player.y=1526.6; for(let i=0;i<4;i++) tap("w"); for(let i=0;i<72;i++) tap("d")');
 assert.ok(run('state.player.x')>1205,'keyboard taps cannot traverse the north kitchen passage');
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
 
@@ -55,9 +69,11 @@ for (let press=0; press<2; press++) {
   windowListeners.get('keyup')(up);
   assert.ok(down.defaultPrevented && up.defaultPrevented,'Space can activate the focused help button during play');
   assert.equal(run('controlsPanel.hidden'),true,'Space opens settings instead of sniffing/crawling');
+  if (press===0) assert.equal(run('state.player.action?.kind'),'sniff','Revealing a hidden item must animate the sniff.');
 }
 assert.equal(run('state.player.crawlSpaceId'),sofa.id);
-run('for(let i=0;i<24;i++) nudgePlayer("w")');
+assert.equal(run('state.player.action'),null,'A second Space must enter the opening without waiting for sniffing to finish.');
+run('for(let i=0;i<40;i++) tap("w")');
 assert.equal(run('state.player.crawlSpaceId'),null,'sofa far exit fails with normal taps');
 assert.equal(run('state.player.carryingId'),'loose-shoe');
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
@@ -66,15 +82,57 @@ assert.equal(run('state.player.carryingId'),null);
 assert.equal(run('state.looseItems.find(item=>item.id==="loose-shoe").state'),'loose');
 
 run('resetGame()');
-run(`Object.assign(state.player,${JSON.stringify(sofa.entryPoint)}); useDogAction(); useDogAction(); nudgePlayer("w"); for(let i=0;i<12;i++) nudgePlayer("s");`);
+run(`Object.assign(state.player,${JSON.stringify(sofa.entryPoint)}); useDogAction(); useDogAction(); tap("w"); for(let i=0;i<12;i++) tap("s");`);
 assert.equal(run('state.player.crawlSpaceId'),null,'sofa original-side exit fails');
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
 
 run('resetGame()');
-run(`Object.assign(state.player,${JSON.stringify(LEVEL_DATA.qaSpawns.hide)}); useDogAction(); nudgePlayer("s"); nudgePlayer("s"); for(let i=0;i<12;i++) nudgePlayer("w");`);
+run(`Object.assign(state.player,${JSON.stringify(LEVEL_DATA.qaSpawns.hide)}); useDogAction(); tap("s"); tap("s"); for(let i=0;i<12;i++) tap("w");`);
 assert.equal(run('state.player.crawlSpaceId'),null,'Lucy north exit fails');
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
 console.log('Runtime layout PASS: short positioning taps, physical kitchen-stool passage, sniff/pickup/carry/drop, both sofa exits and Lucy north exit using actual game functions.');
+
+run('resetGame(); state.player.x=550; state.player.y=1680; useDogAction(); update(0.1)');
+assert.equal(run('state.player.action?.kind'),'sniff','An unsuccessful search must also animate.');
+assert.equal(run('state.player.x'),550,'Sniffing must stay in place.');
+run('beginMovementPress("d"); update(1/60)');
+assert.ok(run('state.player.x')>550,'Walking must start immediately while sniffing.');
+assert.equal(run('state.player.action?.kind'),'sniff','Walking must preserve the sniff.');
+assert.equal(run('state.player.locomotion.state'),'walk','Sniffing must retain walking footwork.');
+run('endMovementPress("d"); update(0.2)');
+assert.equal(run('state.player.action?.kind'),'sniff','A short walking tap must also preserve the sniff.');
+
+// Keep each frame in clear floor space so this checks the input/action/physics
+// interaction independently of room boundaries, for every cardinal heading.
+for (const initialSpeed of [215,355]) for (const [key,x,y] of [['d',1,0],['a',-1,0],['w',0,-1],['s',0,1]]) {
+  run(`resetGame(); state.player.x=550; state.player.y=1680;
+    state.player.velocity={x:${x}*${initialSpeed},y:${y}*${initialSpeed}}; state.player.wasSprinting=${initialSpeed>215};
+    if (${initialSpeed}>215) heldKeys.add('shift'); beginMovementPress('${key}'); useDogAction();`);
+  assert.equal(run('Math.hypot(state.player.velocity.x,state.player.velocity.y)'),initialSpeed,'Space must not instantly remove momentum.');
+  let previousSpeed=initialSpeed, started=false, finished=false, reachedSniffSpeed=false;
+  for(let frame=0;frame<240;frame++) {
+    run('state.player.x=550; state.player.y=1680; update(1/120)');
+    const speed=run('Math.hypot(state.player.velocity.x,state.player.velocity.y)');
+    const elapsed=run('state.player.action?.elapsed');
+    if(frame===0) assert.ok(speed>100 && speed<initialSpeed,'Walking and running must decelerate over several frames.');
+    if(elapsed===undefined) {finished=true;break;}
+    assert.equal(run('state.player.sprinting'),false,'Sniffing must override held Shift.');
+    assert.ok(speed<=previousSpeed+1e-8,'Pending sniff must keep braking towards a walk.');
+    if(previousSpeed>215.001) assert.equal(elapsed,0,'Head animation must wait for walking speed.');
+    if(elapsed>0) {
+      started=true;
+      assert.ok(speed<=215,'Active sniff cannot run.');
+      if (Math.abs(speed-100)<1e-8) reachedSniffSpeed=true;
+      assert.equal(run('state.player.locomotion.state'),'walk');
+      assert.equal(run('locomotionPose(state.player,actionPose(state.player.action)).moving'),true);
+    }
+    previousSpeed=speed;
+  }
+  assert.ok(started && finished && reachedSniffSpeed,'Sniff must finish after reaching its slower pace.');
+  run('state.player.x=550; state.player.y=1680; update(1/120)');
+  assert.equal(run('state.player.sprinting'),initialSpeed>215,'Ordinary movement resumes once sniffing finishes.');
+}
+console.log('Walking sniff PASS: stationary and moving sniffs, tap preservation, gradual braking before head motion in four headings, walking gait and held-Shift override.');
 
 run('resetGame(); controlsPanel.hidden=true;');
 assert.equal(run('tuning.lornaEnabled'),false);
@@ -102,3 +160,47 @@ switchSpace.target.tagName='INPUT';
 windowListeners.get('keydown')(switchSpace);
 assert.equal(switchSpace.defaultPrevented,false,'Space cannot operate settings switches while the panel is open');
 console.log('Space key PASS: focused help button cannot steal sniff/crawl during play; native settings switch keys remain available.');
+
+// Exercise real key handlers and the complete movement update, including the
+// rendered heading. A velocity-only check missed the immediate body flip.
+const movementEvent = key => ({key, code:key==='Shift'?'ShiftLeft':`Key${key.toUpperCase()}`,
+  target:{tagName:'CANVAS'}, preventDefault(){}});
+for (const [floorX,floorY] of [[472,1652],[152,1332]]) for (const fps of [30,60,120]) {
+  const traces=[];
+  for (const [from,to,x,y] of [['d','a',1,0],['a','d',-1,0],['s','w',0,1],['w','s',0,-1]]) {
+    run(`resetGame(); controlsPanel.hidden=true; tuning.woodFriction=3.35; state.player.x=${floorX}; state.player.y=${floorY};
+      state.player.facing={x:${x},y:${y}};`);
+    windowListeners.get('keydown')(movementEvent('Shift'));
+    windowListeners.get('keydown')(movementEvent(from));
+    // Keep the origin in one clear patch of floor in every heading, avoiding
+    // collisions and transitions as confounds for the direction comparison.
+    const step = () => run(`state.player.x=${floorX}; state.player.y=${floorY}; update(${1/fps})`);
+    for(let frame=0;frame<fps;frame++)step();
+    assert.ok(Math.abs(run('Math.hypot(state.player.velocity.x,state.player.velocity.y)')-355)<1e-8,
+      'The comparison must begin at full speed without a collision');
+    windowListeners.get('keyup')(movementEvent(from));
+    windowListeners.get('keydown')(movementEvent(to));
+    let oldFacing={x,y};
+    const trace=[];
+    for(let frame=0;frame<fps;frame++) {
+      step();
+      const velocity=run('state.player.velocity');
+      const facing=run('state.player.facing');
+      const forwardSpeed=velocity.x*x+velocity.y*y;
+      const forwardFacing=facing.x*x+facing.y*y;
+      if(frame===0) {
+        assert.ok(forwardSpeed>0 && forwardSpeed<355,`${from} to ${to}: braking must preserve incoming momentum`);
+        assert.ok(forwardFacing>0.8,`${from} to ${to}: the body must not flip instantly before braking`);
+      }
+      const turn=Math.acos(Math.max(-1,Math.min(1,oldFacing.x*facing.x+oldFacing.y*facing.y)));
+      assert.ok(turn<=14/fps+1e-7,'Running turns must stay continuous between frames');
+      trace.push([forwardSpeed,forwardFacing]);
+      oldFacing={...facing};
+    }
+    assert.ok(trace.at(-1)[0]<-354.99 && trace.at(-1)[1]<-0.999,'Turn must finish facing and running the new way');
+    traces.push(trace);
+  }
+  for(const trace of traces.slice(1)) trace.forEach((pair,frame)=>pair.forEach((value,i)=>
+    assert.ok(Math.abs(value-traces[0][frame][i])<1e-8,'Horizontal and vertical reversal traces must agree')));
+}
+console.log('Running reversal PASS: real Shift/WASD events, gradual heading changes and matching horizontal/vertical momentum on brick and wood at 30/60/120 fps.');

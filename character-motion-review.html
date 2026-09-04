@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Broichan — movement study</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#20282c;color:#f8edda;font:16px system-ui,sans-serif;padding:32px}
+  main{max-width:1050px;margin:auto}h1{font-size:27px;margin:0 0 8px}p{color:#bec9c8;line-height:1.5}
+  .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:22px 0}button,select,a{font:inherit;color:inherit}
+  button,select{background:#354246;border:1px solid #61716e;padding:8px 14px;border-radius:8px}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.card{border:1px solid #465653;border-radius:12px;overflow:hidden;background:#283532}
+  h2{font-size:19px;margin:18px 22px 0}.card p{margin:0 22px 16px;font-size:14px}canvas{display:block;width:100%;height:240px}
+  @media(max-width:650px){body{padding:18px}.grid{grid-template-columns:1fr}}
+</style>
+<main>
+  <h1>Broichan · movement study</h1>
+  <p>Broichan’s photo-based appearance across his movement and action poses. Compare at game size or enlarge the details.</p>
+  <div class="controls"><button id="pause">Pause</button><button id="decelerate">Slow to a walk</button><label>Facing <select id="direction"><option value="0">Right</option><option value="1.5707963267948966">Down</option><option value="3.141592653589793">Left</option><option value="-1.5707963267948966">Up</option></select></label><label>Size <select id="size"><option value="12">Game size</option><option value="40" selected>Enlarged</option><option value="55">Detail</option></select></label><a href="/?scenario=character">Back to the game</a></div>
+  <div class="grid">
+    <section class="card"><h2>Sitting</h2><canvas data-state="sit" aria-label="Still seated Broichan"></canvas><p>Folded hind legs, front paws planted, tail at rest.</p></section>
+    <section class="card"><h2>Walking</h2><canvas data-state="walk" aria-label="Walking Broichan"></canvas><p>Coordinated canine footfalls and joint flexion.</p></section>
+    <section class="card"><h2 id="run-title">Running</h2><canvas data-state="run" aria-label="Running Broichan"></canvas><p>A separate gallop cycle, with gathering and reaching legs.</p></section>
+    <section class="card"><h2>Crouching</h2><canvas data-state="crouch" aria-label="Crouching Broichan"></canvas><p>Low body, splayed bent legs and shorter crawling steps.</p></section>
+    <section class="card"><h2>Sniffing</h2><canvas data-state="sniff" aria-label="Sniffing Broichan"></canvas><p>Head down and short snuffles at a slower walk. Space slows him down to sniff.</p></section>
+    <section class="card"><h2>Bum-tache tail</h2><canvas data-state="bumtache" aria-label="Broichan presenting his curved tail"></canvas><p>A soft bend along the lifted tail, folded away from his audience.</p></section>
+    <section class="card"><h2>Tail sweep</h2><canvas data-state="sweep" aria-label="Broichan sweeping with his tail"></canvas><p>Head turned over his shoulder; coat and collar follow the bend.</p></section>
+  </div>
+</main>
+<script type="module">
+  import {drawBroichanBody} from './src/broichan-renderer.js?v=22-lean-torso';
+  import {nextVelocity} from './src/movement-physics.js?v=92-running-turns';
+  import {advanceLocomotion} from './src/broichan-locomotion.js?v=6-walking-sniff';
+  import {ACTION_DURATIONS, startAction, actionPose} from './src/broichan-actions.js?v=4-sniff';
+  let paused=false, previous=0, time=0;
+  const direction=document.querySelector('#direction');
+  const size=document.querySelector('#size');
+  const pause=document.querySelector('#pause');
+  pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Play':'Pause'};
+  const cards=[...document.querySelectorAll('canvas')].map(canvas=>{
+    const state=canvas.dataset.state;
+    const speed={sit:0,run:355,walk:215,crouch:40,sniff:100,bumtache:0,sweep:0}[state];
+    return {canvas,speed,actionKind:Object.hasOwn(ACTION_DURATIONS,state)?state:null,player:{radius:40,velocity:{x:speed,y:0},
+      sprinting:state==='run',facing:{x:1,y:0},crawlSpaceId:state==='crouch'?'review':null,
+      locomotion:{state,phase:0,sit:Number(state==='sit'),crouch:Number(state==='crouch'),run:Number(state==='run'),moving:state!=='sit'}}};
+  });
+  const runner=cards.find(card=>card.canvas.dataset.state==='run');
+  const decelerate=document.querySelector('#decelerate');
+  decelerate.onclick=()=>{
+    runner.player.sprinting=!runner.player.sprinting;
+    decelerate.textContent=runner.player.sprinting?'Slow to a walk':'Run again';
+  };
+  function frame(now){
+    const dt=paused?0:Math.min(.04,previous?(now-previous)/1000:0);previous=now;time+=dt;
+    for(const card of cards){
+      const {canvas,player}=card;
+      const width=canvas.clientWidth,height=canvas.clientHeight,ratio=devicePixelRatio||1;
+      if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio)}
+      const ctx=canvas.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
+      ctx.strokeStyle='#344540';ctx.lineWidth=1;for(let x=0;x<width;x+=32){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke()}
+      for(let y=0;y<height;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke()}
+      player.radius=Number(size.value);player.x=width/2;player.y=height/2;player.facing={x:Math.cos(Number(direction.value)),y:Math.sin(Number(direction.value))};
+      if(card===runner && dt>0){
+        const velocity=nextVelocity({velocity:{x:card.speed,y:0},input:{x:1,y:0},sprinting:player.sprinting,slowingFromSprint:!player.sprinting,material:'oak',dt});
+        card.speed=Math.hypot(velocity.x,velocity.y);
+      }
+      if(card===runner)document.querySelector('#run-title').textContent=player.sprinting?'Running':card.speed>215.001?'Decelerating':'Walking after deceleration';
+      player.velocity={x:player.facing.x*card.speed,y:player.facing.y*card.speed};
+      let pose={};
+      if(card.actionKind){
+        const elapsed=time%(ACTION_DURATIONS[card.actionKind]+.8);
+        pose=actionPose(elapsed<ACTION_DURATIONS[card.actionKind]?{...startAction(card.actionKind,player),elapsed}:null);
+      }
+      if(dt>0)player.locomotion=advanceLocomotion(player.locomotion,player,pose,dt,Math.hypot(player.velocity.x,player.velocity.y)*dt);
+      drawBroichanBody(ctx,{player,pose,time});
+    }requestAnimationFrame(frame);
+  }requestAnimationFrame(frame);
+</script>
+</html>

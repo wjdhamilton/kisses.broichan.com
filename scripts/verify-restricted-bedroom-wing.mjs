@@ -1,5 +1,8 @@
 import { LEVEL_DATA } from "../src/level-data.js";
 import { entityCollider, circleTouchesSolid } from "../src/collision-geometry.js";
+import assert from "node:assert/strict";
+import { SPRINT_SPEED } from "../src/movement-physics.js";
+import { advanceLocomotion } from "../src/broichan-locomotion.js";
 import {
   beginRestrictedReturn,
   detectionAt,
@@ -20,6 +23,7 @@ if (!region || !watcher || !lucyHide) throw new Error("Bedroom-wing restriction 
 if (!region.permittedBoundary?.safeReturnPoint || !region.forcedReturn?.route?.length) {
   throw new Error("The designated bedroom-corridor return boundary is not data-authored.");
 }
+assert.equal(region.forcedReturn.runSpeed, SPRINT_SPEED, "Being sent back must use running speed.");
 
 const entitiesById = new Map([...layers.fixedFixtures, ...layers.furniture].map((entity) => [entity.id, entity]));
 const occluders = [
@@ -181,6 +185,30 @@ let position = { ...seenPoint };
 const route = routeFrom(position);
 if (!route?.length) throw new Error("A spotted Broichan in the bedroom corridor cannot find a return route.");
 if (!canFollowRoute(position, route)) throw new Error("The corridor return route is not physically followable.");
+// Check the actual route at different frame rates, including short steps into
+// waypoints: these must not repeatedly switch his gallop back to a walk.
+for (const fps of [30, 60, 144]) {
+  let player = { ...beginRestrictedReturn({ ...seenPoint }, { ...region.forcedReturn, route }) };
+  let motion;
+  for (let frame = 0; player.forcedReturn; frame++) {
+    assert.ok(frame < fps * 20, "Running return must finish.");
+    const step = nextForcedReturnStep({ position: player, forcedReturn: player.forcedReturn, dt: 1 / fps });
+    const dx = step.position.x - player.x, dy = step.position.y - player.y;
+    assert.ok(canStandAt({ x:step.position.x, y:player.y }) && canStandAt(step.position),
+      "Running steps must remain collision-free.");
+    player.velocity = { x:dx * fps, y:dy * fps };
+    player.facing = step.facing;
+    motion = advanceLocomotion(motion, player, {}, 1 / fps, Math.hypot(dx,dy));
+    if (Math.hypot(dx,dy) > .001) {
+      assert.equal(motion.state, "run", "Forced return must select the running gait without Shift.");
+      if (frame > fps * .2) assert.equal(motion.run, 1, "Waypoint approaches must retain the gallop.");
+    }
+    Object.assign(player, step.position, { forcedReturn:step.forcedReturn });
+  }
+  player.velocity = { x:0, y:0 };
+  motion = advanceLocomotion(motion, player, {}, .2, 0);
+  assert.equal(motion.state, "sit", "Arriving must end the forced running gait.");
+}
 const returningPlayer = beginRestrictedReturn({ carryingId: "loose-hand-towel" }, { ...region.forcedReturn, route });
 let forcedReturn = returningPlayer.forcedReturn;
 let returnElapsed = 0;

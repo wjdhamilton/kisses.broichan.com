@@ -2,6 +2,8 @@
 
 Status: historical gameplay brief. [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md) supersedes conflicting premise, character, recruitment and progression ideas here, including the old XP economy. The game is called **Kisses**. See [LAYOUT_REFRESH.md](LAYOUT_REFRESH.md) for the current greybox implementation and validation. The architecturally dimensioned reference is `level_layout_draft.svg` v66; the corrected v65 drawing is archived as `level_layout_draft_v65.svg`. Gameplay decisions in this document must not be used to reinterpret the house geometry.
 
+Layout-refresh instruction retained for reference: [GREYBOX_REFRESH_INSTRUCTION.md](GREYBOX_REFRESH_INSTRUCTION.md).
+
 ## Premise
 
 Each level begins with the house in a mess and particular guests due to arrive soon. Lorna finds the situation increasingly stressful. Broichan, her dog, is the playable character and must help his mistress tidy the house before the guests arrive.

@@ -328,7 +328,7 @@ export const LEVEL_DATA = {
           // straight line through a bedroom wall.
           route: [point(145, 1515)],
           safeReturnPoint: point(145, 1515),
-          runSpeed: 220,
+          runSpeed: 355,
           navigation: {
             bounds: rect(80, 60, 420, 1500),
             cellSize: 10,

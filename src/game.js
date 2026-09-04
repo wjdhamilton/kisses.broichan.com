@@ -1,6 +1,11 @@
 import { entityCollider, circleTouchesSolid, contactNormal } from "./collision-geometry.js?v=1";
-import { LEVEL_DATA } from "./level-data.js?v=66-layout-refresh-1";
-import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, nextVelocity } from "./movement-physics.js?v=79-tuning-1";
+import { advanceLocomotion } from "./broichan-locomotion.js?v=6-walking-sniff";
+import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
+import { actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=4-sniff";
+import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=22-lean-torso";
+import { createBumtacheAudio } from "./bumtache-audio.js?v=2-prompt-cue";
+import { LEVEL_DATA } from "./level-data.js?v=90-integrated";
+import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
 import { toleranceForState } from "./pressure-model.js?v=65-fullscreen-1";
 import {
   DIRECT_IMPACT_BOUNCE_SECONDS,
@@ -46,6 +51,10 @@ const carriedIndicator = document.querySelector("#carried-indicator");
 const carriedIcon = document.querySelector("#carried-icon");
 const carriedIconContext = carriedIcon.getContext("2d");
 const carriedName = document.querySelector("#carried-name");
+const actionButtons = [...document.querySelectorAll("[data-dog-action]")];
+const soundToggle = document.querySelector("#sound-toggle");
+const characterReadout = document.querySelector("#character-readout");
+const choir = createBumtacheAudio();
 
 const { layers, world } = LEVEL_DATA;
 const furnitureById = new Map(layers.furniture.map((entity) => [entity.id, entity]));
@@ -166,6 +175,10 @@ function canStandAt(x, y, radius) {
 
 function scenarioConfig() {
   const pressure = LEVEL_DATA.pressure;
+  if (scenario === "character") {
+    return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold,
+      label: "Broichan: B bum-tache · T tail sweep. Move to interrupt a pose." };
+  }
   if (scenario === "impact") {
     return { time: 90, threshold: pressure.tolerancePressureThreshold, label: "Impact QA scenario." };
   }
@@ -230,10 +243,17 @@ function newState() {
       massKg: PLAYER_MASS_KG,
       carryingId: impactQa || carryQa || hideCarryQa ? "loose-shoe" : null,
       wasSprinting: impactQa,
+      sprinting: false,
       crawlSpaceId: null,
       impactRecovery: 0,
       impactBounceRemaining: 0,
       forcedReturn: null,
+      action: null,
+      tapStep: null,
+      tapQueue: [],
+      stepPhase: null,
+      stepSide: 1,
+      locomotion: { state:"sit", phase:0, sit:1, crouch:0, run:0, moving:false },
     },
     camera: clonePoint(LEVEL_DATA.startingLocation.spawn),
     looseItems,
@@ -250,13 +270,19 @@ function newState() {
     lastRejectedDestinationId: null,
     pickupBlockedId: null,
     sniffPulse: 0,
-    debugTimerFrozen: false,
+    debugTimerFrozen: scenario === "character",
+    animationTime: 0,
     lastTimestamp: null,
   };
 }
 
 let state = newState();
 const heldKeys = new Set();
+const movementPresses = new Map();
+function clearMovementKeys() {
+  heldKeys.clear();
+  movementPresses.clear();
+}
 
 function requiredItems() {
   return state.looseItems.filter((item) => item.required);
@@ -272,7 +298,8 @@ function setMessage(message) {
 }
 
 function resetGame() {
-  heldKeys.clear();
+  choir.stop();
+  clearMovementKeys();
   state = newState();
   setMessage(state.message);
   updateHud();
@@ -323,45 +350,99 @@ function movePlayer(dx, dy) {
   return { movedX, movedY, collisionNormals };
 }
 
-function nudgePlayer(key) {
+function beginMovementPress(key) {
+  if (heldKeys.has(key)) return;
+  const singleDirection = !["w", "a", "s", "d"].some((other) => heldKeys.has(other));
+  cancelTapSteps();
+  movementPresses.set(key, {
+    startedAt: performance.now() / 1000,
+    travelled: 0,
+    eligible: singleDirection && !heldKeys.has("shift") && state.status === "playing"
+      && controlsPanel.hidden && !isPlayerControlLocked(state.player),
+  });
+  heldKeys.add(key);
+}
+
+function endMovementPress(key, allowTap = true) {
+  const press = movementPresses.get(key);
+  movementPresses.delete(key);
+  heldKeys.delete(key);
+  const stillWalking = ["w", "a", "s", "d"].some((other) => heldKeys.has(other));
+  if (!heldKeys.has("shift") && !stillWalking) {
+    const distance = allowTap && !state.player.wasSprinting ? releasedTapDistance(press, performance.now() / 1000) : 0;
+    if (distance > 0) nudgePlayer(key, distance);
+    if (!state.player.wasSprinting) state.player.velocity = { x: 0, y: 0 };
+  }
+}
+
+function nudgePlayer(key, distance) {
   if (state.status !== "playing" || !controlsPanel.hidden || isPlayerControlLocked(state.player)) return;
+  if (state.player.action?.kind !== "sniff") cancelCharacterAction();
   const direction = {
     w: { x: 0, y: -1 },
     a: { x: -1, y: 0 },
     s: { x: 0, y: 1 },
     d: { x: 1, y: 0 },
   }[key];
-  const moveTap = (distance) => {
-    // Held movement already checks collision at most every five units. A
-    // tap needs the same resolution, so a blocked endpoint does not discard
-    // all progress towards a wall or through a narrow furniture passage.
-    const steps = Math.max(1, Math.ceil(distance / 5));
-    for (let step = 0; step < steps; step += 1) {
-      movePlayer(direction.x * distance / steps, direction.y * distance / steps);
-      updateCrawlState();
-    }
-  };
-  if (state.player.crawlSpaceId) {
-    const context = activeCrawlContext();
-    // Small positioning steps; multiple taps can cross an entry lip.
-    const nudgeDistance = Math.max(3.5, crawlSpeedAtDepth(context.depth) * 0.05);
-    state.player.facing = direction;
-    moveTap(nudgeDistance);
-  } else {
-    state.player.facing = direction;
-    // A normal keyboard tap must not inherit residual sprint or collision
-    // velocity before its following animation frame.
-    state.player.velocity = { x: 0, y: 0 };
-    state.player.wasSprinting = false;
-    moveTap(6);
+  state.player.tapQueue.push({ direction, distance });
+  state.player.wasSprinting = false;
+}
+
+function cancelTapSteps() {
+  state.player.tapStep = null;
+  state.player.tapQueue = [];
+  state.player.stepPhase = null;
+  for (const press of movementPresses.values()) press.eligible = false;
+}
+
+function updateTapStep(dt) {
+  const player = state.player;
+  if (!player.tapStep && player.tapQueue.length > 0) {
+    const request = player.tapQueue.shift();
+    const duration = player.crawlSpaceId
+      ? Math.max(TAP_STEP_SECONDS, request.distance * 1.5 / crawlSpeedAtDepth(activeCrawlContext().depth))
+      : TAP_STEP_SECONDS;
+    player.tapStep = beginTapStep(request.direction, duration, request.distance);
+    player.stepSide *= -1;
+    player.facing = { ...player.tapStep.direction };
+    player.velocity = { x: 0, y: 0 };
   }
+  if (!player.tapStep) {
+    player.stepPhase = null;
+    return false;
+  }
+  const direction = player.tapStep.direction;
+  const next = advanceTapStep(player.tapStep, dt);
+  const before = { x: player.x, y: player.y };
+  movePlayer(direction.x * next.distance, direction.y * next.distance);
+  player.stepPhase = next.phase;
+  player.tapStep = next.step;
+  player.velocity = dt > 0 ? { x: (player.x - before.x) / dt, y: (player.y - before.y) / dt } : { x: 0, y: 0 };
   updateCrawlState();
-  maybePickUp();
-  maybeStore();
-  updateHud();
+  return true;
 }
 
 function updatePlayer(dt) {
+  state.player.sprinting = false;
+  if (state.player.forcedReturn || state.player.impactRecovery > 0) cancelTapSteps();
+  if (!canPerformAction(state.player) && state.player.action) {
+    state.player.action = null;
+    choir.stop();
+  }
+  const moving = ["w", "a", "s", "d"].some((key) => heldKeys.has(key));
+  if (moving && state.player.action?.kind !== "sniff") cancelCharacterAction();
+  // Sniffing overlays walking. A running dog first brakes using the usual
+  // floor physics; the head animation's clock starts at walking speed.
+  const waitingToSniff = state.player.action?.kind === "sniff"
+    && state.player.action.release === null
+    && Math.hypot(state.player.velocity.x, state.player.velocity.y) > WALK_SPEED + 0.001;
+  const actionStep = advanceAction(state.player.action, waitingToSniff ? 0 : dt);
+  state.player.action = actionStep.action;
+  if (actionStep.reveal) {
+    const sounded = choir.play();
+    setMessage(sounded ? "Aaaah! The magnificent bum-tache." : "The magnificent bum-tache!");
+  }
+  if (state.player.action && state.player.action.kind !== "sniff" && state.player.action.release === null) return;
   if (state.player.forcedReturn) {
     updateForcedReturn(dt);
     return;
@@ -384,12 +465,16 @@ function updatePlayer(dt) {
     return;
   }
 
-  let horizontal = 0;
-  let vertical = 0;
-  if (heldKeys.has("a")) horizontal -= 1;
-  if (heldKeys.has("d")) horizontal += 1;
-  if (heldKeys.has("w")) vertical -= 1;
-  if (heldKeys.has("s")) vertical += 1;
+  if (moving || heldKeys.has("shift")) {
+    state.player.tapStep = null;
+    state.player.tapQueue = [];
+    state.player.stepPhase = null;
+  }
+  else if (updateTapStep(dt)) return;
+
+  const input = heldMovement(heldKeys);
+  let horizontal = input.x;
+  let vertical = input.y;
   const material = floorMaterialAt(state.player.x, state.player.y);
   const isCrawling = Boolean(state.player.crawlSpaceId);
   if (isCrawling) {
@@ -404,27 +489,42 @@ function updatePlayer(dt) {
     state.player.velocity = motion.velocity;
   } else {
     const hasInput = horizontal !== 0 || vertical !== 0;
-    const sprinting = heldKeys.has("shift") && hasInput;
+    const sniffing = state.player.action?.kind === "sniff";
+    const sprinting = heldKeys.has("shift") && hasInput && !sniffing;
+    state.player.sprinting = sprinting;
     const skidding = !hasInput && state.player.wasSprinting;
+    const slowingFromSprint = hasInput && !sprinting && state.player.wasSprinting;
     if (hasInput) {
       const length = Math.hypot(horizontal, vertical);
       horizontal /= length;
       vertical /= length;
-      state.player.facing = { x: horizontal, y: vertical };
+      state.player.facing = nextMovementFacing({
+        facing: state.player.facing,
+        input: { x: horizontal, y: vertical },
+        hasMomentum: state.player.wasSprinting,
+        dt,
+      });
     }
     state.player.velocity = nextVelocity({
       velocity: state.player.velocity,
       input: { x: horizontal, y: vertical },
       sprinting,
+      sniffing,
       skidding,
+      slowingFromSprint,
       material,
       dt,
       massKg: state.player.massKg,
       woodFriction: tuning.woodFriction,
     });
-    state.player.wasSprinting = sprinting || (skidding && Math.hypot(state.player.velocity.x, state.player.velocity.y) > 0.001);
+    const speed = Math.hypot(state.player.velocity.x, state.player.velocity.y);
+    const walkingSpeed = sniffing ? SNIFF_SPEED : WALK_SPEED;
+    const walkingVelocityError = Math.hypot(state.player.velocity.x-horizontal*walkingSpeed, state.player.velocity.y-vertical*walkingSpeed);
+    state.player.wasSprinting = sprinting || (skidding && speed > 0.001)
+      || (slowingFromSprint && walkingVelocityError > 0.001);
   }
 
+  const beforeMovement = { x: state.player.x, y: state.player.y };
   const incomingVelocity = { ...state.player.velocity };
   const incomingSpeed = Math.hypot(incomingVelocity.x, incomingVelocity.y);
   const distanceX = state.player.velocity.x * dt;
@@ -467,11 +567,16 @@ function updatePlayer(dt) {
       );
     }
   }
+  const travelled = Math.hypot(state.player.x - beforeMovement.x, state.player.y - beforeMovement.y);
+  for (const press of movementPresses.values()) press.travelled += travelled;
   updateCrawlState();
 }
 
 function beginBedroomWingReturn(watcher, region) {
-  heldKeys.clear();
+  cancelTapSteps();
+  state.player.action = null;
+  choir.stop();
+  clearMovementKeys();
   state.player.crawlSpaceId = null;
   state.player.impactRecovery = 0;
   state.player.impactBounceRemaining = 0;
@@ -629,6 +734,8 @@ function updateCrawlState() {
 
 function useDogAction() {
   if (state.status !== "playing" || !controlsPanel.hidden || isPlayerControlLocked(state.player)) return;
+  cancelTapSteps();
+  cancelCharacterAction();
   state.sniffPulse = 0.65;
   if (state.player.crawlSpaceId) {
     setMessage("Broichan is already underneath the sofa — crawl back out with WASD.");
@@ -645,6 +752,7 @@ function useDogAction() {
     distance <= zone.sniffRadius && concealedItemsIn(zone).some((item) => item.state === "hidden")
   ));
   if (hiddenTarget) {
+    startSniffAnimation();
     const revealedItems = concealedItemsIn(hiddenTarget.zone).filter((item) => item.state === "hidden");
     for (const item of revealedItems) item.state = "revealed";
     const itemLabel = revealedItems.length === 1 ? revealedItems[0].label.toLowerCase() : "some hidden items";
@@ -668,6 +776,7 @@ function useDogAction() {
     state.player.y = crawlTarget.zone.entryPoint.y;
     state.player.velocity = { x: 0, y: 0 };
     state.player.crawlSpaceId = crawlTarget.zone.id;
+    state.player.action = null;
     setMessage(
       crawlTarget.zone.hidesFromWatchers
         ? "Broichan is hidden under Lucy's bed. WASD controls are unchanged while he hides."
@@ -677,6 +786,15 @@ function useDogAction() {
   }
 
   setMessage("Broichan had a good sniff, but found nothing hidden nearby.");
+  startSniffAnimation();
+}
+
+function startSniffAnimation() {
+  if (!canPerformAction(state.player)) return;
+  choir.stop();
+  state.player.action = startAction("sniff", state.player);
+  state.player.wasSprinting ||= Math.hypot(state.player.velocity.x, state.player.velocity.y) > WALK_SPEED;
+  state.player.sprinting = false;
 }
 
 function maybePickUp() {
@@ -769,6 +887,9 @@ function maybeStore() {
   state.lastRejectedDestinationId = null;
   if (completedItems().length === requiredItems().length) {
     state.status = "success";
+    cancelTapSteps();
+    state.player.action = null;
+    choir.stop();
     setMessage("House ready! Every required item is put away before the guests arrive.");
   } else {
     setMessage(`${item.label} stored in the ${destination.label}.`);
@@ -778,15 +899,22 @@ function maybeStore() {
 function fail(reason) {
   if (state.status !== "playing") return;
   state.status = "failure";
-  heldKeys.clear();
+  cancelTapSteps();
+  state.player.action = null;
+  choir.stop();
+  clearMovementKeys();
   setMessage(reason);
 }
 
 function update(dt) {
   if (state.status !== "playing" || !controlsPanel.hidden) return;
+  state.animationTime += dt;
   state.sniffPulse = Math.max(0, state.sniffPulse - dt);
   updateWatchers(dt);
+  const animationStart = { x:state.player.x, y:state.player.y };
   updatePlayer(dt);
+  state.player.locomotion = advanceLocomotion(state.player.locomotion, state.player, actionPose(state.player.action), dt,
+    Math.hypot(state.player.x - animationStart.x, state.player.y - animationStart.y));
   checkRestrictedDetection();
   if (!state.player.forcedReturn) {
     maybePickUp();
@@ -813,6 +941,16 @@ function update(dt) {
 }
 
 function updateHud() {
+  const actionBlocked = state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player);
+  for (const button of actionButtons) {
+    button.disabled = actionBlocked;
+    button.setAttribute("aria-pressed", String(state.player.action?.kind === button.dataset.dogAction));
+  }
+  if (scenario === "character") {
+    characterReadout.hidden = false;
+    const pose = actionPose(state.player.action);
+    characterReadout.textContent = `Character practice · timer frozen: ${state.debugTimerFrozen ? "yes" : "no"} · ${pose.kind} · (${Math.round(state.player.x)}, ${Math.round(state.player.y)})`;
+  }
   const complete = completedItems().length;
   const total = requiredItems().length;
   toleranceValue.textContent = tuning.lornaEnabled ? `${Math.ceil(state.tolerance)}%` : "OFF";
@@ -927,10 +1065,10 @@ function drawFloor(zone) {
   context.fillStyle = MATERIALS[zone.material] || "#7f8992";
   context.fillRect(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height);
   context.fillStyle = "rgba(255,255,255,0.05)";
-  const firstGridX = Math.ceil(zone.rect.x / 32) * 32;
-  const firstGridY = Math.ceil(zone.rect.y / 32) * 32;
-  for (let x = firstGridX; x < zone.rect.x + zone.rect.width; x += 32) context.fillRect(x, zone.rect.y, 1, zone.rect.height);
-  for (let y = firstGridY; y < zone.rect.y + zone.rect.height; y += 32) context.fillRect(zone.rect.x, y, zone.rect.width, 1);
+  const firstGridX = Math.ceil(zone.rect.x / GRID_SIZE) * GRID_SIZE;
+  const firstGridY = Math.ceil(zone.rect.y / GRID_SIZE) * GRID_SIZE;
+  for (let x = firstGridX; x < zone.rect.x + zone.rect.width; x += GRID_SIZE) context.fillRect(x, zone.rect.y, 1, zone.rect.height);
+  for (let y = firstGridY; y < zone.rect.y + zone.rect.height; y += GRID_SIZE) context.fillRect(zone.rect.x, y, zone.rect.width, 1);
 }
 
 function drawWalls() {
@@ -1240,69 +1378,25 @@ function drawStunStars(player) {
 function drawBroichan() {
   const { player } = state;
   const isCrawling = Boolean(player.crawlSpaceId);
-  const mouthX = player.x + player.facing.x * (player.radius - 2);
-  const mouthY = player.y + player.facing.y * (player.radius - 2);
-
-  context.save();
-  context.translate(player.x, player.y);
-  const movementSpeed = Math.hypot(player.velocity.x, player.velocity.y);
-  const isSitting = player.impactRecovery > 0 && player.impactBounceRemaining === 0;
-  if (!isSitting && movementSpeed > WALK_SPEED * 1.12) {
-    const trailX = -player.velocity.x / movementSpeed;
-    const trailY = -player.velocity.y / movementSpeed;
-    const sideX = -trailY;
-    const sideY = trailX;
-    context.strokeStyle = "rgba(216, 235, 247, 0.58)";
-    context.lineWidth = 2;
-    for (const offset of [-7, 0, 7]) {
-      context.beginPath();
-      context.moveTo(trailX * 16 + sideX * offset, trailY * 16 + sideY * offset);
-      context.lineTo(trailX * 30 + sideX * offset, trailY * 30 + sideY * offset);
-      context.stroke();
-    }
-  }
-  context.fillStyle = isCrawling ? "#8299a8" : "#98aab5";
-  context.strokeStyle = "#2b3a43";
-  context.lineWidth = 3;
-  context.beginPath();
-  context.ellipse(
-    0,
-    isSitting ? 5 : 2,
-    isSitting ? player.radius : isCrawling ? player.radius + 2 : player.radius + 5,
-    isSitting ? player.radius + 5 : isCrawling ? player.radius * 0.62 : player.radius,
-    0,
-    0,
-    Math.PI * 2,
-  );
-  context.fill();
-  context.stroke();
-  context.beginPath();
-  context.arc(player.facing.x * 7, player.facing.y * 7 - 1, player.radius - 1, 0, Math.PI * 2);
-  context.fill();
-  context.stroke();
-  const sideX = -player.facing.y;
-  const sideY = player.facing.x;
-  context.fillStyle = "#647783";
-  for (const sign of [-1, 1]) {
-    context.beginPath();
-    context.ellipse(player.facing.x * 4 + sideX * sign * 9, player.facing.y * 4 + sideY * sign * 9, 5, 8, Math.atan2(player.facing.y, player.facing.x), 0, Math.PI * 2);
-    context.fill();
-  }
-  context.restore();
-
-  context.fillStyle = "#182127";
-  context.beginPath();
-  context.arc(mouthX, mouthY, 3, 0, Math.PI * 2);
-  context.fill();
+  const pose = actionPose(player.action);
+  drawBroichanGlory(context, { player, pose, time: state.animationTime });
+  const anchors = drawBroichanBody(context, { player, pose, time: state.animationTime });
 
   const carried = state.looseItems.find((item) => item.id === player.carryingId);
   if (carried) {
-    let carryDistance = player.radius + 11;
+    const noseDirection = anchors.noseDirection ?? player.facing;
+    const mouthOffset = {
+      x: anchors.mouth.x + noseDirection.x * 9 - player.x,
+      y: anchors.mouth.y + noseDirection.y * 9 - player.y,
+    };
+    const mouthDistance = Math.hypot(mouthOffset.x, mouthOffset.y) || 1;
+    const carryFacing = { x: mouthOffset.x / mouthDistance, y: mouthOffset.y / mouthDistance };
+    let carryDistance = mouthDistance;
     let carryX = player.x;
     let carryY = player.y;
     while (carryDistance > 0) {
-      const candidateX = player.x + player.facing.x * carryDistance;
-      const candidateY = player.y + player.facing.y * carryDistance;
+      const candidateX = player.x + carryFacing.x * carryDistance;
+      const candidateY = player.y + carryFacing.y * carryDistance;
       if (!hitsSolid(candidateX, candidateY, 10) && hasFloorAt(candidateX, candidateY, 6)) {
         carryX = candidateX;
         carryY = candidateY;
@@ -1312,7 +1406,7 @@ function drawBroichan() {
     }
     context.save();
     context.translate(carryX, carryY);
-    context.rotate(Math.atan2(player.facing.y, player.facing.x));
+    context.rotate(Math.atan2(noseDirection.y, noseDirection.x));
     drawItemToken(carried, true);
     context.restore();
   }
@@ -1324,8 +1418,10 @@ function drawBroichan() {
   context.textAlign = "center";
   const playerLabel = player.impactRecovery > 0
     ? "BROICHAN • STUNNED"
-    : player.forcedReturn ? "BROICHAN • RETURNING" : isCrawling ? "BROICHAN • CRAWLING" : "BROICHAN";
-  context.fillText(playerLabel, player.x, player.y - (player.impactRecovery > 0 ? 38 : 28));
+    : player.forcedReturn ? "BROICHAN • RETURNING" : isCrawling ? "BROICHAN • CRAWLING"
+      : pose.kind === "bumtache" ? "BUM-TACHE!" : pose.kind === "sweep" ? "TAIL SWEEP" : "BROICHAN";
+  const labelHeight = pose.kind === "bumtache" ? 48 : player.impactRecovery > 0 ? 38 : 28;
+  context.fillText(playerLabel, player.x, player.y - labelHeight);
 }
 
 function drawOverlay(metrics) {
@@ -1381,7 +1477,8 @@ function normaliseKey(key) {
 }
 
 function setControlsOpen(open) {
-  heldKeys.clear();
+  if (open) choir.stop();
+  clearMovementKeys();
   controlsPanel.hidden = !open;
   if (!open) canvas.focus?.({ preventScroll: true });
   controlsToggle.setAttribute("aria-expanded", String(open));
@@ -1406,13 +1503,45 @@ function setLornaEnabled(enabled) {
     state.player.forcedReturn = null;
     state.player.velocity = { x: 0, y: 0 };
     state.player.wasSprinting = false;
-    heldKeys.clear();
+    clearMovementKeys();
   }
   // Switching to practice after a tolerance failure makes the current level usable.
   if (!enabled && state.status === "failure") state.status = "playing";
   saveTuning();
   setMessage(enabled ? "Lorna enabled. Patrol and tolerance rules restored." : "Lorna off. Free practice — adjust wood friction in Controls.");
   updateHud();
+}
+
+function cancelCharacterAction() {
+  if (!state.player.action || state.player.action.release !== null) return;
+  state.player.action = releaseAction(state.player.action);
+  choir.stop();
+  setMessage("Broichan is back on the job.");
+}
+
+function performCharacterAction(kind) {
+  if (state.status !== "playing" || !controlsPanel.hidden) return;
+  if (!canPerformAction(state.player)) {
+    setMessage(state.player.crawlSpaceId ? "Broichan needs to come out before striking a pose." : "Let Broichan get back on his paws first.");
+    return;
+  }
+  if (state.player.action?.kind === kind && state.player.action.release === null) return;
+  choir.stop();
+  cancelTapSteps();
+  // Audio is unlocked by the input gesture; it sounds only at the visual reveal.
+  void choir.unlock();
+  clearMovementKeys();
+  state.player.velocity = { x: 0, y: 0 };
+  state.player.wasSprinting = false;
+  state.player.action = startAction(kind, state.player);
+  setMessage({ bumtache: "Behold the bum-tache…", sweep: "Broichan looks back and sweeps with his tail." }[kind]);
+  updateHud();
+}
+
+function toggleCharacterSound() {
+  choir.setMuted(!choir.muted);
+  soundToggle.textContent = choir.muted ? "Sound off" : "Sound on";
+  soundToggle.setAttribute("aria-pressed", String(!choir.muted));
 }
 
 window.addEventListener("keydown", (event) => {
@@ -1427,15 +1556,22 @@ window.addEventListener("keydown", (event) => {
   if (!controlsPanel.hidden && ((["INPUT", "SELECT", "TEXTAREA"].includes(event.target?.tagName) &&
        !["h", "escape"].includes(event.key.toLowerCase())) ||
       (event.code === "Space" && event.target?.tagName === "BUTTON"))) return;
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const actionKind = { b: "bumtache", t: "sweep" }[event.key.toLowerCase()];
+  if (actionKind) {
+    event.preventDefault();
+    if (!event.repeat) performCharacterAction(actionKind);
+    return;
+  }
   const key = normaliseKey(event.key);
   if (event.key === "Shift") {
     event.preventDefault();
     heldKeys.add("shift");
+    for (const press of movementPresses.values()) press.eligible = false;
   }
   if (key) {
     event.preventDefault();
-    if (!event.repeat && !heldKeys.has("shift")) nudgePlayer(key);
-    heldKeys.add(key);
+    beginMovementPress(key);
   }
   if (event.key.toLowerCase() === "r") {
     event.preventDefault();
@@ -1461,16 +1597,23 @@ window.addEventListener("keyup", (event) => {
   const key = normaliseKey(event.key);
   if (event.key === "Shift") heldKeys.delete("shift");
   if (key) {
-    heldKeys.delete(key);
-    const stillWalking = ["w", "a", "s", "d"].some((movementKey) => heldKeys.has(movementKey));
-    if (!heldKeys.has("shift") && !stillWalking) {
-      state.player.velocity = { x: 0, y: 0 };
-      state.player.wasSprinting = false;
-    }
+    endMovementPress(key);
   }
 });
 
-window.addEventListener("blur", () => heldKeys.clear());
+window.addEventListener("blur", () => {
+  clearMovementKeys();
+  cancelTapSteps();
+  cancelCharacterAction();
+  choir.stop();
+});
+for (const button of actionButtons) {
+  button.addEventListener("click", () => {
+    performCharacterAction(button.dataset.dogAction);
+    button.blur();
+  });
+}
+soundToggle.addEventListener("click", toggleCharacterSound);
 restartButton.addEventListener("click", resetGame);
 dropButton.addEventListener("click", dropCarriedItem);
 debugTimerToggle.addEventListener("click", toggleDebugTimer);
@@ -1489,19 +1632,18 @@ for (const button of document.querySelectorAll(".move-button")) {
   const key = button.dataset.key;
   const press = (event) => {
     event.preventDefault();
-    heldKeys.add(key);
+    beginMovementPress(key);
     button.setPointerCapture?.(event.pointerId);
   };
   const release = (event) => {
     event.preventDefault();
-    heldKeys.delete(key);
+    endMovementPress(key, event.type === "pointerup");
   };
   button.addEventListener("pointerdown", press);
   button.addEventListener("pointerup", release);
   button.addEventListener("pointercancel", release);
   button.addEventListener("pointerleave", release);
-  // A tap is also useful on phones, where a sustained directional press is less precise.
-  button.addEventListener("click", () => nudgePlayer(key));
+  // Pointer controls share immediate walking and release-only tap detection.
 }
 
 updateHud();
