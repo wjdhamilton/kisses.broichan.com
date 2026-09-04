@@ -14,8 +14,9 @@ const groundEllipse = (x, y, radiusX, radiusY = radiusX) => ellipse(x, groundY(y
 
 export const LEVEL_DATA = {
   id: "house-greybox-01",
-  name: "Broichan's Big Tidy — First Greybox",
+  name: "Kisses — First Greybox",
   sourceReference: "level_layout_draft.svg v66 (architecturally dimensioned reference)",
+  sourceSha256: "d5dba0ef039244be8309567f0f154980a0d0bb95e6c4bc18cca4e1ed265cd1e1",
   world: { width: 1600, height: 1950 },
 
   layers: {
@@ -47,7 +48,20 @@ export const LEVEL_DATA = {
         { id: "living-dining-south-floor", material: "brick", rect: groundRect(712, 1250, 42, 60) },
         { id: "dining-kitchen-north-floor", material: "brick", rect: groundRect(934, 970, 47, 48) },
         { id: "kitchen-service-north-floor-west", material: "brick", rect: groundRect(1159, 970, 23, 48) },
-        { id: "kitchen-service-north-floor-east", material: "dark-brick", rect: groundRect(1182, 970, 23, 48) },
+        { id: "kitchen-service-north-floor-east", material: "brick", rect: groundRect(1182, 970, 23, 48) },
+        // The master's threshold finishes overlay room boundaries. They do
+        // not change the independently authored doors, walls or bridges.
+        { id: "master-corridor-threshold", material: "carpet", rect: rect(100, 426, 60, 8) },
+        { id: "master-ensuite-threshold", material: "carpet", rect: rect(364, 426, 60, 8) },
+        { id: "elizabeth-bedroom-threshold", material: "carpet", rect: rect(186, 725, 8, 65) },
+        { id: "elizabeth-ensuite-threshold", material: "carpet", rect: rect(190, 695, 65, 8) },
+        { id: "julia-bedroom-threshold", material: "carpet", rect: rect(186, 1057, 8, 65) },
+        { id: "julia-ensuite-threshold", material: "carpet", rect: rect(190, 1118, 65, 8) },
+        { id: "lucy-bedroom-threshold", material: "carpet", rect: rect(186, 1305, 8, 65) },
+        { id: "lucy-ensuite-threshold", material: "carpet", rect: rect(405, 1279, 65, 8) },
+        { id: "corridor-reading-threshold", material: "oak", rect: rect(100, 1491, 90, 8) },
+        { id: "bathroom-threshold", material: "slate", rect: groundRect(1205, 1110, 64, 18) },
+        { id: "utility-threshold", material: "slate", rect: groundRect(1460, 1110, 65, 18) },
       ],
 
       // These are visual architectural segments. Their gameplay collision
@@ -194,7 +208,7 @@ export const LEVEL_DATA = {
       { id: "lucy-shelf", label: "Lucy south-east shelving", kind: "shelf", rect: rect(442, 1437, 28, 58), collides: true },
       { id: "reading-keyboard", label: "Reading-room keyboard", kind: "keyboard", rect: groundRect(106, 1064, 30, 108), collides: true },
       { id: "reading-stool", label: "Reading-room piano stool", kind: "stool", circle: { x: 158, y: groundY(1118), radius: 14 }, collides: false },
-      { id: "reading-chair", label: "Red reading chair", kind: "chair", rect: groundRect(118, 1218, 54, 64), collides: true },
+      { id: "reading-chair", label: "Red reading chair", kind: "chair", rect: rect(118, 1765, 54, 70), rotationDegrees: 45, collides: true },
       { id: "living-rug", label: "Living rug", kind: "rug", rect: groundRect(466, 1060, 180, 180), collides: false },
       { id: "living-grey-sofa", label: "Grey sofa", kind: "sofa", rect: groundRect(480, 1023, 150, 48), collides: true },
       { id: "living-red-recliner", label: "Red recliner", kind: "chair", rect: groundRect(638, 1107, 66, 52), collides: true },
@@ -336,7 +350,9 @@ export const LEVEL_DATA = {
           patrol: {
             // Starts in Elizabeth's bedroom, enters the corridor, then scans
             // its whole clear length in both directions.
-            waypoints: [point(270, 820), point(145, 758), point(145, 470), point(145, 1420), point(145, 758)],
+            // Cross the centre of the open doorway before turning; the old
+            // diagonal cut across its southern jamb on both legs.
+            waypoints: [point(270, 820), point(270, 758), point(145, 758), point(145, 470), point(145, 1420), point(145, 758), point(270, 758)],
             speed: 90,
           },
           sight: { range: 1050, fieldOfViewRadians: 1.9 },
@@ -355,7 +371,9 @@ export const LEVEL_DATA = {
         label: "Under the grey living-room sofa",
         furnitureId: "living-grey-sofa",
         itemIds: ["loose-shoe"],
-        traversalRect: groundRect(520, 1008, 70, 97),
+        // Continue onto the clear north floor beyond the release threshold,
+        // so a normal crawl tap can cross it without overshooting the volume.
+        traversalRect: groundRect(520, 990, 70, 115),
         entryPoint: groundPoint(555, 1084),
         entryNormal: { x: 0, y: 1 },
         entryRadius: 28,
@@ -366,11 +384,13 @@ export const LEVEL_DATA = {
         label: "Under Lucy's bed",
         furnitureId: "lucy-daybed",
         itemIds: [],
-        traversalRect: rect(300, 1415, 130, 72),
+        traversalRect: rect(300, 1411, 130, 76),
         // The entire accessible north side is a hide entry, rather than one
         // precise tile in the middle of the bed.
         entryRegion: rect(300, 1388, 130, 25),
-        entryPoint: point(365, 1425),
+        // Backing out by 10 units clears the bed by the full player radius
+        // plus 2 units. Tunnel and entry strip overlap throughout the exit.
+        entryPoint: point(365, 1421),
         entryNormal: { x: 0, y: -1 },
         entryRadius: 30,
         allowsHiding: true,
@@ -477,6 +497,12 @@ export const LEVEL_DATA = {
     // The bed is the named location; this is its clear approach, kept outside
     // the v66 stove, bed and loveseat collision footprints.
     spawn: groundPoint(670, 1190),
+  },
+  // QA starts are gameplay placements too; keep them with the level data.
+  qaSpawns: {
+    impact: point(680, 1734),
+    restricted: point(145, 1360),
+    hide: point(365, 1413),
   },
   pressure: {
     // Internal horizon used only to calculate the proportion of level time left.

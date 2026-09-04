@@ -6,13 +6,13 @@ const WALK_DRIVE_FORCE = 40000;
 const SPRINT_DRIVE_FORCE = 18000;
 
 export const SURFACE_PHYSICS = {
-  carpet: { walkLongitudinalGrip: 2000, walkLateralGrip: 1700, sprintLongitudinalGrip: 1700, sprintLateralGrip: 820, coastDeceleration: 1100 },
-  oak: { walkLongitudinalGrip: 1800, walkLateralGrip: 1100, sprintLongitudinalGrip: 1500, sprintLateralGrip: 320, coastDeceleration: 240 },
-  "herringbone-oak": { walkLongitudinalGrip: 1800, walkLateralGrip: 1100, sprintLongitudinalGrip: 1500, sprintLateralGrip: 320, coastDeceleration: 240 },
-  brick: { walkLongitudinalGrip: 1900, walkLateralGrip: 1500, sprintLongitudinalGrip: 1700, sprintLateralGrip: 540, coastDeceleration: 700 },
-  "dark-brick": { walkLongitudinalGrip: 1850, walkLateralGrip: 1450, sprintLongitudinalGrip: 1650, sprintLateralGrip: 510, coastDeceleration: 650 },
-  slate: { walkLongitudinalGrip: 1700, walkLateralGrip: 1250, sprintLongitudinalGrip: 1550, sprintLateralGrip: 430, coastDeceleration: 480 },
-  "bathroom-tile": { walkLongitudinalGrip: 1650, walkLateralGrip: 1200, sprintLongitudinalGrip: 1500, sprintLateralGrip: 380, coastDeceleration: 420 },
+  carpet: { walkLongitudinalGrip: 2000, walkLateralGrip: 1700, sprintLongitudinalGrip: 1700, sprintLateralGrip: 820, skidDeceleration: 1100 },
+  oak: { walkLongitudinalGrip: 1800, walkLateralGrip: 1100, sprintLongitudinalGrip: 1500, sprintLateralGrip: 320, skidDeceleration: 240 },
+  "herringbone-oak": { walkLongitudinalGrip: 1800, walkLateralGrip: 1100, sprintLongitudinalGrip: 1500, sprintLateralGrip: 320, skidDeceleration: 240 },
+  brick: { walkLongitudinalGrip: 1900, walkLateralGrip: 1500, sprintLongitudinalGrip: 1700, sprintLateralGrip: 540, skidDeceleration: 700 },
+  "dark-brick": { walkLongitudinalGrip: 1850, walkLateralGrip: 1450, sprintLongitudinalGrip: 1650, sprintLateralGrip: 510, skidDeceleration: 650 },
+  slate: { walkLongitudinalGrip: 1700, walkLateralGrip: 1250, sprintLongitudinalGrip: 1550, sprintLateralGrip: 430, skidDeceleration: 480 },
+  "bathroom-tile": { walkLongitudinalGrip: 1650, walkLateralGrip: 1200, sprintLongitudinalGrip: 1500, sprintLateralGrip: 380, skidDeceleration: 420 },
 };
 
 function moveTowards(current, target, maximumDelta) {
@@ -36,13 +36,17 @@ function limitMagnitude(vector, maximum) {
   return { x: vector.x * scale, y: vector.y * scale };
 }
 
-export function nextVelocity({ velocity, input, sprinting, coasting = false, material, dt, massKg = PLAYER_MASS_KG }) {
+export function nextVelocity({ velocity, input, sprinting, skidding = false, material, dt, massKg = PLAYER_MASS_KG, woodFriction = 1 }) {
   const profile = SURFACE_PHYSICS[material] || SURFACE_PHYSICS.brick;
+  // Relative to the original wood profile: tune braking and skid together,
+  // without changing powered acceleration, top speed or other floor finishes.
+  const friction = (material === "oak" || material === "herringbone-oak") && Number.isFinite(woodFriction)
+    ? Math.max(0.25, Math.min(6, woodFriction)) : 1;
   const inputLength = Math.hypot(input.x, input.y);
 
   if (inputLength === 0) {
-    return coasting
-      ? moveTowards(velocity, { x: 0, y: 0 }, profile.coastDeceleration * dt)
+    return skidding
+      ? moveTowards(velocity, { x: 0, y: 0 }, profile.skidDeceleration * friction * dt)
       : { x: 0, y: 0 };
   }
 
@@ -69,14 +73,14 @@ export function nextVelocity({ velocity, input, sprinting, coasting = false, mat
   // fore-aft grip. Ordinary acceleration remains limited by his drive force.
   const isLongitudinalBraking = longitudinalSpeed < 0 || longitudinalSpeed > targetSpeed;
   const longitudinalAcceleration = isLongitudinalBraking
-    ? longitudinalGrip
+    ? longitudinalGrip * friction
     : Math.min(driveAcceleration, longitudinalGrip);
   const nextLongitudinalSpeed = moveScalarTowards(
     longitudinalSpeed,
     targetSpeed,
     longitudinalAcceleration * dt,
   );
-  const nextLateralVelocity = moveTowards(lateralVelocity, { x: 0, y: 0 }, lateralGrip * dt);
+  const nextLateralVelocity = moveTowards(lateralVelocity, { x: 0, y: 0 }, lateralGrip * friction * dt);
 
   return limitMagnitude({
     x: direction.x * nextLongitudinalSpeed + nextLateralVelocity.x,

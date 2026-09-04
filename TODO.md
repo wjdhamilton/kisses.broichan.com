@@ -1,0 +1,11 @@
+# Kisses — project TODO
+
+## Gameplay
+
+- [ ] **Lucy's bed: natural entry and lying-down concealment** — recorded 4 September 2026.
+  - Reported behaviour: pressing Space within the bed's hide zone teleports Broichan underneath it.
+  - Lucy's bed is high enough for Broichan to walk underneath normally; entry should use continuous movement, without teleporting or requiring a crawl.
+  - Lying down underneath should make him less visible to Lorna. Being underneath and lying down should be distinct states, rather than entry automatically granting full concealment.
+  - When implemented, check walking in and out, lying down and getting up, and the resulting visibility to Lorna. Choose the lying-down interaction without disrupting the established sniff/crawl controls.
+
+This is a pending task, not an implemented change. The broader character and progression specification remains in [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md).

@@ -1,3 +1,4 @@
+import { entityCollider, circleTouchesSolid } from "../src/collision-geometry.js";
 import { LEVEL_DATA } from "../src/level-data.js";
 
 const { layers, startingLocation } = LEVEL_DATA;
@@ -10,36 +11,25 @@ const entitiesById = new Map(
   [...layers.fixedFixtures, ...layers.furniture].map((entity) => [entity.id, entity]),
 );
 
-function collider(entity) {
-  if (entity.rect) return { type: "rect", ...entity.rect };
-  if (entity.ellipse) return { type: "circle", x: entity.ellipse.x, y: entity.ellipse.y, radius: Math.max(entity.ellipse.radiusX, entity.ellipse.radiusY) };
-  return { type: "circle", ...entity.circle };
-}
 
 const solids = [
   ...layers.collisionGeometry.structuralSolids.map((shape) => ({ type: "rect", ...shape })),
   ...[...layers.collisionGeometry.closedFixtureIds, ...layers.collisionGeometry.furnitureSolidIds]
     .map((id) => entitiesById.get(id))
     .filter(Boolean)
-    .map(collider),
+    .map(entityCollider),
 ];
 const floors = [
   ...layers.collisionGeometry.walkableRegions,
   ...layers.collisionGeometry.doorwayBridges.map((bridge) => bridge.rect),
 ];
 
-function touchesSolid(x, y, shape) {
-  if (shape.type === "circle") return Math.hypot(x - shape.x, y - shape.y) < radius + shape.radius;
-  const nearestX = Math.max(shape.x, Math.min(x, shape.x + shape.width));
-  const nearestY = Math.max(shape.y, Math.min(y, shape.y + shape.height));
-  return (x - nearestX) ** 2 + (y - nearestY) ** 2 < radius ** 2;
-}
 
 function canStandAt(x, y) {
   return floors.some((floor) => (
     x >= floor.x + radius && x <= floor.x + floor.width - radius &&
     y >= floor.y + radius && y <= floor.y + floor.height - radius
-  )) && !solids.some((solid) => touchesSolid(x, y, solid));
+  )) && !solids.some((solid) => circleTouchesSolid(x, y, radius, solid));
 }
 
 if (requiredItems.length < 3 || requiredItems.length > 5) {

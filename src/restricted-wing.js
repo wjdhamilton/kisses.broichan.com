@@ -1,3 +1,5 @@
+import { localPoint } from "./collision-geometry.js?v=1";
+
 function pointInsideRect(point, rect) {
   return point.x >= rect.x && point.x <= rect.x + rect.width &&
     point.y >= rect.y && point.y <= rect.y + rect.height;
@@ -65,7 +67,9 @@ function segmentTouchesCircle(start, end, circle) {
 
 export function isSightBlocked(start, end, occluders) {
   return occluders.some((occluder) => (
-    occluder.type === "rect"
+    occluder.type === "rotated-rect"
+      ? segmentTouchesRect(localPoint(start, occluder), localPoint(end, occluder), occluder)
+      : occluder.type === "rect"
       ? segmentTouchesRect(start, end, occluder)
       : segmentTouchesCircle(start, end, occluder)
   ));

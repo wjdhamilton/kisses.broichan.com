@@ -1,4 +1,5 @@
 import { LEVEL_DATA } from "../src/level-data.js";
+import { entityCollider, circleTouchesSolid } from "../src/collision-geometry.js";
 import {
   beginRestrictedReturn,
   detectionAt,
@@ -21,25 +22,17 @@ if (!region.permittedBoundary?.safeReturnPoint || !region.forcedReturn?.route?.l
 }
 
 const entitiesById = new Map([...layers.fixedFixtures, ...layers.furniture].map((entity) => [entity.id, entity]));
-function collider(entity) {
-  if (entity.rect) return { type: "rect", ...entity.rect };
-  if (entity.ellipse) return { type: "circle", x: entity.ellipse.x, y: entity.ellipse.y, radius: Math.max(entity.ellipse.radiusX, entity.ellipse.radiusY) };
-  return { type: "circle", ...entity.circle };
-}
 const occluders = [
   ...layers.collisionGeometry.structuralSolids.map((shape) => ({ type: "rect", ...shape })),
   ...[...layers.collisionGeometry.closedFixtureIds, ...layers.collisionGeometry.furnitureSolidIds]
     .map((id) => entitiesById.get(id))
     .filter(Boolean)
-    .map(collider),
+    .map(entityCollider),
 ];
 const playerRadius = layers.collisionGeometry.playerRadius;
 const floors = [...layers.collisionGeometry.walkableRegions, ...layers.collisionGeometry.doorwayBridges.map((bridge) => bridge.rect)];
 function touchesOccluder(point, occluder) {
-  if (occluder.type === "circle") return Math.hypot(point.x - occluder.x, point.y - occluder.y) < playerRadius + occluder.radius;
-  const nearestX = Math.max(occluder.x, Math.min(point.x, occluder.x + occluder.width));
-  const nearestY = Math.max(occluder.y, Math.min(point.y, occluder.y + occluder.height));
-  return (point.x - nearestX) ** 2 + (point.y - nearestY) ** 2 < playerRadius ** 2;
+  return circleTouchesSolid(point.x, point.y, playerRadius, occluder);
 }
 function canStandAt(point) {
   return floors.some((floor) => (
@@ -48,35 +41,41 @@ function canStandAt(point) {
   )) && !occluders.some((occluder) => touchesOccluder(point, occluder));
 }
 
-const unseenPoint = { x: 145, y: 1360 };
+const unseenPoint = LEVEL_DATA.qaSpawns.restricted;
 if (!isInRestrictedRegion(unseenPoint, region)) throw new Error("Broichan cannot enter the restricted bedroom wing.");
 let watcherState = initialWatcherState(watcher);
-if (watcherState.position.x !== 270 || watcherState.position.y !== 820) {
+const elizabethRoom = layers.architecture.floorZones.find((zone) => zone.id === "elizabeth-bedroom").rect;
+if (!pointInsideShape(watcherState.position, { type: "rect", ...elizabethRoom }) || !canStandAt(watcherState.position)) {
   throw new Error("The roving sightline does not start in Elizabeth's bedroom.");
 }
 if (detectionAt(unseenPoint, region, [watcher], { [watcher.id]: watcherState }, occluders)) {
   throw new Error("Broichan is seen in the lower wing before the patrol has reached the corridor.");
 }
-if (isInRestrictedRegion({ x: 145, y: 1520 }, region)) {
+if (isInRestrictedRegion(region.permittedBoundary.safeReturnPoint, region)) {
   throw new Error("The permitted corridor boundary does not lead out of the restricted region.");
 }
 
-for (let elapsed = 0; elapsed < 5; elapsed += 1 / 60) {
+let patrolElapsed = 0;
+while (watcherState.facing.y < 0.99 || watcherState.position.x !== unseenPoint.x) {
   watcherState = nextWatcherPatrolStep({ watcher, watcherState, dt: 1 / 60 });
+  patrolElapsed += 1 / 60;
+  if (patrolElapsed > 30) throw new Error("Lorna never reaches a south-facing corridor patrol leg.");
 }
-if (watcherState.nextWaypointIndex !== 3 || watcherState.facing.y < 0.99) {
+if (watcherState.facing.y < 0.99) {
   throw new Error("Lorna does not patrol from Elizabeth's bedroom to scan the corridor southwards.");
 }
 if (detectionAt(unseenPoint, region, [watcher], { [watcher.id]: watcherState }, occluders)?.watcher.id !== watcher.id) {
   throw new Error("A human patrol cannot see the full clear bedroom corridor.");
 }
 
-const coverTarget = { x: 450, y: 820 };
-const coverWatcherState = { position: { x: 270, y: 880 }, facing: { x: 180 / Math.hypot(180, -60), y: -60 / Math.hypot(180, -60) } };
+const bunk = entitiesById.get("elizabeth-bunk").rect;
+const coverTarget = { x: bunk.x + bunk.width + 10, y: bunk.y - 19 };
+const coverWatcherState = { position: { x: bunk.x - 16, y: bunk.y + 41 }, facing: { x: 180 / Math.hypot(180, -60), y: -60 / Math.hypot(180, -60) } };
 if (detectionAt(coverTarget, region, [watcher], { [watcher.id]: coverWatcherState }, occluders)) {
   throw new Error("Elizabeth's bunk does not block a sight ray to Broichan behind it.");
 }
-const underLucy = { x: 365, y: 1460 };
+const lucyBed = entitiesById.get(lucyHide.furnitureId).rect;
+const underLucy = { x: lucyBed.x + lucyBed.width / 2, y: lucyBed.y + lucyBed.height / 2 };
 if (!lucyHide.hidesFromWatchers || !lucyHide.allowsHiding || !pointInsideShape(underLucy, { type: "rect", ...lucyHide.traversalRect })) {
   throw new Error("Lucy’s daybed is not an authored hiding space.");
 }
@@ -101,7 +100,8 @@ const routeFrom = (start) => findForcedReturnRoute({
     return true;
   },
 });
-const lucyReturnRoute = routeFrom({ x: 365, y: 1413 });
+const lucyReturnStart = LEVEL_DATA.qaSpawns.hide;
+const lucyReturnRoute = routeFrom(lucyReturnStart);
 if (!lucyReturnRoute?.length || lucyReturnRoute.some((point) => !canStandAt(point))) {
   throw new Error("A spotted Broichan in Lucy’s bedroom cannot find a collision-free return route.");
 }
@@ -125,18 +125,56 @@ function canFollowRoute(start, route) {
   }
   return true;
 }
-if (!canFollowRoute({ x: 365, y: 1413 }, lucyReturnRoute)) {
+if (!canFollowRoute(lucyReturnStart, lucyReturnRoute)) {
   throw new Error("Lucy’s return route is not valid for the game’s axis-by-axis collision movement.");
 }
 for (const start of [
   { x: 360, y: 760, label: "Elizabeth’s bedroom" },
   { x: 360, y: 1040, label: "Julia’s bedroom" },
-  { x: 365, y: 1413, label: "Lucy’s bedroom" },
-  { x: 145, y: 1360, label: "the lower corridor" },
+  { ...lucyReturnStart, label: "Lucy’s bedroom" },
+  { ...unseenPoint, label: "the lower corridor" },
 ]) {
   const returnRoute = routeFrom(start);
   if (!returnRoute?.length || !canFollowRoute(start, returnRoute)) {
     throw new Error(`A spotted Broichan in ${start.label} cannot physically return to the corridor doorway.`);
+  }
+}
+
+// Patrol movement has no collision resolver, so every authored leg must
+// already clear the physical door opening and its jambs.
+for (let index = 0; index < watcher.patrol.waypoints.length; index += 1) {
+  const start = watcher.patrol.waypoints[index];
+  const end = watcher.patrol.waypoints[(index + 1) % watcher.patrol.waypoints.length];
+  if (!canStandAt(start) || !canFollowRoute(start, [end])) {
+    throw new Error(`Lorna's patrol leg ${index + 1} crosses furniture, a wall or a doorway jamb.`);
+  }
+}
+
+// Spot checks in each bedroom miss small pockets next to furniture. Cover
+// the wing on a regular grid plus points around every rectangular corner.
+const sampledStarts = new Map();
+function addReturnProbe(point) {
+  if (isInRestrictedRegion(point, region) && canStandAt(point)) {
+    sampledStarts.set(`${point.x.toFixed(3)},${point.y.toFixed(3)}`, point);
+  }
+}
+const { bounds } = region.forcedReturn.navigation;
+for (let y = bounds.y; y <= bounds.y + bounds.height; y += 20) {
+  for (let x = bounds.x; x <= bounds.x + bounds.width; x += 20) addReturnProbe({ x, y });
+}
+for (const solid of occluders.filter((candidate) => candidate.type === "rect")) {
+  for (const x of [solid.x, solid.x + solid.width]) {
+    for (const y of [solid.y, solid.y + solid.height]) {
+      for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 4) {
+        addReturnProbe({ x: x + Math.cos(angle) * (playerRadius + 0.2), y: y + Math.sin(angle) * (playerRadius + 0.2) });
+      }
+    }
+  }
+}
+for (const start of sampledStarts.values()) {
+  const route = routeFrom(start);
+  if (!route?.length || !canFollowRoute(start, route)) {
+    throw new Error(`Forced return is trapped near (${start.x.toFixed(2)}, ${start.y.toFixed(2)}).`);
   }
 }
 let position = { ...seenPoint };
@@ -168,5 +206,5 @@ if (returningPlayer.carryingId !== "loose-hand-towel") throw new Error("Forced r
 if (isPlayerControlLocked({ forcedReturn })) throw new Error("Player control does not return at the corridor doorway.");
 
 console.log(
-  `Restricted bedroom wing PASS: Lorna patrols from Elizabeth's bedroom, sees the full clear corridor, furniture blocks sight, Lucy's bed hides Broichan, and a spotted carried item returns in ${returnElapsed.toFixed(2)} s of global time.`,
+  `Restricted bedroom wing PASS: physical patrol and sightlines, Lucy's hiding space, ${sampledStarts.size} floor/corner return probes, and a spotted carried item returns in ${returnElapsed.toFixed(2)} s of global time.`,
 );

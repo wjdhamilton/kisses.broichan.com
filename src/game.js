@@ -1,5 +1,6 @@
-import { LEVEL_DATA } from "./level-data.js?v=65-fullscreen-1";
-import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, nextVelocity } from "./movement-physics.js?v=65-grip-1";
+import { entityCollider, circleTouchesSolid, contactNormal } from "./collision-geometry.js?v=1";
+import { LEVEL_DATA } from "./level-data.js?v=66-layout-refresh-1";
+import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, nextVelocity } from "./movement-physics.js?v=79-tuning-1";
 import { toleranceForState } from "./pressure-model.js?v=65-fullscreen-1";
 import {
   DIRECT_IMPACT_BOUNCE_SECONDS,
@@ -22,7 +23,7 @@ import {
   isPlayerControlLocked,
   nextWatcherPatrolStep,
   nextForcedReturnStep,
-} from "./restricted-wing.js?v=3-axis-route-1";
+} from "./restricted-wing.js?v=4-layout-refresh-1";
 
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
@@ -34,6 +35,10 @@ const statusText = document.querySelector("#status-text");
 const restartButton = document.querySelector("#restart-button");
 const dropButton = document.querySelector("#drop-button");
 const debugTimerToggle = document.querySelector("#debug-timer-toggle");
+const woodFrictionInput = document.querySelector("#wood-friction");
+const woodFrictionValue = document.querySelector("#wood-friction-value");
+const lornaEnabledInput = document.querySelector("#lorna-enabled");
+const toleranceTitle = document.querySelector("#tolerance-title");
 const controlsPanel = document.querySelector("#controls-panel");
 const controlsToggle = document.querySelector("#controls-toggle");
 const controlsClose = document.querySelector("#controls-close");
@@ -49,6 +54,21 @@ const concealmentById = new Map(layers.concealmentZones.map((zone) => [zone.id, 
 const restrictedRegions = layers.restrictedRegions ?? [];
 const watchers = layers.detectionGeometry?.watchers ?? [];
 const scenario = new URLSearchParams(window.location.search).get("scenario");
+const TUNING_STORAGE_KEY = "kisses-movement-tuning-v2";
+const tuning = { woodFriction: 3.35, lornaEnabled: false };
+try {
+  const saved = JSON.parse(window.localStorage?.getItem(TUNING_STORAGE_KEY) ?? "null");
+  // Adopt the newly chosen grip once, retaining the previous Lorna switch.
+  const previous = saved ?? JSON.parse(window.localStorage?.getItem("kisses-movement-tuning-v1") ?? "null");
+  if (Number.isFinite(saved?.woodFriction)) tuning.woodFriction = Math.max(0.25, Math.min(6, saved.woodFriction));
+  if (typeof previous?.lornaEnabled === "boolean") tuning.lornaEnabled = previous.lornaEnabled;
+} catch { /* Practice controls still work when browser storage is unavailable. */ }
+woodFrictionInput.value = String(tuning.woodFriction);
+lornaEnabledInput.checked = tuning.lornaEnabled;
+
+function saveTuning() {
+  try { window.localStorage?.setItem(TUNING_STORAGE_KEY, JSON.stringify(tuning)); } catch { /* Session-only fallback. */ }
+}
 
 const MATERIALS = {
   carpet: "#a9a7a2",
@@ -83,13 +103,6 @@ function clonePoint(value) {
   return { x: value.x, y: value.y };
 }
 
-function entityCollider(entity) {
-  if (entity.rect) return { type: "rect", ...entity.rect };
-  if (entity.circle) return { type: "circle", ...entity.circle };
-  if (entity.ellipse) return { type: "circle", x: entity.ellipse.x, y: entity.ellipse.y, radius: Math.max(entity.ellipse.radiusX, entity.ellipse.radiusY) };
-  return null;
-}
-
 function makeSolids() {
   const geometry = layers.collisionGeometry;
   const solids = geometry.structuralSolids.map((shape, index) => ({ id: `wall-${index}`, type: "rect", ...shape }));
@@ -106,16 +119,6 @@ function makeSolids() {
 
 const solids = makeSolids();
 
-function circleTouchesRect(x, y, radius, shape) {
-  const closestX = Math.max(shape.x, Math.min(x, shape.x + shape.width));
-  const closestY = Math.max(shape.y, Math.min(y, shape.y + shape.height));
-  return (x - closestX) ** 2 + (y - closestY) ** 2 < radius ** 2;
-}
-
-function circleTouchesCircle(x, y, radius, shape) {
-  return Math.hypot(x - shape.x, y - shape.y) < radius + shape.radius;
-}
-
 function hasFloorAt(x, y, radius) {
   const regions = [
     ...layers.collisionGeometry.walkableRegions,
@@ -130,9 +133,7 @@ function hasFloorAt(x, y, radius) {
 function hitsSolid(x, y, radius, ignoredSolidIds = new Set()) {
   return solids.some((solid) => (
     !ignoredSolidIds.has(solid.id) &&
-    (solid.type === "rect"
-      ? circleTouchesRect(x, y, radius, solid)
-      : circleTouchesCircle(x, y, radius, solid))
+    circleTouchesSolid(x, y, radius, solid)
   ));
 }
 
@@ -222,7 +223,7 @@ function newState() {
   });
   return {
     player: {
-      ...(impactQa ? { x: 680, y: 1734 } : restrictedQa ? { x: 145, y: 1360 } : hideQa || hideCarryQa ? { x: 365, y: 1413 } : clonePoint(LEVEL_DATA.startingLocation.spawn)),
+      ...clonePoint(impactQa ? LEVEL_DATA.qaSpawns.impact : restrictedQa ? LEVEL_DATA.qaSpawns.restricted : hideQa || hideCarryQa ? LEVEL_DATA.qaSpawns.hide : LEVEL_DATA.startingLocation.spawn),
       radius: layers.collisionGeometry.playerRadius,
       facing: impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
       velocity: impactQa ? { x: 330, y: 0 } : { x: 0, y: 0 },
@@ -280,24 +281,9 @@ function resetGame() {
 function contactNormalAt(x, y, radius, movement) {
   const contacts = [];
   for (const solid of solids) {
-    const touching = solid.type === "rect"
-      ? circleTouchesRect(x, y, radius, solid)
-      : circleTouchesCircle(x, y, radius, solid);
-    if (!touching) continue;
-
-    let offsetX;
-    let offsetY;
-    if (solid.type === "rect") {
-      const closestX = Math.max(solid.x, Math.min(x, solid.x + solid.width));
-      const closestY = Math.max(solid.y, Math.min(y, solid.y + solid.height));
-      offsetX = x - closestX;
-      offsetY = y - closestY;
-    } else {
-      offsetX = x - solid.x;
-      offsetY = y - solid.y;
-    }
-    const length = Math.hypot(offsetX, offsetY);
-    if (length > 0.001) contacts.push({ x: offsetX / length, y: offsetY / length });
+    if (!circleTouchesSolid(x, y, radius, solid)) continue;
+    const normal = contactNormal(x, y, solid);
+    if (normal) contacts.push(normal);
   }
 
   if (contacts.length === 0) {
@@ -345,19 +331,29 @@ function nudgePlayer(key) {
     s: { x: 0, y: 1 },
     d: { x: 1, y: 0 },
   }[key];
+  const moveTap = (distance) => {
+    // Held movement already checks collision at most every five units. A
+    // tap needs the same resolution, so a blocked endpoint does not discard
+    // all progress towards a wall or through a narrow furniture passage.
+    const steps = Math.max(1, Math.ceil(distance / 5));
+    for (let step = 0; step < steps; step += 1) {
+      movePlayer(direction.x * distance / steps, direction.y * distance / steps);
+      updateCrawlState();
+    }
+  };
   if (state.player.crawlSpaceId) {
     const context = activeCrawlContext();
-    // A deliberate tap must clear the entry lip as well as held movement does.
-    const nudgeDistance = Math.max(14, crawlSpeedAtDepth(context.depth) * 0.2);
+    // Small positioning steps; multiple taps can cross an entry lip.
+    const nudgeDistance = Math.max(3.5, crawlSpeedAtDepth(context.depth) * 0.05);
     state.player.facing = direction;
-    movePlayer(direction.x * nudgeDistance, direction.y * nudgeDistance);
+    moveTap(nudgeDistance);
   } else {
     state.player.facing = direction;
     // A normal keyboard tap must not inherit residual sprint or collision
     // velocity before its following animation frame.
     state.player.velocity = { x: 0, y: 0 };
     state.player.wasSprinting = false;
-    movePlayer(direction.x * 24, direction.y * 24);
+    moveTap(6);
   }
   updateCrawlState();
   maybePickUp();
@@ -409,7 +405,7 @@ function updatePlayer(dt) {
   } else {
     const hasInput = horizontal !== 0 || vertical !== 0;
     const sprinting = heldKeys.has("shift") && hasInput;
-    const coasting = !hasInput && state.player.wasSprinting;
+    const skidding = !hasInput && state.player.wasSprinting;
     if (hasInput) {
       const length = Math.hypot(horizontal, vertical);
       horizontal /= length;
@@ -420,12 +416,13 @@ function updatePlayer(dt) {
       velocity: state.player.velocity,
       input: { x: horizontal, y: vertical },
       sprinting,
-      coasting,
+      skidding,
       material,
       dt,
       massKg: state.player.massKg,
+      woodFriction: tuning.woodFriction,
     });
-    state.player.wasSprinting = sprinting || (coasting && Math.hypot(state.player.velocity.x, state.player.velocity.y) > 0.001);
+    state.player.wasSprinting = sprinting || (skidding && Math.hypot(state.player.velocity.x, state.player.velocity.y) > 0.001);
   }
 
   const incomingVelocity = { ...state.player.velocity };
@@ -556,6 +553,7 @@ function updateForcedReturn(dt) {
 }
 
 function checkRestrictedDetection() {
+  if (!tuning.lornaEnabled) return;
   const crawlSpace = state.player.crawlSpaceId ? concealmentById.get(state.player.crawlSpaceId) : null;
   if (state.player.forcedReturn || crawlSpace?.hidesFromWatchers) return;
   for (const region of restrictedRegions) {
@@ -568,6 +566,7 @@ function checkRestrictedDetection() {
 }
 
 function updateWatchers(dt) {
+  if (!tuning.lornaEnabled) return;
   for (const watcher of watchers) {
     state.watcherStates[watcher.id] = nextWatcherPatrolStep({
       watcher,
@@ -795,7 +794,7 @@ function update(dt) {
   }
   if (state.status !== "playing") return;
 
-  if (!state.debugTimerFrozen) state.timeLeft = Math.max(0, state.timeLeft - dt);
+  if (tuning.lornaEnabled && !state.debugTimerFrozen) state.timeLeft = Math.max(0, state.timeLeft - dt);
   const remainingItems = requiredItems().length - completedItems().length;
   const toleranceState = toleranceForState({
     remainingItems,
@@ -808,7 +807,7 @@ function update(dt) {
   state.timeProportion = toleranceState.timeProportion;
   state.tolerance = toleranceState.tolerance;
 
-  if (!state.debugTimerFrozen && toleranceState.failed) {
+  if (tuning.lornaEnabled && !state.debugTimerFrozen && toleranceState.failed) {
     fail("Lorna’s pressure exceeded her window of tolerance. Level failed.");
   }
 }
@@ -816,10 +815,15 @@ function update(dt) {
 function updateHud() {
   const complete = completedItems().length;
   const total = requiredItems().length;
-  toleranceValue.textContent = `${Math.ceil(state.tolerance)}%`;
+  toleranceValue.textContent = tuning.lornaEnabled ? `${Math.ceil(state.tolerance)}%` : "OFF";
+  toleranceTitle.textContent = tuning.lornaEnabled ? "Lorna’s window of tolerance" : `Practice · wood friction ${tuning.woodFriction.toFixed(2)}×`;
+  woodFrictionValue.textContent = `${tuning.woodFriction.toFixed(2)}×`;
+  woodFrictionInput.setAttribute("aria-valuetext", `${tuning.woodFriction.toFixed(2)} times original wood friction`);
   toleranceFill.style.width = `${Math.max(0, state.tolerance)}%`;
   const pressureLabel = Number.isFinite(state.pressureScore) ? state.pressureScore.toFixed(2) : "∞";
   toleranceNote.textContent = `${state.debugTimerFrozen ? "DEBUG — timer frozen. " : ""}Pressure: ${total - complete} items ÷ ${Math.round(state.timeProportion * 100)}% time = ${pressureLabel} / ${state.toleranceThreshold.toFixed(2)}`;
+  if (!tuning.lornaEnabled) toleranceNote.textContent = "Lorna off — free practice. Patrol, forced returns and tolerance countdown are disabled.";
+  debugTimerToggle.disabled = !tuning.lornaEnabled;
   debugTimerToggle.classList.toggle("is-frozen", state.debugTimerFrozen);
   debugTimerToggle.setAttribute("aria-pressed", String(state.debugTimerFrozen));
   debugTimerToggle.textContent = state.debugTimerFrozen
@@ -896,11 +900,19 @@ function withWorldTransform(metrics, view) {
 }
 
 function fillRectShape(shape, fill, stroke = null, lineWidth = 2) {
+  if (!shape.rect && !shape.circle && !shape.ellipse) return;
+  context.save();
+  if (shape.rect && shape.rotationDegrees) {
+    const centerX = shape.rect.x + shape.rect.width / 2;
+    const centerY = shape.rect.y + shape.rect.height / 2;
+    context.translate(centerX, centerY);
+    context.rotate(shape.rotationDegrees * Math.PI / 180);
+    context.translate(-centerX, -centerY);
+  }
   context.beginPath();
   if (shape.rect) context.rect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
   else if (shape.circle) context.arc(shape.circle.x, shape.circle.y, shape.circle.radius, 0, Math.PI * 2);
   else if (shape.ellipse) context.ellipse(shape.ellipse.x, shape.ellipse.y, shape.ellipse.radiusX, shape.ellipse.radiusY, 0, 0, Math.PI * 2);
-  else return;
   context.fillStyle = fill;
   context.fill();
   if (stroke) {
@@ -908,6 +920,7 @@ function fillRectShape(shape, fill, stroke = null, lineWidth = 2) {
     context.lineWidth = lineWidth;
     context.stroke();
   }
+  context.restore();
 }
 
 function drawFloor(zone) {
@@ -1024,6 +1037,7 @@ function drawLabels(view) {
 }
 
 function drawRestrictedWing() {
+  if (!tuning.lornaEnabled) return;
   for (const region of restrictedRegions) {
     if (region.shape.type !== "rect") continue;
     context.save();
@@ -1369,6 +1383,7 @@ function normaliseKey(key) {
 function setControlsOpen(open) {
   heldKeys.clear();
   controlsPanel.hidden = !open;
+  if (!open) canvas.focus?.({ preventScroll: true });
   controlsToggle.setAttribute("aria-expanded", String(open));
   controlsToggle.setAttribute("aria-label", open ? "Hide controls" : "Show controls");
   updateHud();
@@ -1384,7 +1399,34 @@ function toggleDebugTimer() {
   updateHud();
 }
 
+function setLornaEnabled(enabled) {
+  tuning.lornaEnabled = enabled;
+  lornaEnabledInput.checked = enabled;
+  if (!enabled && state.player.forcedReturn) {
+    state.player.forcedReturn = null;
+    state.player.velocity = { x: 0, y: 0 };
+    state.player.wasSprinting = false;
+    heldKeys.clear();
+  }
+  // Switching to practice after a tolerance failure makes the current level usable.
+  if (!enabled && state.status === "failure") state.status = "playing";
+  saveTuning();
+  setMessage(enabled ? "Lorna enabled. Patrol and tolerance rules restored." : "Lorna off. Free practice — adjust wood friction in Controls.");
+  updateHud();
+}
+
 window.addEventListener("keydown", (event) => {
+  // During play, Space always belongs to Broichan, including when the help
+  // button still has keyboard focus. Suppress the browser's button click.
+  if (event.code === "Space" && controlsPanel.hidden) {
+    event.preventDefault();
+    if (!event.repeat) useDogAction();
+    return;
+  }
+  // Native form keys are appropriate only while the settings are visible.
+  if (!controlsPanel.hidden && ((["INPUT", "SELECT", "TEXTAREA"].includes(event.target?.tagName) &&
+       !["h", "escape"].includes(event.key.toLowerCase())) ||
+      (event.code === "Space" && event.target?.tagName === "BUTTON"))) return;
   const key = normaliseKey(event.key);
   if (event.key === "Shift") {
     event.preventDefault();
@@ -1415,6 +1457,7 @@ window.addEventListener("keydown", (event) => {
 });
 
 window.addEventListener("keyup", (event) => {
+  if (event.code === "Space" && controlsPanel.hidden) event.preventDefault();
   const key = normaliseKey(event.key);
   if (event.key === "Shift") heldKeys.delete("shift");
   if (key) {
@@ -1431,6 +1474,14 @@ window.addEventListener("blur", () => heldKeys.clear());
 restartButton.addEventListener("click", resetGame);
 dropButton.addEventListener("click", dropCarriedItem);
 debugTimerToggle.addEventListener("click", toggleDebugTimer);
+woodFrictionInput.addEventListener("input", () => {
+  const value = Number(woodFrictionInput.value);
+  if (!Number.isFinite(value)) return;
+  tuning.woodFriction = Math.max(0.25, Math.min(6, value));
+  saveTuning();
+  updateHud();
+});
+lornaEnabledInput.addEventListener("change", () => setLornaEnabled(lornaEnabledInput.checked));
 controlsToggle.addEventListener("click", () => setControlsOpen(controlsPanel.hidden));
 controlsClose.addEventListener("click", () => setControlsOpen(false));
 

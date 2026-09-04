@@ -1,6 +1,6 @@
-# Game Design
+# Kisses — original game brief
 
-Status: initial gameplay brief. The architecturally dimensioned reference is `level_layout_draft.svg` v66; the corrected v65 drawing is archived as `level_layout_draft_v65.svg`. Gameplay decisions in this document must not be used to reinterpret the house geometry.
+Status: historical gameplay brief. [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md) supersedes conflicting premise, character, recruitment and progression ideas here, including the old XP economy. The game is called **Kisses**. See [LAYOUT_REFRESH.md](LAYOUT_REFRESH.md) for the current greybox implementation and validation. The architecturally dimensioned reference is `level_layout_draft.svg` v66; the corrected v65 drawing is archived as `level_layout_draft_v65.svg`. Gameplay decisions in this document must not be used to reinterpret the house geometry.
 
 ## Premise
 

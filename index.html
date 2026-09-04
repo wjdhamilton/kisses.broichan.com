@@ -4,18 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
-    <title>Broichan's Big Tidy — Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=66-held-slot-1" />
+    <title>Kisses — Greybox</title>
+    <link rel="stylesheet" href="styles.css?v=79-tuning-1" />
   </head>
   <body>
     <main class="app-shell">
       <section class="play-area" aria-label="Playable overhead house map">
         <div class="canvas-frame">
-          <canvas id="game-canvas" aria-label="Overhead greybox house. Use WASD to move Broichan, Shift to sprint, Space to sniff or crawl, Q to drop an item, and H for controls."></canvas>
+          <canvas id="game-canvas" tabindex="-1" aria-label="Overhead greybox house. Use WASD to move Broichan, Shift to sprint, Space to sniff or crawl, Q to drop an item, and H for controls."></canvas>
         </div>
 
         <div class="top-hud" aria-label="Level status">
-          <span class="meter-title">Lorna’s window of tolerance</span>
+          <span id="tolerance-title" class="meter-title">Lorna’s window of tolerance</span>
           <div class="meter" aria-label="Lorna's window of tolerance">
             <div id="tolerance-fill" class="meter-fill"></div>
           </div>
@@ -36,11 +36,18 @@
           <div class="panel-header">
             <div>
               <p class="eyebrow">FIRST PLAYABLE GREYBOX</p>
-              <h1>Broichan’s Big Tidy</h1>
+              <h1>Kisses</h1>
             </div>
             <button id="controls-close" class="close-button" type="button" aria-label="Hide controls">×</button>
           </div>
           <h2>Controls</h2>
+          <section class="movement-tuning" aria-label="Movement tuning">
+            <label for="wood-friction">Wood friction <output id="wood-friction-value" for="wood-friction">3.35×</output></label>
+            <input id="wood-friction" type="range" min="0.25" max="6" step="0.05" value="3.35" aria-describedby="wood-friction-help" />
+            <p id="wood-friction-help">Higher = faster braking and less sideways skid. Default: 3.35×; 1.00× is the original grip. Applies to both wooden floors; saved automatically.</p>
+            <label class="lorna-switch"><input id="lorna-enabled" type="checkbox" role="switch" /> Lorna enabled</label>
+            <p>Switch off for free practice: no patrol, forced returns or tolerance countdown.</p>
+          </section>
           <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to sniff or crawl at a revealed opening, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
           <div class="d-pad" aria-label="Direction controls">
             <button class="move-button up" type="button" data-key="w" aria-label="Move up">▲</button>
@@ -59,6 +66,6 @@
         </aside>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=76-debug-timer-1"></script>
+    <script type="module" src="src/game.js?v=81-space-action-1"></script>
   </body>
 </html>
