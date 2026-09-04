@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import * as recruitment from '../src/james-recruitment.js';
-import { circleTouchesSolid } from '../src/collision-geometry.js';
+import { circleTouchesSolid, entityCollider } from '../src/collision-geometry.js';
 import { REVEAL_TIME } from '../src/broichan-actions.js';
 import { claimItem, releaseItem, storeItem } from '../src/item-ownership.js';
+import { LEVEL_DATA } from '../src/level-data.js';
+import { JAMES_SCENARIOS, createJamesScenarioItems, jamesScenario } from '../src/james-scenario.js';
 
 // Run the real game update/input/ownership functions. This deliberately does
 // not stand in for the separately recorded browser playthrough.
@@ -111,6 +113,8 @@ function fixture(overrides = {}) {
   assert.equal(visible({ origin: point(-500, 100) }), false, 'Flashes must have a bounded range.');
   assert.equal(visible({ direction: point(-1, 0) }), false, 'The beam must point towards James.');
   assert.equal(visible({ direction: point(0, 1) }), false, 'James must be inside the reveal cone.');
+  assert.equal(visible({ origin: point(82, 130), direction: point(0, -1) }), true,
+    'A close target visibly intersecting the cone should not fail only because its centre is outside it.');
   james.facing = point(1, 0);
   assert.equal(visible(), false, 'James cannot see a flash behind his back.');
   james.facing = point(-1, 0);
@@ -132,6 +136,47 @@ function fixture(overrides = {}) {
   ] }), true, 'The empty corner of a rotated furniture bounding box must not block sight.');
 }
 console.log('James visibility PASS: range, audience cone, facing, thin walls, circles and true rotated furniture.');
+
+{
+  const { layers } = LEVEL_DATA;
+  const entities = [...layers.fixedFixtures, ...layers.furniture];
+  const solids = [
+    ...layers.collisionGeometry.structuralSolids.map(shape => ({ type: 'rect', ...shape })),
+    ...[...layers.collisionGeometry.closedFixtureIds, ...layers.collisionGeometry.furnitureSolidIds]
+      .map(id => entityCollider(entities.find(entity => entity.id === id))),
+  ];
+  const floors = [...layers.collisionGeometry.walkableRegions,
+    ...layers.collisionGeometry.doorwayBridges.map(bridge => bridge.rect)];
+  const onFloor = point => floors.some(rectangle => point.x >= rectangle.x + 12 &&
+    point.x <= rectangle.x + rectangle.width - 12 && point.y >= rectangle.y + 12 &&
+    point.y <= rectangle.y + rectangle.height - 12);
+  for (const config of Object.values(JAMES_SCENARIOS)) {
+    const placements = [
+      [config.spawn, 17, 'James'], [config.playerSpawn, 12, 'Broichan'],
+      [config.ponderPoint, 17, 'ponder'], [config.distractionPoint, 17, 'distraction'],
+      ...createJamesScenarioItems(config).map(item => [item.position, item.radius, item.label]),
+    ];
+    for (const [position, radius, label] of placements) {
+      assert.ok(onFloor(position), `${config.id} ${label} placement must be on playable floor.`);
+      assert.ok(!solids.some(solid => circleTouchesSolid(position.x, position.y, radius, solid)),
+        `${config.id} ${label} placement overlaps a solid.`);
+    }
+  }
+  for (const id of ['passage', 'open']) {
+    const config = JAMES_SCENARIOS[id];
+    const james = recruitment.createJames(config);
+    const delta = point(james.x - config.playerSpawn.x, james.y - config.playerSpawn.y);
+    assert.equal(recruitment.canJamesSeeReveal(james, {
+      origin: config.playerSpawn, direction: delta, player: config.playerSpawn, solids,
+    }), true, `${id} opening should offer a clear recruitment view.`);
+  }
+  const wall = JAMES_SCENARIOS.wall;
+  assert.equal(recruitment.canJamesSeeReveal(recruitment.createJames(wall), {
+    origin: wall.playerSpawn, direction: point(-1, 0), player: wall.playerSpawn, solids,
+  }), false, 'The wall comparison must block the tempting initial flash.');
+  assert.equal(jamesScenario('unknown'), JAMES_SCENARIOS.passage, 'Unknown position should retain the standard setup.');
+}
+console.log('James positions PASS: three clear authored setups, two immediate sightlines and one genuinely wall-blocked opening.');
 
 {
   const test = fixture();

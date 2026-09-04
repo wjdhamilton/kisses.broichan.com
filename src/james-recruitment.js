@@ -60,7 +60,13 @@ export function canJamesSeeReveal(james, { origin, direction, player, solids = [
   if (range < 0.001 || range > JAMES_RECRUITMENT.revealRange) return false;
   if (Math.hypot(direction.x, direction.y) < 0.001) return false;
   const beam = normalise(direction);
-  if ((delta.x * beam.x + delta.y * beam.y) / range < Math.cos(JAMES_RECRUITMENT.revealHalfAngle)) return false;
+  // At close range the drawn person has meaningful width. Requiring his
+  // centre point inside the cone made a visibly lit shoulder fail because the
+  // beam starts at Broichan's offset rear. Treat the circular actor silhouette
+  // as the target, tightening naturally back to the authored cone at range.
+  const targetHalfAngle = Math.asin(Math.min(0.99, james.radius / range));
+  if ((delta.x * beam.x + delta.y * beam.y) / range <
+      Math.cos(JAMES_RECRUITMENT.revealHalfAngle + targetHalfAngle)) return false;
   const facing = normalise(james.facing);
   // James must actually be looking at the source, as well as being in its beam.
   if ((-delta.x * facing.x - delta.y * facing.y) / range < 0) return false;

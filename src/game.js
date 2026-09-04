@@ -3,9 +3,9 @@ import { advanceLocomotion } from "./broichan-locomotion.js?v=6-walking-sniff";
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=4-sniff";
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors } from "./broichan-renderer.js?v=22-lean-torso";
-import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=1";
+import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=2";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=1";
-import { JAMES_ENCOUNTER, createJamesScenarioItems } from "./james-scenario.js?v=1";
+import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=2";
 import { drawJames, drawJamesDistraction } from "./james-renderer.js?v=1";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=2-prompt-cue";
 import { LEVEL_DATA } from "./level-data.js?v=90-integrated";
@@ -68,6 +68,8 @@ const concealmentById = new Map(layers.concealmentZones.map((zone) => [zone.id, 
 const restrictedRegions = layers.restrictedRegions ?? [];
 const watchers = layers.detectionGeometry?.watchers ?? [];
 const scenario = new URLSearchParams(window.location.search).get("scenario");
+const jamesPosition = new URLSearchParams(window.location.search).get("position") ?? "passage";
+const jamesEncounter = jamesScenario(jamesPosition);
 const TUNING_STORAGE_KEY = "kisses-movement-tuning-v2";
 const tuning = { woodFriction: 3.35, lornaEnabled: false };
 try {
@@ -184,7 +186,7 @@ function scenarioConfig() {
   const pressure = LEVEL_DATA.pressure;
   if (scenario === "james") {
     return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold,
-      label: "James is in the way. Face him and press B. Stay still until the light appears." };
+      label: jamesEncounter.instruction };
   }
   if (scenario === "character") {
     return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold,
@@ -221,7 +223,7 @@ function newState() {
   const hideQa = scenario === "hide";
   const hideCarryQa = scenario === "hide-carry";
   const carryQa = scenario === "carry";
-  const looseItems = scenario === "james" ? createJamesScenarioItems() : layers.looseObjects.map((item) => ({
+  const looseItems = scenario === "james" ? createJamesScenarioItems(jamesEncounter) : layers.looseObjects.map((item) => ({
     ...item,
     position: clonePoint(item.position),
     state: item.initialState ?? "loose",
@@ -249,9 +251,9 @@ function newState() {
   });
   return {
     player: {
-      ...clonePoint(scenario === "james" ? JAMES_ENCOUNTER.playerSpawn : impactQa ? LEVEL_DATA.qaSpawns.impact : restrictedQa ? LEVEL_DATA.qaSpawns.restricted : hideQa || hideCarryQa ? LEVEL_DATA.qaSpawns.hide : LEVEL_DATA.startingLocation.spawn),
+      ...clonePoint(scenario === "james" ? jamesEncounter.playerSpawn : impactQa ? LEVEL_DATA.qaSpawns.impact : restrictedQa ? LEVEL_DATA.qaSpawns.restricted : hideQa || hideCarryQa ? LEVEL_DATA.qaSpawns.hide : LEVEL_DATA.startingLocation.spawn),
       radius: layers.collisionGeometry.playerRadius,
-      facing: scenario === "james" ? { ...JAMES_ENCOUNTER.playerFacing } : impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
+      facing: scenario === "james" ? { ...jamesEncounter.playerFacing } : impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
       velocity: impactQa ? { x: 330, y: 0 } : { x: 0, y: 0 },
       massKg: PLAYER_MASS_KG,
       carryingId: impactQa || carryQa || hideCarryQa ? "loose-shoe" : null,
@@ -270,7 +272,7 @@ function newState() {
     },
     camera: clonePoint(LEVEL_DATA.startingLocation.spawn),
     looseItems,
-    james: !scenario || scenario === "james" ? createJames({ ...JAMES_ENCOUNTER,
+    james: !scenario || scenario === "james" ? createJames({ ...(scenario === "james" ? jamesEncounter : JAMES_ENCOUNTER),
       preferredItemIds: scenario === "james" ? ["james-paperback", "james-atlas"] : undefined }) : null,
     watcherStates: Object.fromEntries(watchers.map((watcher) => [watcher.id, initialWatcherState(watcher)])),
     timeLeft: config.time,
@@ -955,7 +957,7 @@ function update(dt) {
   if (state.james) {
     updateJames(state.james, dt, {
       items: state.looseItems, destinations: layers.storageDestinations, player: state.player,
-      solids, bounds: JAMES_ENCOUNTER.navigation.bounds, config: JAMES_ENCOUNTER,
+      solids, bounds: jamesEncounter.navigation.bounds, config: jamesEncounter,
       // Floor-region overlaps are authored with Broichan's padding. Reusing
       // that admission keeps real door bridges connected for a larger actor;
       // James's full radius is still swept against every wall and fixture.
@@ -1047,7 +1049,7 @@ function updateJamesHud() {
   };
   jamesReadout.textContent = `JAMES · ${james.completedCount} put away\n${hints[james.mode] ?? james.speech}`;
   if (scenario === "james") {
-    jamesReadout.textContent += "\nRecruit → interrupt pondering → book away → hoover distraction → B again";
+    jamesReadout.textContent += `\n${jamesEncounter.label} · Recruit → interrupt pondering → book away → hoover distraction → B again`;
   }
   if (state.status === "success") {
     jamesReadout.textContent = `JAMES · ${james.completedCount} put away\nEverything is stored. Press R to play again.`;
@@ -1532,7 +1534,7 @@ function draw() {
   drawRestrictedWing();
   drawLabels(view);
   for (const destination of layers.storageDestinations) drawStorageDestination(destination);
-  if (state.james) drawJamesDistraction(context, { config: JAMES_ENCOUNTER, james: state.james, time: state.animationTime });
+  if (state.james) drawJamesDistraction(context, { config: jamesEncounter, james: state.james, time: state.animationTime });
   for (const item of state.looseItems) drawLooseItem(item);
   if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
     drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
