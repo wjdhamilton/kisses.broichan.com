@@ -8,4 +8,9 @@
   - Lying down underneath should make him less visible to Lorna. Being underneath and lying down should be distinct states, rather than entry automatically granting full concealment.
   - When implemented, check walking in and out, lying down and getting up, and the resulting visibility to Lorna. Choose the lying-down interaction without disrupting the established sniff/crawl controls.
 
-This is a pending task, not an implemented change. The broader character and progression specification remains in [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md).
+## Broichan's bum-tache animation
+
+- [ ] The bum-tache should point down — recorded 4 September 2026.
+- [ ] Broichan should pout while flashing his bum-tache — recorded 4 September 2026.
+
+These are pending tasks, not implemented changes. The broader character and progression specification remains in [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md).

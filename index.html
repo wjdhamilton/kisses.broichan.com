@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=90-integrated" />
+    <link rel="stylesheet" href="styles.css?v=103-james" />
   </head>
   <body>
     <main class="app-shell">
@@ -31,6 +31,7 @@
 
         <p id="status-text" class="status-toast" aria-live="polite">Starting at Broichan’s Bed.</p>
         <p id="character-readout" class="character-readout" hidden></p>
+        <p id="james-readout" class="james-readout" aria-label="James encounter" hidden></p>
         <nav class="dog-actions" aria-label="Broichan's actions">
           <button type="button" data-dog-action="bumtache" aria-pressed="false">Bum-tache <kbd>B</kbd></button>
           <button type="button" data-dog-action="sweep" aria-pressed="false">Tail sweep <kbd>T</kbd></button>
@@ -56,6 +57,7 @@
           </section>
           <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to sniff or crawl at a revealed opening, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
           <p>Face your audience, then press <kbd>B</kbd>: Broichan turns side-on, points nose and bum towards them, and shines with an angelic “aaaah!”. <kbd>T</kbd> sweeps his tail. He automatically looks back as part of both actions. Move to interrupt; come out from under furniture before posing.</p>
+          <p>James notices the bum-tache when he is close, looking, and in front of its light. Flash again to interrupt his pondering or rescue him from hoovering the wrong thing. He chooses his own work. <a href="?scenario=james">Play James’s recruitment encounter</a> (two books, tolerance timer frozen).</p>
           <div class="d-pad" aria-label="Direction controls">
             <button class="move-button up" type="button" data-key="w" aria-label="Move up">▲</button>
             <button class="move-button left" type="button" data-key="a" aria-label="Move left">◀</button>
@@ -68,11 +70,11 @@
           <button id="restart-button" class="restart-button" type="button">Restart level <kbd>R</kbd></button>
           <details class="qa-details">
             <summary>Prototype QA scenarios</summary>
-            <p><a href="?scenario=character">Character practice</a> freezes tolerance while you try poses. Recruitment and Lego interaction come next. <a href="?scenario=completion">Completion</a> starts at 3/4 with only the hidden shoe remaining. <a href="?scenario=tolerance">Tolerance failure</a> uses a deliberately tight pressure threshold. <a href="?scenario=restricted">Restricted wing</a> starts unseen in the lower bedroom corridor. <a href="?scenario=hide">Hide</a> starts beside Lucy's bed. <a href="?scenario=carry">Carry</a> starts with the shoe held.</p>
+            <p><a href="?scenario=james">James recruitment</a> is the complete help/distraction encounter. <a href="?scenario=character">Character practice</a> freezes tolerance while you try poses. <a href="?scenario=completion">Completion</a> starts at 3/4 with only the hidden shoe remaining. <a href="?scenario=tolerance">Tolerance failure</a> uses a deliberately tight pressure threshold. <a href="?scenario=restricted">Restricted wing</a> starts unseen in the lower bedroom corridor. <a href="?scenario=hide">Hide</a> starts beside Lucy's bed. <a href="?scenario=carry">Carry</a> starts with the shoe held.</p>
           </details>
         </aside>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=102-running-turns"></script>
+    <script type="module" src="src/game.js?v=103-james"></script>
   </body>
 </html>

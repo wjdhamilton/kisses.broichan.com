@@ -1,0 +1,487 @@
+import { circleTouchesSolid, localPoint } from "./collision-geometry.js?v=1";
+import { isSightBlocked } from "./restricted-wing.js?v=1";
+import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=1";
+
+export const JAMES_RECRUITMENT = Object.freeze({
+  radius: 17,
+  speed: 72,
+  revealRange: 145,
+  revealHalfAngle: 30 * Math.PI / 180,
+  attentionRange: 180,
+  ponderDuration: 10,
+  recruitmentReaction: 1.05,
+  interruptReaction: 0.6,
+  recoveryReaction: 0.9,
+  replanDelay: 0.65,
+  navigationCellSize: 12,
+  navigationNodesPerFrame: 24,
+  navigationMillisecondsPerFrame: 3,
+});
+
+const navigationStates = new WeakMap();
+const EMPTY_SOLIDS = Object.freeze([]);
+const clockNow = () => globalThis.performance?.now() ?? Date.now();
+
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const normalise = (vector) => {
+  const length = Math.hypot(vector.x, vector.y);
+  return length > 0.0001 ? { x: vector.x / length, y: vector.y / length } : { x: 0, y: 1 };
+};
+
+export function createJames(config = {}) {
+  const spawn = config.spawn ?? { x: 180, y: 1642 };
+  return {
+    x: spawn.x, y: spawn.y, radius: JAMES_RECRUITMENT.radius,
+    facing: normalise(config.facing ?? { x: 1, y: 0 }),
+    mode: "obstruct", recruited: false, carryingId: null, targetItemId: null,
+    speech: "Just standing here…", speechRemaining: 4,
+    reactionRemaining: 0, reactionKind: null, resumeMode: null,
+    ponderRemaining: 0, completedCount: 0, recruitmentCount: 0,
+    stuporInterruptions: 0, recoveryCount: 0, distractionStarted: false,
+    moving: false, waitingForPath: false, travelledDistance: 0, route: [], routeTarget: null,
+    replanRemaining: 0, obstructionRemaining: 0,
+    milestones: {
+      obstructed: false, recruited: false, pickedUp: false, pondering: false,
+      stuporInterrupted: false, firstItemStored: false, distracted: false,
+      recruitedAgain: false, resumedUsefulHelp: false,
+    },
+    config: {
+      ...config, spawn: { ...spawn },
+      ponderPoint: { ...(config.ponderPoint ?? { x: 163, y: 1640 }) },
+      distractionPoint: { ...(config.distractionPoint ?? { x: 280, y: 1660 }) },
+    },
+  };
+}
+
+export function canJamesSeeReveal(james, { origin, direction, player, solids = [] }) {
+  if (!james || !origin || !direction || player?.crawlSpaceId) return false;
+  const delta = { x: james.x - origin.x, y: james.y - origin.y };
+  const range = Math.hypot(delta.x, delta.y);
+  if (range < 0.001 || range > JAMES_RECRUITMENT.revealRange) return false;
+  if (Math.hypot(direction.x, direction.y) < 0.001) return false;
+  const beam = normalise(direction);
+  if ((delta.x * beam.x + delta.y * beam.y) / range < Math.cos(JAMES_RECRUITMENT.revealHalfAngle)) return false;
+  const facing = normalise(james.facing);
+  // James must actually be looking at the source, as well as being in its beam.
+  if ((-delta.x * facing.x - delta.y * facing.y) / range < 0) return false;
+  return !isSightBlocked(origin, james, solids);
+}
+
+function changeMode(james, mode) {
+  james.mode = mode;
+  james.route = [];
+  james.routeTarget = null;
+  james.replanRemaining = 0;
+  james.moving = false;
+  james.waitingForPath = false;
+  const navigation = navigationStates.get(james);
+  if (navigation) navigation.search = null;
+}
+
+function say(james, text, context, duration = 4) {
+  james.speech = text;
+  james.speechRemaining = duration;
+  context?.onMessage?.(text);
+}
+
+function react(james, kind, duration, resumeMode, speech) {
+  changeMode(james, "reaction");
+  james.reactionKind = kind;
+  james.reactionRemaining = duration;
+  james.resumeMode = resumeMode;
+  say(james, speech, null, duration + 2.8);
+  return speech;
+}
+
+// Called once at the existing bum-tache reveal moment, not on B key-down or
+// continuously during the light. Other useful activity is left uninterrupted.
+export function reactJamesToReveal(james, context) {
+  if (!["obstruct", "pondering", "distracted"].includes(james.mode) || !canJamesSeeReveal(james, context)) return null;
+  james.facing = normalise({ x: context.origin.x - james.x, y: context.origin.y - james.y });
+  if (james.mode === "obstruct") {
+    james.recruited = true;
+    james.recruitmentCount += 1;
+    james.milestones.recruited = true;
+    return react(james, "recruit", JAMES_RECRUITMENT.recruitmentReaction, "seeking", "Oh! Right. I'll put something away.");
+  }
+  if (james.mode === "pondering") {
+    james.stuporInterruptions += 1;
+    james.milestones.stuporInterrupted = true;
+    james.ponderRemaining = 0;
+    return react(james, "interrupt", JAMES_RECRUITMENT.interruptReaction, "storing", "Oh! Right. I'll put it away!");
+  }
+  james.recruitmentCount += 1;
+  james.recoveryCount += 1;
+  james.milestones.recruitedAgain = true;
+  return react(james, "recover", JAMES_RECRUITMENT.recoveryReaction, "seeking", "Oh! That's a cushion tassel. Back to tidying!");
+}
+
+function boundsFor(james, context) {
+  return james.config.navigation?.bounds ?? context.bounds ?? { x: 0, y: 0, width: 1800, height: 2100 };
+}
+
+function navigationFor(james, context) {
+  let navigation = navigationStates.get(james);
+  const solids = context.solids ?? EMPTY_SOLIDS;
+  if (!navigation || navigation.solids !== solids || navigation.solidCount !== solids.length) {
+    navigation = { solids, solidCount: solids.length, staticWalkability: new Map(), search: null };
+    navigationStates.set(james, navigation);
+  }
+  return navigation;
+}
+
+function walkable(james, context, point, avoidPlayer = true) {
+  const bounds = boundsFor(james, context);
+  const radius = james.radius;
+  if (point.x < bounds.x + radius || point.x > bounds.x + bounds.width - radius ||
+      point.y < bounds.y + radius || point.y > bounds.y + bounds.height - radius) return false;
+  const navigation = navigationFor(james, context);
+  const key = `${point.x},${point.y}`;
+  let clear = navigation.staticWalkability.get(key);
+  if (clear === undefined) {
+    clear = !(context.solids ?? []).some((solid) => circleTouchesSolid(point.x, point.y, radius, solid)) &&
+      (!context.isWalkable || context.isWalkable(point, radius));
+    navigation.staticWalkability.set(key, clear);
+    if (navigation.staticWalkability.size > 50000) navigation.staticWalkability.clear();
+  }
+  if (!clear) return false;
+  if (avoidPlayer && context.player && distance(point, context.player) < radius + (context.player.radius ?? 14) - 0.0001) return false;
+  return true;
+}
+
+function traversable(james, context, from, to) {
+  // The swept circle must clear the whole segment, including a tiny tangent
+  // crossing between samples. A rectangle expanded by a circle consists of
+  // two strips and four rounded corners; rotate the segment into local space
+  // for rotated furniture. Sparse point checks alone can repeatedly select
+  // an invalid corner shortcut and strand the helper at that corner.
+  const radius = james.radius - 0.0001;
+  for (const solid of context.solids ?? []) {
+    if (solid.type === "circle") {
+      if (isSightBlocked(from, to, [{ ...solid, radius: solid.radius + radius }])) return false;
+      continue;
+    }
+    const start = localPoint(from, solid);
+    const end = localPoint(to, solid);
+    const { x, y, width, height } = solid;
+    if (Math.max(start.x, end.x) < x - radius || Math.min(start.x, end.x) > x + width + radius ||
+        Math.max(start.y, end.y) < y - radius || Math.min(start.y, end.y) > y + height + radius) continue;
+    const expanded = [
+      { type: "rect", x: x - radius, y, width: width + 2 * radius, height },
+      { type: "rect", x, y: y - radius, width, height: height + 2 * radius },
+      ...[[x, y], [x + width, y], [x, y + height], [x + width, y + height]]
+        .map(([cornerX, cornerY]) => ({ type: "circle", x: cornerX, y: cornerY, radius })),
+    ];
+    if (isSightBlocked(start, end, expanded)) return false;
+  }
+  if (context.player && isSightBlocked(from, to, [{
+    type: "circle", x: context.player.x, y: context.player.y,
+    radius: radius + (context.player.radius ?? 14),
+  }])) return false;
+  const steps = Math.max(1, Math.ceil(distance(from, to) / 3));
+  for (let step = 1; step <= steps; step += 1) {
+    const fraction = step / steps;
+    if (!walkable(james, context, {
+      x: from.x + (to.x - from.x) * fraction,
+      y: from.y + (to.y - from.y) * fraction,
+    })) return false;
+  }
+  return true;
+}
+
+function pushNode(heap, entry) {
+  heap.push(entry);
+  let index = heap.length - 1;
+  while (index > 0) {
+    const parent = Math.floor((index - 1) / 2);
+    if (heap[parent].priority <= entry.priority) break;
+    heap[index] = heap[parent];
+    index = parent;
+  }
+  heap[index] = entry;
+}
+
+function popNode(heap) {
+  const first = heap[0];
+  const last = heap.pop();
+  if (heap.length === 0) return first;
+  let index = 0;
+  while (index * 2 + 1 < heap.length) {
+    let child = index * 2 + 1;
+    if (child + 1 < heap.length && heap[child + 1].priority < heap[child].priority) child += 1;
+    if (heap[child].priority >= last.priority) break;
+    heap[index] = heap[child];
+    index = child;
+  }
+  heap[index] = last;
+  return first;
+}
+
+function startRouteSearch(james, target, reach, context) {
+  const navigation = navigationFor(james, context);
+  const candidates = [{ ...target }];
+  if (reach > 3) {
+    for (let index = 0; index < 16; index += 1) {
+      const angle = index * Math.PI / 8;
+      candidates.push({ x: target.x + Math.cos(angle) * (reach - 2), y: target.y + Math.sin(angle) * (reach - 2) });
+    }
+  }
+  const goals = candidates.filter((candidate) => walkable(james, context, candidate) &&
+    !isSightBlocked(candidate, target, context.solids ?? []))
+    .sort((left, right) => distance(james, left) - distance(james, right));
+  for (const goal of goals.slice(0, 3)) {
+    if (traversable(james, context, james, goal)) {
+      james.route = [goal];
+      return;
+    }
+  }
+  if (!goals.length) { james.replanRemaining = JAMES_RECRUITMENT.replanDelay; return; }
+  const bounds = boundsFor(james, context);
+  const cell = james.config.navigation?.cellSize ?? JAMES_RECRUITMENT.navigationCellSize;
+  const columns = Math.floor(bounds.width / cell);
+  const rows = Math.floor(bounds.height / cell);
+  const pointFor = (column, row) => ({ x: bounds.x + (column + 0.5) * cell, y: bounds.y + (row + 0.5) * cell });
+  const column = Math.round((james.x - bounds.x) / cell - 0.5);
+  const row = Math.round((james.y - bounds.y) / cell - 0.5);
+  const starts = [];
+  for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) {
+    const x = column + dx;
+    const y = row + dy;
+    if (x >= 0 && y >= 0 && x < columns && y < rows) starts.push({ column: x, row: y, point: pointFor(x, y) });
+  }
+  starts.sort((left, right) => distance(james, left.point) - distance(james, right.point));
+  const start = starts.find((entry) => walkable(james, context, entry.point) && traversable(james, context, james, entry.point));
+  if (!start) { james.replanRemaining = JAMES_RECRUITMENT.replanDelay; return; }
+  const key = start.row * columns + start.column;
+  const heuristic = (point) => Math.max(0, distance(point, target) - reach);
+  navigation.search = {
+    bounds, cell, columns, rows, pointFor, target: { ...target }, reach, goals,
+    player: context.player ? { x: context.player.x, y: context.player.y } : null,
+    startKey: key, open: [{ key, column: start.column, row: start.row, cost: 0, priority: heuristic(start.point) }],
+    costs: new Map([[key, 0]]), previous: new Map(), heuristic, examined: 0,
+  };
+  if (context.player && distance(james, context.player) < 160 &&
+      isSightBlocked(james, target, [{ type: "circle", x: context.player.x, y: context.player.y,
+        radius: james.radius + (context.player.radius ?? 14) }]) &&
+      (james.speech !== "Excuse me — room to pass?" || james.speechRemaining <= 0)) {
+    say(james, "Excuse me — room to pass?", context);
+  }
+}
+
+// An unreachable route must never monopolise a browser frame. Search state
+// persists between updates, with both a node cap and a small elapsed-time cap.
+// Static floor/collision queries are memoised; the live dog is always tested.
+function advanceRouteSearch(james, context) {
+  const navigation = navigationFor(james, context);
+  const search = navigation.search;
+  if (!search) return;
+  if (search.player && context.player && distance(search.player, context.player) > 5) {
+    navigation.search = null;
+    james.replanRemaining = 0;
+    return;
+  }
+  const started = clockNow();
+  for (let expanded = 0; expanded < JAMES_RECRUITMENT.navigationNodesPerFrame && search.open.length; expanded += 1) {
+    if (expanded > 0 && clockNow() - started >= JAMES_RECRUITMENT.navigationMillisecondsPerFrame) break;
+    const current = popNode(search.open);
+    if (current.cost !== search.costs.get(current.key)) continue;
+    search.examined += 1;
+    const point = search.pointFor(current.column, current.row);
+    let goal = null;
+    if (distance(point, search.target) <= search.reach + search.cell * 2) {
+      goal = search.goals.find((candidate) => traversable(james, context, point, candidate));
+    }
+    if (goal) {
+      const route = [{ ...goal }];
+      let key = current.key;
+      while (key !== undefined) {
+        route.push(search.pointFor(key % search.columns, Math.floor(key / search.columns)));
+        key = search.previous.get(key);
+      }
+      james.route = route.reverse();
+      navigation.search = null;
+      return;
+    }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const column = current.column + dx;
+      const row = current.row + dy;
+      if (column < 0 || row < 0 || column >= search.columns || row >= search.rows) continue;
+      const key = row * search.columns + column;
+      const cost = current.cost + search.cell;
+      if (cost >= (search.costs.get(key) ?? Infinity)) continue;
+      const next = search.pointFor(column, row);
+      if (!walkable(james, context, next) || !traversable(james, context, point, next)) continue;
+      search.costs.set(key, cost);
+      search.previous.set(key, current.key);
+      pushNode(search.open, { key, column, row, cost, priority: cost + search.heuristic(next) });
+    }
+    if (search.examined >= 12000) { search.open = []; break; }
+  }
+  if (!search.open.length) {
+    navigation.search = null;
+    james.replanRemaining = JAMES_RECRUITMENT.replanDelay;
+  }
+}
+
+function reached(james, target, reach, context) {
+  return distance(james, target) <= reach && !isSightBlocked(james, target, context.solids ?? []);
+}
+
+function moveTo(james, target, reach, dt, context) {
+  if (reached(james, target, reach, context)) return true;
+  const targetChanged = !james.routeTarget || distance(james.routeTarget, target) > 4;
+  if (targetChanged) {
+    james.route = [];
+    james.routeTarget = { ...target };
+    james.replanRemaining = 0;
+  }
+  const navigation = navigationFor(james, context);
+  if (targetChanged) navigation.search = null;
+  if (!james.route.length && !navigation.search && james.replanRemaining <= 0) startRouteSearch(james, target, reach, context);
+  if (!james.route.length) advanceRouteSearch(james, context);
+  james.waitingForPath = !james.route.length;
+  let budget = (james.config.speed ?? JAMES_RECRUITMENT.speed) * dt;
+  while (james.route.length && budget > 0) {
+    // Cut clear grid corners without skipping collision checks.
+    for (let skipped = 0; skipped < 4 && james.route.length > 1 && traversable(james, context, james, james.route[1]); skipped += 1) james.route.shift();
+    const waypoint = james.route[0];
+    const gap = distance(james, waypoint);
+    if (gap < 0.001) { james.route.shift(); continue; }
+    const step = Math.min(gap, budget);
+    const heading = normalise({ x: waypoint.x - james.x, y: waypoint.y - james.y });
+    const next = { x: james.x + heading.x * step, y: james.y + heading.y * step };
+    if (!traversable(james, context, james, next)) {
+      james.route = [];
+      break;
+    }
+    james.x = next.x;
+    james.y = next.y;
+    james.facing = heading;
+    james.moving = true;
+    james.travelledDistance += step;
+    budget -= step;
+    if (step >= gap - 0.001) james.route.shift();
+    if (reached(james, target, reach, context)) return true;
+  }
+  return reached(james, target, reach, context);
+}
+
+function lookAtBroichan(james, context) {
+  const player = context.player;
+  if (player && !player.crawlSpaceId && distance(james, player) <= JAMES_RECRUITMENT.attentionRange &&
+      !isSightBlocked(james, player, context.solids ?? [])) {
+    james.facing = normalise({ x: player.x - james.x, y: player.y - james.y });
+  }
+}
+
+function destinationFor(item, context) {
+  return context.destinations.find((destination) => destination.id === item.correctStorageId && destination.accepts.includes(item.type));
+}
+
+function syncCarriedItem(james, context) {
+  if (!james.carryingId) return;
+  const item = context.items.find((candidate) => candidate.id === james.carryingId);
+  if (!ownsItem(james, item, "james")) {
+    james.carryingId = null;
+    changeMode(james, "seeking");
+    return;
+  }
+  item.position = { x: james.x + james.facing.x * 11, y: james.y + james.facing.y * 11 };
+}
+
+export function updateJames(james, dt, context) {
+  if (!james || !Number.isFinite(dt) || dt <= 0) return;
+  james.moving = false;
+  james.speechRemaining = Math.max(0, james.speechRemaining - dt);
+  james.replanRemaining = Math.max(0, james.replanRemaining - dt);
+  if (james.mode === "obstruct") {
+    lookAtBroichan(james, context);
+    const player = context.player;
+    if (player && distance(james, player) <= james.radius + player.radius + 8) james.milestones.obstructed = true;
+    james.obstructionRemaining = Math.max(0, james.obstructionRemaining - dt);
+    if (player && distance(james, player) < 125 && player.action?.kind !== "bumtache" &&
+        !isSightBlocked(james, player, context.solids ?? [])) {
+      // He independently drifts into Broichan's intended path. The same solid
+      // and player collision checks apply; recruitment is never a teleport.
+      const playerMoving = player.moving || Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0) > 1;
+      if (playerMoving && (!james.obstructionTarget || james.obstructionRemaining <= 0)) {
+        const heading = normalise(player.facing);
+        const target = { x: player.x + heading.x * 43, y: player.y + heading.y * 43 };
+        james.obstructionTarget = walkable(james, context, target) ? target : { ...james.config.spawn };
+        james.obstructionRemaining = 0.8;
+      }
+      if (playerMoving && james.obstructionTarget) moveTo(james, james.obstructionTarget, 4, dt * 0.48, context);
+      lookAtBroichan(james, context);
+    }
+  } else if (james.mode === "reaction") {
+    james.reactionRemaining = Math.max(0, james.reactionRemaining - dt);
+    if (james.reactionRemaining === 0) changeMode(james, james.resumeMode);
+  } else if (james.mode === "seeking" || james.mode === "idle") {
+    let target = context.items.find((item) => item.id === james.targetItemId && item.state === "loose" && item.ownerId == null);
+    if (!target) {
+      const preference = (item) => {
+        const index = james.config.preferredItemIds?.indexOf(item.id) ?? -1;
+        return index < 0 ? Infinity : index;
+      };
+      target = context.items.filter((item) => item.state === "loose" && item.ownerId == null && destinationFor(item, context))
+        .sort((left, right) => (preference(left) - preference(right)) || distance(james, left.position) - distance(james, right.position))[0];
+      james.targetItemId = target?.id ?? null;
+      james.route = [];
+      james.routeTarget = null;
+    }
+    if (!target) {
+      if (james.mode !== "idle") { changeMode(james, "idle"); say(james, "Nothing else loose here. I'll wait.", context); }
+      lookAtBroichan(james, context);
+    } else {
+      if (james.mode !== "seeking") changeMode(james, "seeking");
+      if (moveTo(james, target.position, james.radius + target.radius + 2, dt, context) && claimItem(james, target, "james")) {
+        james.targetItemId = null;
+        james.milestones.pickedUp = true;
+        if (james.recoveryCount > 0) james.milestones.resumedUsefulHelp = true;
+        changeMode(james, "to-ponder");
+        say(james, `I've got the ${target.label.toLowerCase()}.`, context);
+      }
+    }
+  } else if (james.mode === "to-ponder") {
+    if (moveTo(james, james.config.ponderPoint, 4, dt, context)) {
+      changeMode(james, "pondering");
+      james.ponderRemaining = james.config.ponderDuration ?? JAMES_RECRUITMENT.ponderDuration;
+      james.milestones.pondering = true;
+      say(james, "Now… where does this go?", context, james.ponderRemaining);
+      lookAtBroichan(james, context);
+    }
+  } else if (james.mode === "pondering") {
+    lookAtBroichan(james, context);
+    james.ponderRemaining = Math.max(0, james.ponderRemaining - dt);
+    if (james.ponderRemaining === 0) {
+      changeMode(james, "storing");
+      say(james, "Ah, yes. I remember now.", context);
+    }
+  } else if (james.mode === "storing") {
+    const item = context.items.find((candidate) => candidate.id === james.carryingId);
+    const destination = item && destinationFor(item, context);
+    if (destination && moveTo(james, destination.position, destination.radius - 1, dt, context) &&
+        storeItem(james, item, "james", destination)) {
+      james.completedCount += 1;
+      james.milestones.firstItemStored = true;
+      say(james, `${item.label} put away.`, context);
+      if (!james.distractionStarted) {
+        james.distractionStarted = true;
+        changeMode(james, "to-distraction");
+        say(james, "That cushion tassel could do with a hoover…", context);
+      } else changeMode(james, "seeking");
+    }
+  } else if (james.mode === "to-distraction") {
+    if (moveTo(james, james.config.distractionPoint, 4, dt, context)) {
+      changeMode(james, "distracted");
+      james.milestones.distracted = true;
+      say(james, "Just this one cushion tassel…", context, Infinity);
+      lookAtBroichan(james, context);
+    }
+  } else if (james.mode === "distracted") {
+    // Authored and repeatable: he hoovers this clean tassel indefinitely until
+    // another reveal. The prop never becomes a collectible or tidy progress.
+    lookAtBroichan(james, context);
+  }
+  syncCarriedItem(james, context);
+}

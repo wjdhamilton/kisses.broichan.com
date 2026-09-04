@@ -2,7 +2,11 @@ import { entityCollider, circleTouchesSolid, contactNormal } from "./collision-g
 import { advanceLocomotion } from "./broichan-locomotion.js?v=6-walking-sniff";
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=4-sniff";
-import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=22-lean-torso";
+import { drawBroichanBody, drawBroichanGlory, broichanAnchors } from "./broichan-renderer.js?v=22-lean-torso";
+import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=1";
+import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=1";
+import { JAMES_ENCOUNTER, createJamesScenarioItems } from "./james-scenario.js?v=1";
+import { drawJames, drawJamesDistraction } from "./james-renderer.js?v=1";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=2-prompt-cue";
 import { LEVEL_DATA } from "./level-data.js?v=90-integrated";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
@@ -54,6 +58,7 @@ const carriedName = document.querySelector("#carried-name");
 const actionButtons = [...document.querySelectorAll("[data-dog-action]")];
 const soundToggle = document.querySelector("#sound-toggle");
 const characterReadout = document.querySelector("#character-readout");
+const jamesReadout = document.querySelector("#james-readout");
 const choir = createBumtacheAudio();
 
 const { layers, world } = LEVEL_DATA;
@@ -127,13 +132,13 @@ function makeSolids() {
 }
 
 const solids = makeSolids();
+const walkableFloorRegions = [
+  ...layers.collisionGeometry.walkableRegions,
+  ...layers.collisionGeometry.doorwayBridges.map(bridge => bridge.rect),
+];
 
 function hasFloorAt(x, y, radius) {
-  const regions = [
-    ...layers.collisionGeometry.walkableRegions,
-    ...layers.collisionGeometry.doorwayBridges.map((bridge) => bridge.rect),
-  ];
-  return regions.some((region) => (
+  return walkableFloorRegions.some((region) => (
     x >= region.x + radius && x <= region.x + region.width - radius &&
     y >= region.y + radius && y <= region.y + region.height - radius
   ));
@@ -170,11 +175,17 @@ function canStandAt(x, y, radius) {
   const ignoredSolidIds = insideCrawlTunnel || insideCrawlEntry
     ? new Set([activeCrawlSpace.furnitureId])
     : new Set();
-  return hasFloorAt(x, y, radius) && !hitsSolid(x, y, radius, ignoredSolidIds);
+  const james = state?.james;
+  const blockedByJames = james && Math.hypot(x - james.x, y - james.y) < radius + james.radius;
+  return !blockedByJames && hasFloorAt(x, y, radius) && !hitsSolid(x, y, radius, ignoredSolidIds);
 }
 
 function scenarioConfig() {
   const pressure = LEVEL_DATA.pressure;
+  if (scenario === "james") {
+    return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold,
+      label: "James is in the way. Face him and press B. Stay still until the light appears." };
+  }
   if (scenario === "character") {
     return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold,
       label: "Broichan: B bum-tache · T tail sweep. Move to interrupt a pose." };
@@ -210,10 +221,11 @@ function newState() {
   const hideQa = scenario === "hide";
   const hideCarryQa = scenario === "hide-carry";
   const carryQa = scenario === "carry";
-  const looseItems = layers.looseObjects.map((item) => ({
+  const looseItems = scenario === "james" ? createJamesScenarioItems() : layers.looseObjects.map((item) => ({
     ...item,
     position: clonePoint(item.position),
     state: item.initialState ?? "loose",
+    ownerId: null,
   }));
   if (scenario === "completion") {
     for (const item of looseItems.filter((candidate) => candidate.id !== "loose-shoe")) {
@@ -224,6 +236,7 @@ function newState() {
   }
   if (impactQa || carryQa || hideCarryQa) {
     looseItems.find((item) => item.id === "loose-shoe").state = "carried";
+    looseItems.find((item) => item.id === "loose-shoe").ownerId = "player";
   }
   const originalItemCount = looseItems.filter((item) => item.required).length;
   const remainingItemCount = looseItems.filter((item) => item.required && item.state !== "stored").length;
@@ -236,9 +249,9 @@ function newState() {
   });
   return {
     player: {
-      ...clonePoint(impactQa ? LEVEL_DATA.qaSpawns.impact : restrictedQa ? LEVEL_DATA.qaSpawns.restricted : hideQa || hideCarryQa ? LEVEL_DATA.qaSpawns.hide : LEVEL_DATA.startingLocation.spawn),
+      ...clonePoint(scenario === "james" ? JAMES_ENCOUNTER.playerSpawn : impactQa ? LEVEL_DATA.qaSpawns.impact : restrictedQa ? LEVEL_DATA.qaSpawns.restricted : hideQa || hideCarryQa ? LEVEL_DATA.qaSpawns.hide : LEVEL_DATA.startingLocation.spawn),
       radius: layers.collisionGeometry.playerRadius,
-      facing: impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
+      facing: scenario === "james" ? { ...JAMES_ENCOUNTER.playerFacing } : impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
       velocity: impactQa ? { x: 330, y: 0 } : { x: 0, y: 0 },
       massKg: PLAYER_MASS_KG,
       carryingId: impactQa || carryQa || hideCarryQa ? "loose-shoe" : null,
@@ -257,6 +270,8 @@ function newState() {
     },
     camera: clonePoint(LEVEL_DATA.startingLocation.spawn),
     looseItems,
+    james: !scenario || scenario === "james" ? createJames({ ...JAMES_ENCOUNTER,
+      preferredItemIds: scenario === "james" ? ["james-paperback", "james-atlas"] : undefined }) : null,
     watcherStates: Object.fromEntries(watchers.map((watcher) => [watcher.id, initialWatcherState(watcher)])),
     timeLeft: config.time,
     originalTime: config.time,
@@ -270,7 +285,7 @@ function newState() {
     lastRejectedDestinationId: null,
     pickupBlockedId: null,
     sniffPulse: 0,
-    debugTimerFrozen: scenario === "character",
+    debugTimerFrozen: scenario === "character" || scenario === "james",
     animationTime: 0,
     lastTimestamp: null,
   };
@@ -307,6 +322,10 @@ function resetGame() {
 
 function contactNormalAt(x, y, radius, movement) {
   const contacts = [];
+  if (state.james && Math.hypot(x - state.james.x, y - state.james.y) < radius + state.james.radius) {
+    const normal = contactNormal(x, y, { type: "circle", x: state.james.x, y: state.james.y, radius: state.james.radius });
+    if (normal) contacts.push(normal);
+  }
   for (const solid of solids) {
     if (!circleTouchesSolid(x, y, radius, solid)) continue;
     const normal = contactNormal(x, y, solid);
@@ -440,7 +459,15 @@ function updatePlayer(dt) {
   state.player.action = actionStep.action;
   if (actionStep.reveal) {
     const sounded = choir.play();
-    setMessage(sounded ? "Aaaah! The magnificent bum-tache." : "The magnificent bum-tache!");
+    const anchors = broichanAnchors(state.player, actionPose(state.player.action), state.animationTime);
+    const reaction = state.james && reactJamesToReveal(state.james, {
+      origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
+    });
+    setMessage(reaction || (state.james
+      ? ["obstruct", "pondering", "distracted"].includes(state.james.mode)
+        ? "Face James in clear view, a few steps away. He needs to see the light."
+        : "James is already helping."
+      : sounded ? "Aaaah! The magnificent bum-tache." : "The magnificent bum-tache!"));
   }
   if (state.player.action && state.player.action.kind !== "sniff" && state.player.action.release === null) return;
   if (state.player.forcedReturn) {
@@ -817,8 +844,7 @@ function maybePickUp() {
     Math.hypot(candidate.position.x - state.player.x, candidate.position.y - state.player.y) <= candidate.radius + state.player.radius
   ));
   if (!item) return;
-  item.state = "carried";
-  state.player.carryingId = item.id;
+  if (!claimItem(state.player, item, "player")) return;
   state.lastRejectedDestinationId = null;
   setMessage(`${item.label} picked up — it is now in Broichan’s mouth.`);
 }
@@ -841,9 +867,7 @@ function releaseCarriedItem() {
     .map((direction) => ({ x: player.x + direction.x * distance, y: player.y + direction.y * distance }))
     .find((position) => canStandAt(position.x, position.y, item.radius)) ?? clonePoint(player);
 
-  item.position = dropPosition;
-  item.state = "loose";
-  state.player.carryingId = null;
+  if (!releaseItem(state.player, item, "player", dropPosition)) return;
   state.pickupBlockedId = item.id;
   state.lastRejectedDestinationId = null;
   return item;
@@ -881,19 +905,26 @@ function maybeStore() {
     return;
   }
 
-  item.state = "stored";
-  item.position = clonePoint(destination.position);
-  state.player.carryingId = null;
+  if (!storeItem(state.player, item, "player", destination)) return;
   state.lastRejectedDestinationId = null;
+  if (checkCompletion()) {
+    return;
+  } else {
+    setMessage(`${item.label} stored in the ${destination.label}.`);
+  }
+}
+
+function checkCompletion() {
   if (completedItems().length === requiredItems().length) {
     state.status = "success";
     cancelTapSteps();
     state.player.action = null;
     choir.stop();
-    setMessage("House ready! Every required item is put away before the guests arrive.");
-  } else {
-    setMessage(`${item.label} stored in the ${destination.label}.`);
+    setMessage(scenario === "james" ? "Both books put away! Press R to replay James’s encounter."
+      : "House ready! Every required item is put away before the guests arrive.");
+    return true;
   }
+  return false;
 }
 
 function fail(reason) {
@@ -921,6 +952,18 @@ function update(dt) {
     maybeStore();
   }
   if (state.status !== "playing") return;
+  if (state.james) {
+    updateJames(state.james, dt, {
+      items: state.looseItems, destinations: layers.storageDestinations, player: state.player,
+      solids, bounds: JAMES_ENCOUNTER.navigation.bounds, config: JAMES_ENCOUNTER,
+      // Floor-region overlaps are authored with Broichan's padding. Reusing
+      // that admission keeps real door bridges connected for a larger actor;
+      // James's full radius is still swept against every wall and fixture.
+      isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
+      onMessage: setMessage,
+    });
+    if (checkCompletion()) return;
+  }
 
   if (tuning.lornaEnabled && !state.debugTimerFrozen) state.timeLeft = Math.max(0, state.timeLeft - dt);
   const remainingItems = requiredItems().length - completedItems().length;
@@ -951,6 +994,7 @@ function updateHud() {
     const pose = actionPose(state.player.action);
     characterReadout.textContent = `Character practice · timer frozen: ${state.debugTimerFrozen ? "yes" : "no"} · ${pose.kind} · (${Math.round(state.player.x)}, ${Math.round(state.player.y)})`;
   }
+  updateJamesHud();
   const complete = completedItems().length;
   const total = requiredItems().length;
   toleranceValue.textContent = tuning.lornaEnabled ? `${Math.ceil(state.tolerance)}%` : "OFF";
@@ -984,6 +1028,38 @@ function updateHud() {
     delete carriedIndicator.dataset.itemId;
   }
   dropButton.disabled = state.status !== "playing" || !controlsPanel.hidden || !state.player.carryingId;
+}
+
+function updateJamesHud() {
+  const james = state.james;
+  jamesReadout.hidden = !james;
+  if (!james) return;
+  const hints = {
+    obstruct: "James is in the way. Face him, press B, and wait for the light.",
+    reaction: james.speech,
+    seeking: "James is choosing something to put away. Give him room to pass.",
+    "to-ponder": "He’s carrying something… but where does it belong? Follow him.",
+    pondering: "Stuck thinking! Approach, face James and flash B to get him moving.",
+    storing: "He’s putting it away. Leave the passage clear.",
+    "to-distraction": "One item away. Now what has caught his eye? Give him room to pass.",
+    distracted: "He’s hoovering a clean cushion’s tassel! Face him and flash B again.",
+    idle: "James is looking for more loose items to put away.",
+  };
+  jamesReadout.textContent = `JAMES · ${james.completedCount} put away\n${hints[james.mode] ?? james.speech}`;
+  if (scenario === "james") {
+    jamesReadout.textContent += "\nRecruit → interrupt pondering → book away → hoover distraction → B again";
+  }
+  if (state.status === "success") {
+    jamesReadout.textContent = `JAMES · ${james.completedCount} put away\nEverything is stored. Press R to play again.`;
+  }
+  // Read-only, DOM-visible encounter telemetry for the dedicated play check.
+  jamesReadout.dataset.mode = james.mode;
+  jamesReadout.dataset.completed = String(james.completedCount);
+  jamesReadout.dataset.playerX = String(Math.round(state.player.x));
+  jamesReadout.dataset.playerY = String(Math.round(state.player.y));
+  jamesReadout.dataset.jamesX = String(Math.round(james.x));
+  jamesReadout.dataset.jamesY = String(Math.round(james.y));
+  jamesReadout.dataset.milestones = JSON.stringify(james.milestones);
 }
 
 function canvasMetrics() {
@@ -1241,7 +1317,8 @@ function drawRestrictedWing() {
 }
 
 function drawStorageDestination(destination) {
-  const isActive = state.player.carryingId && state.looseItems.find((item) => item.id === state.player.carryingId)?.correctStorageId === destination.id;
+  const isActive = [state.player.carryingId, state.james?.carryingId].some(id =>
+    id && state.looseItems.find(item => item.id === id)?.correctStorageId === destination.id);
   const wasRejected = state.lastRejectedDestinationId === destination.id;
   context.save();
   context.translate(destination.position.x, destination.position.y);
@@ -1432,7 +1509,7 @@ function drawOverlay(metrics) {
   context.textAlign = "center";
   context.fillStyle = state.status === "success" ? "#d7f5be" : "#ffd3d6";
   context.font = "800 26px system-ui, sans-serif";
-  context.fillText(state.status === "success" ? "HOUSE READY" : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
+  context.fillText(state.status === "success" ? scenario === "james" ? "BOOKS PUT AWAY" : "HOUSE READY" : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
   context.fillStyle = "#f0f5f9";
   context.font = "500 15px system-ui, sans-serif";
   context.fillText("Press R or Restart to try again.", metrics.width / 2, metrics.height / 2 + 18);
@@ -1455,7 +1532,10 @@ function draw() {
   drawRestrictedWing();
   drawLabels(view);
   for (const destination of layers.storageDestinations) drawStorageDestination(destination);
+  if (state.james) drawJamesDistraction(context, { config: JAMES_ENCOUNTER, james: state.james, time: state.animationTime });
   for (const item of state.looseItems) drawLooseItem(item);
+  if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
+    drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
   drawBroichan();
   drawSniffPulse();
   drawOverlay(metrics);

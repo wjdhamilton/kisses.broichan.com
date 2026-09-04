@@ -1,0 +1,35 @@
+// Both helpers use the same inventory transitions. A carried item has exactly
+// one owner, and completing it consumes that ownership once.
+export function claimItem(actor, item, ownerId) {
+  if (!actor || !item || !ownerId || actor.carryingId || item.ownerId != null) return false;
+  if (item.state !== "loose" && item.state !== "revealed") return false;
+  item.state = "carried";
+  item.ownerId = ownerId;
+  actor.carryingId = item.id;
+  return true;
+}
+
+export function ownsItem(actor, item, ownerId) {
+  return Boolean(actor && item && actor.carryingId === item.id &&
+    item.state === "carried" && item.ownerId === ownerId);
+}
+
+export function releaseItem(actor, item, ownerId, position) {
+  if (!ownsItem(actor, item, ownerId)) return false;
+  item.position = { x: position.x, y: position.y };
+  item.state = "loose";
+  item.ownerId = null;
+  actor.carryingId = null;
+  return true;
+}
+
+export function storeItem(actor, item, ownerId, destination) {
+  if (!ownsItem(actor, item, ownerId) || !destination ||
+      item.correctStorageId !== destination.id || !destination.accepts.includes(item.type) ||
+      Math.hypot(actor.x - destination.position.x, actor.y - destination.position.y) > destination.radius) return false;
+  item.state = "stored";
+  item.position = { ...destination.position };
+  item.ownerId = null;
+  actor.carryingId = null;
+  return true;
+}

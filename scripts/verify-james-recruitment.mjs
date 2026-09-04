@@ -1,0 +1,386 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import * as recruitment from '../src/james-recruitment.js';
+import { circleTouchesSolid } from '../src/collision-geometry.js';
+import { REVEAL_TIME } from '../src/broichan-actions.js';
+import { claimItem, releaseItem, storeItem } from '../src/item-ownership.js';
+
+// Run the real game update/input/ownership functions. This deliberately does
+// not stand in for the separately recorded browser playthrough.
+async function gameHarness(search = '?scenario=james') {
+  const drawing = new Proxy({}, { get: () => () => {} });
+  const elements = new Map();
+  const listeners = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, {
+      hidden: true, style: {}, dataset: {}, textContent: '', value: '',
+      classList: { toggle() {} }, listeners: {}, setAttribute() {},
+      addEventListener(type, callback) { this.listeners[type] = callback; },
+      getContext: () => drawing,
+      getBoundingClientRect: () => ({ width: 1000, height: 800 }),
+    });
+    return elements.get(id);
+  };
+  const gameUrl = new URL('../src/game.js', import.meta.url);
+  const original = readFileSync(gameUrl, 'utf8');
+  const importPattern = /^import\s+([\s\S]*?)\s+from\s+["']([^"']+)["'];\n/gm;
+  const bindings = {};
+  for (const match of original.matchAll(importPattern)) {
+    const exports = await import(new URL(match[2].split('?')[0], gameUrl));
+    assert.match(match[1].trim(), /^\{[\s\S]*\}$/, 'The test harness expects named game imports.');
+    for (const name of match[1].replace(/[{}]/g, '').split(',').map(value => value.trim()).filter(Boolean)) {
+      const [imported, local = imported] = name.split(/\s+as\s+/);
+      assert.ok(imported in exports, `Missing game dependency ${imported}.`);
+      bindings[local] = exports[imported];
+    }
+  }
+  const sandbox = vm.createContext({
+    ...bindings, URLSearchParams, performance: { now: () => 0 }, requestAnimationFrame() {},
+    window: { location: { search }, addEventListener: (type, fn) => listeners.set(type, fn),
+      localStorage: { getItem: () => null, setItem() {} } },
+    document: { querySelector: element, querySelectorAll: () => [] },
+  });
+  vm.runInContext(original.replace(importPattern, ''), sandbox);
+  const run = source => vm.runInContext(source, sandbox);
+  const key = (type, name, repeat = false) => listeners.get(type)({
+    key: name, code: `Key${name.toUpperCase()}`, repeat,
+    target: { tagName: 'CANVAS' }, preventDefault() {},
+  });
+  const step = (seconds = 1 / 60) => run(`update(${seconds})`);
+  const until = (predicate, seconds = 40) => {
+    for (let frame = 0; frame < seconds * 60; frame++) {
+      if (run(predicate)) return;
+      step();
+    }
+    assert.fail(`Game did not reach ${predicate}: ${run('JSON.stringify({james:state.james,player:state.player})')}`);
+  };
+  return { run, key, step, until, element };
+}
+
+const point = (x, y) => ({ x, y });
+const bounds = { x: 0, y: 0, width: 500, height: 500 };
+function fixture(overrides = {}) {
+  const config = {
+    spawn: point(100, 100), facing: point(-1, 0),
+    ponderPoint: point(200, 100), distractionPoint: point(340, 280),
+    navigation: { bounds, cellSize: 12 }, speed: 72, ponderDuration: 10,
+    ...overrides,
+  };
+  const james = recruitment.createJames(config);
+  const items = [
+    { id: 'first-book', label: 'First book', type: 'book', radius: 8, required: true,
+      state: 'loose', position: point(160, 100), correctStorageId: 'bookshelf' },
+    { id: 'second-book', label: 'Second book', type: 'book', radius: 8, required: true,
+      state: 'loose', position: point(160, 300), correctStorageId: 'bookshelf' },
+  ];
+  const destinations = [{ id: 'bookshelf', label: 'bookshelf', accepts: ['book'],
+    position: point(420, 100), radius: 30 }];
+  const player = { x: 30, y: 30, radius: 10, carryingId: null };
+  const messages = [];
+  const context = { items, destinations, player, solids: [], bounds, config,
+    isWalkable: (position, radius) => position.x >= radius && position.y >= radius
+      && position.x <= bounds.width - radius && position.y <= bounds.height - radius,
+    onMessage: message => messages.push(message) };
+  const step = (dt = 1 / 60) => recruitment.updateJames(james, dt, context);
+  const until = (predicate, seconds = 40) => {
+    for (let frame = 0; frame < seconds * 60; frame++) {
+      if (predicate()) return;
+      step();
+    }
+    assert.fail(`James did not reach the expected state: ${JSON.stringify(james)}`);
+  };
+  const flash = () => {
+    james.facing = point(-1, 0);
+    return recruitment.reactJamesToReveal(james, {
+      origin: point(james.x - 50, james.y), direction: point(1, 0), player,
+      solids: context.solids,
+    });
+  };
+  return { james, items, destinations, player, messages, context, step, until, flash };
+}
+
+// Both participants must face the actual reveal, within its cone and range.
+// Solids use their true shape, including thin and rotated furniture.
+{
+  const { james } = fixture();
+  const visible = (overrides = {}) => recruitment.canJamesSeeReveal(james, {
+    origin: point(50, 100), direction: point(1, 0), solids: [], ...overrides,
+  });
+  assert.equal(visible(), true, 'A nearby audience looking at the reveal must see it.');
+  assert.equal(visible({ origin: point(-500, 100) }), false, 'Flashes must have a bounded range.');
+  assert.equal(visible({ direction: point(-1, 0) }), false, 'The beam must point towards James.');
+  assert.equal(visible({ direction: point(0, 1) }), false, 'James must be inside the reveal cone.');
+  james.facing = point(1, 0);
+  assert.equal(visible(), false, 'James cannot see a flash behind his back.');
+  james.facing = point(-1, 0);
+  for (const solid of [
+    { type: 'rect', x: 74, y: 70, width: 0.2, height: 60 },
+    { type: 'rotated-rect', x: 74, y: 70, width: 2, height: 60, rotationDegrees: 45 },
+    { type: 'circle', x: 75, y: 100, radius: 9 },
+  ]) {
+    assert.equal(visible({ solids: [solid] }), false, `Reveal passes through ${solid.type}.`);
+    assert.equal(recruitment.reactJamesToReveal(james, {
+      origin: point(50, 100), direction: point(1, 0), solids: [solid],
+    }), null, 'A blocked flash cannot change recruitment state.');
+    assert.equal(james.mode, 'obstruct');
+  }
+  james.x = 80;
+  james.y = 85;
+  assert.equal(visible({ origin: point(50, 85), solids: [
+    { type: 'rotated-rect', x: 70, y: 70, width: 40, height: 4, rotationDegrees: 45 },
+  ] }), true, 'The empty corner of a rotated furniture bounding box must not block sight.');
+}
+console.log('James visibility PASS: range, audience cone, facing, thin walls, circles and true rotated furniture.');
+
+{
+  const test = fixture();
+  const { james, items, step, until, flash } = test;
+  assert.ok(flash(), 'Initial reveal must produce a visible reaction message.');
+  assert.equal(james.mode, 'reaction');
+  until(() => james.mode === 'pondering');
+  assert.equal(james.carryingId, items[0].id);
+  assert.equal(items[0].state, 'carried');
+  assert.equal(items[0].ownerId, 'james');
+  const ponderingPosition = point(james.x, james.y);
+  for (let frame = 0; frame < 120; frame++) step();
+  assert.deepEqual(point(james.x, james.y), ponderingPosition, 'Pondering must visibly stop his movement.');
+  assert.equal(james.completedCount, 0, 'Merely picking up or pondering an item is not tidying progress.');
+  assert.ok(flash(), 'A second flash must visibly interrupt the stupor.');
+  assert.equal(james.stuporInterruptions, 1);
+  const interruptCount = james.stuporInterruptions;
+  for (let repeat = 0; repeat < 10; repeat++) flash();
+  assert.equal(james.stuporInterruptions, interruptCount, 'Repeated reveals during one reaction must be idempotent.');
+  until(() => Math.hypot(james.x - ponderingPosition.x, james.y - ponderingPosition.y) > 8, 3);
+  until(() => items[0].state === 'stored');
+  assert.equal(james.carryingId, null);
+  assert.equal(items[0].ownerId, null);
+  assert.equal(james.completedCount, 1);
+  until(() => james.mode === 'distracted');
+  assert.ok(james.milestones.distracted);
+  const distractedPosition = point(james.x, james.y);
+  for (let frame = 0; frame < 15 * 60; frame++) step();
+  assert.equal(james.mode, 'distracted', 'The staged hoover distraction must persist until another reveal.');
+  assert.deepEqual(point(james.x, james.y), distractedPosition);
+  assert.equal(items[1].state, 'loose', 'Hoovering the wrong thing must not count as useful tidying.');
+  assert.equal(james.completedCount, 1);
+  assert.ok(flash(), 'A new flash must visibly recover James from distracted hoovering.');
+  assert.equal(james.recoveryCount, 1);
+  for (let repeat = 0; repeat < 10; repeat++) flash();
+  assert.equal(james.recoveryCount, 1, 'Repeated reveals must not duplicate the recovery.');
+  until(() => items[1].state === 'stored');
+  assert.equal(james.completedCount, 2);
+  assert.equal(james.carryingId, null);
+  assert.equal(items.filter(item => item.state === 'stored').length, 2);
+  assert.ok(james.milestones.resumedUsefulHelp);
+  for (let frame = 0; frame < 600; frame++) { if (frame % 30 === 0) flash(); step(); }
+  assert.equal(james.completedCount, 2, 'Idle flashes must never store the same item again.');
+}
+console.log('James encounter PASS: recruitment, carried stupor, immediate interruption, useful storage, staged hoover distraction and useful recovery.');
+
+{
+  const { james, items, flash, until } = fixture();
+  flash();
+  until(() => james.mode === 'pondering');
+  until(() => items[0].state === 'stored');
+  assert.equal(james.stuporInterruptions, 0, 'James must eventually resolve his own ponder without a command.');
+  assert.equal(james.completedCount, 1);
+}
+console.log('James autonomy PASS: the stupor also ends naturally and produces actual storage.');
+
+for (const [firstOwner, nextOwner] of [['player', 'james'], ['james', 'player']]) {
+  const { items: [item], destinations: [destination] } = fixture();
+  const first = { ...destination.position, carryingId: null };
+  const next = { ...destination.position, carryingId: null };
+  assert.equal(claimItem(first, item, firstOwner), true);
+  assert.equal(claimItem(next, item, nextOwner), false, 'Only one actor may acquire an item.');
+  assert.equal(releaseItem(next, item, nextOwner, point(200, 200)), false, 'An unrelated actor cannot drop another carrier item.');
+  assert.equal(storeItem(next, item, nextOwner, destination), false, 'An unrelated actor cannot complete another carrier item.');
+  assert.equal(storeItem(first, item, firstOwner, { ...destination, id: 'wrong-shelf' }), false);
+  assert.equal(storeItem(first, item, firstOwner, { ...destination, accepts: ['shoe'] }), false);
+  assert.equal(storeItem(first, item, firstOwner, { ...destination, position: point(1, 1) }), false,
+    'An owned item cannot be stored remotely.');
+  assert.equal(releaseItem(first, item, firstOwner, point(210, 210)), true);
+  assert.equal(item.state, 'loose');
+  assert.equal(item.ownerId, null);
+  assert.equal(first.carryingId, null);
+  assert.equal(claimItem(next, item, nextOwner), true, 'Dropped items must be available to the other actor.');
+  assert.equal(storeItem(next, item, nextOwner, destination), true);
+  assert.equal(item.state, 'stored');
+  assert.equal(item.ownerId, null);
+  assert.equal(next.carryingId, null);
+  assert.equal(storeItem(next, item, nextOwner, destination), false, 'Completion must consume ownership once.');
+  assert.equal(claimItem(first, item, firstOwner), false, 'Completed items cannot return to a carrier.');
+  next.carryingId = item.id;
+  assert.equal(storeItem(next, item, nextOwner, destination), false, 'A stale carrier reference cannot duplicate storage.');
+}
+console.log('Shared ownership PASS: competing claims in both orders, ownership-checked drops, correct local storage and idempotent completion.');
+
+
+
+{
+  const game = await gameHarness();
+  const { run, key, step, until } = game;
+  assert.equal(run('state.james.mode'), 'obstruct');
+  assert.equal(run('requiredItems().length'), 2, 'The dedicated encounter needs two real required items.');
+  assert.equal(run('completedItems().length'), 0);
+  assert.equal(run('tuning.lornaEnabled'), false);
+  key('keydown', 'a');
+  for (let frame = 0; frame < 45; frame++) step();
+  key('keyup', 'a');
+  assert.ok(run('Math.hypot(state.player.x-state.james.x,state.player.y-state.james.y) >= state.player.radius+state.james.radius-0.01'),
+    'Unrecruited James must physically obstruct Broichan.');
+  assert.ok(run('state.player.x > state.james.x'), 'Broichan must not walk through the blocker.');
+
+  run('resetGame()');
+  key('keydown', 'b');
+  assert.equal(run('state.james.mode'), 'obstruct', 'Pressing B alone cannot recruit before the reveal.');
+  step(REVEAL_TIME - 0.01);
+  assert.equal(run('state.james.mode'), 'obstruct', 'The unrevealed part of the animation must not recruit.');
+  step(0.02);
+  assert.equal(run('state.james.mode'), 'reaction', 'The actual reveal event must recruit nearby James.');
+  assert.equal(run('state.james.recruitmentCount'), 1);
+  for (let frame = 0; frame < 90; frame++) { key('keydown', 'b', true); step(); }
+  assert.equal(run('state.james.recruitmentCount'), 1, 'Held B must not generate repeated recruitment events.');
+
+  run('resetGame()');
+  key('keydown', 'b');
+  step(REVEAL_TIME / 2);
+  key('keydown', 'd');
+  for (let frame = 0; frame < 40; frame++) step();
+  key('keyup', 'd');
+  assert.equal(run('state.james.recruitmentCount'), 0, 'Movement cancelling a pre-reveal pose must not recruit.');
+
+  for (const blocker of [
+    { id: 'reveal-test-wall', type: 'rect', x: 285, y: 1500, width: 0.2, height: 70 },
+    { id: 'reveal-test-chair', type: 'rotated-rect', x: 284, y: 1500, width: 2, height: 70, rotationDegrees: 35 },
+  ]) {
+    run(`resetGame(); solids.push(${JSON.stringify(blocker)})`);
+    key('keydown', 'b');
+    for (let frame = 0; frame < 40; frame++) step();
+    assert.equal(run('state.james.recruitmentCount'), 0, 'The actual rendered reveal origin cannot recruit through a solid.');
+    run('solids.pop()');
+  }
+
+  run('resetGame()');
+  key('keydown', 'b');
+  step(0.1);
+  run('setControlsOpen(true)');
+  const paused = run('JSON.stringify({james:state.james,items:state.looseItems,action:state.player.action,time:state.animationTime})');
+  for (let frame = 0; frame < 600; frame++) step();
+  assert.equal(run('JSON.stringify({james:state.james,items:state.looseItems,action:state.player.action,time:state.animationTime})'), paused,
+    'Opening controls must pause the whole encounter including reveal and helper clocks.');
+  run('setControlsOpen(false)');
+  until('state.james.mode === "pondering"');
+  assert.equal(run('completedItems().length'), 0);
+  const carriedId = run('state.james.carryingId');
+  assert.equal(run(`state.looseItems.find(item=>item.id===${JSON.stringify(carriedId)}).ownerId`), 'james');
+  run('Object.assign(state.player,{x:state.james.x,y:state.james.y}); maybePickUp()');
+  assert.equal(run('state.player.carryingId'), null, 'Broichan cannot steal an item carried by James.');
+  assert.equal(run('state.james.carryingId'), carriedId);
+
+  // Reposition only Broichan for the focused input checks. James reaches every
+  // pickup, pondering point, distraction and storage through his actual route.
+  run(`function standWhereJamesCanSee() {
+    clearMovementKeys(); state.player.action=null; state.player.velocity={x:0,y:0};
+    for(let i=0;i<32;i++) {
+      const angle=Math.atan2(state.james.facing.y,state.james.facing.x)+(i%2 ? 1:-1)*Math.ceil(i/2)*Math.PI/32;
+      const x=state.james.x+Math.cos(angle)*56, y=state.james.y+Math.sin(angle)*56;
+      if(!canStandAt(x,y,state.player.radius)) continue;
+      Object.assign(state.player,{x,y,facing:{x:-Math.cos(angle),y:-Math.sin(angle)}});
+      return;
+    }
+    throw new Error('No clear player position in James audience direction');
+  }`);
+  run('standWhereJamesCanSee()');
+  const stoppedAt = run('JSON.stringify({x:state.james.x,y:state.james.y})');
+  key('keydown', 'b');
+  until('state.james.stuporInterruptions === 1', 2);
+  until(`JSON.stringify({x:state.james.x,y:state.james.y}) !== ${JSON.stringify(stoppedAt)}`, 3);
+  run('Object.assign(state.player,{x:320,y:1600}); state.player.action=null; state.player.velocity={x:0,y:0}');
+  until('completedItems().length === 1');
+  assert.equal(run('state.james.completedCount'), 1);
+  // Standing in this narrow passage used to make a synchronous whole-house
+  // search stall the browser. Count navigation work rather than depending on
+  // CI machine speed, then check the route resumes when the dog moves aside.
+  run(`Object.assign(state.player,{x:260,y:1535});
+    let frameFloorQueries=0;
+    const ordinaryHasFloorAt=hasFloorAt;
+    hasFloorAt=(...args)=>{frameFloorQueries++;return ordinaryHasFloorAt(...args);};`);
+  for (let frame = 0; frame < 120; frame++) {
+    run('frameFloorQueries=0');
+    step();
+    assert.ok(run('frameFloorQueries') < 600, 'A blocked route must not trigger an unbounded whole-house search in one frame.');
+    assert.ok(run('Math.hypot(state.player.x-state.james.x,state.player.y-state.james.y) >= state.player.radius+state.james.radius-0.01'),
+      'James must wait or route around Broichan, never step through him.');
+  }
+  assert.equal(run('state.james.mode'), 'to-distraction', 'The staged blocked passage must leave James waiting for a clear route.');
+  run('hasFloorAt=ordinaryHasFloorAt; Object.assign(state.player,{x:320,y:1600})');
+  until('state.james.mode === "distracted"');
+  for (let frame = 0; frame < 600; frame++) step();
+  assert.equal(run('state.james.mode'), 'distracted');
+  assert.equal(run('completedItems().length'), 1, 'Wrong hoovering cannot increase actual tidying progress.');
+  run('standWhereJamesCanSee()');
+  key('keydown', 'b');
+  until('state.james.recoveryCount === 1', 2);
+  run('Object.assign(state.player,{x:320,y:1600}); state.player.action=null; state.player.velocity={x:0,y:0}');
+  until('state.status === "success"');
+  assert.equal(run('completedItems().length'), 2);
+  assert.equal(run('state.james.completedCount'), 2);
+  assert.equal(run('state.player.carryingId'), null);
+  assert.equal(run('state.james.carryingId'), null);
+  assert.equal(run('state.looseItems.every(item=>item.state==="stored" && item.ownerId===null)'), true);
+  key('keydown', 'b');
+  step(10);
+  assert.equal(run('completedItems().length'), 2, 'Repeated input after completion cannot duplicate progress.');
+  run('resetGame()');
+  assert.equal(run('state.status'), 'playing');
+  assert.equal(run('state.james.mode'), 'obstruct');
+  assert.equal(run('state.james.recruitmentCount'), 0);
+  assert.equal(run('completedItems().length'), 0);
+  assert.equal(run('state.looseItems.every(item=>item.state==="loose" && item.ownerId===null)'), true);
+
+  run('Object.assign(state.player,state.looseItems[0].position); maybePickUp()');
+  const playerItem = run('state.player.carryingId');
+  assert.ok(playerItem, 'The ownership race must start with Broichan holding a real encounter book.');
+  run('Object.assign(state.player,{x:320,y:1535,facing:{x:-1,y:0}})');
+  key('keydown', 'b');
+  until('state.james.recruitmentCount === 1', 2);
+  run('Object.assign(state.player,{x:320,y:1600}); state.player.action=null');
+  until('state.james.carryingId !== null');
+  assert.notEqual(run('state.james.carryingId'), playerItem, 'James must choose a different loose item when Broichan owns his first target.');
+  assert.equal(run('state.player.carryingId'), playerItem);
+  assert.equal(run(`state.looseItems.find(item=>item.id===${JSON.stringify(playerItem)}).ownerId`), 'player');
+  run(`Object.assign(state.player,layers.storageDestinations.find(destination=>destination.id===
+    state.looseItems.find(item=>item.id===state.player.carryingId).correctStorageId).position); maybeStore()`);
+  assert.equal(run('completedItems().length'), 1);
+  assert.equal(run('state.james.completedCount'), 0, 'Broichan storage must not be credited again as helper work.');
+  assert.equal(run('state.player.carryingId'), null);
+  run('maybeStore()');
+  assert.equal(run('completedItems().length'), 1);
+}
+console.log('James runtime PASS: real B reveal timing/cancellation/walls, physical obstruction, pause, bounded blocked-path recovery, competing player/helper ownership, interrupted ponder, distraction, recovery, actual completion and reset.');
+
+
+{
+  const test = fixture({ ponderDuration: 0.15 });
+  const { james, items, context, step, flash } = test;
+  const wall = { id: 'route-wall', type: 'rect', x: 230, y: 0, width: 30, height: 320 };
+  context.solids = [wall];
+  flash();
+  let travelled = 0;
+  let wentAroundWall = false;
+  for (let frame = 0; frame < 40 * 60 && items[0].state !== 'stored'; frame++) {
+    const previous = point(james.x, james.y);
+    step();
+    const distance = Math.hypot(james.x - previous.x, james.y - previous.y);
+    travelled += distance;
+    assert.ok(distance <= 72 / 60 + 1e-7, 'A helper must move at its walking speed, without teleporting.');
+    assert.equal(circleTouchesSolid(james.x, james.y, james.radius, wall), false,
+      'The route must keep the whole person outside the obstacle.');
+    if (james.y > wall.y + wall.height + james.radius) wentAroundWall = true;
+  }
+  assert.equal(items[0].state, 'stored', `James must find a route to storage around the blocking wall: ${JSON.stringify(james)}`);
+  assert.ok(wentAroundWall && travelled > 600, 'Storage must be reached by physically travelling around the wall.');
+}
+console.log('James routing PASS: full-body obstacle clearance, bounded per-frame movement and an actual detour to storage.');

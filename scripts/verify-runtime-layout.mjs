@@ -13,6 +13,10 @@ import * as locomotion from '../src/broichan-locomotion.js';
 import * as renderer from '../src/broichan-renderer.js';
 import * as input from '../src/movement-input.js';
 import { createBumtacheAudio } from '../src/bumtache-audio.js';
+import * as jamesRecruitment from '../src/james-recruitment.js';
+import * as itemOwnership from '../src/item-ownership.js';
+import * as jamesScenario from '../src/james-scenario.js';
+import * as jamesRenderer from '../src/james-renderer.js';
 
 // Run the actual game functions offline with a minimal DOM. This is an
 // automated engine regression, separate from the browser play record.
@@ -31,6 +35,7 @@ const element = id => {
 const sandbox = vm.createContext({
   LEVEL_DATA, ...geometry, ...movement, ...crawl, ...collision, ...pressure, ...restricted,
   ...actions, ...locomotion, ...renderer, ...input, createBumtacheAudio,
+  ...jamesRecruitment, ...itemOwnership, ...jamesScenario, ...jamesRenderer,
   URLSearchParams, performance:{now:()=>0}, requestAnimationFrame(){},
   window:{location:{search:''},addEventListener:(type, callback)=>windowListeners.set(type, callback), localStorage:{getItem:key=>savedSettings.get(key),setItem:(key,value)=>savedSettings.set(key,value)}},
   document:{querySelector:element,querySelectorAll:()=>[]},

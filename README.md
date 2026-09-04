@@ -1,6 +1,19 @@
 # Kisses — playable greybox
 
-Current character and gameplay decisions are recorded in [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md). The completed layout-refresh instruction is retained at [GREYBOX_REFRESH_INSTRUCTION.md](GREYBOX_REFRESH_INSTRUCTION.md). Broichan's appearance and two character actions are implemented on `codex/broichan-character`; the remaining character interactions are still design work.
+Current character and gameplay decisions are recorded in [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md). The completed layout-refresh instruction is retained at [GREYBOX_REFRESH_INSTRUCTION.md](GREYBOX_REFRESH_INSTRUCTION.md). Broichan's accepted character implementation is included through `52900ee`; James's recruitment encounter is on `codex/james-recruitment`.
+
+## James's recruitment encounter
+
+Open **[James practice](?scenario=james)** for two books in the library passage, using the existing shelving destination and accepted house geometry. The tolerance timer starts frozen. The saved Lorna switch and wood-friction slider still work. James also appears in the ordinary game; the other focused QA scenarios retain their existing setups.
+
+1. Walk left into James: he physically gets in Broichan's way. Face him and press **B**, staying still until the light appears. He reacts, then chooses a book himself.
+2. Follow him towards the BOOKS marker. He carries the book to an inconvenient spot and ponders for ten seconds. Face him from nearby and **B** again to snap him out of it early. Give him room to reach the shelving; the real tidy count increases.
+3. James walks back to the parked hoover and gets absorbed in vacuuming a **clean cushion's tassel**. Its visible tugging repeats without tidying anything. Approach in his view, face him and **B** again: he switches the hoover off and resumes putting things away.
+4. Let him deliver the other book. He can ponder again; wait or flash to hurry him along. **R** restarts the whole encounter. Leave the books for him during this demonstration; Broichan can still carry and store them normally.
+
+The light recruits only at the existing reveal moment, within 145 world units and a 30-degree half-cone. James must be looking towards it, with no wall or solid furniture in the way. Moving before the reveal cancels it. There are no task commands or tool assignments. Both carriers use the same exclusive item ownership and one-time completion rules.
+
+Run `node scripts/verify-james-recruitment.mjs` for the full encounter and ownership/visibility/routing regressions. The complete regression command is below. The downward bum-tache, pouting animation and Lucy's-bed refinements remain in [TODO.md](TODO.md).
 
 ## Broichan character prototype
 
@@ -16,7 +29,7 @@ Both actions plant his feet. WASD interrupts with a short release into normal mo
 
 The bum-tache curves his existing body around a fixed-length spine instead of growing a long U-shaped torso. WASD now starts ordinary walking immediately on key-down; there is no 180 ms wait or forced opening tap stride. A quick release within 140 ms can finish a **4-world-unit step** (one eighth of a floor square), crediting any distance already walked. If he has already walked four units, no extra tap animation or displacement is added. The unfinished part animates smoothly after release, slowing under furniture to respect crawl speed. A new movement press interrupts that completion immediately. Sprinting remains immediate; actions and forced returns cancel pending steps.
 
-Open `?scenario=character` for practice with the tolerance timer initially frozen. This uses the refreshed playable house and its saved Lorna/friction controls. The sweep currently demonstrates the animation only. NPC recruitment, Lego movement, farting and the Kisses celebration are subsequent work.
+Open `?scenario=character` for practice with the tolerance timer initially frozen. This uses the refreshed playable house and its saved Lorna/friction controls. The sweep currently demonstrates the animation only. James recruitment has its own encounter above; Lego movement, farting and the Kisses celebration are subsequent work.
 
 Validation: the first prototype passed all nine regression scripts and browser checks for reveal/light, audio scheduling, sweep, movement interruption, pause, carrying/drop, and rejecting poses under Lucy's bed before re-enabling them on exit. The directional bum-tache refinement additionally passes `verify-bumtache-direction.mjs` across eight facing directions, with the existing action tests still passing; the outward beam and broadside pose were inspected in the browser facing north and east. Choir timbre is temporary and still needs James's listening review.
 
@@ -47,7 +60,7 @@ The Controls panel now includes **Wood friction** (0.25×–6.00×; default 3.35
 For a quick success and hidden-item regression, use `?scenario=completion` (3/4 complete with only the hidden shoe remaining). For a failure-path check, enable Lorna and use `?scenario=tolerance` (deliberately tight pressure threshold).
 
 
-The 4 September layout refresh retains the accepted v66 master unchanged. See [LAYOUT_REFRESH.md](LAYOUT_REFRESH.md) for source evidence, the exact drawing/data differences, and regression versus browser-play results. [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md) is the current character/progression record and supersedes the older game brief; the character prototype described above is integrated; recruitment, Lego interaction and the Kisses celebration remain subsequent work.
+The 4 September layout refresh retains the accepted v66 master unchanged. See [LAYOUT_REFRESH.md](LAYOUT_REFRESH.md) for source evidence, the exact drawing/data differences, and regression versus browser-play results. [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md) is the current character/progression record and supersedes the older game brief. Broichan and James are integrated; the other recruits, Lego interaction and the Kisses celebration remain subsequent work.
 
 The reading chair has the master's 45-degree orientation in both rendering and collision. Shared shape queries live in `src/collision-geometry.js`; walking, sprint response, patrol visibility and regression checks use the same oriented footprint. Keyboard taps use the newer animated four-unit completion described above, while allowing partial progress towards obstacles. Door threshold finishes are authored separately from walls, portals and walkable bridges. Gameplay positions remain in `src/level-data.js`, including QA starts.
 

@@ -547,6 +547,24 @@ body { overflow: hidden; background: #101720; }
   font-size: 0.66rem;
   pointer-events: none;
 }
+.james-readout {
+  position: absolute;
+  top: 62px;
+  right: 12px;
+  max-width: min(420px, calc(100% - 24px));
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #799ca6;
+  border-radius: 8px;
+  background: rgba(12, 27, 34, 0.93);
+  color: #e2f4f0;
+  font-size: 0.75rem;
+  line-height: 1.55;
+  white-space: pre-line;
+  pointer-events: none;
+}
+.james-readout[hidden] { display: none; }
+.controls-panel a { color: #a3d6f6; }
 @media (max-width: 540px) {
   .dog-actions { gap: 4px; }
   .dog-actions button { padding: 8px 6px; font-size: 0.66rem; }
