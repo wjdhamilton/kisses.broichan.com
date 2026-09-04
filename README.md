@@ -8,7 +8,7 @@ Open James practice in the **[tight library passage](?scenario=james&position=pa
 
 1. Walk left into James: he physically gets in Broichan's way. Face him and press **B**, staying still until the light appears. He reacts, then chooses a book himself.
 2. Follow him towards the BOOKS marker. He carries the book to an inconvenient spot and ponders for ten seconds. Face him from nearby and **B** again to snap him out of it early. Give him room to reach the shelving; the real tidy count increases.
-3. James walks back to the parked hoover and gets absorbed in vacuuming a **clean cushion's tassel**. Its visible tugging repeats without tidying anything. Approach in his view, face him and **B** again: he switches the hoover off and resumes putting things away.
+3. James confirms the first book is put away, pauses, then walks back to the parked hoover and gets absorbed in vacuuming a **clean cushion's tassel**. Its visible tugging repeats without tidying anything. Approach in his view, face him and **B** again: he switches the hoover off and resumes putting things away.
 4. Let him deliver the other book. He can ponder again; wait or flash to hurry him along. **R** restarts the whole encounter. Leave the books for him during this demonstration; Broichan can still carry and store them normally.
 
 The light recruits only at the existing reveal moment, within 145 world units and a 30-degree half-cone. At close range, James's visible body may intersect the cone even if its centre does not. James must be looking towards it, with no wall or solid furniture in the way. Moving before the reveal cancels it. There are no task commands or tool assignments. Both carriers use the same exclusive item ownership and one-time completion rules.

@@ -4,11 +4,12 @@ import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=1";
 
 export const JAMES_RECRUITMENT = Object.freeze({
   radius: 17,
-  speed: 72,
+  speed: 90,
   revealRange: 145,
   revealHalfAngle: 30 * Math.PI / 180,
   attentionRange: 180,
   ponderDuration: 10,
+  distractionDelay: 1.2,
   recruitmentReaction: 1.05,
   interruptReaction: 0.6,
   recoveryReaction: 0.9,
@@ -36,7 +37,7 @@ export function createJames(config = {}) {
     mode: "obstruct", recruited: false, carryingId: null, targetItemId: null,
     speech: "Just standing here…", speechRemaining: 4,
     reactionRemaining: 0, reactionKind: null, resumeMode: null,
-    ponderRemaining: 0, completedCount: 0, recruitmentCount: 0,
+    ponderRemaining: 0, distractionRemaining: 0, completedCount: 0, recruitmentCount: 0,
     stuporInterruptions: 0, recoveryCount: 0, distractionStarted: false,
     moving: false, waitingForPath: false, travelledDistance: 0, route: [], routeTarget: null,
     replanRemaining: 0, obstructionRemaining: 0,
@@ -473,9 +474,16 @@ export function updateJames(james, dt, context) {
       say(james, `${item.label} put away.`, context);
       if (!james.distractionStarted) {
         james.distractionStarted = true;
-        changeMode(james, "to-distraction");
-        say(james, "That cushion tassel could do with a hoover…", context);
+        james.distractionRemaining = james.config.distractionDelay ?? JAMES_RECRUITMENT.distractionDelay;
+        changeMode(james, "after-first-store");
       } else changeMode(james, "seeking");
+    }
+  } else if (james.mode === "after-first-store") {
+    lookAtBroichan(james, context);
+    james.distractionRemaining = Math.max(0, james.distractionRemaining - dt);
+    if (james.distractionRemaining === 0) {
+      changeMode(james, "to-distraction");
+      say(james, "That cushion tassel could do with a hoover…", context);
     }
   } else if (james.mode === "to-distraction") {
     if (moveTo(james, james.config.distractionPoint, 4, dt, context)) {

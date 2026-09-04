@@ -75,6 +75,7 @@ const LABELS = {
   "to-ponder": "CARRYING",
   pondering: "PONDERING…",
   storing: "PUTTING AWAY",
+  "after-first-store": "ITEM AWAY",
   "to-distraction": "SPOTTED SOMETHING",
   distracted: "DISTRACTED",
   idle: "HELPED!",

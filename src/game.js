@@ -1043,6 +1043,7 @@ function updateJamesHud() {
     "to-ponder": "He’s carrying something… but where does it belong? Follow him.",
     pondering: "Stuck thinking! Approach, face James and flash B to get him moving.",
     storing: "He’s putting it away. Leave the passage clear.",
+    "after-first-store": "The first item is away. James pauses before something else catches his eye.",
     "to-distraction": "One item away. Now what has caught his eye? Give him room to pass.",
     distracted: "He’s hoovering a clean cushion’s tassel! Face him and flash B again.",
     idle: "James is looking for more loose items to put away.",

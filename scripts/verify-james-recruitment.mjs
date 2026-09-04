@@ -66,7 +66,7 @@ function fixture(overrides = {}) {
   const config = {
     spawn: point(100, 100), facing: point(-1, 0),
     ponderPoint: point(200, 100), distractionPoint: point(340, 280),
-    navigation: { bounds, cellSize: 12 }, speed: 72, ponderDuration: 10,
+    navigation: { bounds, cellSize: 12 }, speed: 90, ponderDuration: 10,
     ...overrides,
   };
   const james = recruitment.createJames(config);
@@ -201,6 +201,11 @@ console.log('James positions PASS: three clear authored setups, two immediate si
   assert.equal(james.carryingId, null);
   assert.equal(items[0].ownerId, null);
   assert.equal(james.completedCount, 1);
+  assert.equal(james.mode, 'after-first-store', 'James must finish the useful delivery before noticing the distraction.');
+  assert.equal(james.speech, 'First book put away.', 'The completed delivery needs its own visible beat.');
+  for (let frame = 0; frame < 30; frame++) step();
+  assert.equal(james.mode, 'after-first-store', 'The distraction must not overwrite the completed delivery immediately.');
+  assert.equal(james.milestones.distracted, false);
   until(() => james.mode === 'distracted');
   assert.ok(james.milestones.distracted);
   const distractedPosition = point(james.x, james.y);
@@ -420,7 +425,7 @@ console.log('James runtime PASS: real B reveal timing/cancellation/walls, physic
     step();
     const distance = Math.hypot(james.x - previous.x, james.y - previous.y);
     travelled += distance;
-    assert.ok(distance <= 72 / 60 + 1e-7, 'A helper must move at its walking speed, without teleporting.');
+    assert.ok(distance <= 90 / 60 + 1e-7, 'A helper must move at its walking speed, without teleporting.');
     assert.equal(circleTouchesSolid(james.x, james.y, james.radius, wall), false,
       'The route must keep the whole person outside the obstacle.');
     if (james.y > wall.y + wall.height + james.radius) wentAroundWall = true;
