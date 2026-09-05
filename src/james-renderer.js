@@ -1,6 +1,8 @@
 // James is deliberately a simple overhead greybox human. These drawings never
 // move props, change ownership or award progress; the encounter owns all state.
 const TAU = Math.PI * 2;
+const JAMES_SKIN = "#f3c9aa";
+const JAMES_SKIN_OUTLINE = "#9b6b50";
 
 function ellipse(ctx, x, y, rx, ry, fill, stroke) {
   ctx.beginPath();
@@ -126,11 +128,11 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     ellipse(ctx, -1, 0, 13, 9, "#6a91b0", "#334e68");
     line(ctx, [[-2, -8], [9, -11]], "#496f8d", 5);
     line(ctx, [[-2, 8], [9, 11]], "#496f8d", 5);
-    ellipse(ctx, 10, -11, 3, 3, "#e1b594", "#785d4a");
-    ellipse(ctx, 10, 11, 3, 3, "#e1b594", "#785d4a");
-    ellipse(ctx, 14, 0, 8, 7, "#e1b594", "#785d4a");
+    ellipse(ctx, 10, -11, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+    ellipse(ctx, 10, 11, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+    ellipse(ctx, 14, 0, 8, 7, JAMES_SKIN, JAMES_SKIN_OUTLINE);
     ellipse(ctx, 17, 0, 5.6, 6.5, "#66564b");
-    ellipse(ctx, 7, 0, 2.2, 2.4, "#e1b594", "#785d4a");
+    ellipse(ctx, 7, 0, 2.2, 2.4, JAMES_SKIN, JAMES_SKIN_OUTLINE);
     ellipse(ctx, 9.5, -4, 0.8, 0.9, "#29323a");
     ellipse(ctx, 9.5, 4, 0.8, 0.9, "#29323a");
     ctx.restore();
@@ -146,33 +148,33 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
   if (distracted) {
     line(ctx, [[1, -10], [10, -9], [16, 3]], "#496f8d", 5);
     line(ctx, [[1, 10], [8, 14], [16, 11]], "#496f8d", 5);
-    ellipse(ctx, 16, 11, 3, 3, "#e1b594", "#785d4a");
-    ellipse(ctx, 16, 3, 3, 3, "#e1b594", "#785d4a");
+    ellipse(ctx, 16, 11, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+    ellipse(ctx, 16, 3, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
   } else if (pondering) {
     // A hand held to his chin and a still stance distinguish pondering from
     // locomotion; the other hand keeps hold of the same actual item.
     line(ctx, [[1, -10], [12, -13], [15, -4]], "#496f8d", 5);
-    ellipse(ctx, 15, -4, 3, 3, "#e1b594", "#785d4a");
+    ellipse(ctx, 15, -4, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
     line(ctx, [[1, 10], [11, 12], [17, 4]], "#496f8d", 5);
-    ellipse(ctx, 17, 4, 3, 3, "#e1b594", "#785d4a");
+    ellipse(ctx, 17, 4, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
   } else if (carried) {
     line(ctx, [[1, -10], [12, -10], [18, -4]], "#496f8d", 5);
     line(ctx, [[1, 10], [12, 10], [18, 4]], "#496f8d", 5);
-    ellipse(ctx, 18, -4, 3, 3, "#e1b594", "#785d4a");
-    ellipse(ctx, 18, 4, 3, 3, "#e1b594", "#785d4a");
+    ellipse(ctx, 18, -4, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+    ellipse(ctx, 18, 4, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
   } else {
     const lift = reacting ? 8 : 0;
     line(ctx, [[1, -10], [4 + walk * 3 + lift, -15]], "#496f8d", 5);
     line(ctx, [[1, 10], [4 - walk * 3 + lift, 15]], "#496f8d", 5);
-    ellipse(ctx, 4 + walk * 3 + lift, -15, 3, 3, "#e1b594", "#785d4a");
-    ellipse(ctx, 4 - walk * 3 + lift, 15, 3, 3, "#e1b594", "#785d4a");
+    ellipse(ctx, 4 + walk * 3 + lift, -15, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+    ellipse(ctx, 4 - walk * 3 + lift, 15, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
   }
 
   // A rounded human head, close hair cap and small forward nose distinguish
   // James from Broichan without suggesting a finished likeness.
-  ellipse(ctx, 7, 0, 7.8, 7, "#e1b594", "#785d4a");
+  ellipse(ctx, 7, 0, 7.8, 7, JAMES_SKIN, JAMES_SKIN_OUTLINE);
   ellipse(ctx, 4, 0, 5.6, 6.5, "#66564b");
-  ellipse(ctx, 14, 0, 2.2, 2.4, "#e1b594", "#785d4a");
+  ellipse(ctx, 14, 0, 2.2, 2.4, JAMES_SKIN, JAMES_SKIN_OUTLINE);
   ellipse(ctx, 11.5, -4, reacting ? 1.2 : 0.8, 0.9, "#29323a");
   ellipse(ctx, 11.5, 4, reacting ? 1.2 : 0.8, 0.9, "#29323a");
   if (carried && drawItem) {
