@@ -14,7 +14,7 @@
 
 - [ ] When Broichan runs into another character, both Broichan and that character should suffer a stun penalty — recorded 5 September 2026.
 
-- [ ] When James becomes distracted, show that he is using his mobile phone — recorded 5 September 2026.
+- [ ] Make James's two reasons for stopping visually distinct: he may become distracted by his mobile phone, or get stuck pondering because he does not know where an item belongs — recorded 5 September 2026.
 
 - [ ] PlayStation controller support — recorded 4 September 2026.
 
