@@ -3,8 +3,8 @@ import { advanceLocomotion } from "./broichan-locomotion.js?v=6-walking-sniff";
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=8-display-timer";
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors } from "./broichan-renderer.js?v=24-sofa-gaze";
-import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=3-head-cone";
-import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=1";
+import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=4-item-dropoff";
+import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=4-west-sofa-start";
 import { drawJames, drawJamesDistraction } from "./james-renderer.js?v=2-caucasian-skin";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
@@ -905,11 +905,36 @@ function dropCarriedItem() {
   updateHud();
 }
 
+function playerCarriedItemPose() {
+  const { player } = state;
+  const anchors = broichanAnchors(player, actionPose(player.action), state.animationTime);
+  const direction = anchors.noseDirection ?? player.facing;
+  const mouthOffset = {
+    x: anchors.mouth.x + direction.x * 9 - player.x,
+    y: anchors.mouth.y + direction.y * 9 - player.y,
+  };
+  const mouthDistance = Math.hypot(mouthOffset.x, mouthOffset.y) || 1;
+  const carryFacing = { x: mouthOffset.x / mouthDistance, y: mouthOffset.y / mouthDistance };
+  let carryDistance = mouthDistance;
+  while (carryDistance > 0) {
+    const position = {
+      x: player.x + carryFacing.x * carryDistance,
+      y: player.y + carryFacing.y * carryDistance,
+    };
+    if (!hitsSolid(position.x, position.y, 10) && hasFloorAt(position.x, position.y, 6)) {
+      return { position, direction };
+    }
+    carryDistance -= 1;
+  }
+  return { position: clonePoint(player), direction };
+}
+
 function maybeStore() {
   if (!state.player.carryingId) return;
   const item = state.looseItems.find((candidate) => candidate.id === state.player.carryingId);
+  const carriedPose = playerCarriedItemPose();
   const destination = layers.storageDestinations.find((candidate) => (
-    Math.hypot(candidate.position.x - state.player.x, candidate.position.y - state.player.y) <= candidate.radius
+    Math.hypot(candidate.position.x - carriedPose.position.x, candidate.position.y - carriedPose.position.y) + item.radius <= candidate.radius
   ));
   if (!destination) {
     state.lastRejectedDestinationId = null;
@@ -925,7 +950,7 @@ function maybeStore() {
     return;
   }
 
-  if (!storeItem(state.player, item, "player", destination)) return;
+  if (!storeItem(state.player, item, "player", destination, carriedPose.position)) return;
   state.lastRejectedDestinationId = null;
   if (checkCompletion()) {
     return;
@@ -1507,29 +1532,10 @@ function drawBroichan() {
 
   const carried = state.looseItems.find((item) => item.id === player.carryingId);
   if (carried) {
-    const noseDirection = anchors.noseDirection ?? player.facing;
-    const mouthOffset = {
-      x: anchors.mouth.x + noseDirection.x * 9 - player.x,
-      y: anchors.mouth.y + noseDirection.y * 9 - player.y,
-    };
-    const mouthDistance = Math.hypot(mouthOffset.x, mouthOffset.y) || 1;
-    const carryFacing = { x: mouthOffset.x / mouthDistance, y: mouthOffset.y / mouthDistance };
-    let carryDistance = mouthDistance;
-    let carryX = player.x;
-    let carryY = player.y;
-    while (carryDistance > 0) {
-      const candidateX = player.x + carryFacing.x * carryDistance;
-      const candidateY = player.y + carryFacing.y * carryDistance;
-      if (!hitsSolid(candidateX, candidateY, 10) && hasFloorAt(candidateX, candidateY, 6)) {
-        carryX = candidateX;
-        carryY = candidateY;
-        break;
-      }
-      carryDistance -= 1;
-    }
+    const carriedPose = playerCarriedItemPose();
     context.save();
-    context.translate(carryX, carryY);
-    context.rotate(Math.atan2(noseDirection.y, noseDirection.x));
+    context.translate(carriedPose.position.x, carriedPose.position.y);
+    context.rotate(Math.atan2(carriedPose.direction.y, carriedPose.direction.x));
     drawItemToken(carried, true);
     context.restore();
   }

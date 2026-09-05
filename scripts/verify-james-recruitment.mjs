@@ -269,24 +269,29 @@ for (const [firstOwner, nextOwner] of [['player', 'james'], ['james', 'player']]
   assert.equal(claimItem(first, item, firstOwner), true);
   assert.equal(claimItem(next, item, nextOwner), false, 'Only one actor may acquire an item.');
   assert.equal(releaseItem(next, item, nextOwner, point(200, 200)), false, 'An unrelated actor cannot drop another carrier item.');
-  assert.equal(storeItem(next, item, nextOwner, destination), false, 'An unrelated actor cannot complete another carrier item.');
-  assert.equal(storeItem(first, item, firstOwner, { ...destination, id: 'wrong-shelf' }), false);
-  assert.equal(storeItem(first, item, firstOwner, { ...destination, accepts: ['shoe'] }), false);
-  assert.equal(storeItem(first, item, firstOwner, { ...destination, position: point(1, 1) }), false,
+  assert.equal(storeItem(next, item, nextOwner, destination, destination.position), false, 'An unrelated actor cannot complete another carrier item.');
+  assert.equal(storeItem(first, item, firstOwner, { ...destination, id: 'wrong-shelf' }, destination.position), false);
+  assert.equal(storeItem(first, item, firstOwner, { ...destination, accepts: ['shoe'] }, destination.position), false);
+  assert.equal(storeItem(first, item, firstOwner, destination,
+    point(destination.position.x + destination.radius - item.radius + 0.01, destination.position.y)), false,
+    'A partly overlapping item cannot be stored.');
+  assert.equal(storeItem(first, item, firstOwner, { ...destination, position: point(1, 1) }, destination.position), false,
     'An owned item cannot be stored remotely.');
   assert.equal(releaseItem(first, item, firstOwner, point(210, 210)), true);
   assert.equal(item.state, 'loose');
   assert.equal(item.ownerId, null);
   assert.equal(first.carryingId, null);
   assert.equal(claimItem(next, item, nextOwner), true, 'Dropped items must be available to the other actor.');
-  assert.equal(storeItem(next, item, nextOwner, destination), true);
+  assert.equal(storeItem(next, item, nextOwner, destination,
+    point(destination.position.x + destination.radius - item.radius, destination.position.y)), true,
+    'An item stores when its whole logical bound reaches the destination boundary.');
   assert.equal(item.state, 'stored');
   assert.equal(item.ownerId, null);
   assert.equal(next.carryingId, null);
-  assert.equal(storeItem(next, item, nextOwner, destination), false, 'Completion must consume ownership once.');
+  assert.equal(storeItem(next, item, nextOwner, destination, destination.position), false, 'Completion must consume ownership once.');
   assert.equal(claimItem(first, item, firstOwner), false, 'Completed items cannot return to a carrier.');
   next.carryingId = item.id;
-  assert.equal(storeItem(next, item, nextOwner, destination), false, 'A stale carrier reference cannot duplicate storage.');
+  assert.equal(storeItem(next, item, nextOwner, destination, destination.position), false, 'A stale carrier reference cannot duplicate storage.');
 }
 console.log('Shared ownership PASS: competing claims in both orders, ownership-checked drops, correct local storage and idempotent completion.');
 
@@ -438,8 +443,19 @@ console.log('James pressure PASS: identical encounter setup with Lorna enabled a
   assert.notEqual(run('state.james.carryingId'), playerItem, 'James must choose a different loose item when Broichan owns his first target.');
   assert.equal(run('state.player.carryingId'), playerItem);
   assert.equal(run(`state.looseItems.find(item=>item.id===${JSON.stringify(playerItem)}).ownerId`), 'player');
-  run(`Object.assign(state.player,layers.storageDestinations.find(destination=>destination.id===
-    state.looseItems.find(item=>item.id===state.player.carryingId).correctStorageId).position); maybeStore()`);
+  run(`(()=>{const destination=layers.storageDestinations.find(candidate=>candidate.id===
+    state.looseItems.find(item=>item.id===state.player.carryingId).correctStorageId);
+    Object.assign(state.player,{x:destination.position.x+31,y:destination.position.y,facing:{x:-1,y:0},action:null});})()`);
+  assert.ok(run(`(()=>{const destination=layers.storageDestinations.find(candidate=>candidate.id===
+    state.looseItems.find(item=>item.id===state.player.carryingId).correctStorageId);
+    return Math.hypot(state.player.x-destination.position.x,state.player.y-destination.position.y)>destination.radius;})()`),
+    'Broichan should remain outside the drop-off marker in this regression setup.');
+  assert.ok(run(`(()=>{const item=state.looseItems.find(candidate=>candidate.id===state.player.carryingId);
+    const destination=layers.storageDestinations.find(candidate=>candidate.id===item.correctStorageId);
+    const position=playerCarriedItemPose().position;
+    return Math.hypot(position.x-destination.position.x,position.y-destination.position.y)+item.radius<=destination.radius;})()`),
+    'The whole carried item should be inside the drop-off marker.');
+  run('maybeStore()');
   assert.equal(run('completedItems().length'), 1);
   assert.equal(run('state.james.completedCount'), 0, 'Broichan storage must not be credited again as helper work.');
   assert.equal(run('state.player.carryingId'), null);

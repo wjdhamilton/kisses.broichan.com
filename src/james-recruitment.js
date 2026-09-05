@@ -1,7 +1,7 @@
 import { circleTouchesSolid, localPoint } from "./collision-geometry.js?v=1";
 import { BUMTACHE_LIGHT, bumtacheLightHitsCircle } from "./bumtache-light.js?v=1";
 import { isSightBlocked } from "./restricted-wing.js?v=1";
-import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=1";
+import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 
 export const JAMES_RECRUITMENT = Object.freeze({
   radius: 17,
@@ -410,6 +410,10 @@ function destinationFor(item, context) {
   return context.destinations.find((destination) => destination.id === item.correctStorageId && destination.accepts.includes(item.type));
 }
 
+function jamesCarriedItemPosition(james) {
+  return { x: james.x + james.facing.x * 20, y: james.y + james.facing.y * 20 };
+}
+
 function syncCarriedItem(james, context) {
   if (!james.carryingId) return;
   const item = context.items.find((candidate) => candidate.id === james.carryingId);
@@ -510,8 +514,13 @@ export function updateJames(james, dt, context) {
   } else if (james.mode === "storing") {
     const item = context.items.find((candidate) => candidate.id === james.carryingId);
     const destination = item && destinationFor(item, context);
-    if (destination && moveTo(james, destination.position, destination.radius - 1, dt, context) &&
-        storeItem(james, item, "james", destination)) {
+    const reachedDestination = destination && moveTo(james, destination.position, destination.radius - 1, dt, context);
+    if (reachedDestination) {
+      const offset = { x: destination.position.x - james.x, y: destination.position.y - james.y };
+      const distance = Math.hypot(offset.x, offset.y);
+      if (distance > 0.001) james.facing = { x: offset.x / distance, y: offset.y / distance };
+    }
+    if (reachedDestination && storeItem(james, item, "james", destination, jamesCarriedItemPosition(james))) {
       james.completedCount += 1;
       james.milestones.firstItemStored = true;
       say(james, `${item.label} put away.`, context);

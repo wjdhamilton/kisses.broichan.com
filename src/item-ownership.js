@@ -23,10 +23,10 @@ export function releaseItem(actor, item, ownerId, position) {
   return true;
 }
 
-export function storeItem(actor, item, ownerId, destination) {
-  if (!ownsItem(actor, item, ownerId) || !destination ||
+export function storeItem(actor, item, ownerId, destination, itemPosition) {
+  if (!ownsItem(actor, item, ownerId) || !destination || !itemPosition ||
       item.correctStorageId !== destination.id || !destination.accepts.includes(item.type) ||
-      Math.hypot(actor.x - destination.position.x, actor.y - destination.position.y) > destination.radius) return false;
+      Math.hypot(itemPosition.x - destination.position.x, itemPosition.y - destination.position.y) + item.radius > destination.radius) return false;
   item.state = "stored";
   item.position = { ...destination.position };
   item.ownerId = null;
