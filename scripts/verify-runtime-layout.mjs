@@ -17,6 +17,7 @@ import * as jamesRecruitment from '../src/james-recruitment.js';
 import * as itemOwnership from '../src/item-ownership.js';
 import * as jamesScenario from '../src/james-scenario.js';
 import * as jamesRenderer from '../src/james-renderer.js';
+import * as cameraZoom from '../src/camera-zoom.js';
 
 // Run the actual game functions offline with a minimal DOM. This is an
 // automated engine regression, separate from the browser play record.
@@ -36,6 +37,7 @@ const sandbox = vm.createContext({
   LEVEL_DATA, ...geometry, ...movement, ...crawl, ...collision, ...pressure, ...restricted,
   ...actions, ...locomotion, ...renderer, ...input, createBumtacheAudio,
   ...jamesRecruitment, ...itemOwnership, ...jamesScenario, ...jamesRenderer,
+  ...cameraZoom,
   URLSearchParams, performance:{now:()=>0}, requestAnimationFrame(){},
   window:{location:{search:''},addEventListener:(type, callback)=>windowListeners.set(type, callback), localStorage:{getItem:key=>savedSettings.get(key),setItem:(key,value)=>savedSettings.set(key,value)}},
   document:{querySelector:element,querySelectorAll:()=>[]},
@@ -44,6 +46,19 @@ const source = readFileSync(new URL('../src/game.js',import.meta.url),'utf8')
   .replace(/^import [\s\S]*? from "[^"]+";\n/gm,'');
 vm.runInContext(source,sandbox);
 const run = text => vm.runInContext(text,sandbox);
+assert.equal(run('state.camera.x'), run('state.player.x'), 'The initial camera must centre on Broichan horizontally.');
+assert.equal(run('state.camera.y'), run('state.player.y'), 'The initial camera must centre on Broichan vertically.');
+run('viewFor({width:1000,height:800,ratio:1})');
+assert.equal(run('state.camera.x'), run('state.player.x'), 'The initial rendered view must keep Broichan centred horizontally.');
+assert.equal(run('state.camera.y'), run('state.player.y'), 'The initial rendered view must keep Broichan centred vertically.');
+run('state.player.x=640; state.player.y=1520; state.camera={x:100,y:100}; setCameraZoom(cameraZoomFromScroll(1,-10))');
+assert.equal(run('state.camera.x'), 640, 'Changing zoom must centre the camera on Broichan horizontally.');
+assert.equal(run('state.camera.y'), 1520, 'Changing zoom must centre the camera on Broichan vertically.');
+assert.equal(run('state.cameraZoom>1'), true, 'Sliding up must increase the live camera zoom.');
+run('state.player.x=435; state.player.y=1579; state.cameraZoom=0.65; viewFor({width:1000,height:800,ratio:1})');
+assert.equal(run('state.camera.x'), 435, 'Zooming out near a world edge must keep Broichan centred horizontally.');
+assert.equal(run('state.camera.y'), 1579, 'Zooming out near a world edge must keep Broichan centred vertically.');
+run('resetGame()');
 // Complete a real release-triggered animated tap; advance the engine so
 // movement, collision, crawl exit and pickup all run together.
 run(`function tap(key) {

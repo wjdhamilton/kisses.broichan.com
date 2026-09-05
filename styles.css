@@ -564,6 +564,22 @@ body { overflow: hidden; background: #101720; }
   pointer-events: none;
 }
 .james-readout[hidden] { display: none; }
+.camera-zoom {
+  position: absolute;
+  z-index: 3;
+  left: 12px;
+  bottom: 14px;
+  min-width: 42px;
+  padding: 6px 8px;
+  border: 1px solid rgba(170, 199, 223, 0.3);
+  border-radius: 7px;
+  color: #d9e8f4;
+  background: rgba(11, 19, 27, 0.78);
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
 .controls-panel a { color: #a3d6f6; }
 @media (max-width: 540px) {
   .dog-actions { gap: 4px; }

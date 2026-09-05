@@ -18,4 +18,8 @@
 - [ ] Broichan should pout while flashing his bum-tache — recorded 4 September 2026.
 - [ ] Change the bum-tache noise from an organ sound to a choir sound — recorded 5 September 2026.
 
+## Broichan's tail-sweep animation
+
+- [ ] Broichan should move backwards as he tail-sweeps — recorded 5 September 2026.
+
 These are pending tasks, not implemented changes. The broader character and progression specification remains in [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md).

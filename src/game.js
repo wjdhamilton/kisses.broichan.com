@@ -8,6 +8,7 @@ import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=1";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=4-west-sofa-start";
 import { drawJames, drawJamesDistraction } from "./james-renderer.js?v=2-caucasian-skin";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
+import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { LEVEL_DATA } from "./level-data.js?v=90-integrated";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
 import { toleranceForState } from "./pressure-model.js?v=65-fullscreen-1";
@@ -59,6 +60,7 @@ const actionButtons = [...document.querySelectorAll("[data-dog-action]")];
 const soundToggle = document.querySelector("#sound-toggle");
 const characterReadout = document.querySelector("#character-readout");
 const jamesReadout = document.querySelector("#james-readout");
+const cameraZoomOutput = document.querySelector("#camera-zoom");
 const choir = createBumtacheAudio();
 
 const { layers, world } = LEVEL_DATA;
@@ -226,6 +228,11 @@ function newState() {
   const hideQa = scenario === "hide";
   const hideCarryQa = scenario === "hide-carry";
   const carryQa = scenario === "carry";
+  const playerSpawn = clonePoint(scenario === "james" ? jamesEncounter.playerSpawn
+    : impactQa ? LEVEL_DATA.qaSpawns.impact
+      : restrictedQa ? LEVEL_DATA.qaSpawns.restricted
+        : hideQa || hideCarryQa ? LEVEL_DATA.qaSpawns.hide
+          : LEVEL_DATA.startingLocation.spawn);
   const looseItems = scenario === "james" ? createJamesScenarioItems(jamesEncounter) : layers.looseObjects.map((item) => ({
     ...item,
     position: clonePoint(item.position),
@@ -254,7 +261,7 @@ function newState() {
   });
   return {
     player: {
-      ...clonePoint(scenario === "james" ? jamesEncounter.playerSpawn : impactQa ? LEVEL_DATA.qaSpawns.impact : restrictedQa ? LEVEL_DATA.qaSpawns.restricted : hideQa || hideCarryQa ? LEVEL_DATA.qaSpawns.hide : LEVEL_DATA.startingLocation.spawn),
+      ...playerSpawn,
       radius: layers.collisionGeometry.playerRadius,
       facing: scenario === "james" ? { ...jamesEncounter.playerFacing } : impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
       velocity: impactQa ? { x: 330, y: 0 } : { x: 0, y: 0 },
@@ -273,7 +280,9 @@ function newState() {
       stepSide: 1,
       locomotion: { state:"sit", phase:0, sit:1, crouch:0, run:0, moving:false },
     },
-    camera: clonePoint(LEVEL_DATA.startingLocation.spawn),
+    camera: clonePoint(playerSpawn),
+    cameraStart: clonePoint(playerSpawn),
+    cameraZoom: 1,
     looseItems,
     james: !scenario || scenario === "james" ? createJames({ ...(scenario === "james" ? jamesEncounter : JAMES_ENCOUNTER),
       preferredItemIds: scenario === "james" ? ["james-paperback", "james-atlas"] : undefined,
@@ -1018,6 +1027,8 @@ function updateHud() {
     ? "Debug: resume tolerance timer"
     : "Debug: freeze tolerance timer";
   progressValue.textContent = `${complete} / ${total}`;
+  cameraZoomOutput.value = `${Math.round(clampCameraZoom(state.cameraZoom) * 100)}%`;
+  cameraZoomOutput.textContent = cameraZoomOutput.value;
   statusText.textContent = state.message;
   const carriedItem = state.looseItems.find((item) => item.id === state.player.carryingId);
   carriedIndicator.classList.toggle("is-empty", !carriedItem);
@@ -1084,11 +1095,22 @@ function canvasMetrics() {
 }
 
 function viewFor(metrics) {
-  const scale = Math.max(metrics.height / CAMERA_WORLD_HEIGHT, metrics.width / CAMERA_WORLD_WIDTH);
+  const baseScale = Math.max(metrics.height / CAMERA_WORLD_HEIGHT, metrics.width / CAMERA_WORLD_WIDTH);
+  const zoom = clampCameraZoom(state.cameraZoom);
+  const scale = baseScale * zoom;
   const visibleWidth = metrics.width / scale;
   const visibleHeight = metrics.height / scale;
   const halfWidth = visibleWidth / 2;
   const halfHeight = visibleHeight / 2;
+  const playerIsAtStart = Math.hypot(state.player.x - state.cameraStart.x, state.player.y - state.cameraStart.y) < 0.001;
+  if (playerIsAtStart || Math.abs(zoom - 1) > 0.001) {
+    state.camera = clonePoint(state.player);
+    return {
+      scale,
+      offsetX: metrics.width / 2 - state.player.x * scale,
+      offsetY: metrics.height / 2 - state.player.y * scale,
+    };
+  }
   const baseHorizontalMargin = Math.min(CAMERA_BASE_EDGE_MARGIN, visibleWidth * 0.24);
   const baseVerticalMargin = Math.min(CAMERA_BASE_EDGE_MARGIN, visibleHeight * 0.24);
   const horizontalMargin = (visibleWidth - (visibleWidth - baseHorizontalMargin * 2) * CAMERA_DEAD_ZONE_SCALE) / 2;
@@ -1114,6 +1136,16 @@ function viewFor(metrics) {
     : Math.max(halfHeight, Math.min(world.height - halfHeight, centerY));
   state.camera = { x: centerX, y: centerY };
   return { scale, offsetX: metrics.width / 2 - centerX * scale, offsetY: metrics.height / 2 - centerY * scale };
+}
+
+function setCameraZoom(nextZoom) {
+  const previousZoom = clampCameraZoom(state.cameraZoom);
+  const zoom = clampCameraZoom(nextZoom);
+  if (Math.abs(zoom - previousZoom) < 0.0001) return;
+  state.camera = clonePoint(state.player);
+  state.cameraZoom = zoom;
+  cameraZoomOutput.value = `${Math.round(zoom * 100)}%`;
+  cameraZoomOutput.textContent = cameraZoomOutput.value;
 }
 
 function withWorldTransform(metrics, view) {
@@ -1689,6 +1721,12 @@ window.addEventListener("keyup", (event) => {
     endMovementPress(key);
   }
 });
+
+canvas.addEventListener("wheel", (event) => {
+  if (!controlsPanel.hidden) return;
+  event.preventDefault();
+  setCameraZoom(cameraZoomFromScroll(state.cameraZoom, event.deltaY));
+}, { passive: false });
 
 window.addEventListener("blur", () => {
   clearMovementKeys();
