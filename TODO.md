@@ -10,6 +10,12 @@
 
 - [ ] Broichan should skid past items he hits obliquely while walking — recorded 5 September 2026.
 
+- [ ] Carried items should not squash into Broichan's body when he walks them into a wall — recorded 5 September 2026.
+
+- [ ] When Broichan runs into another character, both Broichan and that character should suffer a stun penalty — recorded 5 September 2026.
+
+- [ ] When James becomes distracted, show that he is using his mobile phone — recorded 5 September 2026.
+
 - [ ] PlayStation controller support — recorded 4 September 2026.
 
 - [ ] **Lucy's bed: natural entry and lying-down concealment** — recorded 4 September 2026.
