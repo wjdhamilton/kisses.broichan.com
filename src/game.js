@@ -7,7 +7,7 @@ import { createJames, updateJames, reactJamesToReveal } from "./james-recruitmen
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=1";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=4-west-sofa-start";
 import { drawJames, drawJamesDistraction } from "./james-renderer.js?v=1";
-import { createBumtacheAudio } from "./bumtache-audio.js?v=2-prompt-cue";
+import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { LEVEL_DATA } from "./level-data.js?v=90-integrated";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
 import { toleranceForState } from "./pressure-model.js?v=65-fullscreen-1";

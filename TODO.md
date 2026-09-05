@@ -2,6 +2,8 @@
 
 ## Gameplay
 
+- [ ] Sniffing should continue for as long as the Space bar is held down — recorded 5 September 2026.
+
 - [ ] PlayStation controller support — recorded 4 September 2026.
 
 - [ ] **Lucy's bed: natural entry and lying-down concealment** — recorded 4 September 2026.

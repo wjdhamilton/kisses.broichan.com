@@ -4,7 +4,11 @@ export const CHOIR_ATTACK_SECONDS = 0.1;
 
 export function bumtacheAudioEnvelope(durationSeconds = 0.6) {
   const duration = Math.max(0.12, Number(durationSeconds) || 0.6);
-  return { duration, fadeOut: Math.min(0.12, duration * 0.25) };
+  return {
+    duration,
+    fadeOut: Math.min(0.12, duration * 0.25),
+    cutoff: duration,
+  };
 }
 
 export function createBumtacheAudio() {
@@ -108,6 +112,7 @@ export function createBumtacheAudio() {
       output.gain.linearRampToValueAtTime(0.17, start + CHOIR_ATTACK_SECONDS);
       output.gain.setValueAtTime(0.17, end - fadeOut);
       output.gain.linearRampToValueAtTime(0, end);
+      output.gain.setValueAtTime(0, end);
 
       // Doubled C-major voices and gentle vibrato evoke a held choir, not a chime.
       for (const frequency of [261.626, 329.628, 391.995]) {

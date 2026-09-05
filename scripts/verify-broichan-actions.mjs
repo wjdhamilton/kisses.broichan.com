@@ -40,8 +40,11 @@ assert.ok(REVEAL_TIME >= BUMTACHE_SETTLE_TIME && REVEAL_TIME - BUMTACHE_SETTLE_T
   "The choir cue should follow the settled pose within 40 ms.");
 assert.ok(REVEAL_TIME <= 0.28, "B should activate the reveal promptly after being pressed.");
 assert.ok(CHOIR_ATTACK_SECONDS <= 0.12, "The choir should become audible promptly after its cue.");
-assert.equal(bumtacheAudioEnvelope(BUMTACHE_DISPLAY_DURATION).duration, BUMTACHE_DISPLAY_DURATION,
-  "The choir must end with the post-pointing display timer.");
+const choirEnvelope = bumtacheAudioEnvelope(BUMTACHE_DISPLAY_DURATION);
+assert.equal(choirEnvelope.duration, BUMTACHE_DISPLAY_DURATION,
+  "The choir must use the post-pointing display timer.");
+assert.equal(choirEnvelope.cutoff, BUMTACHE_DISPLAY_DURATION,
+  "The audible output must cut off exactly when the display animation ends.");
 assert.equal(actionPose(advanceAction(startAction("bumtache", player), REVEAL_TIME).action).amount, 1,
   "Broichan must finish presenting before the choir cue.");
 assert.equal(actionPose(advanceAction(startAction("bumtache", player), REVEAL_TIME + BUMTACHE_DISPLAY_DURATION - 0.01).action).amount, 1,
