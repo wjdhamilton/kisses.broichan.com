@@ -1614,12 +1614,17 @@ function setControlsOpen(open) {
 
 function toggleDebugTimer() {
   state.debugTimerFrozen = !state.debugTimerFrozen;
+  const resumed = !state.debugTimerFrozen;
   setMessage(
-    state.debugTimerFrozen
-      ? "Debug timer frozen. Lorna can still spot Broichan and force a return."
-      : "Debug timer resumed.",
+    resumed
+      ? "Debug timer resumed. Returning to play."
+      : "Debug timer frozen. Lorna can still spot Broichan and force a return.",
   );
-  updateHud();
+  if (resumed) {
+    setControlsOpen(false);
+  } else {
+    updateHud();
+  }
 }
 
 function setLornaEnabled(enabled) {

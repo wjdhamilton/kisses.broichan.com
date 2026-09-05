@@ -166,6 +166,12 @@ assert.equal(run('JSON.stringify(state.watcherStates)'),watcherBefore,'disabled 
 run('setLornaEnabled(true); update(1)');
 assert.ok(run('state.timeLeft') < timeBefore,'enabled tolerance clock does not resume');
 assert.notEqual(run('JSON.stringify(state.watcherStates)'),watcherBefore,'enabled patrol does not resume');
+run('state.debugTimerFrozen=true; setControlsOpen(true); toggleDebugTimer()');
+assert.equal(run('state.debugTimerFrozen'),false,'debug timer resume button must unfreeze the clock');
+assert.equal(run('controlsPanel.hidden'),true,'debug timer resume button must return to play');
+const resumedTime = run('state.timeLeft');
+run('update(1)');
+assert.ok(run('state.timeLeft') < resumedTime,'resumed debug timer must advance immediately');
 run('state.player.forcedReturn={}; state.player.carryingId="loose-shoe"; setLornaEnabled(false)');
 assert.equal(run('state.player.forcedReturn'),null);
 assert.equal(run('state.player.carryingId'),'loose-shoe');
@@ -175,7 +181,7 @@ run('resetGame(); controlsPanel.hidden=true; state.player.x=145; state.player.y=
 assert.ok(Math.abs(run('state.player.velocity.y')-283)<1e-9,'slider value does not reach actual wood movement');
 assert.equal(run('tuning.woodFriction'),3,'restart loses slider setting');
 assert.deepEqual(JSON.parse(savedSettings.get('kisses-movement-tuning-v2')),{woodFriction:3,lornaEnabled:false});
-console.log('Practice controls PASS: live friction reaches movement, settings saved and retained on restart, Lorna patrol and clock toggle, forced return cancelled without losing carried item.');
+console.log('Practice controls PASS: live friction reaches movement, settings saved and retained on restart, Lorna patrol and clock toggle, debug resume returns to play, forced return cancelled without losing carried item.');
 run('setControlsOpen(true)');
 const switchSpace=spaceEvent();
 switchSpace.target.tagName='INPUT';
