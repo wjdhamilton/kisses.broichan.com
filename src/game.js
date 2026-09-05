@@ -71,8 +71,10 @@ const fixturesById = new Map(layers.fixedFixtures.map((entity) => [entity.id, en
 const concealmentById = new Map(layers.concealmentZones.map((zone) => [zone.id, zone]));
 const restrictedRegions = layers.restrictedRegions ?? [];
 const watchers = layers.detectionGeometry?.watchers ?? [];
-const scenario = new URLSearchParams(window.location.search).get("scenario");
-const jamesPosition = new URLSearchParams(window.location.search).get("position") ?? "passage";
+const query = new URLSearchParams(window.location.search);
+const scenario = query.get("scenario");
+const jamesPosition = query.get("position") ?? "passage";
+const jamesPressureMode = scenario === "james" && query.get("pressure") === "1";
 const jamesEncounter = jamesScenario(jamesPosition);
 const TUNING_STORAGE_KEY = "kisses-movement-tuning-v2";
 const tuning = { woodFriction: 3.35, lornaEnabled: false };
@@ -83,6 +85,7 @@ try {
   if (Number.isFinite(saved?.woodFriction)) tuning.woodFriction = Math.max(0.25, Math.min(6, saved.woodFriction));
   if (typeof previous?.lornaEnabled === "boolean") tuning.lornaEnabled = previous.lornaEnabled;
 } catch { /* Practice controls still work when browser storage is unavailable. */ }
+if (jamesPressureMode) tuning.lornaEnabled = true;
 woodFrictionInput.value = String(tuning.woodFriction);
 lornaEnabledInput.checked = tuning.lornaEnabled;
 
@@ -193,7 +196,7 @@ function scenarioConfig() {
     const practiceItemCount = createJamesScenarioItems(jamesEncounter).length;
     return { time: pressure.pressureHorizonSeconds,
       threshold: Math.max(pressure.tolerancePressureThreshold, practiceItemCount + 1),
-      label: jamesEncounter.instruction };
+      label: `${jamesPressureMode ? "TIME PRESSURE · " : ""}${jamesEncounter.instruction}` };
   }
   if (scenario === "character") {
     return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold,
@@ -302,7 +305,7 @@ function newState() {
     lastRejectedDestinationId: null,
     pickupBlockedId: null,
     sniffPulse: 0,
-    debugTimerFrozen: scenario === "character" || scenario === "james",
+    debugTimerFrozen: scenario === "character" || (scenario === "james" && !jamesPressureMode),
     animationTime: 0,
     lastTimestamp: null,
   };
@@ -1069,7 +1072,7 @@ function updateJamesHud() {
   };
   jamesReadout.textContent = `JAMES · ${james.completedCount} put away\n${hints[james.mode] ?? james.speech}`;
   if (scenario === "james") {
-    jamesReadout.textContent += `\n${jamesEncounter.label} · Recruit → leave him working → watch for stuck pondering or the hoover`;
+    jamesReadout.textContent += `\n${jamesEncounter.label}${jamesPressureMode ? " · TIME PRESSURE" : ""} · Recruit → leave him working → watch for stuck pondering or the hoover`;
   }
   if (state.status === "success") {
     jamesReadout.textContent = `JAMES · ${james.completedCount} put away\nEverything is stored. Press R to play again.`;

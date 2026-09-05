@@ -2,6 +2,8 @@
 
 ## Gameplay
 
+- [ ] Decide how Lorna should interact with the window of tolerance: what changes it, how her behaviour responds as it narrows, and how the player reads the connection — recorded 5 September 2026.
+
 - [ ] Sniffing should continue for as long as the Space bar is held down — recorded 5 September 2026.
 
 - [ ] PlayStation controller support — recorded 4 September 2026.

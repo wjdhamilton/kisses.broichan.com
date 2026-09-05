@@ -290,6 +290,17 @@ for (const [firstOwner, nextOwner] of [['player', 'james'], ['james', 'player']]
 }
 console.log('Shared ownership PASS: competing claims in both orders, ownership-checked drops, correct local storage and idempotent completion.');
 
+{
+  const pressureGame = await gameHarness('?scenario=james&position=passage&pressure=1');
+  const { run, step } = pressureGame;
+  assert.equal(run('tuning.lornaEnabled'), true, 'The James pressure route must start Lorna without relying on saved settings.');
+  assert.equal(run('state.debugTimerFrozen'), false, 'The James pressure route must start with its tolerance clock running.');
+  const timeBefore = run('state.timeLeft');
+  step(1);
+  assert.ok(run('state.timeLeft') < timeBefore, 'The dedicated pressure route must consume real encounter time.');
+}
+console.log('James pressure PASS: identical encounter setup with Lorna enabled and the tolerance clock running.');
+
 
 
 {
