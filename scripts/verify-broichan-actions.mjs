@@ -5,6 +5,7 @@ import {
   canPerformAction,
   releaseAction,
   startAction,
+  BUMTACHE_SETTLE_TIME,
   POSE_SETTLE_TIME,
   REVEAL_TIME,
 } from "../src/broichan-actions.js";
@@ -24,8 +25,11 @@ const originalPlayer = structuredClone(player);
 const kinds = ["sweep", "bumtache", "sniff"];
 const idle = actionPose(null);
 
-assert.ok(REVEAL_TIME >= POSE_SETTLE_TIME && REVEAL_TIME - POSE_SETTLE_TIME <= 0.04,
+assert.ok(BUMTACHE_SETTLE_TIME < POSE_SETTLE_TIME,
+  "The bum-tache should settle faster than the longer tail-sweep pose.");
+assert.ok(REVEAL_TIME >= BUMTACHE_SETTLE_TIME && REVEAL_TIME - BUMTACHE_SETTLE_TIME <= 0.04,
   "The choir cue should follow the settled pose within 40 ms.");
+assert.ok(REVEAL_TIME <= 0.28, "B should activate the reveal promptly after being pressed.");
 assert.ok(CHOIR_ATTACK_SECONDS <= 0.12, "The choir should become audible promptly after its cue.");
 assert.equal(actionPose(advanceAction(startAction("bumtache", player), REVEAL_TIME).action).amount, 1,
   "Broichan must finish presenting before the choir cue.");

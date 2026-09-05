@@ -1,11 +1,11 @@
 import { entityCollider, circleTouchesSolid, contactNormal } from "./collision-geometry.js?v=1";
 import { advanceLocomotion } from "./broichan-locomotion.js?v=6-walking-sniff";
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
-import { actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=4-sniff";
+import { actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=5-fast-reveal";
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors } from "./broichan-renderer.js?v=22-lean-torso";
 import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=2";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=1";
-import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=2";
+import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=3-eight-items";
 import { drawJames, drawJamesDistraction } from "./james-renderer.js?v=1";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=2-prompt-cue";
 import { LEVEL_DATA } from "./level-data.js?v=90-integrated";
@@ -186,7 +186,9 @@ function canStandAt(x, y, radius) {
 function scenarioConfig() {
   const pressure = LEVEL_DATA.pressure;
   if (scenario === "james") {
-    return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold,
+    const practiceItemCount = createJamesScenarioItems(jamesEncounter).length;
+    return { time: pressure.pressureHorizonSeconds,
+      threshold: Math.max(pressure.tolerancePressureThreshold, practiceItemCount + 1),
       label: jamesEncounter.instruction };
   }
   if (scenario === "character") {
@@ -924,7 +926,7 @@ function checkCompletion() {
     cancelTapSteps();
     state.player.action = null;
     choir.stop();
-    setMessage(scenario === "james" ? "Both books put away! Press R to replay James’s encounter."
+    setMessage(scenario === "james" ? "Everything put away! Press R to replay James’s encounter."
       : "House ready! Every required item is put away before the guests arrive.");
     return true;
   }
@@ -1516,7 +1518,7 @@ function drawOverlay(metrics) {
   context.textAlign = "center";
   context.fillStyle = state.status === "success" ? "#d7f5be" : "#ffd3d6";
   context.font = "800 26px system-ui, sans-serif";
-  context.fillText(state.status === "success" ? scenario === "james" ? "BOOKS PUT AWAY" : "HOUSE READY" : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
+  context.fillText(state.status === "success" ? scenario === "james" ? "EVERYTHING PUT AWAY" : "HOUSE READY" : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
   context.fillStyle = "#f0f5f9";
   context.font = "500 15px system-ui, sans-serif";
   context.fillText("Press R or Restart to try again.", metrics.width / 2, metrics.height / 2 + 18);

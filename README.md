@@ -4,7 +4,7 @@ Current character and gameplay decisions are recorded in [CHARACTER_DESIGN.md](C
 
 ## James's recruitment encounter
 
-Open James practice with the **[sofa-to-library start](?scenario=james&position=passage)**, a **[spacious living-room start](?scenario=james&position=open)**, or **[opposite sides of a wall](?scenario=james&position=wall)**. All three use the same two-book loop and existing shelving destination without changing accepted house geometry. The tolerance timer starts frozen. The saved Lorna switch and wood-friction slider still work. James also appears in the ordinary game; the other focused QA scenarios retain their existing setups.
+Open James practice with the **[sofa-to-library start](?scenario=james&position=passage)**, a **[spacious living-room start](?scenario=james&position=open)**, or **[opposite sides of a wall](?scenario=james&position=wall)**. All three scatter eight different reading items around the shared rooms and use the existing library destination without changing accepted geometry. The tolerance timer starts frozen. The saved Lorna switch and wood-friction slider still work. James also appears in the ordinary game; the other focused QA scenarios retain their existing setups.
 
 1. James begins lying east-west on the grey sofa, with his feet pointing west. Approaching does not stir him. Face him and press **B**, staying still until the light appears. The bum-tache activates and recruits him; he reacts, gets off the sofa and chooses a book himself.
 2. James usually carries a chosen item straight to its storage, so Broichan can leave him working. Each pickup has an 18% chance of sending him to the inconvenient pondering spot instead. That ponder is stuck until Broichan approaches in view and flashes **B**.

@@ -1,7 +1,8 @@
 // Poses are independent of position/collision. No action moves the dog or an NPC.
 export const ACTION_DURATIONS = Object.freeze({ sweep: 1.85, bumtache: 3.4, sniff: 1.35 });
 export const POSE_SETTLE_TIME = 0.38;
-export const REVEAL_TIME = POSE_SETTLE_TIME + 0.02;
+export const BUMTACHE_SETTLE_TIME = 0.24;
+export const REVEAL_TIME = BUMTACHE_SETTLE_TIME + 0.02;
 const RELEASE_TIME = 0.16;
 const smooth = (value) => {
   const t = Math.max(0, Math.min(1, value));
@@ -24,7 +25,10 @@ export function startAction(kind, player) {
 export function actionPose(action) {
   if (!action) return { kind: "idle", amount: 0, sweep: 0, glory: 0 };
   const end = ACTION_DURATIONS[action.kind];
-  const amount = smooth(action.elapsed / (action.kind === "sniff" ? 0.22 : POSE_SETTLE_TIME)) * smooth((end - action.elapsed) / 0.4);
+  const settleTime = action.kind === "sniff" ? 0.22
+    : action.kind === "bumtache" ? BUMTACHE_SETTLE_TIME
+      : POSE_SETTLE_TIME;
+  const amount = smooth(action.elapsed / settleTime) * smooth((end - action.elapsed) / 0.4);
   const release = action.release === null ? 1 : 1 - smooth(action.release / RELEASE_TIME);
   return {
     kind: action.kind,
