@@ -1,6 +1,12 @@
 // Temporary synthesized /ah/ choir for the glorious reveal; replace during voice work.
 // No audio context is created until unlock() runs inside a user gesture.
 export const CHOIR_ATTACK_SECONDS = 0.1;
+
+export function bumtacheAudioEnvelope(durationSeconds = 0.6) {
+  const duration = Math.max(0.12, Number(durationSeconds) || 0.6);
+  return { duration, fadeOut: Math.min(0.12, duration * 0.25) };
+}
+
 export function createBumtacheAudio() {
   let context = null;
   let impulse = null;
@@ -76,7 +82,7 @@ export function createBumtacheAudio() {
     }
   }
 
-  function play() {
+  function play(durationSeconds = 0.6) {
     if (muted || !context || context.state !== "running" || !vowelWave || !impulse) return false;
     stop();
     const sound = { nodes: [], sources: [], output: null, timer: null };
@@ -84,7 +90,8 @@ export function createBumtacheAudio() {
     const keep = node => { sound.nodes.push(node); return node; };
     try {
       const start = context.currentTime + 0.01;
-      const end = start + 2.55;
+      const { duration, fadeOut } = bumtacheAudioEnvelope(durationSeconds);
+      const end = start + duration;
       const voices = keep(context.createGain());
       const dry = keep(context.createGain());
       const wet = keep(context.createGain());
@@ -99,8 +106,8 @@ export function createBumtacheAudio() {
       output.connect(context.destination);
       output.gain.setValueAtTime(0, start);
       output.gain.linearRampToValueAtTime(0.17, start + CHOIR_ATTACK_SECONDS);
-      output.gain.setValueAtTime(0.17, end - 0.5);
-      output.gain.linearRampToValueAtTime(0, end + 0.65);
+      output.gain.setValueAtTime(0.17, end - fadeOut);
+      output.gain.linearRampToValueAtTime(0, end);
 
       // Doubled C-major voices and gentle vibrato evoke a held choir, not a chime.
       for (const frequency of [261.626, 329.628, 391.995]) {
@@ -119,7 +126,7 @@ export function createBumtacheAudio() {
           oscillator.connect(envelope);
           envelope.gain.setValueAtTime(0, start);
           envelope.gain.linearRampToValueAtTime(0.16, start + CHOIR_ATTACK_SECONDS * 0.8);
-          envelope.gain.setValueAtTime(0.16, end - 0.45);
+          envelope.gain.setValueAtTime(0.16, end - fadeOut);
           envelope.gain.linearRampToValueAtTime(0, end);
 
           // Parallel /ah/ formants: a broad open vowel, with a quiet upper presence.
@@ -138,7 +145,7 @@ export function createBumtacheAudio() {
           vibrato.stop(end);
         }
       }
-      sound.timer = globalThis.setTimeout(() => dispose(sound), 3400);
+      sound.timer = globalThis.setTimeout(() => dispose(sound), (duration + 0.2) * 1000);
       return true;
     } catch {
       dispose(sound);

@@ -6,12 +6,14 @@ import {
   releaseAction,
   startAction,
   ACTION_DURATIONS,
+  BUMTACHE_DISPLAY_DURATION,
   BUMTACHE_DURATION,
+  BUMTACHE_RETURN_TIME,
   BUMTACHE_SETTLE_TIME,
   POSE_SETTLE_TIME,
   REVEAL_TIME,
 } from "../src/broichan-actions.js";
-import { CHOIR_ATTACK_SECONDS } from "../src/bumtache-audio.js";
+import { CHOIR_ATTACK_SECONDS, bumtacheAudioEnvelope } from "../src/bumtache-audio.js";
 
 const player = Object.freeze({
   x: 123,
@@ -27,7 +29,10 @@ const originalPlayer = structuredClone(player);
 const kinds = ["sweep", "bumtache", "sniff"];
 const idle = actionPose(null);
 
-assert.equal(BUMTACHE_DURATION, 0.6, "The complete pose should match the voiced part of the supplied bumtache recording.");
+assert.equal(BUMTACHE_DISPLAY_DURATION, 0.6,
+  "The display after Broichan points his bum should match the voiced part of the recording.");
+assert.equal(BUMTACHE_DURATION, REVEAL_TIME + BUMTACHE_DISPLAY_DURATION + BUMTACHE_RETURN_TIME,
+  "The display timer must begin at the reveal, after the pointing phase.");
 assert.equal(ACTION_DURATIONS.bumtache, BUMTACHE_DURATION);
 assert.ok(BUMTACHE_SETTLE_TIME < POSE_SETTLE_TIME,
   "The bum-tache should settle faster than the longer tail-sweep pose.");
@@ -35,8 +40,12 @@ assert.ok(REVEAL_TIME >= BUMTACHE_SETTLE_TIME && REVEAL_TIME - BUMTACHE_SETTLE_T
   "The choir cue should follow the settled pose within 40 ms.");
 assert.ok(REVEAL_TIME <= 0.28, "B should activate the reveal promptly after being pressed.");
 assert.ok(CHOIR_ATTACK_SECONDS <= 0.12, "The choir should become audible promptly after its cue.");
+assert.equal(bumtacheAudioEnvelope(BUMTACHE_DISPLAY_DURATION).duration, BUMTACHE_DISPLAY_DURATION,
+  "The choir must end with the post-pointing display timer.");
 assert.equal(actionPose(advanceAction(startAction("bumtache", player), REVEAL_TIME).action).amount, 1,
   "Broichan must finish presenting before the choir cue.");
+assert.equal(actionPose(advanceAction(startAction("bumtache", player), REVEAL_TIME + BUMTACHE_DISPLAY_DURATION - 0.01).action).amount, 1,
+  "Broichan must hold the pointed pose for the complete spoken-word timer.");
 
 assert.equal(canPerformAction(player), true, "An unrestricted dog should be able to pose while carrying.");
 for (const invalid of ["look", "fart", "recruit", "toString", "__proto__", "", undefined]) {
@@ -109,7 +118,7 @@ for (const kind of kinds) {
   assert.equal(maximumGlory > 0.9, kind === "bumtache", "Only the bum-tache gets glorious illumination.");
 
   // Cancellation can happen before the reveal or while a pose is fully extended.
-  const cancellationTimes = kind === "bumtache" ? [0, 0.12, 0.25, 0.4, 0.55] : [0, 0.2, 0.6, 0.9, 1.2];
+  const cancellationTimes = kind === "bumtache" ? [0, 0.12, 0.25, 0.5, 0.9] : [0, 0.2, 0.6, 0.9, 1.2];
   for (const elapsedBeforeCancel of cancellationTimes) {
     action = advanceAction(startAction(kind, player), elapsedBeforeCancel).action;
     assert.ok(action, `${kind} should still be in progress for this cancellation scenario.`);

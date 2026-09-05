@@ -1,7 +1,7 @@
 import { entityCollider, circleTouchesSolid, contactNormal } from "./collision-geometry.js?v=1";
 import { advanceLocomotion } from "./broichan-locomotion.js?v=6-walking-sniff";
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
-import { actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=7-voiced-duration";
+import { BUMTACHE_DISPLAY_DURATION, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=8-display-timer";
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors } from "./broichan-renderer.js?v=24-sofa-gaze";
 import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=3-head-cone";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=1";
@@ -464,7 +464,7 @@ function updatePlayer(dt) {
   const actionStep = advanceAction(state.player.action, waitingToSniff ? 0 : dt);
   state.player.action = actionStep.action;
   if (actionStep.reveal) {
-    const sounded = choir.play();
+    const sounded = choir.play(BUMTACHE_DISPLAY_DURATION);
     const anchors = broichanAnchors(state.player, actionPose(state.player.action), state.animationTime);
     const reaction = state.james && reactJamesToReveal(state.james, {
       origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
