@@ -2,6 +2,8 @@
 
 ## Gameplay
 
+- [ ] List the categories of things that can be left lying around, and separately list the things that could be misplaced in the bedroom wing — recorded 5 September 2026.
+
 - [ ] Decide how Lorna should interact with the window of tolerance: what changes it, how her behaviour responds as it narrows, and how the player reads the connection — recorded 5 September 2026.
 
 - [ ] Sniffing should continue for as long as the Space bar is held down — recorded 5 September 2026.
