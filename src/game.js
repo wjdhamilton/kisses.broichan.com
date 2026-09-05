@@ -48,6 +48,7 @@ const dropButton = document.querySelector("#drop-button");
 const debugTimerToggle = document.querySelector("#debug-timer-toggle");
 const woodFrictionInput = document.querySelector("#wood-friction");
 const woodFrictionValue = document.querySelector("#wood-friction-value");
+const jamesToleranceSecondsInput = document.querySelector("#james-tolerance-seconds");
 const lornaEnabledInput = document.querySelector("#lorna-enabled");
 const toleranceTitle = document.querySelector("#tolerance-title");
 const controlsPanel = document.querySelector("#controls-panel");
@@ -76,17 +77,22 @@ const scenario = query.get("scenario");
 const jamesPosition = query.get("position") ?? "passage";
 const jamesPressureMode = scenario === "james" && query.get("pressure") === "1";
 const jamesEncounter = jamesScenario(jamesPosition);
-const TUNING_STORAGE_KEY = "kisses-movement-tuning-v2";
-const tuning = { woodFriction: 3.35, lornaEnabled: false };
+const TUNING_STORAGE_KEY = "kisses-movement-tuning-v3";
+const tuning = { woodFriction: 3.35, lornaEnabled: false, jamesToleranceSeconds: 60 };
 try {
   const saved = JSON.parse(window.localStorage?.getItem(TUNING_STORAGE_KEY) ?? "null");
-  // Adopt the newly chosen grip once, retaining the previous Lorna switch.
-  const previous = saved ?? JSON.parse(window.localStorage?.getItem("kisses-movement-tuning-v1") ?? "null");
-  if (Number.isFinite(saved?.woodFriction)) tuning.woodFriction = Math.max(0.25, Math.min(6, saved.woodFriction));
+  const previousV2 = JSON.parse(window.localStorage?.getItem("kisses-movement-tuning-v2") ?? "null");
+  const previous = saved ?? previousV2 ?? JSON.parse(window.localStorage?.getItem("kisses-movement-tuning-v1") ?? "null");
+  const savedGrip = saved ?? previousV2;
+  if (Number.isFinite(savedGrip?.woodFriction)) tuning.woodFriction = Math.max(0.25, Math.min(6, savedGrip.woodFriction));
   if (typeof previous?.lornaEnabled === "boolean") tuning.lornaEnabled = previous.lornaEnabled;
+  if (Number.isFinite(saved?.jamesToleranceSeconds)) {
+    tuning.jamesToleranceSeconds = Math.max(5, Math.min(600, saved.jamesToleranceSeconds));
+  }
 } catch { /* Practice controls still work when browser storage is unavailable. */ }
 if (jamesPressureMode) tuning.lornaEnabled = true;
 woodFrictionInput.value = String(tuning.woodFriction);
+jamesToleranceSecondsInput.value = String(tuning.jamesToleranceSeconds);
 lornaEnabledInput.checked = tuning.lornaEnabled;
 
 function saveTuning() {
@@ -196,6 +202,7 @@ function scenarioConfig() {
     const practiceItemCount = createJamesScenarioItems(jamesEncounter).length;
     return { time: pressure.pressureHorizonSeconds,
       threshold: Math.max(pressure.tolerancePressureThreshold, practiceItemCount + 1),
+      fullLoadSeconds: tuning.jamesToleranceSeconds,
       label: `${jamesPressureMode ? "TIME PRESSURE · " : ""}${jamesEncounter.instruction}` };
   }
   if (scenario === "character") {
@@ -262,6 +269,7 @@ function newState() {
     originalItems: originalItemCount,
     originalTime: config.time,
     failureThreshold: config.threshold,
+    fullLoadSeconds: config.fullLoadSeconds,
   });
   return {
     player: {
@@ -296,6 +304,7 @@ function newState() {
     originalTime: config.time,
     originalItemCount,
     toleranceThreshold: config.threshold,
+    toleranceFullLoadSeconds: initialTolerance.fullLoadSeconds,
     toleranceDrainRate: initialTolerance.drainRate,
     tolerance: initialTolerance.tolerance,
     status: "playing",
@@ -1016,6 +1025,7 @@ function update(dt) {
     originalItems: state.originalItemCount,
     originalTime: state.originalTime,
     failureThreshold: state.toleranceThreshold,
+    fullLoadSeconds: state.toleranceFullLoadSeconds,
     currentTolerance: state.tolerance,
     elapsedSeconds: timerRunning ? dt : 0,
   });
@@ -1647,6 +1657,26 @@ function setLornaEnabled(enabled) {
   updateHud();
 }
 
+function setJamesToleranceSeconds(seconds) {
+  if (!Number.isFinite(seconds)) return;
+  tuning.jamesToleranceSeconds = Math.max(5, Math.min(600, Math.round(seconds)));
+  jamesToleranceSecondsInput.value = String(tuning.jamesToleranceSeconds);
+  if (scenario === "james") {
+    state.toleranceFullLoadSeconds = tuning.jamesToleranceSeconds;
+    const remainingItems = requiredItems().length - completedItems().length;
+    state.toleranceDrainRate = toleranceForState({
+      remainingItems,
+      originalItems: state.originalItemCount,
+      originalTime: state.originalTime,
+      failureThreshold: state.toleranceThreshold,
+      fullLoadSeconds: state.toleranceFullLoadSeconds,
+      currentTolerance: state.tolerance,
+    }).drainRate;
+  }
+  saveTuning();
+  updateHud();
+}
+
 function cancelCharacterAction() {
   if (!state.player.action || state.player.action.release !== null) return;
   state.player.action = releaseAction(state.player.action);
@@ -1765,6 +1795,7 @@ woodFrictionInput.addEventListener("input", () => {
   saveTuning();
   updateHud();
 });
+jamesToleranceSecondsInput.addEventListener("change", () => setJamesToleranceSeconds(Number(jamesToleranceSecondsInput.value)));
 lornaEnabledInput.addEventListener("change", () => setLornaEnabled(lornaEnabledInput.checked));
 controlsToggle.addEventListener("click", () => setControlsOpen(controlsPanel.hidden));
 controlsClose.addEventListener("click", () => setControlsOpen(false));

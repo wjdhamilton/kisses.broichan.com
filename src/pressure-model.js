@@ -7,6 +7,7 @@ export function toleranceForState({
   originalItems,
   originalTime,
   failureThreshold,
+  fullLoadSeconds,
   currentTolerance = 100,
   elapsedSeconds = 0,
 }) {
@@ -19,11 +20,15 @@ export function toleranceForState({
   if (!Number.isFinite(elapsedSeconds) || elapsedSeconds < 0) throw new RangeError("elapsedSeconds cannot be negative.");
 
   const remainingProportion = clamp(remainingItems / originalItems, 0, 1);
-  const fullLoadSeconds = originalTime * (1 - originalItems / failureThreshold);
-  const drainRate = remainingProportion * 100 / fullLoadSeconds;
+  const effectiveFullLoadSeconds = fullLoadSeconds ?? originalTime * (1 - originalItems / failureThreshold);
+  if (!Number.isFinite(effectiveFullLoadSeconds) || effectiveFullLoadSeconds <= 0) {
+    throw new RangeError("fullLoadSeconds must be positive.");
+  }
+  const drainRate = remainingProportion * 100 / effectiveFullLoadSeconds;
   const tolerance = clamp(currentTolerance - drainRate * elapsedSeconds, 0, 100);
   return {
     remainingProportion,
+    fullLoadSeconds: effectiveFullLoadSeconds,
     drainRate,
     tolerance,
     failed: remainingItems > 0 && tolerance <= 0,

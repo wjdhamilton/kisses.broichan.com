@@ -297,9 +297,10 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
 
 {
   const pressureGame = await gameHarness('?scenario=james&position=passage&pressure=1');
-  const { run, step } = pressureGame;
+  const { run, step, element } = pressureGame;
   assert.equal(run('tuning.lornaEnabled'), true, 'The James pressure route must start Lorna without relying on saved settings.');
   assert.equal(run('state.debugTimerFrozen'), false, 'The James pressure route must start with its tolerance clock running.');
+  assert.equal(run('state.toleranceFullLoadSeconds'), 60, 'The James pressure route must use the editable seconds default.');
   const timeBefore = run('state.timeLeft');
   const toleranceBefore = run('state.tolerance');
   const drainBefore = run('state.toleranceDrainRate');
@@ -311,6 +312,10 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
   step(0);
   assert.equal(run('state.tolerance'), accumulatedTolerance, 'Progress must not recharge accumulated tolerance.');
   assert.ok(run('state.toleranceDrainRate') < drainBefore, 'Progress must slow the continuing tolerance drain.');
+  element('#james-tolerance-seconds').value = '120';
+  element('#james-tolerance-seconds').listeners.change();
+  assert.equal(run('state.toleranceFullLoadSeconds'), 120, 'The seconds field must update the live encounter.');
+  assert.equal(run('state.tolerance'), accumulatedTolerance, 'Changing the seconds field must not refill tolerance.');
 }
 console.log('James pressure PASS: identical encounter setup with an immediate tolerance drain that slows without recharging after progress.');
 

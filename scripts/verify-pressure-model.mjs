@@ -34,4 +34,9 @@ if (Math.abs(steppedTolerance - firstSecond.tolerance) > 1e-9) throw new Error("
 const longLevel = state(4, 100, 1, { originalTime: 180 });
 if (!(longLevel.drainRate < firstSecond.drainRate)) throw new Error("The configured level horizon does not scale the drain rate.");
 
-console.log("Pressure model PASS: immediate frame-independent drain, progress slowdown without recharge, configured failure horizon and completed-tidy stop verified.");
+const secondsControl = state(4, 100, 1, { fullLoadSeconds: 120 });
+if (Math.abs(secondsControl.drainRate - 100 / 120) > 1e-12 || Math.abs(secondsControl.tolerance - (100 - 100 / 120)) > 1e-12) {
+  throw new Error("The full-load seconds control does not set the initial drain directly.");
+}
+
+console.log("Pressure model PASS: immediate frame-independent drain, progress slowdown without recharge, numeric full-load seconds and completed-tidy stop verified.");
