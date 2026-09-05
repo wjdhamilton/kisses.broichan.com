@@ -6,29 +6,32 @@ const baseline = {
   failureThreshold: 8,
 };
 
-function state(remainingItems, timeLeft, overrides = {}) {
-  return toleranceForState({ ...baseline, remainingItems, timeLeft, ...overrides });
+function state(remainingItems, currentTolerance = 100, elapsedSeconds = 0, overrides = {}) {
+  return toleranceForState({ ...baseline, remainingItems, currentTolerance, elapsedSeconds, ...overrides });
 }
 
-const start = state(4, 90);
-if (start.pressure !== 4 || start.tolerance !== 100 || start.failed) throw new Error("The four-item level does not begin at full tolerance with T=4.");
+const start = state(4);
+if (start.tolerance !== 100 || start.drainRate <= 0 || start.failed) throw new Error("The level does not begin at full tolerance with an immediate drain.");
 
-const halfwayUntidied = state(4, 45);
-if (halfwayUntidied.pressure !== 8 || halfwayUntidied.tolerance !== 0 || halfwayUntidied.failed) throw new Error("The threshold boundary is not T=8 at half time.");
+const firstSecond = state(4, 100, 1);
+if (!(firstSecond.tolerance < 100) || firstSecond.failed) throw new Error("Tolerance does not fall during the first second.");
 
-const beyondThreshold = state(4, 44);
-if (!beyondThreshold.failed) throw new Error("Untidied mess does not fail after pressure exceeds 8.");
+const fullLoadFailure = state(4, 100, 45);
+if (fullLoadFailure.tolerance !== 0 || !fullLoadFailure.failed) throw new Error("A completely untidied level does not fail on its configured horizon.");
 
-const itemStored = state(3, 45);
-if (itemStored.pressure !== 6 || itemStored.tolerance !== 50 || itemStored.failed) throw new Error("Storing an item does not restore the expected tolerance margin.");
+const afterProgress = state(3, 60, 0);
+if (afterProgress.tolerance !== 60 || !(afterProgress.drainRate < start.drainRate)) throw new Error("Storing an item must slow the drain without recharging tolerance.");
+const nextSecond = state(3, afterProgress.tolerance, 1);
+if (!(nextSecond.tolerance < afterProgress.tolerance) || !(nextSecond.tolerance > 60 - start.drainRate)) throw new Error("Progress does not produce the slower continuing drain.");
 
-const noMess = state(0, 0);
-if (noMess.pressure !== 0 || noMess.tolerance !== 100 || noMess.failed) throw new Error("A completed tidy still creates pressure.");
+const noMess = state(0, 32, 30);
+if (noMess.drainRate !== 0 || noMess.tolerance !== 32 || noMess.failed) throw new Error("A completed tidy drains or refills tolerance.");
 
-const sameProportionLongLevel = toleranceForState({ ...baseline, remainingItems: 4, timeLeft: 180, originalTime: 360 });
-if (sameProportionLongLevel.pressure !== halfwayUntidied.pressure) throw new Error("Pressure depends on raw seconds rather than the proportion of original time.");
+let steppedTolerance = 100;
+for (let frame = 0; frame < 60; frame++) steppedTolerance = state(4, steppedTolerance, 1 / 60).tolerance;
+if (Math.abs(steppedTolerance - firstSecond.tolerance) > 1e-9) throw new Error("Tolerance drain depends on frame rate.");
 
-const exhaustedHorizon = state(1, 0);
-if (!exhaustedHorizon.failed || exhaustedHorizon.pressure !== Number.POSITIVE_INFINITY) throw new Error("The single pressure system does not fail when its internal time proportion is exhausted with mess remaining.");
+const longLevel = state(4, 100, 1, { originalTime: 180 });
+if (!(longLevel.drainRate < firstSecond.drainRate)) throw new Error("The configured level horizon does not scale the drain rate.");
 
-console.log("Pressure model PASS: item counts, normalized internal time, threshold failure, tolerance recovery and exhausted-horizon failure verified.");
+console.log("Pressure model PASS: immediate frame-independent drain, progress slowdown without recharge, configured failure horizon and completed-tidy stop verified.");

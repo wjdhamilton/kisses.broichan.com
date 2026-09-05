@@ -12,7 +12,7 @@ import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-play
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=1-reading-chair";
 import { LEVEL_DATA } from "./level-data.js?v=90-integrated";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
-import { toleranceForState } from "./pressure-model.js?v=65-fullscreen-1";
+import { toleranceForState } from "./pressure-model.js?v=2-progressive-drain";
 import {
   DIRECT_IMPACT_BOUNCE_SECONDS,
   DIRECT_IMPACT_RECOVERY_SECONDS,
@@ -260,7 +260,6 @@ function newState() {
   const initialTolerance = toleranceForState({
     remainingItems: remainingItemCount,
     originalItems: originalItemCount,
-    timeLeft: config.time,
     originalTime: config.time,
     failureThreshold: config.threshold,
   });
@@ -297,8 +296,7 @@ function newState() {
     originalTime: config.time,
     originalItemCount,
     toleranceThreshold: config.threshold,
-    pressureScore: initialTolerance.pressure,
-    timeProportion: initialTolerance.timeProportion,
+    toleranceDrainRate: initialTolerance.drainRate,
     tolerance: initialTolerance.tolerance,
     status: "playing",
     message: config.label,
@@ -1010,20 +1008,21 @@ function update(dt) {
     if (checkCompletion()) return;
   }
 
-  if (tuning.lornaEnabled && !state.debugTimerFrozen) state.timeLeft = Math.max(0, state.timeLeft - dt);
+  const timerRunning = tuning.lornaEnabled && !state.debugTimerFrozen;
+  if (timerRunning) state.timeLeft = Math.max(0, state.timeLeft - dt);
   const remainingItems = requiredItems().length - completedItems().length;
   const toleranceState = toleranceForState({
     remainingItems,
     originalItems: state.originalItemCount,
-    timeLeft: state.timeLeft,
     originalTime: state.originalTime,
     failureThreshold: state.toleranceThreshold,
+    currentTolerance: state.tolerance,
+    elapsedSeconds: timerRunning ? dt : 0,
   });
-  state.pressureScore = toleranceState.pressure;
-  state.timeProportion = toleranceState.timeProportion;
+  state.toleranceDrainRate = toleranceState.drainRate;
   state.tolerance = toleranceState.tolerance;
 
-  if (tuning.lornaEnabled && !state.debugTimerFrozen && toleranceState.failed) {
+  if (timerRunning && toleranceState.failed) {
     fail("Lorna’s pressure exceeded her window of tolerance. Level failed.");
   }
 }
@@ -1047,8 +1046,7 @@ function updateHud() {
   woodFrictionValue.textContent = `${tuning.woodFriction.toFixed(2)}×`;
   woodFrictionInput.setAttribute("aria-valuetext", `${tuning.woodFriction.toFixed(2)} times original wood friction`);
   toleranceFill.style.width = `${Math.max(0, state.tolerance)}%`;
-  const pressureLabel = Number.isFinite(state.pressureScore) ? state.pressureScore.toFixed(2) : "∞";
-  toleranceNote.textContent = `${state.debugTimerFrozen ? "DEBUG — timer frozen. " : ""}Pressure: ${total - complete} items ÷ ${Math.round(state.timeProportion * 100)}% time = ${pressureLabel} / ${state.toleranceThreshold.toFixed(2)}`;
+  toleranceNote.textContent = `${state.debugTimerFrozen ? "DEBUG — timer frozen. " : ""}Tolerance drain: ${state.toleranceDrainRate.toFixed(1)}%/s · ${total - complete} items remain`;
   if (!tuning.lornaEnabled) toleranceNote.textContent = "Lorna off — free practice. Patrol, forced returns and tolerance countdown are disabled.";
   debugTimerToggle.disabled = !tuning.lornaEnabled;
   debugTimerToggle.classList.toggle("is-frozen", state.debugTimerFrozen);

@@ -25,9 +25,9 @@ Each loose-item type therefore needs a defined home destination. Levels may use 
 
 ## Pressure And Failure
 
-Lorna's window of tolerance is the single player-facing pressure system. If `n` is the number of required items remaining and `γ` is the proportion of the level's original time remaining, Lorna's current pressure is `T = n / γ`. The internal level clock exists only to calculate `γ`; it is not displayed as a separate timer and does not have a separate failure condition.
+Lorna's window of tolerance is the single player-facing pressure system. It begins draining immediately. Its drain rate is proportional to the fraction of required items still loose: putting an item away slows the continuing drain, but does not refill any tolerance already lost. Completing the tidy stops the drain and wins the level.
 
-The level fails when `T` exceeds its level-specific tolerance threshold, or under any later level-specific failure condition. Depositing an item lowers pressure immediately; time passing increases it nonlinearly. The threshold must exceed the starting item count. The greybox begins with four items and uses a provisional failure threshold of eight.
+Each level retains an internal horizon and a level-specific pressure threshold as tuning inputs. Together they set how long a completely untidied level takes to empty the window; progress stretches that time by reducing the live drain rate. The clock and rate are not separate player-facing failure conditions. The greybox begins with four items and uses a provisional threshold of eight.
 
 ## Progression
 

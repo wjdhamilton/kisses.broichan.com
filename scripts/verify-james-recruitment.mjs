@@ -301,10 +301,18 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
   assert.equal(run('tuning.lornaEnabled'), true, 'The James pressure route must start Lorna without relying on saved settings.');
   assert.equal(run('state.debugTimerFrozen'), false, 'The James pressure route must start with its tolerance clock running.');
   const timeBefore = run('state.timeLeft');
+  const toleranceBefore = run('state.tolerance');
+  const drainBefore = run('state.toleranceDrainRate');
   step(1);
   assert.ok(run('state.timeLeft') < timeBefore, 'The dedicated pressure route must consume real encounter time.');
+  assert.ok(run('state.tolerance') < toleranceBefore, 'The tolerance bar must fall immediately.');
+  const accumulatedTolerance = run('state.tolerance');
+  run('state.looseItems[0].state="stored"; state.looseItems[0].ownerId=null');
+  step(0);
+  assert.equal(run('state.tolerance'), accumulatedTolerance, 'Progress must not recharge accumulated tolerance.');
+  assert.ok(run('state.toleranceDrainRate') < drainBefore, 'Progress must slow the continuing tolerance drain.');
 }
-console.log('James pressure PASS: identical encounter setup with Lorna enabled and the tolerance clock running.');
+console.log('James pressure PASS: identical encounter setup with an immediate tolerance drain that slows without recharging after progress.');
 
 
 
