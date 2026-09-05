@@ -1,5 +1,5 @@
 // Poses are independent of position/collision. No action moves the dog or an NPC.
-export const BUMTACHE_DURATION = 2.56;
+export const BUMTACHE_DURATION = 0.6;
 export const ACTION_DURATIONS = Object.freeze({ sweep: 1.85, bumtache: BUMTACHE_DURATION, sniff: 1.35 });
 export const POSE_SETTLE_TIME = 0.38;
 export const BUMTACHE_SETTLE_TIME = 0.24;
@@ -29,7 +29,8 @@ export function actionPose(action) {
   const settleTime = action.kind === "sniff" ? 0.22
     : action.kind === "bumtache" ? BUMTACHE_SETTLE_TIME
       : POSE_SETTLE_TIME;
-  const amount = smooth(action.elapsed / settleTime) * smooth((end - action.elapsed) / 0.4);
+  const returnTime = action.kind === "bumtache" ? 0.16 : 0.4;
+  const amount = smooth(action.elapsed / settleTime) * smooth((end - action.elapsed) / returnTime);
   const release = action.release === null ? 1 : 1 - smooth(action.release / RELEASE_TIME);
   return {
     kind: action.kind,
@@ -38,7 +39,7 @@ export function actionPose(action) {
     sniff: action.kind === "sniff" ? Math.sin(Math.max(0, action.elapsed - 0.22) * Math.PI * 9) * amount * release : 0,
     sweep: action.kind === "sweep" ? Math.sin(Math.max(0, action.elapsed - 0.25) * Math.PI * 3) * amount * release : 0,
     glory: action.kind === "bumtache"
-      ? smooth((action.elapsed - REVEAL_TIME) / 0.12) * smooth((end - action.elapsed) / 0.5) * release : 0,
+      ? smooth((action.elapsed - REVEAL_TIME) / 0.12) * smooth((end - action.elapsed) / 0.16) * release : 0,
   };
 }
 

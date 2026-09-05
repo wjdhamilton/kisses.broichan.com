@@ -27,7 +27,7 @@ const originalPlayer = structuredClone(player);
 const kinds = ["sweep", "bumtache", "sniff"];
 const idle = actionPose(null);
 
-assert.equal(BUMTACHE_DURATION, 2.56, "The complete pose should match the supplied spoken bumtache recording.");
+assert.equal(BUMTACHE_DURATION, 0.6, "The complete pose should match the voiced part of the supplied bumtache recording.");
 assert.equal(ACTION_DURATIONS.bumtache, BUMTACHE_DURATION);
 assert.ok(BUMTACHE_SETTLE_TIME < POSE_SETTLE_TIME,
   "The bum-tache should settle faster than the longer tail-sweep pose.");
@@ -109,7 +109,8 @@ for (const kind of kinds) {
   assert.equal(maximumGlory > 0.9, kind === "bumtache", "Only the bum-tache gets glorious illumination.");
 
   // Cancellation can happen before the reveal or while a pose is fully extended.
-  for (const elapsedBeforeCancel of [0, 0.2, 0.6, 0.9, 1.2]) {
+  const cancellationTimes = kind === "bumtache" ? [0, 0.12, 0.25, 0.4, 0.55] : [0, 0.2, 0.6, 0.9, 1.2];
+  for (const elapsedBeforeCancel of cancellationTimes) {
     action = advanceAction(startAction(kind, player), elapsedBeforeCancel).action;
     assert.ok(action, `${kind} should still be in progress for this cancellation scenario.`);
     previous = actionPose(action);
@@ -137,6 +138,6 @@ const turningPlayer = { ...originalPlayer, facing: { x: 0, y: -2 } };
 let presentation = startAction("bumtache", turningPlayer);
 turningPlayer.facing.y = 1;
 turningPlayer.facing.x = 0.5;
-presentation = advanceAction(presentation, 1).action;
+presentation = advanceAction(presentation, 0.35).action;
 assert.deepEqual(actionPose(presentation).targetFacing, { x: 0, y: -1 }, "B must remember the original audience direction independently of later movement.");
 console.log("Broichan actions PASS: restricted states, completion, one reveal, smooth bounded poses, bidirectional sweep, cancellation and player/carry preservation.");
