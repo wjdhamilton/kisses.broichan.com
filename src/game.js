@@ -1,7 +1,7 @@
 import { entityCollider, circleTouchesSolid, contactNormal } from "./collision-geometry.js?v=1";
 import { advanceLocomotion } from "./broichan-locomotion.js?v=6-walking-sniff";
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
-import { actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=5-fast-reveal";
+import { actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=6-spoken-duration";
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors } from "./broichan-renderer.js?v=22-lean-torso";
 import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=2";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=1";

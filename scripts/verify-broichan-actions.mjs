@@ -5,6 +5,8 @@ import {
   canPerformAction,
   releaseAction,
   startAction,
+  ACTION_DURATIONS,
+  BUMTACHE_DURATION,
   BUMTACHE_SETTLE_TIME,
   POSE_SETTLE_TIME,
   REVEAL_TIME,
@@ -25,6 +27,8 @@ const originalPlayer = structuredClone(player);
 const kinds = ["sweep", "bumtache", "sniff"];
 const idle = actionPose(null);
 
+assert.equal(BUMTACHE_DURATION, 2.56, "The complete pose should match the supplied spoken bumtache recording.");
+assert.equal(ACTION_DURATIONS.bumtache, BUMTACHE_DURATION);
 assert.ok(BUMTACHE_SETTLE_TIME < POSE_SETTLE_TIME,
   "The bum-tache should settle faster than the longer tail-sweep pose.");
 assert.ok(REVEAL_TIME >= BUMTACHE_SETTLE_TIME && REVEAL_TIME - BUMTACHE_SETTLE_TIME <= 0.04,

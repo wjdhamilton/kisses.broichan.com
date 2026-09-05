@@ -1,5 +1,6 @@
 // Poses are independent of position/collision. No action moves the dog or an NPC.
-export const ACTION_DURATIONS = Object.freeze({ sweep: 1.85, bumtache: 3.4, sniff: 1.35 });
+export const BUMTACHE_DURATION = 2.56;
+export const ACTION_DURATIONS = Object.freeze({ sweep: 1.85, bumtache: BUMTACHE_DURATION, sniff: 1.35 });
 export const POSE_SETTLE_TIME = 0.38;
 export const BUMTACHE_SETTLE_TIME = 0.24;
 export const REVEAL_TIME = BUMTACHE_SETTLE_TIME + 0.02;
