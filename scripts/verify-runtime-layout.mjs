@@ -180,7 +180,7 @@ element('#wood-friction').listeners.input();
 run('resetGame(); controlsPanel.hidden=true; state.player.x=145; state.player.y=1360; state.player.velocity={x:0,y:355}; state.player.wasSprinting=true; updatePlayer(0.1)');
 assert.ok(Math.abs(run('state.player.velocity.y')-283)<1e-9,'slider value does not reach actual wood movement');
 assert.equal(run('tuning.woodFriction'),3,'restart loses slider setting');
-assert.deepEqual(JSON.parse(savedSettings.get('kisses-movement-tuning-v3')),{woodFriction:3,lornaEnabled:false,jamesToleranceSeconds:60});
+assert.deepEqual(JSON.parse(savedSettings.get('kisses-movement-tuning-v3')),{woodFriction:3,lornaEnabled:false,jamesToleranceSeconds:30});
 console.log('Practice controls PASS: live friction reaches movement, settings saved and retained on restart, Lorna patrol and clock toggle, debug resume returns to play, forced return cancelled without losing carried item.');
 run('setControlsOpen(true)');
 const switchSpace=spaceEvent();

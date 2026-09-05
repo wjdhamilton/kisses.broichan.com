@@ -54,7 +54,7 @@
             <input id="wood-friction" type="range" min="0.25" max="6" step="0.05" value="3.35" aria-describedby="wood-friction-help" />
             <p id="wood-friction-help">Higher = faster braking and less sideways skid. Default: 3.35×; 1.00× is the original grip. Applies to both wooden floors; saved automatically.</p>
             <label for="james-tolerance-seconds">James full-mess time (seconds)</label>
-            <input id="james-tolerance-seconds" type="number" min="5" max="600" step="5" value="60" inputmode="numeric" aria-describedby="james-tolerance-help" />
+            <input id="james-tolerance-seconds" type="number" min="5" max="600" step="5" value="30" inputmode="numeric" aria-describedby="james-tolerance-help" />
             <p id="james-tolerance-help">How many seconds the full eight-item workload takes to empty the window. Stored items slow the drain without refilling it. Saved automatically.</p>
             <label class="lorna-switch"><input id="lorna-enabled" type="checkbox" role="switch" /> Lorna enabled</label>
             <p>Switch off for free practice: no patrol, forced returns or tolerance countdown.</p>
@@ -79,6 +79,6 @@
         </aside>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=120-tolerance-seconds"></script>
+    <script type="module" src="src/game.js?v=121-james-tolerance-30"></script>
   </body>
 </html>

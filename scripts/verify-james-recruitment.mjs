@@ -300,7 +300,7 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
   const { run, step, element } = pressureGame;
   assert.equal(run('tuning.lornaEnabled'), true, 'The James pressure route must start Lorna without relying on saved settings.');
   assert.equal(run('state.debugTimerFrozen'), false, 'The James pressure route must start with its tolerance clock running.');
-  assert.equal(run('state.toleranceFullLoadSeconds'), 60, 'The James pressure route must use the editable seconds default.');
+  assert.equal(run('state.toleranceFullLoadSeconds'), 30, 'The James pressure route must use the editable seconds default.');
   const timeBefore = run('state.timeLeft');
   const toleranceBefore = run('state.tolerance');
   const drainBefore = run('state.toleranceDrainRate');

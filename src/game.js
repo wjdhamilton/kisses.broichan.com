@@ -78,7 +78,7 @@ const jamesPosition = query.get("position") ?? "passage";
 const jamesPressureMode = scenario === "james" && query.get("pressure") === "1";
 const jamesEncounter = jamesScenario(jamesPosition);
 const TUNING_STORAGE_KEY = "kisses-movement-tuning-v3";
-const tuning = { woodFriction: 3.35, lornaEnabled: false, jamesToleranceSeconds: 60 };
+const tuning = { woodFriction: 3.35, lornaEnabled: false, jamesToleranceSeconds: 30 };
 try {
   const saved = JSON.parse(window.localStorage?.getItem(TUNING_STORAGE_KEY) ?? "null");
   const previousV2 = JSON.parse(window.localStorage?.getItem("kisses-movement-tuning-v2") ?? "null");
