@@ -10,7 +10,7 @@ export const JAMES_SCENARIOS = Object.freeze({
   passage: Object.freeze({
     id: "passage", label: "Sofa to library passage", instruction: "James is lying on the grey sofa with his feet west. Wake and recruit him with a visible bum-tache.",
     spawn: { x: 555, y: 1579 }, standPoint: { x: 555, y: 1627 }, startLying: true, lyingOnSolidId: "living-grey-sofa", facing: { x: 1, y: 0 },
-    playerSpawn: { x: 650, y: 1579 }, playerFacing: { x: -1, y: 0 },
+    playerSpawn: { x: 435, y: 1579 }, playerFacing: { x: 1, y: 0 },
     ponderPoint: { x: 145, y: 1540 }, distractionPoint: { x: 305, y: 1533 },
     items: scatteredItems, ponderChance: 0.18, distractionChance: 0.28, navigation,
   }),

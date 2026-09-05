@@ -1,11 +1,12 @@
 import { circleTouchesSolid, localPoint } from "./collision-geometry.js?v=1";
+import { BUMTACHE_LIGHT, bumtacheLightHitsCircle } from "./bumtache-light.js?v=1";
 import { isSightBlocked } from "./restricted-wing.js?v=1";
 import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=1";
 
 export const JAMES_RECRUITMENT = Object.freeze({
   radius: 17,
   speed: 90,
-  revealRange: 145,
+  revealRange: BUMTACHE_LIGHT.length,
   revealHalfAngle: 30 * Math.PI / 180,
   attentionRange: 180,
   ponderChance: 0.18,
@@ -70,25 +71,24 @@ function randomEvent(james, configuredChance, defaultChance) {
 
 export function canJamesSeeReveal(james, { origin, direction, player, solids = [] }) {
   if (!james || !origin || !direction || player?.crawlSpaceId) return false;
-  const delta = { x: james.x - origin.x, y: james.y - origin.y };
-  const range = Math.hypot(delta.x, delta.y);
-  if (range < 0.001 || range > JAMES_RECRUITMENT.revealRange) return false;
-  if (Math.hypot(direction.x, direction.y) < 0.001) return false;
-  const beam = normalise(direction);
-  // At close range the drawn person has meaningful width. Requiring his
-  // centre point inside the cone made a visibly lit shoulder fail because the
-  // beam starts at Broichan's offset rear. Treat the circular actor silhouette
-  // as the target, tightening naturally back to the authored cone at range.
-  const targetHalfAngle = Math.asin(Math.min(0.99, james.radius / range));
-  if ((delta.x * beam.x + delta.y * beam.y) / range <
-      Math.cos(JAMES_RECRUITMENT.revealHalfAngle + targetHalfAngle)) return false;
-  const facing = normalise(james.facing);
-  // James must actually be looking at the source, as well as being in its beam.
-  if ((-delta.x * facing.x - delta.y * facing.y) / range < 0) return false;
+  const head = jamesHeadPosition(james);
+  if (!bumtacheLightHitsCircle(origin, direction, head, 8)) return false;
+  const bodyFacing = normalise(james.facing);
+  const gaze = james.mode === "lounging"
+    ? { x: -bodyFacing.x, y: -bodyFacing.y }
+    : bodyFacing;
+  const towardsSource = normalise({ x: origin.x - head.x, y: origin.y - head.y });
+  if (gaze.x * towardsSource.x + gaze.y * towardsSource.y < 0) return false;
   const visibleSolids = james.mode === "lounging" && james.config.lyingOnSolidId
     ? solids.filter((solid) => solid.id !== james.config.lyingOnSolidId)
     : solids;
-  return !isSightBlocked(origin, james, visibleSolids);
+  return !isSightBlocked(origin, head, visibleSolids);
+}
+
+export function jamesHeadPosition(james) {
+  const facing = normalise(james?.facing ?? { x: 1, y: 0 });
+  const offset = (james?.lyingAmount ?? 0) > 0.45 ? 14 : 7;
+  return { x: james.x + facing.x * offset, y: james.y + facing.y * offset };
 }
 
 function changeMode(james, mode) {

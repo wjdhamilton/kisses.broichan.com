@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import * as recruitment from '../src/james-recruitment.js';
 import { circleTouchesSolid, entityCollider } from '../src/collision-geometry.js';
-import { REVEAL_TIME } from '../src/broichan-actions.js';
+import { REVEAL_TIME, actionPose, advanceAction, startAction } from '../src/broichan-actions.js';
+import { broichanAnchors } from '../src/broichan-renderer.js';
 import { claimItem, releaseItem, storeItem } from '../src/item-ownership.js';
 import { LEVEL_DATA } from '../src/level-data.js';
 import { JAMES_SCENARIOS, createJamesScenarioItems, jamesScenario } from '../src/james-scenario.js';
@@ -107,8 +108,8 @@ function fixture(overrides = {}) {
   return { james, items, destinations, player, messages, context, step, until, flash };
 }
 
-// Both participants must face the actual reveal, within its cone and range.
-// Solids use their true shape, including thin and rotated furniture.
+// James's drawn head must intersect the actual light cone, he must be looking
+// towards its source, and solids use their true shape.
 {
   const { james } = fixture();
   const visible = (overrides = {}) => recruitment.canJamesSeeReveal(james, {
@@ -121,7 +122,13 @@ function fixture(overrides = {}) {
   assert.equal(visible({ origin: point(82, 130), direction: point(0, -1) }), true,
     'A close target visibly intersecting the cone should not fail only because its centre is outside it.');
   james.facing = point(1, 0);
-  assert.equal(visible(), false, 'James cannot see a flash behind his back.');
+  assert.equal(visible(), false, 'Standing James cannot see a flash behind his back.');
+  james.mode = 'lounging';
+  james.lyingAmount = 1;
+  assert.equal(visible(), true,
+    'On the sofa James looks west towards his feet, so a light cone from the west must activate him.');
+  james.mode = 'obstruct';
+  james.lyingAmount = 0;
   james.facing = point(-1, 0);
   for (const solid of [
     { type: 'rect', x: 74, y: 70, width: 0.2, height: 60 },
@@ -140,7 +147,7 @@ function fixture(overrides = {}) {
     { type: 'rotated-rect', x: 70, y: 70, width: 40, height: 4, rotationDegrees: 45 },
   ] }), true, 'The empty corner of a rotated furniture bounding box must not block sight.');
 }
-console.log('James visibility PASS: range, audience cone, facing, thin walls, circles and true rotated furniture.');
+console.log('James visibility PASS: rendered head cone, standing/sofa gaze, thin walls, circles and true rotated furniture.');
 
 {
   const { layers } = LEVEL_DATA;
@@ -171,16 +178,19 @@ console.log('James visibility PASS: range, audience cone, facing, thin walls, ci
     if (config.startLying) {
       assert.ok(circleTouchesSolid(config.spawn.x, config.spawn.y, 17, greySofa),
         `${config.id} James must begin on the grey sofa.`);
-      assert.deepEqual(config.facing, point(1, 0), 'A head facing east leaves James’s feet pointing west.');
+      assert.deepEqual(config.facing, point(1, 0), 'James’s head rests at the east end so his feet point west.');
     }
   }
   for (const id of ['passage', 'open']) {
     const config = JAMES_SCENARIOS[id];
     const james = recruitment.createJames(config);
     if (config.standPoint && !config.startLying) Object.assign(james, config.standPoint, { mode: 'obstruct', lyingAmount: 0 });
-    const delta = point(james.x - config.playerSpawn.x, james.y - config.playerSpawn.y);
+    const player = { ...config.playerSpawn, radius: 12, facing: { ...config.playerFacing }, velocity: point(0, 0),
+      crawlSpaceId: null, forcedReturn: null, impactRecovery: 0 };
+    const action = advanceAction(startAction('bumtache', player), REVEAL_TIME).action;
+    const anchors = broichanAnchors(player, actionPose(action), REVEAL_TIME);
     assert.equal(recruitment.canJamesSeeReveal(james, {
-      origin: config.playerSpawn, direction: delta, player: config.playerSpawn, solids,
+      origin: anchors.bum, direction: anchors.bumDirection, player, solids,
     }), true, `${id} opening should offer a clear recruitment view.`);
   }
   const wall = JAMES_SCENARIOS.wall;
@@ -291,16 +301,21 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
   assert.equal(run('tuning.lornaEnabled'), false);
   assert.equal(run('state.james.lyingAmount'), 1);
   assert.ok(run('state.james.facing.x > 0 && Math.abs(state.james.facing.y) < 0.001'),
-    'James’s head must face east so his feet point west on the sofa.');
+    'James’s head must rest at the east end so his feet point west on the sofa.');
 
   run(`function standWhereJamesCanSee() {
     clearMovementKeys(); state.player.action=null; state.player.velocity={x:0,y:0};
-    for(let i=0;i<32;i++) {
-      const angle=Math.atan2(state.james.facing.y,state.james.facing.x)+(i%2 ? 1:-1)*Math.ceil(i/2)*Math.PI/32;
-      const x=state.james.x+Math.cos(angle)*56, y=state.james.y+Math.sin(angle)*56;
-      if(!canStandAt(x,y,state.player.radius)) continue;
-      Object.assign(state.player,{x,y,facing:{x:-Math.cos(angle),y:-Math.sin(angle)}});
-      return;
+    const gaze=state.james.mode==='lounging'
+      ? {x:-state.james.facing.x,y:-state.james.facing.y}
+      : state.james.facing;
+    for(const distance of [104,96,88,80,72,64,56]) {
+      for(let i=0;i<32;i++) {
+        const angle=Math.atan2(gaze.y,gaze.x)+(i%2 ? 1:-1)*Math.ceil(i/2)*Math.PI/32;
+        const x=state.james.x+Math.cos(angle)*distance, y=state.james.y+Math.sin(angle)*distance;
+        if(!canStandAt(x,y,state.player.radius)) continue;
+        Object.assign(state.player,{x,y,facing:{x:-Math.cos(angle),y:-Math.sin(angle)}});
+        return;
+      }
     }
     throw new Error('No clear player position in James audience direction');
   }`);
@@ -335,8 +350,8 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
   assert.equal(run('state.james.recruitmentCount'), 0, 'Movement cancelling a pre-reveal pose must not recruit.');
 
   for (const blocker of [
-    { id: 'reveal-test-wall', type: 'rect', x: 582, y: 1590, width: 0.2, height: 74 },
-    { id: 'reveal-test-chair', type: 'rotated-rect', x: 581, y: 1590, width: 2, height: 74, rotationDegrees: 15 },
+    { id: 'reveal-test-wall', type: 'rect', x: 510, y: 1540, width: 0.2, height: 80 },
+    { id: 'reveal-test-chair', type: 'rotated-rect', x: 509, y: 1540, width: 2, height: 80, rotationDegrees: 15 },
   ]) {
     run('resetGame()');
     run(`standWhereJamesCanSee(); solids.push(${JSON.stringify(blocker)})`);
@@ -356,6 +371,8 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
   assert.equal(run('JSON.stringify({james:state.james,items:state.looseItems,action:state.player.action,time:state.animationTime})'), paused,
     'Opening controls must pause the whole encounter including reveal and helper clocks.');
   run('setControlsOpen(false)');
+  until('state.james.mode === "reaction"', 1);
+  run('Object.assign(state.player,{x:650,y:1579}); state.player.action=null; state.player.velocity={x:0,y:0}');
   until('state.james.mode === "pondering"');
   assert.equal(run('completedItems().length'), 0);
   const carriedId = run('state.james.carryingId');
@@ -370,6 +387,7 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
   key('keydown', 'b');
   until('state.james.stuporInterruptions === 1', 2);
   until(`JSON.stringify({x:state.james.x,y:state.james.y}) !== ${JSON.stringify(stoppedAt)}`, 3);
+  run('if (state.player.carryingId) releaseCarriedItem()');
   run('Object.assign(state.player,{x:555,y:1627}); state.player.action=null; state.player.velocity={x:0,y:0}');
   until('completedItems().length === 1');
   assert.equal(run('state.james.completedCount'), 1);
@@ -380,6 +398,7 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
   run('standWhereJamesCanSee()');
   key('keydown', 'b');
   until('state.james.recoveryCount === 1', 2);
+  run('if (state.player.carryingId) releaseCarriedItem()');
   run('Object.assign(state.player,{x:555,y:1627}); state.player.action=null; state.player.velocity={x:0,y:0}');
   until('state.status === "success"', 180);
   assert.equal(run('completedItems().length'), 8);

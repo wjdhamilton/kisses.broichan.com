@@ -607,17 +607,17 @@ export function drawBroichanGlory(ctx, { player, pose = {}, time = 0 }) {
   ctx.rotate(Math.atan2(anchors.bumDirection.y, anchors.bumDirection.x));
   ctx.scale(r.scale, r.scale);
   ctx.globalAlpha *= glory;
-  const beam = ctx.createLinearGradient(0, 0, 120, 0);
+  const beam = ctx.createLinearGradient(0, 0, BUMTACHE_LIGHT.length, 0);
   beam.addColorStop(0, "rgba(255, 255, 220, 0.98)");
   beam.addColorStop(0.2, "rgba(255, 241, 175, 0.75)");
   beam.addColorStop(0.7, "rgba(255, 224, 126, 0.28)");
   beam.addColorStop(1, "rgba(255, 211, 102, 0)");
   ctx.fillStyle = beam;
   ctx.beginPath();
-  ctx.moveTo(0, -3);
-  ctx.lineTo(120, -48);
-  ctx.lineTo(120, 48);
-  ctx.lineTo(0, 3);
+  ctx.moveTo(0, -BUMTACHE_LIGHT.startHalfWidth);
+  ctx.lineTo(BUMTACHE_LIGHT.length, -BUMTACHE_LIGHT.endHalfWidth);
+  ctx.lineTo(BUMTACHE_LIGHT.length, BUMTACHE_LIGHT.endHalfWidth);
+  ctx.lineTo(0, BUMTACHE_LIGHT.startHalfWidth);
   ctx.closePath();
   ctx.fill();
   const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, 23);
@@ -638,3 +638,4 @@ export function drawBroichanGlory(ctx, { player, pose = {}, time = 0 }) {
   }
   ctx.restore();
 }
+import { BUMTACHE_LIGHT } from "./bumtache-light.js?v=1";

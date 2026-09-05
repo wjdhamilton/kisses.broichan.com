@@ -117,7 +117,8 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
   ctx.rotate(angle);
   ctx.lineWidth = 1.4;
   if (lying) {
-    // The head points east, so the extended legs and feet point west.
+    // His head rests at the east end, while his face turns back west towards
+    // his feet instead of staring upwards or away from Broichan.
     line(ctx, [[-4, -5], [-21, -6]], "#485360", 7);
     line(ctx, [[-4, 5], [-21, 6]], "#485360", 7);
     ellipse(ctx, -24, -6, 5, 3, "#27313c", "#18242d");
@@ -128,10 +129,10 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     ellipse(ctx, 10, -11, 3, 3, "#e1b594", "#785d4a");
     ellipse(ctx, 10, 11, 3, 3, "#e1b594", "#785d4a");
     ellipse(ctx, 14, 0, 8, 7, "#e1b594", "#785d4a");
-    ellipse(ctx, 11, 0, 5.6, 6.5, "#66564b");
-    ellipse(ctx, 21, 0, 2.2, 2.4, "#e1b594", "#785d4a");
-    ellipse(ctx, 18.5, -4, 0.8, 0.9, "#29323a");
-    ellipse(ctx, 18.5, 4, 0.8, 0.9, "#29323a");
+    ellipse(ctx, 17, 0, 5.6, 6.5, "#66564b");
+    ellipse(ctx, 7, 0, 2.2, 2.4, "#e1b594", "#785d4a");
+    ellipse(ctx, 9.5, -4, 0.8, 0.9, "#29323a");
+    ellipse(ctx, 9.5, 4, 0.8, 0.9, "#29323a");
     ctx.restore();
   } else {
   // Shoes and trouser legs advance out of phase, underneath a blue shirt.
