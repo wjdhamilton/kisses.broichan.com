@@ -4,9 +4,9 @@ const navigation = Object.freeze({ bounds: { x: 0, y: 0, width: 1600, height: 19
 // They exercise the same behaviour in three deliberately different spaces.
 export const JAMES_SCENARIOS = Object.freeze({
   passage: Object.freeze({
-    id: "passage", label: "Sofa to library passage", instruction: "James is lying on the grey sofa with his feet west. Move nearby and he will get in the way.",
-    spawn: { x: 555, y: 1579 }, standPoint: { x: 555, y: 1627 }, startLying: true, facing: { x: 1, y: 0 },
-    playerSpawn: { x: 610, y: 1627 }, playerFacing: { x: -1, y: 0 },
+    id: "passage", label: "Sofa to library passage", instruction: "James is lying on the grey sofa with his feet west. Wake and recruit him with a visible bum-tache.",
+    spawn: { x: 555, y: 1579 }, standPoint: { x: 555, y: 1627 }, startLying: true, lyingOnSolidId: "living-grey-sofa", facing: { x: 1, y: 0 },
+    playerSpawn: { x: 650, y: 1579 }, playerFacing: { x: -1, y: 0 },
     ponderPoint: { x: 145, y: 1540 }, distractionPoint: { x: 305, y: 1533 },
     items: [{ x: 200, y: 1535 }, { x: 410, y: 1535 }], ponderChance: 0.18, distractionChance: 0.28, navigation,
   }),

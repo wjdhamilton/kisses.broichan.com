@@ -11,7 +11,6 @@ export const JAMES_RECRUITMENT = Object.freeze({
   ponderChance: 0.18,
   distractionChance: 0.28,
   postStoreDelay: 1.2,
-  wakeRange: 140,
   getUpDuration: 0.9,
   recruitmentReaction: 1.05,
   interruptReaction: 0.6,
@@ -86,7 +85,10 @@ export function canJamesSeeReveal(james, { origin, direction, player, solids = [
   const facing = normalise(james.facing);
   // James must actually be looking at the source, as well as being in its beam.
   if ((-delta.x * facing.x - delta.y * facing.y) / range < 0) return false;
-  return !isSightBlocked(origin, james, solids);
+  const visibleSolids = james.mode === "lounging" && james.config.lyingOnSolidId
+    ? solids.filter((solid) => solid.id !== james.config.lyingOnSolidId)
+    : solids;
+  return !isSightBlocked(origin, james, visibleSolids);
 }
 
 function changeMode(james, mode) {
@@ -115,16 +117,24 @@ function react(james, kind, duration, resumeMode, speech) {
   return speech;
 }
 
+function beginGettingUp(james) {
+  changeMode(james, "getting-up");
+  james.getUpRemaining = james.config.getUpDuration ?? JAMES_RECRUITMENT.getUpDuration;
+  james.getUpStart = { x: james.x, y: james.y };
+}
+
 // Called once at the existing bum-tache reveal moment, not on B key-down or
 // continuously during the light. Other useful activity is left uninterrupted.
 export function reactJamesToReveal(james, context) {
-  if (!["obstruct", "pondering", "distracted"].includes(james.mode) || !canJamesSeeReveal(james, context)) return null;
+  if (!["lounging", "obstruct", "pondering", "distracted"].includes(james.mode) || !canJamesSeeReveal(james, context)) return null;
   james.facing = normalise({ x: context.origin.x - james.x, y: context.origin.y - james.y });
-  if (james.mode === "obstruct") {
+  if (james.mode === "lounging" || james.mode === "obstruct") {
     james.recruited = true;
     james.recruitmentCount += 1;
     james.milestones.recruited = true;
-    return react(james, "recruit", JAMES_RECRUITMENT.recruitmentReaction, "seeking", "Oh! Right. I'll put something away.");
+    const resumeMode = james.mode === "lounging" ? "getting-up" : "seeking";
+    return react(james, "recruit", JAMES_RECRUITMENT.recruitmentReaction, resumeMode,
+      james.lyingAmount > 0 ? "Oh! Right. I'm up — I'll put something away." : "Oh! Right. I'll put something away.");
   }
   if (james.mode === "pondering") {
     james.stuporInterruptions += 1;
@@ -417,17 +427,7 @@ export function updateJames(james, dt, context) {
   james.speechRemaining = Math.max(0, james.speechRemaining - dt);
   james.replanRemaining = Math.max(0, james.replanRemaining - dt);
   if (james.mode === "lounging") {
-    const player = context.player;
-    const playerMoving = player && (player.moving || Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0) > 1);
-    const standPoint = james.config.standPoint ?? james.config.spawn;
-    if (playerMoving && !player.crawlSpaceId &&
-        distance(james, player) <= (james.config.wakeRange ?? JAMES_RECRUITMENT.wakeRange) &&
-        walkable(james, context, standPoint)) {
-      changeMode(james, "getting-up");
-      james.getUpRemaining = james.config.getUpDuration ?? JAMES_RECRUITMENT.getUpDuration;
-      james.getUpStart = { x: james.x, y: james.y };
-      say(james, "All right, I'm getting up…", context, james.getUpRemaining + 0.8);
-    }
+    // He stays put until a visible bum-tache recruits him.
   } else if (james.mode === "getting-up") {
     const duration = james.config.getUpDuration ?? JAMES_RECRUITMENT.getUpDuration;
     james.getUpRemaining = Math.max(0, james.getUpRemaining - dt);
@@ -439,8 +439,7 @@ export function updateJames(james, dt, context) {
     james.moving = progress > 0 && progress < 1;
     if (james.getUpRemaining === 0) {
       james.lyingAmount = 0;
-      changeMode(james, "obstruct");
-      say(james, "I was comfortable there.", context);
+      changeMode(james, james.recruited ? "seeking" : "obstruct");
     }
   } else if (james.mode === "obstruct") {
     lookAtBroichan(james, context);
@@ -463,7 +462,10 @@ export function updateJames(james, dt, context) {
     }
   } else if (james.mode === "reaction") {
     james.reactionRemaining = Math.max(0, james.reactionRemaining - dt);
-    if (james.reactionRemaining === 0) changeMode(james, james.resumeMode);
+    if (james.reactionRemaining === 0) {
+      if (james.resumeMode === "getting-up") beginGettingUp(james);
+      else changeMode(james, james.resumeMode);
+    }
   } else if (james.mode === "seeking" || james.mode === "idle") {
     let target = context.items.find((item) => item.id === james.targetItemId && item.state === "loose" && item.ownerId == null);
     if (!target) {

@@ -1039,8 +1039,8 @@ function updateJamesHud() {
   jamesReadout.hidden = !james;
   if (!james) return;
   const hints = {
-    lounging: "James is lying on the sofa, feet to the west. Move nearby and he will get up.",
-    "getting-up": "James is getting off the sofa and into Broichan’s way.",
+    lounging: "James is lying on the sofa, feet to the west. Face him and flash B to activate him.",
+    "getting-up": "The bum-tache worked. James is getting off the sofa to help.",
     obstruct: "James is in the way. Face him, press B, and wait for the light.",
     reaction: james.speech,
     seeking: "James is choosing something to put away. Give him room to pass.",

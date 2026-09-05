@@ -149,7 +149,7 @@ console.log('James visibility PASS: range, audience cone, facing, thin walls, ci
   const solids = [
     ...layers.collisionGeometry.structuralSolids.map(shape => ({ type: 'rect', ...shape })),
     ...[...layers.collisionGeometry.closedFixtureIds, ...layers.collisionGeometry.furnitureSolidIds]
-      .map(id => entityCollider(entities.find(entity => entity.id === id))),
+      .map(id => ({ id, ...entityCollider(entities.find(entity => entity.id === id)) })),
   ];
   const floors = [...layers.collisionGeometry.walkableRegions,
     ...layers.collisionGeometry.doorwayBridges.map(bridge => bridge.rect)];
@@ -177,7 +177,7 @@ console.log('James visibility PASS: range, audience cone, facing, thin walls, ci
   for (const id of ['passage', 'open']) {
     const config = JAMES_SCENARIOS[id];
     const james = recruitment.createJames(config);
-    if (config.standPoint) Object.assign(james, config.standPoint, { mode: 'obstruct', lyingAmount: 0 });
+    if (config.standPoint && !config.startLying) Object.assign(james, config.standPoint, { mode: 'obstruct', lyingAmount: 0 });
     const delta = point(james.x - config.playerSpawn.x, james.y - config.playerSpawn.y);
     assert.equal(recruitment.canJamesSeeReveal(james, {
       origin: config.playerSpawn, direction: delta, player: config.playerSpawn, solids,
@@ -293,13 +293,6 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
   assert.ok(run('state.james.facing.x > 0 && Math.abs(state.james.facing.y) < 0.001'),
     'James’s head must face east so his feet point west on the sofa.');
 
-  const wakeJames = () => {
-    assert.equal(run('state.james.mode'), 'lounging');
-    key('keydown', 'a');
-    until('state.james.mode === "obstruct"', 3);
-    key('keyup', 'a');
-    run('clearMovementKeys(); state.player.action=null; state.player.velocity={x:0,y:0}');
-  };
   run(`function standWhereJamesCanSee() {
     clearMovementKeys(); state.player.action=null; state.player.velocity={x:0,y:0};
     for(let i=0;i<32;i++) {
@@ -315,31 +308,24 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
   key('keydown', 'a');
   for (let frame = 0; frame < 90; frame++) step();
   key('keyup', 'a');
-  assert.equal(run('state.james.mode'), 'obstruct');
-  assert.equal(run('state.james.lyingAmount'), 0);
-  assert.ok(run('Math.hypot(state.player.x-state.james.x,state.player.y-state.james.y) >= state.player.radius+state.james.radius-0.01'),
-    'Unrecruited James must physically obstruct Broichan.');
+  assert.equal(run('state.james.mode'), 'lounging', 'Approaching alone must not activate James.');
+  assert.equal(run('state.james.lyingAmount'), 1);
+  assert.equal(run('state.james.recruitmentCount'), 0);
 
   run('resetGame()');
-  key('keydown', 'b');
-  step(REVEAL_TIME + 0.02);
-  assert.equal(run('state.james.mode'), 'lounging', 'A flash cannot recruit James before he gets off the sofa.');
-  assert.equal(run('state.james.recruitmentCount'), 0);
-  key('keydown', 'a');
-  until('state.james.mode === "obstruct"', 3);
-  key('keyup', 'a');
   run('standWhereJamesCanSee()');
   key('keydown', 'b');
   step(REVEAL_TIME - 0.01);
-  assert.equal(run('state.james.mode'), 'obstruct', 'The unrevealed part of the animation must not recruit.');
+  assert.equal(run('state.james.mode'), 'lounging', 'The unrevealed part of the animation must not activate him.');
   step(0.02);
-  assert.equal(run('state.james.mode'), 'reaction', 'The actual reveal event must recruit nearby James.');
+  assert.equal(run('state.james.mode'), 'reaction', 'The actual reveal must activate and recruit James on the sofa.');
   assert.equal(run('state.james.recruitmentCount'), 1);
+  until('state.james.mode === "seeking"', 4);
+  assert.equal(run('state.james.lyingAmount'), 0, 'Recruited James must get off the sofa before starting work.');
   for (let frame = 0; frame < 90; frame++) { key('keydown', 'b', true); step(); }
   assert.equal(run('state.james.recruitmentCount'), 1, 'Held B must not generate repeated recruitment events.');
 
   run('resetGame()');
-  wakeJames();
   run('standWhereJamesCanSee()');
   key('keydown', 'b');
   step(REVEAL_TIME / 2);
@@ -353,7 +339,6 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
     { id: 'reveal-test-chair', type: 'rotated-rect', x: 581, y: 1590, width: 2, height: 74, rotationDegrees: 15 },
   ]) {
     run('resetGame()');
-    wakeJames();
     run(`standWhereJamesCanSee(); solids.push(${JSON.stringify(blocker)})`);
     key('keydown', 'b');
     for (let frame = 0; frame < 40; frame++) step();
@@ -362,7 +347,6 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
   }
 
   run('resetGame()');
-  wakeJames();
   run('standWhereJamesCanSee()');
   key('keydown', 'b');
   step(0.1);
@@ -415,9 +399,6 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
   run('Object.assign(state.player,state.looseItems[0].position); maybePickUp()');
   const playerItem = run('state.player.carryingId');
   assert.ok(playerItem, 'The ownership race must start with Broichan holding a real encounter book.');
-  key('keydown', 'd');
-  until('state.james.mode === "obstruct"', 3);
-  key('keyup', 'd');
   run('standWhereJamesCanSee()');
   key('keydown', 'b');
   until('state.james.recruitmentCount === 1', 2);
