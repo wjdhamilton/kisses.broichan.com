@@ -9,6 +9,7 @@ import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./jame
 import { drawJames, drawJamesDistraction } from "./james-renderer.js?v=2-caucasian-skin";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
+import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=1-reading-chair";
 import { LEVEL_DATA } from "./level-data.js?v=90-integrated";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
 import { toleranceForState } from "./pressure-model.js?v=65-fullscreen-1";
@@ -64,7 +65,8 @@ const cameraZoomOutput = document.querySelector("#camera-zoom");
 const choir = createBumtacheAudio();
 
 const { layers, world } = LEVEL_DATA;
-const furnitureById = new Map(layers.furniture.map((entity) => [entity.id, entity]));
+const furniture = furnitureWithPlayabilityOverrides(layers.furniture);
+const furnitureById = new Map(furniture.map((entity) => [entity.id, entity]));
 const fixturesById = new Map(layers.fixedFixtures.map((entity) => [entity.id, entity]));
 const concealmentById = new Map(layers.concealmentZones.map((zone) => [zone.id, zone]));
 const restrictedRegions = layers.restrictedRegions ?? [];
@@ -1234,7 +1236,7 @@ function furnitureColor(item) {
 
 function drawStaticEntities() {
   for (const fixture of layers.fixedFixtures) fillRectShape(fixture, fixtureColor(fixture), "#394652", 2);
-  for (const item of layers.furniture) fillRectShape(item, furnitureColor(item), "#394652", 2);
+  for (const item of furniture) fillRectShape(item, furnitureColor(item), "#394652", 2);
 }
 
 function drawConcealmentZones() {

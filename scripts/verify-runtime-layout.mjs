@@ -18,6 +18,7 @@ import * as itemOwnership from '../src/item-ownership.js';
 import * as jamesScenario from '../src/james-scenario.js';
 import * as jamesRenderer from '../src/james-renderer.js';
 import * as cameraZoom from '../src/camera-zoom.js';
+import * as playabilityOverrides from '../src/playability-overrides.js';
 
 // Run the actual game functions offline with a minimal DOM. This is an
 // automated engine regression, separate from the browser play record.
@@ -38,6 +39,7 @@ const sandbox = vm.createContext({
   ...actions, ...locomotion, ...renderer, ...input, createBumtacheAudio,
   ...jamesRecruitment, ...itemOwnership, ...jamesScenario, ...jamesRenderer,
   ...cameraZoom,
+  ...playabilityOverrides,
   URLSearchParams, performance:{now:()=>0}, requestAnimationFrame(){},
   window:{location:{search:''},addEventListener:(type, callback)=>windowListeners.set(type, callback), localStorage:{getItem:key=>savedSettings.get(key),setItem:(key,value)=>savedSettings.set(key,value)}},
   document:{querySelector:element,querySelectorAll:()=>[]},
