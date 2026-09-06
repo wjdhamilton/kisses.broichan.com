@@ -369,16 +369,27 @@ console.log('James pickup dialogue PASS: ordinary pickups are silent while failu
   };
   const early = ponderRun(0);
   const late = ponderRun(0.999999);
-  assert.ok(early.offset >= 24 && early.offset <= 27,
+  assert.ok(early.offset >= 17 && early.offset <= 20,
     `The earliest ponder should happen shortly after pickup: ${early.offset}.`);
-  assert.ok(late.offset >= 63 && late.offset <= 67,
+  assert.ok(late.offset >= 37 && late.offset <= 40,
     `The latest ponder should still happen shortly after pickup: ${late.offset}.`);
-  assert.ok(Math.hypot(early.position.x - late.position.x, early.position.y - late.position.y) > 30,
+  assert.ok(Math.hypot(early.position.x - late.position.x, early.position.y - late.position.y) > 15,
     'Pondering must not use one fixed authored location.');
-  assert.ok(early.destinationClearance >= 7 && late.destinationClearance >= 7,
-    'James must stop before entering the item destination when he ponders.');
+  assert.ok(early.destinationClearance >= 69 && late.destinationClearance >= 69,
+    'James must still have a substantial journey to the destination when he ponders.');
 }
 console.log('James pondering route PASS: a rare stuck ponder begins shortly after pickup at a variable, non-storage position.');
+
+{
+  const { james, items, flash, until } = fixture({ randomValues: [0.1] });
+  items[0].position = point(365, 100);
+  items[1].state = 'stored';
+  flash();
+  until(() => items[0].state === 'stored');
+  assert.equal(james.milestones.pondering, false,
+    'A pondering roll must be discarded when James picks up an item close to its destination.');
+}
+console.log('James nearby-storage PASS: he puts an item away when he already knows and has reached where it lives.');
 
 {
   const { james, items, flash, until } = fixture({ randomValues: [0.9, 0.9, 0.9] });
@@ -555,9 +566,9 @@ console.log('James integration PASS: ordinary play and the dedicated scenario sh
   const stoppedAt = run('JSON.stringify({x:state.james.x,y:state.james.y})');
   key('keydown', 'b');
   until('state.james.stuporInterruptions === 1', 2);
+  run('Object.assign(state.player,{x:555,y:1627}); state.player.action=null; state.player.velocity={x:0,y:0}');
   until(`JSON.stringify({x:state.james.x,y:state.james.y}) !== ${JSON.stringify(stoppedAt)}`, 3);
   run('if (state.player.carryingId) releaseCarriedItem()');
-  run('Object.assign(state.player,{x:555,y:1627}); state.player.action=null; state.player.velocity={x:0,y:0}');
   until('completedItems().length === 1');
   assert.equal(run('state.james.completedCount'), 1);
   until('state.james.mode === "distracted"');

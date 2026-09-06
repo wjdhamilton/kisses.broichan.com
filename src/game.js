@@ -298,7 +298,7 @@ function newState() {
     cameraZoom: 1,
     looseItems,
     james: !scenario || scenario === "james" ? createJames({ ...jamesConfig,
-      preferredItemIds: scenario === "james" ? ["james-paperback", "james-atlas"] : undefined,
+      preferredItemIds: scenario === "james" ? ["james-atlas", "james-paperback"] : undefined,
       random: Math.random, positionRandom: Math.random }) : null,
     watcherStates: Object.fromEntries(watchers.map((watcher) => [watcher.id, initialWatcherState(watcher)])),
     timeLeft: config.time,
