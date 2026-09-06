@@ -1,8 +1,10 @@
 // James is deliberately a simple overhead greybox human. These drawings never
 // move props, change ownership or award progress; the encounter owns all state.
 const TAU = Math.PI * 2;
-const JAMES_SKIN = "#f3c9aa";
-const JAMES_SKIN_OUTLINE = "#9b6b50";
+export const JAMES_PALETTE = Object.freeze({
+  skin: "#f3c9aa",
+  skinOutline: "#9b6b50",
+});
 
 function ellipse(ctx, x, y, rx, ry, fill, stroke) {
   ctx.beginPath();
@@ -13,6 +15,10 @@ function ellipse(ctx, x, y, rx, ry, fill, stroke) {
     ctx.strokeStyle = stroke;
     ctx.stroke();
   }
+}
+
+function skinEllipse(ctx, x, y, rx, ry) {
+  ellipse(ctx, x, y, rx, ry, JAMES_PALETTE.skin, JAMES_PALETTE.skinOutline);
 }
 
 function line(ctx, points, color, width) {
@@ -85,6 +91,9 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
   const walk = james.moving ? Math.sin((james.travelledDistance ?? 0) / 6) : 0;
   const angle = facingAngle(james);
   ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.filter = "none";
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   const lying = (james.lyingAmount ?? 0) > 0.45;
@@ -119,11 +128,11 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     ellipse(ctx, -1, 0, 13, 9, "#6a91b0", "#334e68");
     line(ctx, [[-2, -8], [9, -11]], "#496f8d", 5);
     line(ctx, [[-2, 8], [9, 11]], "#496f8d", 5);
-    ellipse(ctx, 10, -11, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
-    ellipse(ctx, 10, 11, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
-    ellipse(ctx, 14, 0, 8, 7, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+    skinEllipse(ctx, 10, -11, 3, 3);
+    skinEllipse(ctx, 10, 11, 3, 3);
+    skinEllipse(ctx, 14, 0, 8, 7);
     ellipse(ctx, 17, 0, 5.6, 6.5, "#66564b");
-    ellipse(ctx, 7, 0, 2.2, 2.4, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+    skinEllipse(ctx, 7, 0, 2.2, 2.4);
     ellipse(ctx, 9.5, -4, 0.8, 0.9, "#29323a");
     ellipse(ctx, 9.5, 4, 0.8, 0.9, "#29323a");
     ctx.restore();
@@ -150,33 +159,33 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     ctx.beginPath();
     ctx.roundRect(15, -4.5, 7, 8, 1);
     ctx.fill();
-    ellipse(ctx, 17, -5, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
-    ellipse(ctx, 17, 5, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+    skinEllipse(ctx, 17, -5, 3, 3);
+    skinEllipse(ctx, 17, 5, 3, 3);
   } else if (pondering) {
     // A hand held to his chin and a still stance distinguish pondering from
     // locomotion; the other hand keeps hold of the same actual item.
     line(ctx, [[1, -10], [12, -13], [15, -4]], "#496f8d", 5);
-    ellipse(ctx, 15, -4, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+    skinEllipse(ctx, 15, -4, 3, 3);
     line(ctx, [[1, 10], [11, 12], [17, 4]], "#496f8d", 5);
-    ellipse(ctx, 17, 4, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+    skinEllipse(ctx, 17, 4, 3, 3);
   } else if (carried) {
     line(ctx, [[1, -10], [12, -10], [18, -4]], "#496f8d", 5);
     line(ctx, [[1, 10], [12, 10], [18, 4]], "#496f8d", 5);
-    ellipse(ctx, 18, -4, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
-    ellipse(ctx, 18, 4, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+    skinEllipse(ctx, 18, -4, 3, 3);
+    skinEllipse(ctx, 18, 4, 3, 3);
   } else {
     const lift = reacting ? 8 : 0;
     line(ctx, [[1, -10], [4 + walk * 3 + lift, -15]], "#496f8d", 5);
     line(ctx, [[1, 10], [4 - walk * 3 + lift, 15]], "#496f8d", 5);
-    ellipse(ctx, 4 + walk * 3 + lift, -15, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
-    ellipse(ctx, 4 - walk * 3 + lift, 15, 3, 3, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+    skinEllipse(ctx, 4 + walk * 3 + lift, -15, 3, 3);
+    skinEllipse(ctx, 4 - walk * 3 + lift, 15, 3, 3);
   }
 
   // A rounded human head, close hair cap and small forward nose distinguish
   // James from Broichan without suggesting a finished likeness.
-  ellipse(ctx, 7, 0, 7.8, 7, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+  skinEllipse(ctx, 7, 0, 7.8, 7);
   ellipse(ctx, 4, 0, 5.6, 6.5, "#66564b");
-  ellipse(ctx, 14, 0, 2.2, 2.4, JAMES_SKIN, JAMES_SKIN_OUTLINE);
+  skinEllipse(ctx, 14, 0, 2.2, 2.4);
   ellipse(ctx, 11.5, -4, reacting ? 1.2 : 0.8, 0.9, "#29323a");
   ellipse(ctx, 11.5, 4, reacting ? 1.2 : 0.8, 0.9, "#29323a");
   if (carried && drawItem) {

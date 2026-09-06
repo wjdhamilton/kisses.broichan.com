@@ -8,12 +8,57 @@ import { broichanAnchors } from '../src/broichan-renderer.js';
 import { claimItem, releaseItem, storeItem } from '../src/item-ownership.js';
 import { LEVEL_DATA } from '../src/level-data.js';
 import { JAMES_SCENARIOS, createJamesScenarioItems, jamesScenario } from '../src/james-scenario.js';
+import { drawJames, JAMES_PALETTE } from '../src/james-renderer.js';
 
 assert.deepEqual([...recruitment.JAMES_BLOCKED_REMARKS], ['Excuse me.', 'Get out of the way.']);
 assert.equal(recruitment.JAMES_PHONE_REMARKS.length, 6);
 assert.ok(recruitment.JAMES_PHONE_REMARKS.includes('Ooh!'));
 assert.doesNotMatch([...recruitment.JAMES_PHONE_REMARKS, ...recruitment.JAMES_BLOCKED_REMARKS].join(' '),
   /cushion|tassel|room to pass/i);
+
+function renderedSkin(mode, { lying = false, carried = false } = {}) {
+  const fills = [];
+  const outlines = [];
+  let shape = null;
+  const isSkinShape = (candidate) => Boolean(candidate) &&
+    ((candidate.rx === 3 && candidate.ry === 3) || (candidate.rx === 7.8 && candidate.ry === 7) ||
+    (candidate.rx === 8 && candidate.ry === 7) || (candidate.rx === 2.2 && candidate.ry === 2.4));
+  const context = {
+    fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 0.4,
+    globalCompositeOperation: 'multiply', filter: 'sepia(1)',
+    save() {}, restore() {}, translate() {}, rotate() {}, moveTo() {}, lineTo() {},
+    fillText() {}, strokeText() {},
+    measureText: text => ({ width: text.length * 6 }),
+    beginPath() { shape = null; },
+    ellipse(x, y, rx, ry) { shape = { rx, ry }; },
+    arc() { shape = null; }, roundRect() { shape = null; },
+    fill() { if (isSkinShape(shape)) fills.push(this.fillStyle); },
+    stroke() { if (isSkinShape(shape)) outlines.push(this.strokeStyle); },
+  };
+  const james = {
+    x: 0, y: 0, facing: { x: 1, y: 0 }, mode,
+    reactionRemaining: mode === 'reaction' ? 1 : 0,
+    lyingAmount: lying ? 1 : 0, speechRemaining: 0, speech: '',
+    moving: mode === 'seeking', travelledDistance: 5,
+    carryingId: carried ? 'rendered-book' : null,
+  };
+  const items = carried ? [{ id: 'rendered-book' }] : [];
+  drawJames(context, { james, items, time: 0.2, drawItem() {} });
+  return { fills, outlines, context };
+}
+
+for (const [mode, options] of [
+  ['lounging', { lying: true }], ['reaction', {}], ['seeking', {}],
+  ['pondering', { carried: true }], ['storing', { carried: true }], ['distracted', {}],
+]) {
+  const rendered = renderedSkin(mode, options);
+  assert.ok(rendered.fills.length >= 3, `${mode} must render visible skin.`);
+  assert.deepEqual([...new Set(rendered.fills)], [JAMES_PALETTE.skin], `${mode} changed James's skin fill.`);
+  assert.deepEqual([...new Set(rendered.outlines)], [JAMES_PALETTE.skinOutline], `${mode} changed James's skin outline.`);
+  assert.equal(rendered.context.globalAlpha, 1, `${mode} inherited a tinted alpha.`);
+  assert.equal(rendered.context.globalCompositeOperation, 'source-over', `${mode} inherited tinted compositing.`);
+  assert.equal(rendered.context.filter, 'none', `${mode} inherited a colour filter.`);
+}
 
 // Run the real game update/input/ownership functions. This deliberately does
 // not stand in for the separately recorded browser playthrough.

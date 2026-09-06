@@ -6,7 +6,7 @@ import { drawBroichanBody, drawBroichanGlory, broichanAnchors } from "./broichan
 import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=6-james-dialogue";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=4-west-sofa-start";
-import { drawJames } from "./james-renderer.js?v=3-phone-distraction";
+import { drawJames } from "./james-renderer.js?v=4-unified-skin";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=1-reading-chair";
