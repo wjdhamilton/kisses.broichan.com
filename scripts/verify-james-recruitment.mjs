@@ -319,6 +319,20 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
 }
 console.log('James pressure PASS: identical encounter setup with an immediate tolerance drain that slows without recharging after progress.');
 
+{
+  const ordinaryGame = await gameHarness('');
+  const { run } = ordinaryGame;
+  assert.equal(run('jamesPrototypeMode'), false, 'Ordinary play must not render the prototype hoover distraction.');
+  assert.equal(run('state.james.config.distractionChance'), 0,
+    'Ordinary James must not inherit the prototype hoover-distraction roll.');
+
+  const prototypeGame = await gameHarness('?scenario=james');
+  assert.equal(prototypeGame.run('jamesPrototypeMode'), true, 'The dedicated James scenario must retain its hoover demonstration.');
+  assert.equal(prototypeGame.run('state.james.config.distractionChance'), 0.28,
+    'The dedicated James scenario must retain the repeatable reactivation loop.');
+}
+console.log('James scope PASS: the wrong-hoover demo remains in the dedicated scenario and cannot leak into ordinary play.');
+
 
 
 {

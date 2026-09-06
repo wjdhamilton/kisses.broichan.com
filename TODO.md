@@ -32,7 +32,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## James
 
-- [ ] Add a mobile-phone distraction for James and make all three reasons for stopping visually distinct: using his phone, pondering because he does not know where a carried item belongs, and the existing wrong-hoover activity — recorded 5 September 2026.
+- [ ] Add a visually clear mobile-phone distraction for James in ordinary play. Keep it distinct from the implemented state where he gets stuck pondering because he does not know where a carried item belongs. The wrong-hoover activity is only a reactivation demo in the dedicated James prototype and is not intended for the main game — recorded 5 September 2026; clarified 6 September 2026.
 
 ## Broichan's bum-tache animation
 

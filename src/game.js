@@ -77,6 +77,10 @@ const scenario = query.get("scenario");
 const jamesPosition = query.get("position") ?? "passage";
 const jamesPressureMode = scenario === "james" && query.get("pressure") === "1";
 const jamesEncounter = jamesScenario(jamesPosition);
+const jamesPrototypeMode = scenario === "james";
+const jamesConfig = jamesPrototypeMode
+  ? jamesEncounter
+  : { ...JAMES_ENCOUNTER, distractionChance: 0 };
 const TUNING_STORAGE_KEY = "kisses-movement-tuning-v3";
 const tuning = { woodFriction: 3.35, lornaEnabled: false, jamesToleranceSeconds: 30 };
 try {
@@ -296,7 +300,7 @@ function newState() {
     cameraStart: clonePoint(playerSpawn),
     cameraZoom: 1,
     looseItems,
-    james: !scenario || scenario === "james" ? createJames({ ...(scenario === "james" ? jamesEncounter : JAMES_ENCOUNTER),
+    james: !scenario || scenario === "james" ? createJames({ ...jamesConfig,
       preferredItemIds: scenario === "james" ? ["james-paperback", "james-atlas"] : undefined,
       random: Math.random }) : null,
     watcherStates: Object.fromEntries(watchers.map((watcher) => [watcher.id, initialWatcherState(watcher)])),
@@ -1007,7 +1011,7 @@ function update(dt) {
   if (state.james) {
     updateJames(state.james, dt, {
       items: state.looseItems, destinations: layers.storageDestinations, player: state.player,
-      solids, bounds: jamesEncounter.navigation.bounds, config: jamesEncounter,
+      solids, bounds: jamesConfig.navigation.bounds, config: jamesConfig,
       // Floor-region overlaps are authored with Broichan's padding. Reusing
       // that admission keeps real door bridges connected for a larger actor;
       // James's full radius is still swept against every wall and fixture.
@@ -1592,7 +1596,9 @@ function draw() {
   drawRestrictedWing();
   drawLabels(view);
   for (const destination of layers.storageDestinations) drawStorageDestination(destination);
-  if (state.james) drawJamesDistraction(context, { config: jamesEncounter, james: state.james, time: state.animationTime });
+  if (state.james && jamesPrototypeMode) {
+    drawJamesDistraction(context, { config: jamesConfig, james: state.james, time: state.animationTime });
+  }
   for (const item of state.looseItems) drawLooseItem(item);
   if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
     drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
