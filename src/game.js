@@ -6,7 +6,7 @@ import { drawBroichanBody, drawBroichanGlory, broichanAnchors } from "./broichan
 import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=4-item-dropoff";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=4-west-sofa-start";
-import { drawJames, drawJamesDistraction } from "./james-renderer.js?v=2-caucasian-skin";
+import { drawJames } from "./james-renderer.js?v=3-phone-distraction";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=1-reading-chair";
@@ -77,10 +77,7 @@ const scenario = query.get("scenario");
 const jamesPosition = query.get("position") ?? "passage";
 const jamesPressureMode = scenario === "james" && query.get("pressure") === "1";
 const jamesEncounter = jamesScenario(jamesPosition);
-const jamesPrototypeMode = scenario === "james";
-const jamesConfig = jamesPrototypeMode
-  ? jamesEncounter
-  : { ...JAMES_ENCOUNTER, distractionChance: 0 };
+const jamesConfig = scenario === "james" ? jamesEncounter : JAMES_ENCOUNTER;
 const TUNING_STORAGE_KEY = "kisses-movement-tuning-v3";
 const tuning = { woodFriction: 3.35, lornaEnabled: false, jamesToleranceSeconds: 30 };
 try {
@@ -1103,13 +1100,12 @@ function updateJamesHud() {
     pondering: "James is stuck pondering. Approach, face him and flash B to get him moving.",
     storing: "He’s putting it away. Leave the passage clear.",
     "after-store": "That item is away. James pauses before choosing what to do next.",
-    "to-distraction": "One item away. Now what has caught his eye? Give him room to pass.",
-    distracted: "He’s hoovering a clean cushion’s tassel! Face him and flash B again.",
+    distracted: "He’s stopped to look at his phone! Face him and flash B again.",
     idle: "James is looking for more loose items to put away.",
   };
   jamesReadout.textContent = `JAMES · ${james.completedCount} put away\n${hints[james.mode] ?? james.speech}`;
   if (scenario === "james") {
-    jamesReadout.textContent += `\n${jamesEncounter.label}${jamesPressureMode ? " · TIME PRESSURE" : ""} · Recruit → leave him working → watch for stuck pondering or the hoover`;
+    jamesReadout.textContent += `\n${jamesEncounter.label}${jamesPressureMode ? " · TIME PRESSURE" : ""} · Recruit → leave him working → watch for stuck pondering or phone use`;
   }
   if (state.status === "success") {
     jamesReadout.textContent = `JAMES · ${james.completedCount} put away\nEverything is stored. Press R to play again.`;
@@ -1596,9 +1592,6 @@ function draw() {
   drawRestrictedWing();
   drawLabels(view);
   for (const destination of layers.storageDestinations) drawStorageDestination(destination);
-  if (state.james && jamesPrototypeMode) {
-    drawJamesDistraction(context, { config: jamesConfig, james: state.james, time: state.animationTime });
-  }
   for (const item of state.looseItems) drawLooseItem(item);
   if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
     drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });

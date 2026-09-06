@@ -54,7 +54,6 @@ export function createJames(config = {}) {
     config: {
       ...config, spawn: { ...spawn },
       ponderPoint: { ...(config.ponderPoint ?? { x: 163, y: 1640 }) },
-      distractionPoint: { ...(config.distractionPoint ?? { x: 280, y: 1660 }) },
     },
   };
 }
@@ -145,7 +144,7 @@ export function reactJamesToReveal(james, context) {
   james.recruitmentCount += 1;
   james.recoveryCount += 1;
   james.milestones.recruitedAgain = true;
-  return react(james, "recover", JAMES_RECRUITMENT.recoveryReaction, "seeking", "Oh! That's a cushion tassel. Back to tidying!");
+  return react(james, "recover", JAMES_RECRUITMENT.recoveryReaction, "seeking", "Oh! Right — phone away. Back to tidying!");
 }
 
 function boundsFor(james, context) {
@@ -536,20 +535,14 @@ export function updateJames(james, dt, context) {
       if (james.pendingDistraction) {
         james.pendingDistraction = false;
         james.distractionCount += 1;
-        changeMode(james, "to-distraction");
-        say(james, "That cushion tassel could do with a hoover…", context);
+        changeMode(james, "distracted");
+        james.milestones.distracted = true;
+        say(james, "I'll just check my phone…", context, Infinity);
+        lookAtBroichan(james, context);
       } else changeMode(james, "seeking");
     }
-  } else if (james.mode === "to-distraction") {
-    if (moveTo(james, james.config.distractionPoint, 4, dt, context)) {
-      changeMode(james, "distracted");
-      james.milestones.distracted = true;
-      say(james, "Just this one cushion tassel…", context, Infinity);
-      lookAtBroichan(james, context);
-    }
   } else if (james.mode === "distracted") {
-    // Authored and repeatable: he hoovers this clean tassel indefinitely until
-    // another reveal. The prop never becomes a collectible or tidy progress.
+    // The phone holds his attention indefinitely until another visible reveal.
     lookAtBroichan(james, context);
   }
   syncCarriedItem(james, context);

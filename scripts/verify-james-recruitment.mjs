@@ -70,7 +70,7 @@ function fixture(overrides = {}) {
   const { randomValues: ignoredRandomValues, ...configOverrides } = overrides;
   const config = {
     spawn: point(100, 100), facing: point(-1, 0),
-    ponderPoint: point(200, 100), distractionPoint: point(340, 280),
+    ponderPoint: point(200, 100),
     navigation: { bounds, cellSize: 12 }, speed: 90,
     random: () => randomValues.shift() ?? 0.9,
     ...configOverrides,
@@ -167,7 +167,7 @@ console.log('James visibility PASS: rendered head cone, standing/sofa gaze, thin
     const placements = [
       [config.playerSpawn, 12, 'Broichan'],
       ...(config.standPoint ? [[config.standPoint, 17, 'James standing']] : [[config.spawn, 17, 'James']]),
-      [config.ponderPoint, 17, 'ponder'], [config.distractionPoint, 17, 'distraction'],
+      [config.ponderPoint, 17, 'ponder'],
       ...createJamesScenarioItems(config).map(item => [item.position, item.radius, item.label]),
     ];
     for (const [position, radius, label] of placements) {
@@ -234,11 +234,11 @@ console.log('James positions PASS: three clear authored setups, two immediate si
   assert.ok(james.milestones.distracted);
   const distractedPosition = point(james.x, james.y);
   for (let frame = 0; frame < 15 * 60; frame++) step();
-  assert.equal(james.mode, 'distracted', 'The staged hoover distraction must persist until another reveal.');
+  assert.equal(james.mode, 'distracted', 'The phone distraction must persist until another reveal.');
   assert.deepEqual(point(james.x, james.y), distractedPosition);
-  assert.equal(items[1].state, 'loose', 'Hoovering the wrong thing must not count as useful tidying.');
+  assert.equal(items[1].state, 'loose', 'Looking at the phone must not count as useful tidying.');
   assert.equal(james.completedCount, 1);
-  assert.ok(flash(), 'A new flash must visibly recover James from distracted hoovering.');
+  assert.ok(flash(), 'A new flash must visibly recover James from his phone.');
   assert.equal(james.recoveryCount, 1);
   for (let repeat = 0; repeat < 10; repeat++) flash();
   assert.equal(james.recoveryCount, 1, 'Repeated reveals must not duplicate the recovery.');
@@ -250,14 +250,14 @@ console.log('James positions PASS: three clear authored setups, two immediate si
   for (let frame = 0; frame < 600; frame++) { if (frame % 30 === 0) flash(); step(); }
   assert.equal(james.completedCount, 2, 'Idle flashes must never store the same item again.');
 }
-console.log('James encounter PASS: recruitment, carried stupor, immediate interruption, useful storage, staged hoover distraction and useful recovery.');
+console.log('James encounter PASS: recruitment, carried stupor, immediate interruption, useful storage, phone distraction and useful recovery.');
 
 {
   const { james, items, flash, until } = fixture({ randomValues: [0.9, 0.9, 0.9] });
   flash();
   until(() => items.every(item => item.state === 'stored'));
   assert.equal(james.stuporInterruptions, 0, 'Ordinary items must not require a follow-up flash.');
-  assert.equal(james.recoveryCount, 0, 'A useful run may finish without James wandering to the hoover.');
+  assert.equal(james.recoveryCount, 0, 'A useful run may finish without James checking his phone.');
   assert.equal(james.completedCount, 2);
 }
 console.log('James autonomy PASS: most work completes without supervision, while rare pondering remains interruptible.');
@@ -321,17 +321,13 @@ console.log('James pressure PASS: identical encounter setup with an immediate to
 
 {
   const ordinaryGame = await gameHarness('');
-  const { run } = ordinaryGame;
-  assert.equal(run('jamesPrototypeMode'), false, 'Ordinary play must not render the prototype hoover distraction.');
-  assert.equal(run('state.james.config.distractionChance'), 0,
-    'Ordinary James must not inherit the prototype hoover-distraction roll.');
-
   const prototypeGame = await gameHarness('?scenario=james');
-  assert.equal(prototypeGame.run('jamesPrototypeMode'), true, 'The dedicated James scenario must retain its hoover demonstration.');
+  assert.equal(ordinaryGame.run('state.james.config.distractionChance'), 0.28,
+    'Ordinary James must retain his low-frequency phone-distraction roll.');
   assert.equal(prototypeGame.run('state.james.config.distractionChance'), 0.28,
-    'The dedicated James scenario must retain the repeatable reactivation loop.');
+    'The dedicated James scenario must exercise the same character behavior as ordinary play.');
 }
-console.log('James scope PASS: the wrong-hoover demo remains in the dedicated scenario and cannot leak into ordinary play.');
+console.log('James integration PASS: ordinary play and the dedicated scenario share the phone-distraction behavior.');
 
 
 
@@ -437,7 +433,7 @@ console.log('James scope PASS: the wrong-hoover demo remains in the dedicated sc
   until('state.james.mode === "distracted"');
   for (let frame = 0; frame < 600; frame++) step();
   assert.equal(run('state.james.mode'), 'distracted');
-  assert.equal(run('completedItems().length'), 1, 'Wrong hoovering cannot increase actual tidying progress.');
+  assert.equal(run('completedItems().length'), 1, 'Phone use cannot increase actual tidying progress.');
   run('standWhereJamesCanSee()');
   key('keydown', 'b');
   until('state.james.recoveryCount === 1', 2);
@@ -489,7 +485,7 @@ console.log('James scope PASS: the wrong-hoover demo remains in the dedicated sc
   run('maybeStore()');
   assert.equal(run('completedItems().length'), 1);
 }
-console.log('James runtime PASS: sofa rise, real B reveal timing/cancellation/walls, physical obstruction, pause, competing ownership, rare stuck ponder, post-delivery distraction, recovery, actual completion and reset.');
+console.log('James runtime PASS: sofa rise, real B reveal timing/cancellation/walls, physical obstruction, pause, competing ownership, rare stuck ponder, post-delivery phone use, recovery, actual completion and reset.');
 
 
 {
