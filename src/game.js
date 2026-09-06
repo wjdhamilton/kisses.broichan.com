@@ -3,7 +3,7 @@ import { advanceLocomotion } from "./broichan-locomotion.js?v=6-walking-sniff";
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=8-display-timer";
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors } from "./broichan-renderer.js?v=24-sofa-gaze";
-import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=4-item-dropoff";
+import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=6-james-dialogue";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=4-west-sofa-start";
 import { drawJames } from "./james-renderer.js?v=3-phone-distraction";
@@ -1095,7 +1095,7 @@ function updateJamesHud() {
     "getting-up": "The bum-tache worked. James is getting off the sofa to help.",
     obstruct: "James is in the way. Face him, press B, and wait for the light.",
     reaction: james.speech,
-    seeking: "James is choosing something to put away. Give him room to pass.",
+    seeking: "James is choosing something to put away. Don't block his route.",
     "to-ponder": "He’s carrying something… but has started to lose the thread. Follow him.",
     pondering: "James is stuck pondering. Approach, face him and flash B to get him moving.",
     storing: "He’s putting it away. Leave the passage clear.",

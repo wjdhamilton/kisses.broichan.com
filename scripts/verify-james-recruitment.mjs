@@ -9,6 +9,12 @@ import { claimItem, releaseItem, storeItem } from '../src/item-ownership.js';
 import { LEVEL_DATA } from '../src/level-data.js';
 import { JAMES_SCENARIOS, createJamesScenarioItems, jamesScenario } from '../src/james-scenario.js';
 
+assert.deepEqual([...recruitment.JAMES_BLOCKED_REMARKS], ['Excuse me.', 'Get out of the way.']);
+assert.equal(recruitment.JAMES_PHONE_REMARKS.length, 6);
+assert.ok(recruitment.JAMES_PHONE_REMARKS.includes('Ooh!'));
+assert.doesNotMatch([...recruitment.JAMES_PHONE_REMARKS, ...recruitment.JAMES_BLOCKED_REMARKS].join(' '),
+  /cushion|tassel|room to pass/i);
+
 // Run the real game update/input/ownership functions. This deliberately does
 // not stand in for the separately recorded browser playthrough.
 async function gameHarness(search = '?scenario=james', randomValues = [0.1, 0.1, 0.9, 0.9, 0.9]) {
@@ -232,6 +238,9 @@ console.log('James positions PASS: three clear authored setups, two immediate si
   assert.equal(james.milestones.distracted, false);
   until(() => james.mode === 'distracted');
   assert.ok(james.milestones.distracted);
+  assert.ok(recruitment.JAMES_PHONE_REMARKS.includes(james.speech),
+    'Phone distraction dialogue must come from the Scrabble-related remark set.');
+  assert.doesNotMatch(james.speech, /cushion|tassel/i);
   const distractedPosition = point(james.x, james.y);
   for (let frame = 0; frame < 15 * 60; frame++) step();
   assert.equal(james.mode, 'distracted', 'The phone distraction must persist until another reveal.');

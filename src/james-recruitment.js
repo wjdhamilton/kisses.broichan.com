@@ -22,6 +22,20 @@ export const JAMES_RECRUITMENT = Object.freeze({
   navigationMillisecondsPerFrame: 3,
 });
 
+export const JAMES_PHONE_REMARKS = Object.freeze([
+  "Ooh!",
+  "That's a lovely seven-letter word.",
+  "Is that really allowed in Scrabble?",
+  "A triple-word score…",
+  "I could do with a vowel.",
+  "That can't be in the dictionary.",
+]);
+
+export const JAMES_BLOCKED_REMARKS = Object.freeze([
+  "Excuse me.",
+  "Get out of the way.",
+]);
+
 const navigationStates = new WeakMap();
 const EMPTY_SOLIDS = Object.freeze([]);
 const clockNow = () => globalThis.performance?.now() ?? Date.now();
@@ -45,7 +59,7 @@ export function createJames(config = {}) {
     stuporInterruptions: 0, recoveryCount: 0, distractionCount: 0, pendingDistraction: false,
     lyingAmount: startsLying ? 1 : 0, getUpRemaining: 0, getUpStart: null,
     moving: false, waitingForPath: false, travelledDistance: 0, route: [], routeTarget: null,
-    replanRemaining: 0, obstructionRemaining: 0,
+    replanRemaining: 0, obstructionRemaining: 0, obstructionRemarkCount: 0,
     milestones: {
       obstructed: false, recruited: false, pickedUp: false, pondering: false,
       stuporInterrupted: false, firstItemStored: false, distracted: false,
@@ -66,6 +80,10 @@ function randomUnit(james) {
 function randomEvent(james, configuredChance, defaultChance) {
   const chance = Math.min(1, Math.max(0, james.config[configuredChance] ?? defaultChance));
   return randomUnit(james) < chance;
+}
+
+function phoneRemark(james) {
+  return JAMES_PHONE_REMARKS[(james.distractionCount - 1) % JAMES_PHONE_REMARKS.length];
 }
 
 export function canJamesSeeReveal(james, { origin, direction, player, solids = [] }) {
@@ -294,8 +312,10 @@ function startRouteSearch(james, target, reach, context) {
   if (context.player && distance(james, context.player) < 160 &&
       isSightBlocked(james, target, [{ type: "circle", x: context.player.x, y: context.player.y,
         radius: james.radius + (context.player.radius ?? 14) }]) &&
-      (james.speech !== "Excuse me — room to pass?" || james.speechRemaining <= 0)) {
-    say(james, "Excuse me — room to pass?", context);
+      (!JAMES_BLOCKED_REMARKS.includes(james.speech) || james.speechRemaining <= 0)) {
+    const remark = JAMES_BLOCKED_REMARKS[james.obstructionRemarkCount % JAMES_BLOCKED_REMARKS.length];
+    james.obstructionRemarkCount += 1;
+    say(james, remark, context);
   }
 }
 
@@ -537,7 +557,7 @@ export function updateJames(james, dt, context) {
         james.distractionCount += 1;
         changeMode(james, "distracted");
         james.milestones.distracted = true;
-        say(james, "I'll just check my phone…", context, Infinity);
+        say(james, phoneRemark(james), context, Infinity);
         lookAtBroichan(james, context);
       } else changeMode(james, "seeking");
     }
