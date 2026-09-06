@@ -72,7 +72,7 @@ for (const [mode, options] of [
 
 // Run the real game update/input/ownership functions. This deliberately does
 // not stand in for the separately recorded browser playthrough.
-async function gameHarness(search = '?scenario=james', randomValues = [0.1, 0.1, 0.9, 0.9, 0.9]) {
+async function gameHarness(search = '?scenario=james', randomValues = [0.1, 0.5, 0.1, 0.9, 0.9, 0.9]) {
   const drawing = new Proxy({}, { get: () => () => {} });
   const elements = new Map();
   const listeners = new Map();
@@ -131,9 +131,9 @@ function fixture(overrides = {}) {
   const { randomValues: ignoredRandomValues, ...configOverrides } = overrides;
   const config = {
     spawn: point(100, 100), facing: point(-1, 0),
-    ponderPoint: point(200, 100),
     navigation: { bounds, cellSize: 12 }, speed: recruitment.JAMES_RECRUITMENT.speed,
     random: () => randomValues.shift() ?? 0.9,
+    positionRandom: () => 0.5,
     ...configOverrides,
   };
   const james = recruitment.createJames(config);
@@ -255,7 +255,6 @@ console.log('James sofa exit PASS: an occupied landing keeps him on the sofa unt
     const placements = [
       [config.playerSpawn, 12, 'Broichan'],
       ...(config.standPoint ? [[config.standPoint, 17, 'James standing']] : [[config.spawn, 17, 'James']]),
-      [config.ponderPoint, 17, 'ponder'],
       ...createJamesScenarioItems(config).map(item => [item.position, item.radius, item.label]),
     ];
     for (const [position, radius, label] of placements) {
@@ -353,6 +352,35 @@ console.log('James encounter PASS: recruitment, carried stupor, immediate interr
 console.log('James pickup dialogue PASS: ordinary pickups are silent while failure and completion beats remain visible.');
 
 {
+  const ponderRun = (positionRandom) => {
+    const { james, destinations: [destination], flash, until } = fixture({
+      randomValues: [0.1], positionRandom: () => positionRandom,
+    });
+    flash();
+    until(() => james.carryingId !== null);
+    const pickupDistance = james.travelledDistance;
+    until(() => james.mode === 'pondering');
+    return {
+      offset: james.travelledDistance - pickupDistance,
+      position: point(james.x, james.y),
+      destinationClearance: Math.hypot(james.x - destination.position.x, james.y - destination.position.y)
+        - james.radius - destination.radius,
+    };
+  };
+  const early = ponderRun(0);
+  const late = ponderRun(0.999999);
+  assert.ok(early.offset >= 24 && early.offset <= 27,
+    `The earliest ponder should happen shortly after pickup: ${early.offset}.`);
+  assert.ok(late.offset >= 63 && late.offset <= 67,
+    `The latest ponder should still happen shortly after pickup: ${late.offset}.`);
+  assert.ok(Math.hypot(early.position.x - late.position.x, early.position.y - late.position.y) > 30,
+    'Pondering must not use one fixed authored location.');
+  assert.ok(early.destinationClearance >= 7 && late.destinationClearance >= 7,
+    'James must stop before entering the item destination when he ponders.');
+}
+console.log('James pondering route PASS: a rare stuck ponder begins shortly after pickup at a variable, non-storage position.');
+
+{
   const { james, items, flash, until } = fixture({ randomValues: [0.9, 0.9, 0.9] });
   flash();
   until(() => items.every(item => item.state === 'stored'));
@@ -422,9 +450,9 @@ console.log('James pressure PASS: identical encounter setup with an immediate to
 {
   const ordinaryGame = await gameHarness('');
   const prototypeGame = await gameHarness('?scenario=james');
-  assert.equal(ordinaryGame.run('state.james.config.distractionChance'), 0.28,
-    'Ordinary James must retain his low-frequency phone-distraction roll.');
-  assert.equal(prototypeGame.run('state.james.config.distractionChance'), 0.28,
+  assert.equal(ordinaryGame.run('state.james.config.distractionChance'), 0.4,
+    'Ordinary James must use the tuned phone-distraction roll.');
+  assert.equal(prototypeGame.run('state.james.config.distractionChance'), 0.4,
     'The dedicated James scenario must exercise the same character behavior as ordinary play.');
 }
 console.log('James integration PASS: ordinary play and the dedicated scenario share the phone-distraction behavior.');

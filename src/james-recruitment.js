@@ -10,7 +10,7 @@ export const JAMES_RECRUITMENT = Object.freeze({
   revealHalfAngle: 30 * Math.PI / 180,
   attentionRange: 180,
   ponderChance: 0.18,
-  distractionChance: 0.28,
+  distractionChance: 0.4,
   postStoreDelay: 1.2,
   getUpDuration: 0.9,
   recruitmentReaction: 1.05,
@@ -55,7 +55,8 @@ export function createJames(config = {}) {
     mode: startsLying ? "lounging" : "obstruct", recruited: false, carryingId: null, targetItemId: null,
     speech: startsLying ? "Just lying here…" : "Just standing here…", speechRemaining: 4,
     reactionRemaining: 0, reactionKind: null, resumeMode: null,
-    ponderRemaining: 0, postStoreRemaining: 0, completedCount: 0, recruitmentCount: 0,
+    ponderRemaining: 0, pendingPonder: false, ponderAtTravelledDistance: Infinity,
+    postStoreRemaining: 0, completedCount: 0, recruitmentCount: 0,
     stuporInterruptions: 0, recoveryCount: 0, distractionCount: 0, pendingDistraction: false,
     lyingAmount: startsLying ? 1 : 0, getUpRemaining: 0, getUpStart: null,
     waitingToStand: false,
@@ -66,10 +67,7 @@ export function createJames(config = {}) {
       stuporInterrupted: false, firstItemStored: false, distracted: false,
       recruitedAgain: false, resumedUsefulHelp: false,
     },
-    config: {
-      ...config, spawn: { ...spawn },
-      ponderPoint: { ...(config.ponderPoint ?? { x: 163, y: 1640 }) },
-    },
+    config: { ...config, spawn: { ...spawn } },
   };
 }
 
@@ -81,6 +79,11 @@ function randomUnit(james) {
 function randomEvent(james, configuredChance, defaultChance) {
   const chance = Math.min(1, Math.max(0, james.config[configuredChance] ?? defaultChance));
   return randomUnit(james) < chance;
+}
+
+function randomPonderOffset(james) {
+  const value = Number((james.config.positionRandom ?? Math.random)());
+  return Number.isFinite(value) ? Math.min(0.999999, Math.max(0, value)) : 0.5;
 }
 
 function phoneRemark(james) {
@@ -451,6 +454,8 @@ function syncCarriedItem(james, context) {
   const item = context.items.find((candidate) => candidate.id === james.carryingId);
   if (!ownsItem(james, item, "james")) {
     james.carryingId = null;
+    james.pendingPonder = false;
+    james.ponderAtTravelledDistance = Infinity;
     changeMode(james, "seeking");
     return;
   }
@@ -539,29 +544,51 @@ export function updateJames(james, dt, context) {
         james.targetItemId = null;
         james.milestones.pickedUp = true;
         if (james.recoveryCount > 0) james.milestones.resumedUsefulHelp = true;
-        if (randomEvent(james, "ponderChance", JAMES_RECRUITMENT.ponderChance)) {
-          changeMode(james, "to-ponder");
-          say(james, "Hmm…", context, 1.5);
+        changeMode(james, "storing");
+        james.speechRemaining = 0;
+        james.pendingPonder = randomEvent(james, "ponderChance", JAMES_RECRUITMENT.ponderChance);
+        if (james.pendingPonder) {
+          const destination = destinationFor(target, context);
+          const clearTravel = Math.max(0,
+            distance(james, destination.position) - james.radius - destination.radius - 8);
+          const offset = Math.min(25 + randomPonderOffset(james) * 40, clearTravel);
+          james.pendingPonder = clearTravel >= 4;
+          james.ponderAtTravelledDistance = james.pendingPonder
+            ? james.travelledDistance + Math.max(4, offset)
+            : Infinity;
         } else {
-          changeMode(james, "storing");
-          james.speechRemaining = 0;
+          james.ponderAtTravelledDistance = Infinity;
         }
       }
     }
-  } else if (james.mode === "to-ponder") {
-    if (moveTo(james, james.config.ponderPoint, 4, dt, context)) {
+  } else if (james.mode === "pondering") {
+    lookAtBroichan(james, context);
+  } else if (james.mode === "storing") {
+    if (james.pendingPonder && james.travelledDistance >= james.ponderAtTravelledDistance) {
+      james.pendingPonder = false;
+      james.ponderAtTravelledDistance = Infinity;
       changeMode(james, "pondering");
       james.ponderRemaining = Infinity;
       james.milestones.pondering = true;
       say(james, "Now… where does this go?", context, Infinity);
       lookAtBroichan(james, context);
+      syncCarriedItem(james, context);
+      return;
     }
-  } else if (james.mode === "pondering") {
-    lookAtBroichan(james, context);
-  } else if (james.mode === "storing") {
     const item = context.items.find((candidate) => candidate.id === james.carryingId);
     const destination = item && destinationFor(item, context);
     const reachedDestination = destination && moveTo(james, destination.position, destination.radius - 1, dt, context);
+    if (james.pendingPonder && james.travelledDistance >= james.ponderAtTravelledDistance) {
+      james.pendingPonder = false;
+      james.ponderAtTravelledDistance = Infinity;
+      changeMode(james, "pondering");
+      james.ponderRemaining = Infinity;
+      james.milestones.pondering = true;
+      say(james, "Now… where does this go?", context, Infinity);
+      lookAtBroichan(james, context);
+      syncCarriedItem(james, context);
+      return;
+    }
     if (reachedDestination) {
       const offset = { x: destination.position.x - james.x, y: destination.position.y - james.y };
       const distance = Math.hypot(offset.x, offset.y);
@@ -569,6 +596,8 @@ export function updateJames(james, dt, context) {
     }
     if (reachedDestination && storeItem(james, item, "james", destination, jamesCarriedItemPosition(james))) {
       james.completedCount += 1;
+      james.pendingPonder = false;
+      james.ponderAtTravelledDistance = Infinity;
       james.milestones.firstItemStored = true;
       say(james, `${item.label} put away.`, context);
       const moreWork = context.items.some((candidate) => candidate.state === "loose" && candidate.ownerId == null && destinationFor(candidate, context));

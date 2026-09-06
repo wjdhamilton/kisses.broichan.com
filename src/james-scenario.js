@@ -11,21 +11,18 @@ export const JAMES_SCENARIOS = Object.freeze({
     id: "passage", label: "Sofa to library passage", instruction: "James is lying on the grey sofa with his feet west. Wake and recruit him with a visible bum-tache.",
     spawn: { x: 555, y: 1579 }, standPoint: { x: 555, y: 1627 }, startLying: true, lyingOnSolidId: "living-grey-sofa", facing: { x: 1, y: 0 },
     playerSpawn: { x: 435, y: 1579 }, playerFacing: { x: 1, y: 0 },
-    ponderPoint: { x: 145, y: 1540 },
-    items: scatteredItems, ponderChance: 0.18, distractionChance: 0.28, navigation,
+    items: scatteredItems, ponderChance: 0.18, distractionChance: 0.4, navigation,
   }),
   open: Object.freeze({
     id: "open", label: "Open living room", instruction: "James is crossing the living room. Recruit him, then see how he routes around the furniture.",
     spawn: { x: 510, y: 1625 }, facing: { x: 1, y: 0 },
     playerSpawn: { x: 580, y: 1625 }, playerFacing: { x: -1, y: 0 },
-    ponderPoint: { x: 650, y: 1765 },
     items: scatteredItems, navigation,
   }),
   wall: Object.freeze({
     id: "wall", label: "Around the wall", instruction: "The living-room divider blocks the first flash. Go north around its end, then approach James in clear view.",
     spawn: { x: 650, y: 1565 }, facing: { x: 1, y: 0 },
     playerSpawn: { x: 780, y: 1565 }, playerFacing: { x: -1, y: 0 },
-    ponderPoint: { x: 650, y: 1765 },
     items: scatteredItems, navigation,
   }),
 });

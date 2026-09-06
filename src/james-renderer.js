@@ -76,7 +76,6 @@ const LABELS = {
   obstruct: "IN THE WAY",
   reaction: "OH! RIGHT!",
   seeking: "HELPING",
-  "to-ponder": "CARRYING",
   pondering: "PONDERING…",
   storing: "PUTTING AWAY",
   "after-store": "ITEM AWAY",
