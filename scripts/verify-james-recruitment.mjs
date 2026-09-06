@@ -201,6 +201,31 @@ function fixture(overrides = {}) {
 console.log('James visibility PASS: rendered head cone, standing/sofa gaze, thin walls, circles and true rotated furniture.');
 
 {
+  const { james, player, context, step, until } = fixture({
+    spawn: point(100, 100), standPoint: point(100, 140),
+    startLying: true, facing: point(1, 0), randomValues: [0.9, 0.9],
+  });
+  Object.assign(player, { x: 100, y: 140, radius: 10 });
+  assert.ok(recruitment.reactJamesToReveal(james, {
+    origin: point(50, 100), direction: point(1, 0), player, solids: context.solids,
+  }));
+  until(() => james.mode === 'getting-up');
+  for (let frame = 0; frame < 2 * 60; frame++) step();
+  assert.equal(james.mode, 'getting-up', 'James must wait rather than standing inside Broichan.');
+  assert.equal(james.waitingToStand, true);
+  assert.equal(james.lyingAmount, 1);
+  assert.deepEqual(point(james.x, james.y), point(100, 100));
+  assert.equal(james.speech, 'Get out of the way! You are a snorter!');
+  Object.assign(player, { x: 200, y: 200 });
+  until(() => james.mode === 'seeking', 3);
+  assert.equal(james.waitingToStand, false);
+  assert.equal(james.lyingAmount, 0);
+  assert.ok(Math.hypot(james.x - player.x, james.y - player.y) >= james.radius + player.radius,
+    'James must finish standing with a full combined-radius gap from Broichan.');
+}
+console.log('James sofa exit PASS: an occupied landing keeps him on the sofa until Broichan moves.');
+
+{
   const { layers } = LEVEL_DATA;
   const entities = [...layers.fixedFixtures, ...layers.furniture];
   const greySofa = entityCollider(entities.find(entity => entity.id === 'living-grey-sofa'));

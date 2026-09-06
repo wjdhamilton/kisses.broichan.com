@@ -207,7 +207,7 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     ctx.strokeText("?", james.x + 25, questionY);
     ctx.fillText("?", james.x + 25, questionY);
   }
-  const label = `JAMES · ${LABELS[james.mode] ?? "HELPING"}`;
+  const label = `JAMES · ${james.waitingToStand ? "WAITING TO GET UP" : LABELS[james.mode] ?? "HELPING"}`;
   ctx.font = "800 10px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

@@ -58,6 +58,7 @@ export function createJames(config = {}) {
     ponderRemaining: 0, postStoreRemaining: 0, completedCount: 0, recruitmentCount: 0,
     stuporInterruptions: 0, recoveryCount: 0, distractionCount: 0, pendingDistraction: false,
     lyingAmount: startsLying ? 1 : 0, getUpRemaining: 0, getUpStart: null,
+    waitingToStand: false,
     moving: false, waitingForPath: false, travelledDistance: 0, route: [], routeTarget: null,
     replanRemaining: 0, obstructionRemaining: 0, obstructionRemarkCount: 0,
     milestones: {
@@ -138,6 +139,13 @@ function beginGettingUp(james) {
   changeMode(james, "getting-up");
   james.getUpRemaining = james.config.getUpDuration ?? JAMES_RECRUITMENT.getUpDuration;
   james.getUpStart = { x: james.x, y: james.y };
+  james.waitingToStand = false;
+}
+
+function playerOccupies(james, point, context) {
+  const player = context.player;
+  return Boolean(player && !player.crawlSpaceId &&
+    distance(point, player) < james.radius + (player.radius ?? 14));
 }
 
 // Called once at the existing bum-tache reveal moment, not on B key-down or
@@ -453,15 +461,30 @@ export function updateJames(james, dt, context) {
     // He stays put until a visible bum-tache recruits him.
   } else if (james.mode === "getting-up") {
     const duration = james.config.getUpDuration ?? JAMES_RECRUITMENT.getUpDuration;
-    james.getUpRemaining = Math.max(0, james.getUpRemaining - dt);
-    const progress = duration > 0 ? 1 - james.getUpRemaining / duration : 1;
     const destination = james.config.standPoint ?? james.config.spawn;
-    james.x = james.getUpStart.x + (destination.x - james.getUpStart.x) * progress;
-    james.y = james.getUpStart.y + (destination.y - james.getUpStart.y) * progress;
+    const nextRemaining = Math.max(0, james.getUpRemaining - dt);
+    const progress = duration > 0 ? 1 - nextRemaining / duration : 1;
+    const nextPosition = {
+      x: james.getUpStart.x + (destination.x - james.getUpStart.x) * progress,
+      y: james.getUpStart.y + (destination.y - james.getUpStart.y) * progress,
+    };
+    const landingOccupied = james.lyingAmount >= 0.999 && playerOccupies(james, destination, context);
+    if (landingOccupied || playerOccupies(james, nextPosition, context)) {
+      james.waitingToStand = true;
+      if (james.speech !== "Get out of the way! You are a snorter!" || james.speechRemaining <= 0) {
+        say(james, "Get out of the way! You are a snorter!", context);
+      }
+      return;
+    }
+    james.waitingToStand = false;
+    james.getUpRemaining = nextRemaining;
+    james.x = nextPosition.x;
+    james.y = nextPosition.y;
     james.lyingAmount = 1 - progress;
     james.moving = progress > 0 && progress < 1;
     if (james.getUpRemaining === 0) {
       james.lyingAmount = 0;
+      james.waitingToStand = false;
       changeMode(james, james.recruited ? "seeking" : "obstruct");
     }
   } else if (james.mode === "obstruct") {
