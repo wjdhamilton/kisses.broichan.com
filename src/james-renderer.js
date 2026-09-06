@@ -2,8 +2,10 @@
 // move props, change ownership or award progress; the encounter owns all state.
 const TAU = Math.PI * 2;
 export const JAMES_PALETTE = Object.freeze({
-  skin: "#f3c9aa",
-  skinOutline: "#9b6b50",
+  skin: "#f4d2ba",
+  skinOutline: "#b98569",
+  label: "#273c50",
+  labelText: "#f6f9fa",
 });
 
 function ellipse(ctx, x, y, rx, ry, fill, stroke) {
@@ -212,11 +214,11 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const width = ctx.measureText(label).width + 12;
-  ctx.fillStyle = distracted ? "#754626" : reacting ? "#725621" : "#273c50";
+  ctx.fillStyle = reacting ? "#725621" : JAMES_PALETTE.label;
   ctx.beginPath();
   ctx.roundRect(james.x - width / 2, james.y + 26, width, 17, 4);
   ctx.fill();
-  ctx.fillStyle = distracted ? "#ffe4b0" : "#f6f9fa";
+  ctx.fillStyle = JAMES_PALETTE.labelText;
   ctx.fillText(label, james.x, james.y + 34.5);
   speechBubble(ctx, james.speechRemaining > 0 ? james.speech : "", james.x, james.y - 32, reacting);
   ctx.restore();

@@ -5,7 +5,7 @@ import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=2-item-bou
 
 export const JAMES_RECRUITMENT = Object.freeze({
   radius: 17,
-  speed: 90,
+  speed: 105,
   revealRange: BUMTACHE_LIGHT.length,
   revealHalfAngle: 30 * Math.PI / 180,
   attentionRange: 180,
@@ -152,7 +152,12 @@ function playerOccupies(james, point, context) {
 // continuously during the light. Other useful activity is left uninterrupted.
 export function reactJamesToReveal(james, context) {
   if (!["lounging", "obstruct", "pondering", "distracted"].includes(james.mode) || !canJamesSeeReveal(james, context)) return null;
-  james.facing = normalise({ x: context.origin.x - james.x, y: context.origin.y - james.y });
+  // The lounging pose keeps a fixed head-east/feet-west body orientation and
+  // models his gaze back towards his feet separately. Turning the whole body
+  // towards the source here would visibly swap his head and feet on the sofa.
+  if (james.mode !== "lounging") {
+    james.facing = normalise({ x: context.origin.x - james.x, y: context.origin.y - james.y });
+  }
   if (james.mode === "lounging" || james.mode === "obstruct") {
     james.recruited = true;
     james.recruitmentCount += 1;
@@ -536,10 +541,10 @@ export function updateJames(james, dt, context) {
         if (james.recoveryCount > 0) james.milestones.resumedUsefulHelp = true;
         if (randomEvent(james, "ponderChance", JAMES_RECRUITMENT.ponderChance)) {
           changeMode(james, "to-ponder");
-          say(james, `I've got the ${target.label.toLowerCase()}… now where does it go?`, context);
+          say(james, "Hmm…", context, 1.5);
         } else {
           changeMode(james, "storing");
-          say(james, `I've got the ${target.label.toLowerCase()}. I'll put it away.`, context);
+          james.speechRemaining = 0;
         }
       }
     }

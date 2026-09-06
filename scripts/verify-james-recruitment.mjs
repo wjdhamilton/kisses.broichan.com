@@ -13,12 +13,15 @@ import { drawJames, JAMES_PALETTE } from '../src/james-renderer.js';
 assert.deepEqual([...recruitment.JAMES_BLOCKED_REMARKS], ['Excuse me.', 'Get out of the way.']);
 assert.equal(recruitment.JAMES_PHONE_REMARKS.length, 6);
 assert.ok(recruitment.JAMES_PHONE_REMARKS.includes('Ooh!'));
+assert.equal(recruitment.JAMES_RECRUITMENT.speed, 105);
 assert.doesNotMatch([...recruitment.JAMES_PHONE_REMARKS, ...recruitment.JAMES_BLOCKED_REMARKS].join(' '),
   /cushion|tassel|room to pass/i);
 
 function renderedSkin(mode, { lying = false, carried = false } = {}) {
   const fills = [];
   const outlines = [];
+  const labelFills = [];
+  const labelTextFills = [];
   let shape = null;
   const isSkinShape = (candidate) => Boolean(candidate) &&
     ((candidate.rx === 3 && candidate.ry === 3) || (candidate.rx === 7.8 && candidate.ry === 7) ||
@@ -27,12 +30,15 @@ function renderedSkin(mode, { lying = false, carried = false } = {}) {
     fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 0.4,
     globalCompositeOperation: 'multiply', filter: 'sepia(1)',
     save() {}, restore() {}, translate() {}, rotate() {}, moveTo() {}, lineTo() {},
-    fillText() {}, strokeText() {},
+    fillText(text) { if (String(text).startsWith('JAMES ·')) labelTextFills.push(this.fillStyle); }, strokeText() {},
     measureText: text => ({ width: text.length * 6 }),
     beginPath() { shape = null; },
     ellipse(x, y, rx, ry) { shape = { rx, ry }; },
-    arc() { shape = null; }, roundRect() { shape = null; },
-    fill() { if (isSkinShape(shape)) fills.push(this.fillStyle); },
+    arc() { shape = null; }, roundRect(x, y, width, height) { shape = { kind: 'roundRect', height }; },
+    fill() {
+      if (isSkinShape(shape)) fills.push(this.fillStyle);
+      if (shape?.kind === 'roundRect' && shape.height === 17) labelFills.push(this.fillStyle);
+    },
     stroke() { if (isSkinShape(shape)) outlines.push(this.strokeStyle); },
   };
   const james = {
@@ -44,7 +50,7 @@ function renderedSkin(mode, { lying = false, carried = false } = {}) {
   };
   const items = carried ? [{ id: 'rendered-book' }] : [];
   drawJames(context, { james, items, time: 0.2, drawItem() {} });
-  return { fills, outlines, context };
+  return { fills, outlines, labelFills, labelTextFills, context };
 }
 
 for (const [mode, options] of [
@@ -58,6 +64,10 @@ for (const [mode, options] of [
   assert.equal(rendered.context.globalAlpha, 1, `${mode} inherited a tinted alpha.`);
   assert.equal(rendered.context.globalCompositeOperation, 'source-over', `${mode} inherited tinted compositing.`);
   assert.equal(rendered.context.filter, 'none', `${mode} inherited a colour filter.`);
+  if (mode !== 'reaction') {
+    assert.deepEqual(rendered.labelFills, [JAMES_PALETTE.label], `${mode} changed James's label colour.`);
+    assert.deepEqual(rendered.labelTextFills, [JAMES_PALETTE.labelText], `${mode} changed James's label text colour.`);
+  }
 }
 
 // Run the real game update/input/ownership functions. This deliberately does
@@ -122,7 +132,7 @@ function fixture(overrides = {}) {
   const config = {
     spawn: point(100, 100), facing: point(-1, 0),
     ponderPoint: point(200, 100),
-    navigation: { bounds, cellSize: 12 }, speed: 90,
+    navigation: { bounds, cellSize: 12 }, speed: recruitment.JAMES_RECRUITMENT.speed,
     random: () => randomValues.shift() ?? 0.9,
     ...configOverrides,
   };
@@ -209,6 +219,8 @@ console.log('James visibility PASS: rendered head cone, standing/sofa gaze, thin
   assert.ok(recruitment.reactJamesToReveal(james, {
     origin: point(50, 100), direction: point(1, 0), player, solids: context.solids,
   }));
+  assert.deepEqual(james.facing, point(1, 0),
+    'The sofa reaction must not swap James’s east head and west feet.');
   until(() => james.mode === 'getting-up');
   for (let frame = 0; frame < 2 * 60; frame++) step();
   assert.equal(james.mode, 'getting-up', 'James must wait rather than standing inside Broichan.');
@@ -332,6 +344,15 @@ console.log('James positions PASS: three clear authored setups, two immediate si
 console.log('James encounter PASS: recruitment, carried stupor, immediate interruption, useful storage, phone distraction and useful recovery.');
 
 {
+  const { james, flash, until } = fixture({ randomValues: [0.9, 0.9] });
+  flash();
+  until(() => james.carryingId !== null);
+  assert.equal(james.mode, 'storing');
+  assert.equal(james.speechRemaining, 0, 'Routine pickups should not announce the item James is carrying.');
+}
+console.log('James pickup dialogue PASS: ordinary pickups are silent while failure and completion beats remain visible.');
+
+{
   const { james, items, flash, until } = fixture({ randomValues: [0.9, 0.9, 0.9] });
   flash();
   until(() => items.every(item => item.state === 'stored'));
@@ -453,6 +474,8 @@ console.log('James integration PASS: ordinary play and the dedicated scenario sh
   step(0.02);
   assert.equal(run('state.james.mode'), 'reaction', 'The actual reveal must activate and recruit James on the sofa.');
   assert.equal(run('state.james.recruitmentCount'), 1);
+  assert.ok(run('state.james.facing.x > 0 && Math.abs(state.james.facing.y) < 0.001'),
+    'Recruitment must preserve the sofa body orientation with James’s head at the east end.');
   until('state.james.mode === "seeking"', 4);
   assert.equal(run('state.james.lyingAmount'), 0, 'Recruited James must get off the sofa before starting work.');
   for (let frame = 0; frame < 90; frame++) { key('keydown', 'b', true); step(); }
@@ -580,7 +603,8 @@ console.log('James runtime PASS: sofa rise, real B reveal timing/cancellation/wa
     step();
     const distance = Math.hypot(james.x - previous.x, james.y - previous.y);
     travelled += distance;
-    assert.ok(distance <= 90 / 60 + 1e-7, 'A helper must move at its walking speed, without teleporting.');
+    assert.ok(distance <= recruitment.JAMES_RECRUITMENT.speed / 60 + 1e-7,
+      'A helper must move at its walking speed, without teleporting.');
     assert.equal(circleTouchesSolid(james.x, james.y, james.radius, wall), false,
       'The route must keep the whole person outside the obstacle.');
     if (james.y > wall.y + wall.height + james.radius) wentAroundWall = true;
