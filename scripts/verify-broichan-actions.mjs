@@ -26,7 +26,7 @@ const player = Object.freeze({
   impactRecovery: 0,
 });
 const originalPlayer = structuredClone(player);
-const kinds = ["sweep", "bumtache", "sniff"];
+const kinds = ["sweep", "bumtache", "sniff", "fart"];
 const idle = actionPose(null);
 
 assert.equal(BUMTACHE_DISPLAY_DURATION, 0.6,
@@ -51,7 +51,7 @@ assert.equal(actionPose(advanceAction(startAction("bumtache", player), REVEAL_TI
   "Broichan must hold the pointed pose for the complete spoken-word timer.");
 
 assert.equal(canPerformAction(player), true, "An unrestricted dog should be able to pose while carrying.");
-for (const invalid of ["look", "fart", "recruit", "toString", "__proto__", "", undefined]) {
+for (const invalid of ["look", "recruit", "toString", "__proto__", "", undefined]) {
   assert.equal(startAction(invalid, player), null, `Unknown action ${String(invalid)} must not lock the dog.`);
 }
 for (const restriction of [
@@ -121,7 +121,9 @@ for (const kind of kinds) {
   assert.equal(maximumGlory > 0.9, kind === "bumtache", "Only the bum-tache gets glorious illumination.");
 
   // Cancellation can happen before the reveal or while a pose is fully extended.
-  const cancellationTimes = kind === "bumtache" ? [0, 0.12, 0.25, 0.5, 0.9] : [0, 0.2, 0.6, 0.9, 1.2];
+  const cancellationTimes = kind === "bumtache" ? [0, 0.12, 0.25, 0.5, 0.9]
+    : kind === "fart" ? [0, 0.12, 0.33, 0.6, 0.85]
+      : [0, 0.2, 0.6, 0.9, 1.2];
   for (const elapsedBeforeCancel of cancellationTimes) {
     action = advanceAction(startAction(kind, player), elapsedBeforeCancel).action;
     assert.ok(action, `${kind} should still be in progress for this cancellation scenario.`);

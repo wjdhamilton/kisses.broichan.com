@@ -17,6 +17,9 @@ import * as jamesRecruitment from '../src/james-recruitment.js';
 import * as itemOwnership from '../src/item-ownership.js';
 import * as jamesScenario from '../src/james-scenario.js';
 import * as jamesRenderer from '../src/james-renderer.js';
+import * as girlsEncounter from '../src/girls-encounter.js';
+import * as girlsScenario from '../src/girls-scenario.js';
+import * as girlsRenderer from '../src/girls-renderer.js';
 import * as cameraZoom from '../src/camera-zoom.js';
 import * as playabilityOverrides from '../src/playability-overrides.js';
 import * as furniturePlacements from '../src/furniture-placements.js';
@@ -41,6 +44,7 @@ const sandbox = vm.createContext({
   LEVEL_DATA, DEFAULT_PLACEMENTS, ...geometry, ...movement, ...crawl, ...collision, ...pressure, ...restricted,
   ...actions, ...locomotion, ...renderer, ...input, createBumtacheAudio,
   ...jamesRecruitment, ...itemOwnership, ...jamesScenario, ...jamesRenderer,
+  ...girlsEncounter, ...girlsScenario, ...girlsRenderer,
   ...cameraZoom,
   ...playabilityOverrides, ...furniturePlacements, ...furnitureEditor,
   URLSearchParams, performance:{now:()=>0}, requestAnimationFrame(){},

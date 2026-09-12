@@ -1,0 +1,126 @@
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=1-girls';
+import { circleTouchesSolid } from './collision-geometry.js?v=1';
+import { isSightBlocked } from './restricted-wing.js?v=4-layout-refresh-1';
+
+export const GIRL_PALETTES = Object.freeze({
+  elizabeth: Object.freeze({ clothing: '#6f8fd8', accent: '#d9e3ff', hair: '#8b5a3c' }),
+  julia: Object.freeze({ clothing: '#d86f9b', accent: '#ffe0ec', hair: '#5d3a2e' }),
+  lucy: Object.freeze({ clothing: '#78b67f', accent: '#e0f5df', hair: '#b16d3c' }),
+});
+
+function drawSpeech(context, girl) {
+  if (!(girl.speechRemaining > 0)) return;
+  context.font = '700 9px system-ui, sans-serif';
+  const width = context.measureText(girl.speech).width + 12;
+  context.fillStyle = 'rgba(14, 22, 31, 0.92)';
+  context.beginPath();
+  context.roundRect(-width / 2, -58, width, 18, 6);
+  context.fill();
+  context.fillStyle = '#fff';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(girl.speech, 0, -49);
+}
+
+export function drawGirl(context, { girl, time = 0 } = {}) {
+  const palette = GIRL_PALETTES[girl.id] ?? { clothing: girl.colour, accent: '#fff', hair: '#765' };
+  const walking = girl.mode === 'leaving';
+  const reacting = girl.mode === 'reacting';
+  const bounce = walking ? Math.sin(time * 12 + girl.x * 0.02) * 1.5 : reacting ? Math.sin(time * 18) * 2 : 0;
+  const angle = Math.atan2(girl.facing.y, girl.facing.x);
+  context.save();
+  context.translate(girl.x, girl.y + bounce);
+  context.rotate(angle);
+  if (girl.mode === 'cuddling') context.scale(1.08, 1.08);
+  context.fillStyle = palette.clothing;
+  context.strokeStyle = '#263544';
+  context.lineWidth = 2;
+  context.beginPath();
+  context.ellipse(0, 0, 10, 14, 0, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.fillStyle = '#efc6a7';
+  context.beginPath();
+  context.arc(11, 0, 7, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.fillStyle = palette.hair;
+  context.beginPath();
+  context.arc(10, 0, 7.3, Math.PI * 0.55, Math.PI * 1.45);
+  context.fill();
+  context.fillStyle = palette.accent;
+  if (girl.mode === 'playing') {
+    context.fillRect(-5, -17, 10, 4);
+  } else if (girl.mode === 'cuddling') {
+    context.strokeStyle = palette.accent;
+    context.lineWidth = 3;
+    context.beginPath();
+    context.arc(-3, 0, 18, -0.9, 0.9);
+    context.stroke();
+  }
+  context.rotate(-angle);
+  context.font = '800 9px system-ui, sans-serif';
+  context.fillStyle = palette.accent;
+  context.textAlign = 'center';
+  context.textBaseline = 'bottom';
+  context.fillText(girl.label.toUpperCase(), 0, -25);
+  context.font = '700 8px system-ui, sans-serif';
+  context.fillText(girl.waitingForRoute ? 'WAITING' : girl.mode.toUpperCase(), 0, -16);
+  drawSpeech(context, girl);
+  context.restore();
+}
+
+export function drawGirlsEncounter(context, { encounter, time = 0, solids = [] } = {}) {
+  if (!encounter) return;
+  const tub = encounter.tub;
+  context.save();
+  context.fillStyle = 'rgba(100, 153, 205, 0.28)';
+  context.strokeStyle = '#9fd3ff';
+  context.lineWidth = 3;
+  context.beginPath();
+  context.arc(tub.position.x, tub.position.y, tub.radius, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.font = '800 9px system-ui, sans-serif';
+  context.fillStyle = '#e4f4ff';
+  context.textAlign = 'center';
+  context.fillText('PROVISIONAL LEGO TUB', tub.position.x, tub.position.y - tub.radius - 7);
+  for (const piece of encounter.lego) {
+    if (piece.tidy) continue;
+    context.fillStyle = piece.colour;
+    context.strokeStyle = '#24313d';
+    context.lineWidth = 1.5;
+    context.fillRect(piece.x - 6, piece.y - 4, 12, 8);
+    context.strokeRect(piece.x - 6, piece.y - 4, 12, 8);
+  }
+  for (const cloud of encounter.gasClouds) {
+    const progress = cloud.age / cloud.duration;
+    const length = Math.min(GIRLS_PROTOTYPE.fartRange, cloud.maxDistance ?? GIRLS_PROTOTYPE.fartRange)
+      * Math.min(1, cloud.age / 0.45);
+    const alpha = 0.34 * (1 - progress);
+    const angle = Math.atan2(cloud.direction.y, cloud.direction.x);
+    context.save();
+    context.translate(cloud.origin.x, cloud.origin.y);
+    context.rotate(angle);
+    context.fillStyle = `rgba(109, 190, 78, ${alpha})`;
+    for (let index = 0; index < 7; index += 1) {
+      const fraction = (index + 1) / 7;
+      const wobble = Math.sin(time * 5 + index * 2.2) * 12 * fraction;
+      const radius = 13 + fraction * 24;
+      const centre = {
+        x: cloud.origin.x + cloud.direction.x * length * fraction - cloud.direction.y * wobble,
+        y: cloud.origin.y + cloud.direction.y * length * fraction + cloud.direction.x * wobble,
+      };
+      if (isSightBlocked(cloud.origin, centre, solids)
+        || solids.some(solid => circleTouchesSolid(centre.x, centre.y, radius, solid))) continue;
+      context.beginPath();
+      context.arc(length * fraction, wobble, radius, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+  for (const girl of encounter.girls) {
+    if (!girl.leftPlayArea) drawGirl(context, { girl, time });
+  }
+  context.restore();
+}

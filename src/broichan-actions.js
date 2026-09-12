@@ -5,7 +5,9 @@ export const REVEAL_TIME = BUMTACHE_SETTLE_TIME + 0.02;
 export const BUMTACHE_DISPLAY_DURATION = 0.6;
 export const BUMTACHE_RETURN_TIME = 0.16;
 export const BUMTACHE_DURATION = REVEAL_TIME + BUMTACHE_DISPLAY_DURATION + BUMTACHE_RETURN_TIME;
-export const ACTION_DURATIONS = Object.freeze({ sweep: 1.85, bumtache: BUMTACHE_DURATION, sniff: 1.35 });
+export const FART_EMIT_TIME = 0.32;
+export const FART_DURATION = 0.92;
+export const ACTION_DURATIONS = Object.freeze({ sweep: 1.85, bumtache: BUMTACHE_DURATION, sniff: 1.35, fart: FART_DURATION });
 const RELEASE_TIME = 0.16;
 const smooth = (value) => {
   const t = Math.max(0, Math.min(1, value));
@@ -29,6 +31,7 @@ export function actionPose(action) {
   if (!action) return { kind: "idle", amount: 0, sweep: 0, glory: 0 };
   const end = ACTION_DURATIONS[action.kind];
   const settleTime = action.kind === "sniff" ? 0.22
+    : action.kind === "fart" ? FART_EMIT_TIME
     : action.kind === "bumtache" ? BUMTACHE_SETTLE_TIME
       : POSE_SETTLE_TIME;
   const returnTime = action.kind === "bumtache" ? BUMTACHE_RETURN_TIME : 0.4;

@@ -4,12 +4,15 @@ import { mountFurnitureEditor } from "./furniture-editor.js?v=111-accepted-layou
 import { entityCollider, circleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=1";
 import { advanceLocomotion } from "./broichan-locomotion.js?v=6-walking-sniff";
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
-import { BUMTACHE_DISPLAY_DURATION, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=8-display-timer";
+import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=9-fart-action";
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors } from "./broichan-renderer.js?v=24-sofa-gaze";
 import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=10-route-pondering";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=7-fair-consistent-palette";
+import { createGirlsEncounter, emitFart, girlsInPlayArea, legoRemaining, sweepLego, updateGirls } from "./girls-encounter.js?v=1-girls";
+import { girlsScenario } from "./girls-scenario.js?v=1-girls";
+import { drawGirlsEncounter } from "./girls-renderer.js?v=1-girls";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
@@ -65,6 +68,7 @@ const actionButtons = [...document.querySelectorAll("[data-dog-action]")];
 const soundToggle = document.querySelector("#sound-toggle");
 const characterReadout = document.querySelector("#character-readout");
 const jamesReadout = document.querySelector("#james-readout");
+const girlsReadout = document.querySelector("#girls-readout");
 const cameraZoomOutput = document.querySelector("#camera-zoom");
 const choir = createBumtacheAudio();
 
@@ -86,9 +90,11 @@ const watchers = layers.detectionGeometry?.watchers ?? [];
 const query = new URLSearchParams(window.location.search);
 const scenario = query.get("scenario");
 const jamesPosition = query.get("position") ?? "passage";
+const girlsPosition = query.get("position") ?? "reading";
 const jamesPressureMode = scenario === "james" && query.get("pressure") === "1";
 let jamesEncounter = placeJamesEncounter(jamesScenario(jamesPosition), LEVEL_DATA, placementStore.applied);
 let jamesConfig = scenario === "james" ? jamesEncounter : placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, placementStore.applied);
+let girlsConfig = girlsScenario(girlsPosition);
 const TUNING_STORAGE_KEY = "kisses-movement-tuning-v3";
 const tuning = { woodFriction: 3.35, lornaEnabled: false, jamesToleranceSeconds: 30 };
 try {
@@ -207,7 +213,13 @@ function canStandAt(x, y, radius) {
   const james = state?.james;
   const jamesAtFloorLevel = james && !["lounging", "getting-up"].includes(james.mode);
   const blockedByJames = jamesAtFloorLevel && Math.hypot(x - james.x, y - james.y) < radius + james.radius;
-  return !blockedByJames && hasFloorAt(x, y, radius) && !hitsSolid(x, y, radius, ignoredSolidIds);
+  const blockedByGirl = state?.girls?.girls.some(girl =>
+    girl.mode !== 'left' && Math.hypot(x - girl.x, y - girl.y) < radius + girl.radius);
+  return !blockedByJames && !blockedByGirl && hasFloorAt(x, y, radius) && !hitsSolid(x, y, radius, ignoredSolidIds);
+}
+
+function playerControlLocked() {
+  return isPlayerControlLocked(state.player) || Boolean(state.girls?.cuddledBy);
 }
 
 function scenarioConfig() {
@@ -222,6 +234,10 @@ function scenarioConfig() {
   if (scenario === "character") {
     return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold,
       label: "Broichan: B bum-tache · T tail sweep. Move to interrupt a pose." };
+  }
+  if (scenario === 'girls') {
+    return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold,
+      label: girlsConfig.instruction };
   }
   if (scenario === "impact") {
     return { time: 90, threshold: pressure.tolerancePressureThreshold, label: "Impact QA scenario." };
@@ -249,17 +265,20 @@ function scenarioConfig() {
 
 function newState() {
   const config = scenarioConfig();
+  const girls = scenario === 'girls' ? createGirlsEncounter(girlsConfig) : null;
   const impactQa = scenario === "impact";
   const restrictedQa = scenario === "restricted";
   const hideQa = scenario === "hide";
   const hideCarryQa = scenario === "hide-carry";
   const carryQa = scenario === "carry";
   const playerSpawn = clonePoint(scenario === "james" ? jamesEncounter.playerSpawn
+    : girls ? girlsConfig.playerSpawn
     : impactQa ? activeLevel.qaSpawns.impact
       : restrictedQa ? activeLevel.qaSpawns.restricted
         : hideQa || hideCarryQa ? activeLevel.qaSpawns.hide
           : activeLevel.qaSpawns[scenario] ?? activeLevel.startingLocation.spawn);
-  const looseItems = scenario === "james" ? createJamesScenarioItems(jamesEncounter) : layers.looseObjects.map((item) => ({
+  const looseItems = scenario === "james" ? createJamesScenarioItems(jamesEncounter)
+    : girls ? [] : layers.looseObjects.map((item) => ({
     ...item,
     position: clonePoint(item.position),
     state: item.initialState ?? "loose",
@@ -276,8 +295,8 @@ function newState() {
     looseItems.find((item) => item.id === "loose-shoe").state = "carried";
     looseItems.find((item) => item.id === "loose-shoe").ownerId = "player";
   }
-  const originalItemCount = looseItems.filter((item) => item.required).length;
-  const remainingItemCount = looseItems.filter((item) => item.required && item.state !== "stored").length;
+  const originalItemCount = girls ? girls.lego.length : looseItems.filter((item) => item.required).length;
+  const remainingItemCount = girls ? legoRemaining(girls) : looseItems.filter((item) => item.required && item.state !== "stored").length;
   const initialTolerance = toleranceForState({
     remainingItems: remainingItemCount,
     originalItems: originalItemCount,
@@ -289,7 +308,8 @@ function newState() {
     player: {
       ...playerSpawn,
       radius: layers.collisionGeometry.playerRadius,
-      facing: scenario === "james" ? { ...jamesEncounter.playerFacing } : impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
+      facing: scenario === "james" ? { ...jamesEncounter.playerFacing }
+        : girls ? { ...girlsConfig.playerFacing } : impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
       velocity: impactQa ? { x: 330, y: 0 } : { x: 0, y: 0 },
       massKg: PLAYER_MASS_KG,
       carryingId: impactQa || carryQa || hideCarryQa ? "loose-shoe" : null,
@@ -313,6 +333,7 @@ function newState() {
     james: !scenario || scenario === "james" ? createJames({ ...jamesConfig,
       preferredItemIds: scenario === "james" ? ["james-atlas", "james-paperback"] : undefined,
       random: Math.random, positionRandom: Math.random }) : null,
+    girls,
     watcherStates: Object.fromEntries(watchers.map((watcher) => [watcher.id, initialWatcherState(watcher)])),
     timeLeft: config.time,
     originalTime: config.time,
@@ -326,7 +347,7 @@ function newState() {
     lastRejectedDestinationId: null,
     pickupBlockedId: null,
     sniffPulse: 0,
-    debugTimerFrozen: scenario === "character" || (scenario === "james" && !jamesPressureMode),
+    debugTimerFrozen: scenario === "character" || scenario === 'girls' || (scenario === "james" && !jamesPressureMode),
     animationTime: 0,
     lastTimestamp: null,
   };
@@ -387,6 +408,7 @@ function applyFurnitureLayout(placements) {
   solids = makeSolids();
   jamesEncounter = placeJamesEncounter(jamesScenario(jamesPosition), LEVEL_DATA, placements);
   jamesConfig = scenario === 'james' ? jamesEncounter : placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, placements);
+  girlsConfig = girlsScenario(girlsPosition);
   resetGame();
 }
 
@@ -403,6 +425,11 @@ function contactNormalAt(x, y, radius, movement) {
   const contacts = [];
   if (state.james && Math.hypot(x - state.james.x, y - state.james.y) < radius + state.james.radius) {
     const normal = contactNormal(x, y, { type: "circle", x: state.james.x, y: state.james.y, radius: state.james.radius });
+    if (normal) contacts.push(normal);
+  }
+  for (const girl of state.girls?.girls ?? []) {
+    if (girl.mode === 'left' || Math.hypot(x - girl.x, y - girl.y) >= radius + girl.radius) continue;
+    const normal = contactNormal(x, y, { type: 'circle', x: girl.x, y: girl.y, radius: girl.radius });
     if (normal) contacts.push(normal);
   }
   for (const solid of solids) {
@@ -456,7 +483,7 @@ function beginMovementPress(key) {
     startedAt: performance.now() / 1000,
     travelled: 0,
     eligible: singleDirection && !heldKeys.has("shift") && state.status === "playing"
-      && controlsPanel.hidden && !isPlayerControlLocked(state.player),
+      && controlsPanel.hidden && !playerControlLocked(),
   });
   heldKeys.add(key);
 }
@@ -474,7 +501,7 @@ function endMovementPress(key, allowTap = true) {
 }
 
 function nudgePlayer(key, distance) {
-  if (state.status !== "playing" || !controlsPanel.hidden || isPlayerControlLocked(state.player)) return;
+  if (state.status !== "playing" || !controlsPanel.hidden || playerControlLocked()) return;
   if (state.player.action?.kind !== "sniff") cancelCharacterAction();
   const direction = {
     w: { x: 0, y: -1 },
@@ -534,8 +561,21 @@ function updatePlayer(dt) {
   const waitingToSniff = state.player.action?.kind === "sniff"
     && state.player.action.release === null
     && Math.hypot(state.player.velocity.x, state.player.velocity.y) > WALK_SPEED + 0.001;
-  const actionStep = advanceAction(state.player.action, waitingToSniff ? 0 : dt);
+  const previousAction = state.player.action;
+  const actionStep = advanceAction(previousAction, waitingToSniff ? 0 : dt);
   state.player.action = actionStep.action;
+  const fartTriggered = previousAction?.kind === 'fart' && previousAction.release === null
+    && previousAction.elapsed < FART_EMIT_TIME
+    && previousAction.elapsed + (waitingToSniff ? 0 : dt) >= FART_EMIT_TIME;
+  if (fartTriggered && state.girls) {
+    const anchors = broichanAnchors(state.player, actionPose(state.player.action), state.animationTime);
+    emitFart(state.girls, {
+      origin: anchors.bum,
+      direction: anchors.bumDirection,
+      solids,
+      onMessage: setMessage,
+    });
+  }
   if (actionStep.reveal) {
     const sounded = choir.play(BUMTACHE_DISPLAY_DURATION);
     const anchors = broichanAnchors(state.player, actionPose(state.player.action), state.animationTime);
@@ -547,6 +587,12 @@ function updatePlayer(dt) {
         ? "Face James in clear view, a few steps away. He needs to see the light."
         : "James is already helping."
       : sounded ? "Aaaah! The magnificent bum-tache." : "The magnificent bum-tache!"));
+  }
+  if (state.girls?.cuddledBy) {
+    cancelTapSteps();
+    clearMovementKeys();
+    state.player.velocity = { x: 0, y: 0 };
+    return;
   }
   if (state.player.action && state.player.action.kind !== "sniff" && state.player.action.release === null) return;
   if (state.player.forcedReturn) {
@@ -839,7 +885,7 @@ function updateCrawlState() {
 }
 
 function useDogAction() {
-  if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden || isPlayerControlLocked(state.player)) return;
+  if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden || playerControlLocked()) return;
   cancelTapSteps();
   cancelCharacterAction();
   state.sniffPulse = 0.65;
@@ -959,7 +1005,7 @@ function releaseCarriedItem() {
 }
 
 function dropCarriedItem() {
-  if (isPlayerControlLocked(state.player)) return;
+  if (playerControlLocked()) return;
   if (state.player.crawlSpaceId) {
     setMessage("Broichan must crawl back out before dropping what is in his mouth.");
     return;
@@ -1025,6 +1071,15 @@ function maybeStore() {
 }
 
 function checkCompletion() {
+  if (state.girls) {
+    if (!state.girls.complete) return false;
+    state.status = "success";
+    cancelTapSteps();
+    state.player.action = null;
+    choir.stop();
+    setMessage("The girls have gone and every Lego block is in the provisional tub. Press R to replay.");
+    return true;
+  }
   if (completedItems().length === requiredItems().length) {
     state.status = "success";
     cancelTapSteps();
@@ -1061,6 +1116,26 @@ function update(dt) {
     maybePickUp();
     maybeStore();
   }
+  if (state.girls) {
+    updateGirls(state.girls, dt, {
+      player: state.player,
+      solids,
+      isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
+    });
+    if (state.girls.cuddledBy) {
+      clearMovementKeys();
+      cancelTapSteps();
+      state.player.velocity = { x: 0, y: 0 };
+    }
+    const movedLego = sweepLego(state.girls, {
+      player: state.player,
+      pose: actionPose(state.player.action),
+      dt,
+      solids,
+    });
+    if (movedLego > 0) setMessage(`${legoRemaining(state.girls)} Lego blocks remain outside the provisional tub.`);
+    if (checkCompletion()) return;
+  }
   if (state.status !== "playing") return;
   if (state.james) {
     updateJames(state.james, dt, {
@@ -1077,7 +1152,7 @@ function update(dt) {
 
   const timerRunning = tuning.lornaEnabled && !state.debugTimerFrozen;
   if (timerRunning) state.timeLeft = Math.max(0, state.timeLeft - dt);
-  const remainingItems = requiredItems().length - completedItems().length;
+  const remainingItems = state.girls ? legoRemaining(state.girls) : requiredItems().length - completedItems().length;
   const toleranceState = toleranceForState({
     remainingItems,
     originalItems: state.originalItemCount,
@@ -1098,7 +1173,10 @@ function update(dt) {
 function updateHud() {
   const actionBlocked = editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player);
   for (const button of actionButtons) {
-    button.disabled = actionBlocked;
+    const fartUnavailable = button.dataset.dogAction === "fart" && (!state.girls || state.girls.fartSupply <= 0);
+    const cuddleBlocked = Boolean(state.girls?.cuddledBy) && button.dataset.dogAction !== "fart";
+    button.hidden = button.dataset.dogAction === "fart" && !state.girls;
+    button.disabled = actionBlocked || fartUnavailable || cuddleBlocked;
     button.setAttribute("aria-pressed", String(state.player.action?.kind === button.dataset.dogAction));
   }
   if (scenario === "character") {
@@ -1107,8 +1185,9 @@ function updateHud() {
     characterReadout.textContent = `Character practice · timer frozen: ${state.debugTimerFrozen ? "yes" : "no"} · ${pose.kind} · (${Math.round(state.player.x)}, ${Math.round(state.player.y)})`;
   }
   updateJamesHud();
-  const complete = completedItems().length;
-  const total = requiredItems().length;
+  updateGirlsHud();
+  const complete = state.girls ? state.girls.lego.length - legoRemaining(state.girls) : completedItems().length;
+  const total = state.girls ? state.girls.lego.length : requiredItems().length;
   toleranceValue.textContent = tuning.lornaEnabled ? `${Math.ceil(state.tolerance)}%` : "OFF";
   toleranceTitle.textContent = tuning.lornaEnabled ? "Lorna’s window of tolerance" : `Practice · wood friction ${tuning.woodFriction.toFixed(2)}×`;
   woodFrictionValue.textContent = `${tuning.woodFriction.toFixed(2)}×`;
@@ -1141,6 +1220,24 @@ function updateHud() {
     delete carriedIndicator.dataset.itemId;
   }
   dropButton.disabled = state.status !== "playing" || !controlsPanel.hidden || !state.player.carryingId;
+}
+
+function updateGirlsHud() {
+  const encounter = state.girls;
+  girlsReadout.hidden = !encounter;
+  if (!encounter) return;
+  const modes = Object.fromEntries(encounter.girls.map(girl => [girl.id, girl.mode]));
+  const cuddle = encounter.cuddledBy
+    ? ` · ${encounter.girls.find(girl => girl.id === encounter.cuddledBy)?.label ?? encounter.cuddledBy} is cuddling Broichan`
+    : "";
+  girlsReadout.textContent = `THE GIRLS · FARTS ${encounter.fartSupply}\n${encounter.girls.map(girl => `${girl.label}: ${girl.waitingForRoute ? "waiting for a clear route" : girl.mode}`).join(" · ")}\n${girlsInPlayArea(encounter)} in the play area · ${legoRemaining(encounter)} Lego remaining${cuddle}`;
+  girlsReadout.dataset.girlIds = encounter.girls.map(girl => girl.id).join(",");
+  girlsReadout.dataset.modes = JSON.stringify(modes);
+  girlsReadout.dataset.fartSupply = String(encounter.fartSupply);
+  girlsReadout.dataset.cuddledBy = encounter.cuddledBy ?? "";
+  girlsReadout.dataset.girlsRemaining = String(girlsInPlayArea(encounter));
+  girlsReadout.dataset.legoRemaining = String(legoRemaining(encounter));
+  girlsReadout.dataset.complete = String(encounter.complete);
 }
 
 function updateJamesHud() {
@@ -1714,7 +1811,8 @@ function drawBroichan() {
   const playerLabel = player.impactRecovery > 0
     ? "BROICHAN • STUNNED"
     : player.forcedReturn ? "BROICHAN • RETURNING" : isCrawling ? "BROICHAN • CRAWLING"
-      : pose.kind === "bumtache" ? "BUM-TACHE!" : pose.kind === "sweep" ? "TAIL SWEEP" : "BROICHAN";
+      : pose.kind === "bumtache" ? "BUM-TACHE!" : pose.kind === "sweep" ? "TAIL SWEEP"
+        : pose.kind === "fart" ? "FART!" : "BROICHAN";
   const labelHeight = pose.kind === "bumtache" ? 48 : player.impactRecovery > 0 ? 38 : 28;
   context.fillText(playerLabel, player.x, player.y - labelHeight);
 }
@@ -1727,7 +1825,9 @@ function drawOverlay(metrics) {
   context.textAlign = "center";
   context.fillStyle = state.status === "success" ? "#d7f5be" : "#ffd3d6";
   context.font = "800 26px system-ui, sans-serif";
-  context.fillText(state.status === "success" ? scenario === "james" ? "EVERYTHING PUT AWAY" : "HOUSE READY" : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
+  context.fillText(state.status === "success"
+    ? scenario === "james" ? "EVERYTHING PUT AWAY" : scenario === "girls" ? "LEGO TIDIED" : "HOUSE READY"
+    : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
   context.fillStyle = "#f0f5f9";
   context.font = "500 15px system-ui, sans-serif";
   context.fillText("Press R or Restart to try again.", metrics.width / 2, metrics.height / 2 + 18);
@@ -1759,6 +1859,7 @@ function draw() {
   drawLabels(view);
   for (const destination of layers.storageDestinations) drawStorageDestination(destination);
   for (const item of state.looseItems) drawLooseItem(item);
+  if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime, solids });
   if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
     drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
   drawBroichan();
@@ -1851,8 +1952,20 @@ function cancelCharacterAction() {
 
 function performCharacterAction(kind) {
   if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden) return;
+  if (state.girls?.cuddledBy && kind !== "fart") {
+    setMessage("Broichan is held in the cuddle. Fart to wriggle free.");
+    return;
+  }
   if (!canPerformAction(state.player)) {
     setMessage(state.player.crawlSpaceId ? "Broichan needs to come out before striking a pose." : "Let Broichan get back on his paws first.");
+    return;
+  }
+  if (kind === "fart" && !state.girls) {
+    setMessage("Farting is introduced in the girls’ reading-room encounter.");
+    return;
+  }
+  if (kind === "fart" && state.girls.fartSupply <= 0) {
+    setMessage("Broichan has no farts left. Press R to retry the prototype.");
     return;
   }
   if (state.player.action?.kind === kind && state.player.action.release === null) return;
@@ -1864,7 +1977,14 @@ function performCharacterAction(kind) {
   state.player.velocity = { x: 0, y: 0 };
   state.player.wasSprinting = false;
   state.player.action = startAction(kind, state.player);
-  setMessage({ bumtache: "Behold the bum-tache…", sweep: "Broichan looks back and sweeps with his tail." }[kind]);
+  const actionMessage = {
+    bumtache: "Behold the bum-tache…",
+    sweep: "Broichan looks back and sweeps with his tail.",
+    fart: "Broichan braces himself…",
+  }[kind];
+  setMessage(kind === "sweep" && state.girls && girlsInPlayArea(state.girls) > 0
+    ? "The girls are still playing here. Broichan needs to clear the space before sweeping."
+    : actionMessage);
   updateHud();
 }
 
@@ -1888,7 +2008,7 @@ window.addEventListener("keydown", (event) => {
        !["h", "escape"].includes(event.key.toLowerCase())) ||
       (event.code === "Space" && event.target?.tagName === "BUTTON"))) return;
   if (event.altKey || event.ctrlKey || event.metaKey) return;
-  const actionKind = { b: "bumtache", t: "sweep" }[event.key.toLowerCase()];
+  const actionKind = { b: "bumtache", t: "sweep", f: "fart" }[event.key.toLowerCase()];
   if (actionKind) {
     event.preventDefault();
     if (!event.repeat) performCharacterAction(actionKind);
