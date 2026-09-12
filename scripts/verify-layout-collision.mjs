@@ -31,7 +31,7 @@ assert.deepEqual(entityCollider({ ellipse: { x: 30, y: 40, radiusX: 12, radiusY:
   type: "circle", x: 30, y: 40, radius: 19,
 }, "Existing conservative ellipse collision stays unchanged.");
 
-// Accepted v66 reading chair: SVG rect(118,1765,54,70), rotate(45 145 1800).
+// Historical rotated-chair regression fixture: SVG rect(118,1765,54,70), rotate(45 145 1800).
 const chair = entityCollider({ rect: { x: 118, y: 1765, width: 54, height: 70 }, rotationDegrees: 45 });
 assert.equal(chair.type, "rotated-rect");
 samePoint(localPoint({ x: 145, y: 1800 }, chair), { x: 145, y: 1800 }, "Fixed drawing centre");
@@ -75,4 +75,4 @@ for (let index = 0; index < corners.length; index += 1) {
 samePoint(worldVector({ x: 0, y: -1 }, chair), { x: Math.SQRT1_2, y: -Math.SQRT1_2 }, "Canvas/SVG positive rotation normal");
 assert.equal(contactNormal(145, 1800, chair), null);
 
-console.log("Layout collision PASS: legacy rectangle/circle/ellipse behavior, accepted v66 chair corners and all four rotated edges, diagonal contact normals, and open AABB corners.");
+console.log("Layout collision PASS: legacy rectangle/circle/ellipse behavior, historical rotated-chair fixture corners and all four rotated edges, diagonal contact normals, and open AABB corners.");

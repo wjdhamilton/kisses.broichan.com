@@ -1,7 +1,11 @@
-const navigation = Object.freeze({ bounds: { x: 0, y: 0, width: 1600, height: 1950 }, cellSize: 8 });
+import { LEVEL_DATA } from './level-data.js';
+import { planPoint as p } from './house-plan.js';
+const sofa = LEVEL_DATA.layers.furniture.find(e=>e.id==='living-grey-sofa').rect;
+const sofaCentre = {x:sofa.x+sofa.width/2,y:sofa.y+sofa.height/2};
+const navigation = Object.freeze({ bounds: { x: 0, y: 0, ...LEVEL_DATA.world }, cellSize: 8 });
 const scatteredItems = Object.freeze([
-  { x: 200, y: 1535 }, { x: 410, y: 1535 }, { x: 475, y: 1660 }, { x: 615, y: 1625 },
-  { x: 440, y: 1760 }, { x: 600, y: 1740 }, { x: 680, y: 1820 }, { x: 780, y: 1535 },
+  p(245,968), p(390,974), p(438,1045), p(530,1038),
+  p(410,1108), p(520,1098), p(575,1100), p(668,978),
 ]);
 
 // These encounter placements are separate from the accepted house geometry.
@@ -9,20 +13,20 @@ const scatteredItems = Object.freeze([
 export const JAMES_SCENARIOS = Object.freeze({
   passage: Object.freeze({
     id: "passage", label: "Sofa to library passage", instruction: "James is lying on the grey sofa with his feet west. Wake and recruit him with a visible bum-tache.",
-    spawn: { x: 555, y: 1579 }, standPoint: { x: 555, y: 1627 }, startLying: true, lyingOnSolidId: "living-grey-sofa", facing: { x: 1, y: 0 },
-    playerSpawn: { x: 435, y: 1579 }, playerFacing: { x: 1, y: 0 },
+    spawn: sofaCentre, standPoint: {x:sofaCentre.x,y:sofa.y+sofa.height+22}, startLying: true, lyingOnSolidId: "living-grey-sofa", facing: { x: 1, y: 0 },
+    playerSpawn: {x:sofaCentre.x-120,y:sofaCentre.y}, playerFacing: { x: 1, y: 0 },
     items: scatteredItems, ponderChance: 0.18, distractionChance: 0.4, navigation,
   }),
   open: Object.freeze({
     id: "open", label: "Open living room", instruction: "James is crossing the living room. Recruit him, then see how he routes around the furniture.",
-    spawn: { x: 510, y: 1625 }, facing: { x: 1, y: 0 },
-    playerSpawn: { x: 580, y: 1625 }, playerFacing: { x: -1, y: 0 },
+    spawn: p(465,1045), facing: { x: 1, y: 0 },
+    playerSpawn: p(510,1045), playerFacing: { x: -1, y: 0 },
     items: scatteredItems, navigation,
   }),
   wall: Object.freeze({
     id: "wall", label: "Around the wall", instruction: "The living-room divider blocks the first flash. Go north around its end, then approach James in clear view.",
-    spawn: { x: 650, y: 1565 }, facing: { x: 1, y: 0 },
-    playerSpawn: { x: 780, y: 1565 }, playerFacing: { x: -1, y: 0 },
+    spawn: p(574,1017), facing: { x: 1, y: 0 },
+    playerSpawn: p(657,1025), playerFacing: { x: -1, y: 0 },
     items: scatteredItems, navigation,
   }),
 });

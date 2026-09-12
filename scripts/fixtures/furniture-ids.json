@@ -1,0 +1,433 @@
+[
+  {
+    "plan_id": "F01",
+    "runtime_id": "library-bookcase",
+    "name": "Passage bookcase",
+    "room": "Library / reading / music"
+  },
+  {
+    "plan_id": "F02",
+    "runtime_id": "library-north-shelving",
+    "name": "North reading-room bookcase",
+    "room": "Library / reading / music"
+  },
+  {
+    "plan_id": "F03",
+    "runtime_id": "library-south-shelving",
+    "name": "South reading-room bookcase",
+    "room": "Library / reading / music"
+  },
+  {
+    "plan_id": "F04",
+    "runtime_id": "reading-keyboard",
+    "name": "Keyboard and stand",
+    "room": "Library / reading / music"
+  },
+  {
+    "plan_id": "F05",
+    "runtime_id": "reading-stool",
+    "name": "Piano stool",
+    "room": "Library / reading / music"
+  },
+  {
+    "plan_id": "F06",
+    "runtime_id": "reading-chair",
+    "name": "Red reading chair",
+    "room": "Library / reading / music"
+  },
+  {
+    "plan_id": "F07",
+    "runtime_id": "master-west-storage",
+    "name": "West-wall storage",
+    "room": "Master bedroom / changing area"
+  },
+  {
+    "plan_id": "F08",
+    "runtime_id": "master-cupboard-divider",
+    "name": "Cupboard divider",
+    "room": "Master bedroom / changing area"
+  },
+  {
+    "plan_id": "F09",
+    "runtime_id": "master-cupboard-band",
+    "name": "Changing-area store / cupboards",
+    "room": "Master bedroom / changing area"
+  },
+  {
+    "plan_id": "F10",
+    "runtime_id": "master-bed",
+    "name": "Bed",
+    "room": "Master bedroom / changing area"
+  },
+  {
+    "plan_id": "F11",
+    "runtime_id": "master-bedside-west",
+    "name": "West bedside table",
+    "room": "Master bedroom / changing area"
+  },
+  {
+    "plan_id": "F12",
+    "runtime_id": "master-bedside-east",
+    "name": "East bedside table",
+    "room": "Master bedroom / changing area"
+  },
+  {
+    "plan_id": "F13",
+    "runtime_id": "master-changing-chest",
+    "name": "Changing-area chest",
+    "room": "Master bedroom / changing area"
+  },
+  {
+    "plan_id": "F14",
+    "runtime_id": "elizabeth-cupboards",
+    "name": "Elizabeth: cupboards",
+    "room": "Elizabeth's bedroom"
+  },
+  {
+    "plan_id": "F15",
+    "runtime_id": "elizabeth-bunk",
+    "name": "Elizabeth: bunk bed",
+    "room": "Elizabeth's bedroom"
+  },
+  {
+    "plan_id": "F16",
+    "runtime_id": "elizabeth-storage",
+    "name": "Elizabeth: storage chest",
+    "room": "Elizabeth's bedroom"
+  },
+  {
+    "plan_id": "F17",
+    "runtime_id": "elizabeth-shelf",
+    "name": "Elizabeth: shelving",
+    "room": "Elizabeth's bedroom"
+  },
+  {
+    "plan_id": "F18",
+    "runtime_id": "julia-cupboards",
+    "name": "Julia: cupboards",
+    "room": "Julia's bedroom"
+  },
+  {
+    "plan_id": "F19",
+    "runtime_id": "julia-bunk",
+    "name": "Julia: bunk bed",
+    "room": "Julia's bedroom"
+  },
+  {
+    "plan_id": "F20",
+    "runtime_id": "julia-shelf",
+    "name": "Julia: shelving",
+    "room": "Julia's bedroom"
+  },
+  {
+    "plan_id": "F21",
+    "runtime_id": "lucy-cupboards",
+    "name": "Lucy: cupboards",
+    "room": "Lucy's bedroom"
+  },
+  {
+    "plan_id": "F22",
+    "runtime_id": "lucy-daybed",
+    "name": "Lucy: raised daybed",
+    "room": "Lucy's bedroom"
+  },
+  {
+    "plan_id": "F23",
+    "runtime_id": "lucy-desk",
+    "name": "Lucy: desk",
+    "room": "Lucy's bedroom"
+  },
+  {
+    "plan_id": "F24",
+    "runtime_id": "lucy-shelf",
+    "name": "Lucy: shelving",
+    "room": "Lucy's bedroom"
+  },
+  {
+    "plan_id": "F25",
+    "runtime_id": "living-rug",
+    "name": "Rug",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F26",
+    "runtime_id": "living-grey-sofa",
+    "name": "Grey sofa",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F27",
+    "runtime_id": "living-red-recliner",
+    "name": "Red recliner",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F28",
+    "runtime_id": "living-green-loveseat",
+    "name": "Green loveseat",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F29",
+    "runtime_id": "living-black-recliner",
+    "name": "Black recliner",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F30",
+    "runtime_id": "living-ottoman",
+    "name": "Black ottoman",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F31",
+    "runtime_id": "living-media-sideboard",
+    "name": "Media sideboard",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F32",
+    "runtime_id": "living-stove",
+    "name": "Stove",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F33",
+    "runtime_id": "living-corner-storage",
+    "name": "Corner storage",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F34",
+    "runtime_id": "living-floral-chair-a",
+    "name": "Floral armchair A (east of pair)",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F35",
+    "runtime_id": "living-floral-chair-b",
+    "name": "Floral armchair B (west of pair)",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F36",
+    "runtime_id": "living-nesting-table-large",
+    "name": "Larger nesting table",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F37",
+    "runtime_id": "living-nesting-table-small",
+    "name": "Smaller nesting table",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F38",
+    "runtime_id": "broichan-bed",
+    "name": "Broichan's bed",
+    "room": "Living room"
+  },
+  {
+    "plan_id": "F39",
+    "runtime_id": "dining-display-cabinet",
+    "name": "Display cabinet",
+    "room": "Dining room"
+  },
+  {
+    "plan_id": "F40",
+    "runtime_id": "dining-cupboard-door",
+    "name": "Built-in cupboard (door marker)",
+    "room": "Dining room"
+  },
+  {
+    "plan_id": "F41",
+    "runtime_id": "dining-table",
+    "name": "Dining table",
+    "room": "Dining room"
+  },
+  {
+    "plan_id": "F42",
+    "runtime_id": "dining-chair-west-north",
+    "name": "Chair - west / north",
+    "room": "Dining room"
+  },
+  {
+    "plan_id": "F43",
+    "runtime_id": "dining-chair-west-middle",
+    "name": "Chair - west / middle",
+    "room": "Dining room"
+  },
+  {
+    "plan_id": "F44",
+    "runtime_id": "dining-chair-west-south",
+    "name": "Chair - west / south",
+    "room": "Dining room"
+  },
+  {
+    "plan_id": "F45",
+    "runtime_id": "dining-chair-east-north",
+    "name": "Chair - east / north",
+    "room": "Dining room"
+  },
+  {
+    "plan_id": "F46",
+    "runtime_id": "dining-chair-east-middle",
+    "name": "Chair - east / middle",
+    "room": "Dining room"
+  },
+  {
+    "plan_id": "F47",
+    "runtime_id": "dining-chair-east-south",
+    "name": "Chair - east / south",
+    "room": "Dining room"
+  },
+  {
+    "plan_id": "F48",
+    "runtime_id": "dining-chair-north",
+    "name": "Chair - north",
+    "room": "Dining room"
+  },
+  {
+    "plan_id": "F49",
+    "runtime_id": "dining-chair-south",
+    "name": "Chair - south",
+    "room": "Dining room"
+  },
+  {
+    "plan_id": "F50",
+    "runtime_id": "kitchen-island",
+    "name": "Island",
+    "room": "Kitchen"
+  },
+  {
+    "plan_id": "F51",
+    "runtime_id": "kitchen-sink-run",
+    "name": "Sink and cabinet run",
+    "room": "Kitchen"
+  },
+  {
+    "plan_id": "F52",
+    "runtime_id": "kitchen-stool-north-west",
+    "name": "Stool - north / west",
+    "room": "Kitchen"
+  },
+  {
+    "plan_id": "F53",
+    "runtime_id": "kitchen-stool-north-middle",
+    "name": "Stool - north / middle",
+    "room": "Kitchen"
+  },
+  {
+    "plan_id": "F54",
+    "runtime_id": "kitchen-stool-north-east",
+    "name": "Stool - north / east",
+    "room": "Kitchen"
+  },
+  {
+    "plan_id": "F55",
+    "runtime_id": "kitchen-stool-east-north",
+    "name": "Stool - east / north",
+    "room": "Kitchen"
+  },
+  {
+    "plan_id": "F56",
+    "runtime_id": "kitchen-stool-east-south",
+    "name": "Stool - east / south",
+    "room": "Kitchen"
+  },
+  {
+    "plan_id": "F57",
+    "runtime_id": "boot-lobby-shoe-shelf",
+    "name": "Boot lobby: shoe shelf",
+    "room": "Boot lobby"
+  },
+  {
+    "plan_id": "F58",
+    "runtime_id": "boot-lobby-coat-hooks",
+    "name": "Boot lobby: coat hooks",
+    "room": "Boot lobby"
+  },
+  {
+    "plan_id": "F59",
+    "runtime_id": "boot-lobby-bench",
+    "name": "Boot lobby: bench",
+    "room": "Boot lobby"
+  },
+  {
+    "plan_id": "F60",
+    "runtime_id": "utility-sink-run",
+    "name": "Utility: sink and cabinet run",
+    "room": "Utility"
+  },
+  {
+    "plan_id": "F61",
+    "runtime_id": "utility-rack-west",
+    "name": "Utility: west drying rack",
+    "room": "Utility"
+  },
+  {
+    "plan_id": "F62",
+    "runtime_id": "utility-rack-east",
+    "name": "Utility: east drying rack",
+    "room": "Utility"
+  },
+  {
+    "plan_id": "F63",
+    "runtime_id": "utility-cupboard",
+    "name": "Utility: cupboard",
+    "room": "Utility"
+  },
+  {
+    "plan_id": "F64",
+    "runtime_id": "bathroom-cupboard",
+    "name": "Bathroom: cupboard",
+    "room": "Main bathroom"
+  },
+  {
+    "plan_id": "F65",
+    "runtime_id": "bathroom-towel-rail",
+    "name": "Bathroom: towel rail",
+    "room": "Main bathroom"
+  },
+  {
+    "plan_id": "F66",
+    "runtime_id": "bathroom-south-shelves",
+    "name": "Bathroom: south shelves",
+    "room": "Main bathroom"
+  },
+  {
+    "plan_id": "F67",
+    "runtime_id": "back-corridor-chest-a",
+    "label": "Corridor chest north"
+  },
+  {
+    "plan_id": "F68",
+    "runtime_id": "back-corridor-chest-b",
+    "label": "Corridor chest south"
+  },
+  {
+    "plan_id": "F69",
+    "runtime_id": "lucy-pull-out-desk",
+    "label": "Lucy pull-out desk (extended)"
+  },
+  {
+    "plan_id": "F70",
+    "runtime_id": "dining-extra-display-cabinet",
+    "label": "Dining display cabinet"
+  },
+  {
+    "plan_id": "F71",
+    "runtime_id": "boot-lobby-milk-churn",
+    "label": "Milk churn"
+  },
+  {
+    "plan_id": "F72",
+    "runtime_id": "kitchen-east-cupboards",
+    "label": "Kitchen east-wall cupboards"
+  },
+  {
+    "plan_id": "F73",
+    "runtime_id": "kitchen-west-hob-run",
+    "label": "Kitchen west-wall worktop and hob"
+  }
+]

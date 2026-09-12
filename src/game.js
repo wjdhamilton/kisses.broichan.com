@@ -5,12 +5,12 @@ import { BUMTACHE_DISPLAY_DURATION, actionPose, advanceAction, canPerformAction,
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors } from "./broichan-renderer.js?v=24-sofa-gaze";
 import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=10-route-pondering";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
-import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=4-west-sofa-start";
+import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=7-fair-consistent-palette";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
-import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=1-reading-chair";
-import { LEVEL_DATA } from "./level-data.js?v=90-integrated";
+import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
+import { LEVEL_DATA } from "./level-data.js?v=99-wall-furniture";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
 import { toleranceForState } from "./pressure-model.js?v=2-progressive-drain";
 import {
@@ -68,7 +68,8 @@ const choir = createBumtacheAudio();
 const { layers, world } = LEVEL_DATA;
 const furniture = furnitureWithPlayabilityOverrides(layers.furniture);
 const furnitureById = new Map(furniture.map((entity) => [entity.id, entity]));
-const fixturesById = new Map(layers.fixedFixtures.map((entity) => [entity.id, entity]));
+const fixedFixtures = furnitureWithPlayabilityOverrides(layers.fixedFixtures);
+const fixturesById = new Map(fixedFixtures.map((entity) => [entity.id, entity]));
 const concealmentById = new Map(layers.concealmentZones.map((zone) => [zone.id, zone]));
 const restrictedRegions = layers.restrictedRegions ?? [];
 const watchers = layers.detectionGeometry?.watchers ?? [];
@@ -231,7 +232,7 @@ function scenarioConfig() {
   if (scenario === "carry") {
     return { time: 90, threshold: pressure.tolerancePressureThreshold, label: "Carry QA scenario: Broichan starts with the loose shoe in his mouth." };
   }
-  return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold, label: "Starting at Broichan’s Bed." };
+  return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold, label: LEVEL_DATA.qaSpawns[scenario] ? "House layout review." : "Starting at Broichan’s Bed." };
 }
 
 function newState() {
@@ -245,7 +246,7 @@ function newState() {
     : impactQa ? LEVEL_DATA.qaSpawns.impact
       : restrictedQa ? LEVEL_DATA.qaSpawns.restricted
         : hideQa || hideCarryQa ? LEVEL_DATA.qaSpawns.hide
-          : LEVEL_DATA.startingLocation.spawn);
+          : LEVEL_DATA.qaSpawns[scenario] ?? LEVEL_DATA.startingLocation.spawn);
   const looseItems = scenario === "james" ? createJamesScenarioItems(jamesEncounter) : layers.looseObjects.map((item) => ({
     ...item,
     position: clonePoint(item.position),
@@ -1204,7 +1205,11 @@ function fillRectShape(shape, fill, stroke = null, lineWidth = 2) {
     context.translate(-centerX, -centerY);
   }
   context.beginPath();
-  if (shape.rect) context.rect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
+  if (shape.rect && shape.outline==='triangle') {
+    const r=shape.rect;
+    context.moveTo(r.x,r.y);context.lineTo(r.x+r.width,r.y);context.lineTo(r.x+r.width/2,r.y+r.height);context.closePath();
+  }
+  else if (shape.rect) context.rect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
   else if (shape.circle) context.arc(shape.circle.x, shape.circle.y, shape.circle.radius, 0, Math.PI * 2);
   else if (shape.ellipse) context.ellipse(shape.ellipse.x, shape.ellipse.y, shape.ellipse.radiusX, shape.ellipse.radiusY, 0, 0, Math.PI * 2);
   context.fillStyle = fill;
@@ -1213,6 +1218,9 @@ function fillRectShape(shape, fill, stroke = null, lineWidth = 2) {
     context.strokeStyle = stroke;
     context.lineWidth = lineWidth;
     context.stroke();
+  }
+  if (shape.circle?.neckRadius) {
+    context.beginPath();context.arc(shape.circle.x,shape.circle.y,shape.circle.neckRadius,0,Math.PI*2);context.stroke();
   }
   context.restore();
 }
@@ -1256,7 +1264,7 @@ function drawWindowsAndDoors() {
 function fixtureColor(fixture) {
   if (fixture.kind === "storage" || fixture.kind === "bookcase" || fixture.kind === "shelf" || fixture.kind === "cupboard") return SHAPES.storage;
   if (fixture.kind === "counter" || fixture.kind === "sink") return SHAPES.counter;
-  if (fixture.kind === "bathroom" || fixture.kind === "shower" || fixture.kind === "toilet") return "#d4dce1";
+  if (fixture.kind === "bath" || fixture.kind === "bathroom" || fixture.kind === "shower" || fixture.kind === "toilet") return "#d4dce1";
   if (fixture.kind === "drying-rack") return "#e8eef4";
   if (fixture.kind === "stove") return "#404952";
   return SHAPES.fixture;
@@ -1271,9 +1279,92 @@ function furnitureColor(item) {
   return SHAPES.furniture;
 }
 
+// Simple overhead symbols keep sanitary fittings and wall-mounted storage
+// recognisable while using the same footprints as collision and the audit.
+function drawFixtureDetail(fixture) {
+  const r=fixture.rect;
+  if (!r) return;
+  context.save();
+  context.translate(r.x,r.y);
+  const w=r.width,h=r.height;
+  context.strokeStyle="#536879";
+  context.fillStyle="#f1f6f8";
+  context.lineWidth=1.5;
+  const line=(x1,y1,x2,y2)=>{context.beginPath();context.moveTo(x1,y1);context.lineTo(x2,y2);context.stroke();};
+  const oval=(x,y,rx,ry)=>{context.beginPath();context.ellipse(x,y,rx,ry,0,0,Math.PI*2);context.fill();context.stroke();};
+  if(fixture.kind==='toilet' && fixture.cistern==='north') {
+    context.fillRect(w*.08,0,w*.84,h*.25);context.strokeRect(w*.08,0,w*.84,h*.25);
+    oval(w/2,h*.62,w*.40,h*.33);
+    context.beginPath();context.ellipse(w/2,h*.62,w*.23,h*.18,0,0,Math.PI*2);context.stroke();
+  } else if(fixture.kind==='toilet') {
+    const cisternEast=/^(lucy|master|bathroom)/.test(fixture.id);
+    context.fillRect(cisternEast?w*.76:0,h*.08,w*.24,h*.84);
+    context.strokeRect(cisternEast?w*.76:0,h*.08,w*.24,h*.84);
+    oval(cisternEast?w*.39:w*.61,h/2,w*.33,h*.40);
+    context.beginPath();context.ellipse(cisternEast?w*.39:w*.61,h/2,w*.18,h*.23,0,0,Math.PI*2);context.stroke();
+  } else if(fixture.kind==='sink') {
+    oval(w/2,h/2,w*.34,h*.32);
+    line(w*.78,h*.35,w*.78,h*.65);
+    line(w*.78,h/2,w*.65,h/2);
+  } else if(fixture.kind==='bath') {
+    context.beginPath();context.roundRect(w*.07,h*.12,w*.86,h*.76,Math.min(w,h)*.28);context.fill();context.stroke();
+    oval(w*.13,h/2,2,2);
+  } else if(fixture.kind==='shower') {
+    context.strokeRect(3,3,w-6,h-6);
+    line(3,3,w-3,h-3);line(w-3,3,3,h-3);
+    oval(w/2,h/2,3,3);
+  } else if(fixture.kind==='drying-rack') {
+    context.strokeRect(2,2,w-4,h-4);
+    for(let x=7;x<w-3;x+=7)line(x,3,x,h-3);
+  } else if(fixture.kind==='coat-hooks') {
+    line(0,3,w,3);
+    for(let x=6;x<w;x+=12){line(x,3,x,h*.55);context.beginPath();context.arc(x+3,h*.55,3,0,Math.PI);context.stroke();}
+  } else if(fixture.kind==='towel-rail') {
+    line(2,0,2,h);line(w-2,0,w-2,h);
+    for(let y=5;y<h;y+=9)line(2,y,w-2,y);
+  } else if(fixture.kind==='counter'||fixture.kind==='cupboard'||fixture.builtIn) {
+    if(w>h){for(let x=38;x<w;x+=38)line(x,2,x,h-2);}
+    else {for(let y=38;y<h;y+=38)line(2,y,w-2,y);}
+    if(fixture.worktopFeature==='sink') {
+      oval(w/2,h/2,Math.min(w*.22,14),Math.min(h*.22,14));
+      line(w*.5,h*.25,w*.5,h*.4);
+    } else if(fixture.worktopFeature==='hob') {
+      const hw=Math.min(w-8,40),hh=Math.min(h-8,42),hx=(w-hw)/2,hy=(h-hh)/2;
+      context.fillStyle='#2b343d';context.fillRect(hx,hy,hw,hh);
+      context.strokeStyle='#cad3da';
+      for(const x of [.27,.73])for(const y of [.27,.73]){
+        context.beginPath();context.arc(hx+hw*x,hy+hh*y,Math.min(hw,hh)*.16,0,Math.PI*2);context.stroke();
+      }
+    }
+  }
+  context.restore();
+}
+
 function drawStaticEntities() {
-  for (const fixture of layers.fixedFixtures) fillRectShape(fixture, fixtureColor(fixture), "#394652", 2);
-  for (const item of furniture) fillRectShape(item, furnitureColor(item), "#394652", 2);
+  for (const item of furniture.filter(e=>e.kind==="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
+  for (const fixture of fixedFixtures.filter(e=>e.visible!==false).sort((a,b)=>(a.kind==="shower"?-1:0)-(b.kind==="shower"?-1:0))) {
+    context.save();
+    if (fixture.areaOnly) context.globalAlpha=0.25;
+    if (!['coat-hooks','towel-rail','drying-rack'].includes(fixture.kind)) {
+      fillRectShape(fixture, fixtureColor(fixture), "#394652", 2);
+    }
+    drawFixtureDetail(fixture);
+    context.restore();
+    if (fixture.kind === "stairs") {
+      const r=fixture.rect;
+      context.strokeStyle="#657584";
+      context.lineWidth=1;
+      context.beginPath();
+      // 90 cm tread depth; the remaining enclosure depth is its two guards.
+      const inset=(r.height-fixture.flightDepthCm*0.75)/2;
+      for(let i=1;i<12;i++){
+        const x=r.x+i*r.width/12;
+        context.moveTo(x,r.y+inset);context.lineTo(x,r.y+r.height-inset);
+      }
+      context.stroke();
+    }
+  }
+  for (const item of furniture.filter(e=>e.kind!=="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
 }
 
 function drawConcealmentZones() {

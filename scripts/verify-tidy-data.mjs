@@ -62,6 +62,10 @@ if (!canStandAt(startingLocation.spawn.x, startingLocation.spawn.y)) {
   throw new Error(`${startingLocation.label} spawn is not standable.`);
 }
 
+for (const [id, spawn] of Object.entries(LEVEL_DATA.qaSpawns)) {
+  if (id !== 'hide' && !canStandAt(spawn.x, spawn.y)) throw new Error(`${id} review start overlaps a solid.`);
+}
+
 const step = 2;
 const key = (point) => `${point.x},${point.y}`;
 const reachable = [startingLocation.spawn];

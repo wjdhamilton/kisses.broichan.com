@@ -75,8 +75,10 @@ run('state.player.x=550; state.player.y=1680; tap("d")');
 assert.ok(Math.abs(run('state.player.x')-554)<1e-9, 'fine positioning tap must move four units');
 // The old all-or-nothing 24-unit nudge was stuck here: north endpoint was
 // beyond floor padding and east endpoint touched the first kitchen stool.
-run('state.player.x=982; state.player.y=1526.6; for(let i=0;i<4;i++) tap("w"); for(let i=0;i<72;i++) tap("d")');
-assert.ok(run('state.player.x')>1205,'keyboard taps cannot traverse the north kitchen passage');
+const kitchenFloor=LEVEL_DATA.layers.architecture.floorZones.find(z=>z.id==='kitchen').rect;
+const lobbyFloor=LEVEL_DATA.layers.architecture.floorZones.find(z=>z.id==='boot-lobby').rect;
+run(`state.player.x=${kitchenFloor.x+20}; state.player.y=${kitchenFloor.y+28}; for(let i=0;i<4;i++) tap("w"); for(let i=0;i<${Math.ceil((lobbyFloor.x-kitchenFloor.x+24)/4)};i++) tap("d")`);
+assert.ok(run('state.player.x')>lobbyFloor.x,`kitchen passage ended at ${run('state.player.x')}, ${run('state.player.y')}; needed > ${lobbyFloor.x}`);
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
 
 const sofa=LEVEL_DATA.layers.concealmentZones.find(zone=>zone.id==='living-grey-sofa-under');
@@ -193,7 +195,7 @@ console.log('Space key PASS: focused help button cannot steal sniff/crawl during
 // rendered heading. A velocity-only check missed the immediate body flip.
 const movementEvent = key => ({key, code:key==='Shift'?'ShiftLeft':`Key${key.toUpperCase()}`,
   target:{tagName:'CANVAS'}, preventDefault(){}});
-for (const [floorX,floorY] of [[472,1652],[152,1332]]) for (const fps of [30,60,120]) {
+for (const [floorX,floorY] of [[500,1680],[125,1332]]) for (const fps of [30,60,120]) {
   const traces=[];
   for (const [from,to,x,y] of [['d','a',1,0],['a','d',-1,0],['s','w',0,1],['w','s',0,-1]]) {
     run(`resetGame(); controlsPanel.hidden=true; tuning.woodFriction=3.35; state.player.x=${floorX}; state.player.y=${floorY};

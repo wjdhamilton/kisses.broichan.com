@@ -1,5 +1,8 @@
 # Kisses — v66 greybox refresh
 
+> Historical v66 record. The 11 September architectural-plan correction supersedes its geometry/source assumptions. Current authority: `floor_plan.pdf` with James's bedroom-door, main-bathroom and kitchen exceptions in `FURNITURE_AUDIT.md`; current implementation and review: `src/house-plan.js` and `FURNITURE_AUDIT.md`.
+
+
 4 September 2026. Scope: reconcile the playable greybox with the accepted house drawing; preserve existing mechanics and leave subsequent character work to `CHARACTER_DESIGN.md`.
 
 ## Source authority established before editing

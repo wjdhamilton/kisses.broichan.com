@@ -1,0 +1,265 @@
+{
+  "master-west-storage": {
+    "width": 50,
+    "height": 106
+  },
+  "master-cupboard-divider": {
+    "width": 206,
+    "height": 34
+  },
+  "master-cupboard-band": {
+    "width": 89,
+    "height": 108
+  },
+  "elizabeth-cupboards": {
+    "width": 140,
+    "height": 50
+  },
+  "julia-cupboards": {
+    "width": 135,
+    "height": 45
+  },
+  "lucy-cupboards": {
+    "width": 145,
+    "height": 45
+  },
+  "library-bookcase": {
+    "width": 205,
+    "height": 31
+  },
+  "library-north-shelving": {
+    "width": 185,
+    "height": 31
+  },
+  "library-south-shelving": {
+    "width": 185,
+    "height": 31
+  },
+  "living-media-sideboard": {
+    "width": 36,
+    "height": 122
+  },
+  "living-stove": {
+    "radiusX": 15,
+    "radiusY": 16.323529411764703
+  },
+  "living-corner-storage": {
+    "width": 34,
+    "height": 69
+  },
+  "dining-display-cabinet": {
+    "width": 34,
+    "height": 148
+  },
+  "dining-cupboard-door": {
+    "width": 26,
+    "height": 4
+  },
+  "kitchen-island": {
+    "width": 143,
+    "height": 104
+  },
+  "kitchen-sink-run": {
+    "width": 178,
+    "height": 46
+  },
+  "boot-lobby-shoe-shelf": {
+    "width": 134,
+    "height": 30
+  },
+  "boot-lobby-coat-hooks": {
+    "width": 58,
+    "height": 21
+  },
+  "bathroom-cupboard": {
+    "width": 48,
+    "height": 67
+  },
+  "bathroom-towel-rail": {
+    "width": 13,
+    "height": 85
+  },
+  "bathroom-south-shelves": {
+    "width": 14,
+    "height": 34
+  },
+  "utility-sink-run": {
+    "width": 36,
+    "height": 156
+  },
+  "utility-rack-west": {
+    "width": 40,
+    "height": 113
+  },
+  "utility-rack-east": {
+    "width": 40,
+    "height": 122
+  },
+  "utility-cupboard": {
+    "width": 153,
+    "height": 46
+  },
+  "master-bed": {
+    "width": 150,
+    "height": 150
+  },
+  "master-bedside-west": {
+    "width": 24,
+    "height": 36
+  },
+  "master-bedside-east": {
+    "width": 24,
+    "height": 36
+  },
+  "master-changing-chest": {
+    "width": 36,
+    "height": 40
+  },
+  "elizabeth-bunk": {
+    "width": 154,
+    "height": 72
+  },
+  "elizabeth-storage": {
+    "width": 50,
+    "height": 42
+  },
+  "elizabeth-shelf": {
+    "width": 28,
+    "height": 50
+  },
+  "julia-bunk": {
+    "width": 154,
+    "height": 72
+  },
+  "julia-shelf": {
+    "width": 28,
+    "height": 58
+  },
+  "lucy-daybed": {
+    "width": 154,
+    "height": 70
+  },
+  "lucy-desk": {
+    "width": 88,
+    "height": 36
+  },
+  "lucy-shelf": {
+    "width": 28,
+    "height": 58
+  },
+  "reading-keyboard": {
+    "width": 30,
+    "height": 118
+  },
+  "reading-stool": {
+    "radius": 14
+  },
+  "reading-chair": {
+    "width": 54,
+    "height": 70
+  },
+  "living-rug": {
+    "width": 180,
+    "height": 196
+  },
+  "living-grey-sofa": {
+    "width": 150,
+    "height": 52
+  },
+  "living-red-recliner": {
+    "width": 66,
+    "height": 57
+  },
+  "living-green-loveseat": {
+    "width": 76,
+    "height": 49
+  },
+  "living-black-recliner": {
+    "width": 54,
+    "height": 70
+  },
+  "living-ottoman": {
+    "radiusX": 23,
+    "radiusY": 16.323529411764703
+  },
+  "living-floral-chair-a": {
+    "width": 38,
+    "height": 55
+  },
+  "living-floral-chair-b": {
+    "width": 38,
+    "height": 55
+  },
+  "living-nesting-table-large": {
+    "radiusX": 14,
+    "radiusY": 15.235294117647058
+  },
+  "living-nesting-table-small": {
+    "radiusX": 11,
+    "radiusY": 11.970588235294116
+  },
+  "broichan-bed": {
+    "width": 40,
+    "height": 47
+  },
+  "dining-table": {
+    "width": 70,
+    "height": 180
+  },
+  "dining-chair-west-north": {
+    "radiusX": 12,
+    "radiusY": 13.058823529411764
+  },
+  "dining-chair-west-middle": {
+    "radiusX": 12,
+    "radiusY": 13.058823529411764
+  },
+  "dining-chair-west-south": {
+    "radiusX": 12,
+    "radiusY": 13.058823529411764
+  },
+  "dining-chair-east-north": {
+    "radiusX": 12,
+    "radiusY": 13.058823529411764
+  },
+  "dining-chair-east-middle": {
+    "radiusX": 12,
+    "radiusY": 13.058823529411764
+  },
+  "dining-chair-east-south": {
+    "radiusX": 12,
+    "radiusY": 13.058823529411764
+  },
+  "dining-chair-north": {
+    "radiusX": 12,
+    "radiusY": 13.058823529411764
+  },
+  "dining-chair-south": {
+    "radiusX": 12,
+    "radiusY": 13.058823529411764
+  },
+  "kitchen-stool-north-west": {
+    "radiusX": 10,
+    "radiusY": 10.88235294117647
+  },
+  "kitchen-stool-north-middle": {
+    "radiusX": 10,
+    "radiusY": 10.88235294117647
+  },
+  "kitchen-stool-north-east": {
+    "radiusX": 10,
+    "radiusY": 10.88235294117647
+  },
+  "kitchen-stool-east-north": {
+    "radiusX": 10,
+    "radiusY": 10.88235294117647
+  },
+  "kitchen-stool-east-south": {
+    "radiusX": 10,
+    "radiusY": 10.88235294117647
+  },
+  "boot-lobby-bench": {
+    "width": 156,
+    "height": 39
+  }
+}

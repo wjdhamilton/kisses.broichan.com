@@ -1,0 +1,336 @@
+{
+  "anchors": [
+    {
+      "id": "reading-keyboard",
+      "targetId": "reading-west",
+      "side": "west"
+    },
+    {
+      "id": "master-west-storage",
+      "targetId": "wing-west",
+      "side": "west"
+    },
+    {
+      "id": "master-bed",
+      "targetId": "master-cupboard-divider",
+      "side": "south",
+      "fixture": true
+    },
+    {
+      "id": "master-changing-chest",
+      "targetId": "wing-east",
+      "side": "east"
+    },
+    {
+      "id": "elizabeth-bunk",
+      "targetId": "elizabeth-julia-wall",
+      "side": "south"
+    },
+    {
+      "id": "elizabeth-storage",
+      "targetId": "elizabeth-julia-wall",
+      "side": "south"
+    },
+    {
+      "id": "elizabeth-shelf",
+      "targetId": "elizabeth-julia-wall",
+      "side": "south"
+    },
+    {
+      "id": "elizabeth-shelf",
+      "targetId": "wing-east",
+      "side": "east"
+    },
+    {
+      "id": "julia-bunk",
+      "targetId": "elizabeth-julia-wall",
+      "side": "north"
+    },
+    {
+      "id": "julia-shelf",
+      "targetId": "elizabeth-julia-wall",
+      "side": "north"
+    },
+    {
+      "id": "julia-shelf",
+      "targetId": "wing-east",
+      "side": "east"
+    },
+    {
+      "id": "lucy-daybed",
+      "targetId": "wing-south",
+      "side": "south"
+    },
+    {
+      "id": "lucy-desk",
+      "targetId": "wing-south",
+      "side": "south"
+    },
+    {
+      "id": "lucy-shelf",
+      "targetId": "wing-south",
+      "side": "south"
+    },
+    {
+      "id": "lucy-shelf",
+      "targetId": "wing-east",
+      "side": "east"
+    },
+    {
+      "id": "living-media-sideboard",
+      "targetId": "reading-living-divider",
+      "side": "west"
+    },
+    {
+      "id": "living-corner-storage",
+      "targetId": "living-dining-divider",
+      "side": "east"
+    },
+    {
+      "id": "dining-display-cabinet",
+      "targetId": "living-dining-divider",
+      "side": "west"
+    },
+    {
+      "id": "dining-extra-display-cabinet",
+      "targetId": "living-dining-divider",
+      "side": "west"
+    },
+    {
+      "id": "dining-cupboard-door",
+      "targetId": "dining-kitchen-divider",
+      "side": "east"
+    },
+    {
+      "id": "boot-lobby-shoe-shelf",
+      "targetId": "main-north-right-right-right",
+      "side": "north"
+    },
+    {
+      "id": "boot-lobby-milk-churn",
+      "targetId": "main-north-right-right-right",
+      "side": "north"
+    },
+    {
+      "id": "boot-lobby-bench",
+      "targetId": "service-north-west",
+      "side": "south"
+    },
+    {
+      "id": "utility-sink-run",
+      "targetId": "service-utility-divider",
+      "side": "west"
+    },
+    {
+      "id": "bathroom-cupboard",
+      "targetId": "service-north-west",
+      "side": "north"
+    },
+    {
+      "id": "bathroom-towel-rail",
+      "targetId": "bathroom-west",
+      "side": "west"
+    },
+    {
+      "id": "back-corridor-chest-a",
+      "targetId": "wing-west",
+      "side": "west"
+    },
+    {
+      "id": "back-corridor-chest-b",
+      "targetId": "wing-west",
+      "side": "west"
+    }
+  ],
+  "protectedFurniture": [
+    {
+      "id": "living-stove",
+      "ellipse": {
+        "x": 806.4166666666667,
+        "y": 1851.6666666666667,
+        "radiusX": 14.25,
+        "radiusY": 16.875
+      }
+    },
+    {
+      "id": "kitchen-island",
+      "rect": {
+        "x": 1118.3333333333335,
+        "y": 1617.3333333333335,
+        "width": 195,
+        "height": 91.5
+      }
+    },
+    {
+      "id": "kitchen-sink-run",
+      "rect": {
+        "x": 1118.3333333333335,
+        "y": 1851.5,
+        "width": 261.6666666666665,
+        "height": 43.5
+      }
+    },
+    {
+      "id": "kitchen-east-cupboards",
+      "rect": {
+        "x": 1394.8333333333335,
+        "y": 1608.3333333333335,
+        "width": 43.5,
+        "height": 238.33333333333334
+      }
+    },
+    {
+      "id": "kitchen-west-hob-run",
+      "rect": {
+        "x": 1118.3333333333335,
+        "y": 1708.8333333333335,
+        "width": 43.5,
+        "height": 142.66666666666652
+      }
+    },
+    {
+      "id": "living-rug",
+      "rect": {
+        "x": 528.9105504587155,
+        "y": 1643.614864864865,
+        "width": 217.5,
+        "height": 148.5
+      }
+    },
+    {
+      "id": "living-grey-sofa",
+      "rect": {
+        "x": 546.4169215086646,
+        "y": 1570.096846846847,
+        "width": 180,
+        "height": 67.5
+      }
+    },
+    {
+      "id": "living-red-recliner",
+      "rect": {
+        "x": 718.2855504587155,
+        "y": 1689.739864864865,
+        "width": 56.25,
+        "height": 56.25
+      }
+    },
+    {
+      "id": "living-green-loveseat",
+      "rect": {
+        "x": 680.3650611620795,
+        "y": 1824.1441441441443,
+        "width": 78.75,
+        "height": 45
+      }
+    },
+    {
+      "id": "living-black-recliner",
+      "rect": {
+        "x": 604.4232925586136,
+        "y": 1827.5461711711714,
+        "width": 61.5,
+        "height": 41.25
+      }
+    },
+    {
+      "id": "living-ottoman",
+      "ellipse": {
+        "x": 635.1732925586136,
+        "y": 1749.4234234234236,
+        "radiusX": 20.25,
+        "radiusY": 15
+      }
+    },
+    {
+      "id": "living-floral-chair-a",
+      "rect": {
+        "x": 550.9854740061162,
+        "y": 1827.9481981981985,
+        "width": 46.5,
+        "height": 43.5
+      }
+    },
+    {
+      "id": "living-floral-chair-b",
+      "rect": {
+        "x": 496.99668705402655,
+        "y": 1833.5731981981985,
+        "width": 52.5,
+        "height": 32.25
+      }
+    },
+    {
+      "id": "living-nesting-table-large",
+      "ellipse": {
+        "x": 498.37410805300715,
+        "y": 1782.0000000000002,
+        "radiusX": 14.25,
+        "radiusY": 14.25
+      }
+    },
+    {
+      "id": "living-nesting-table-small",
+      "rect": {
+        "x": 500.78491335372064,
+        "y": 1777.9842342342345,
+        "width": 30,
+        "height": 34.5
+      }
+    },
+    {
+      "id": "broichan-bed",
+      "rect": {
+        "x": 821.6666666666667,
+        "y": 1839.8333333333335,
+        "width": 40,
+        "height": 47
+      }
+    },
+    {
+      "id": "kitchen-stool-north-west",
+      "ellipse": {
+        "x": 1142.3333333333335,
+        "y": 1599.3333333333335,
+        "radiusX": 10,
+        "radiusY": 10.88235294117647
+      }
+    },
+    {
+      "id": "kitchen-stool-north-middle",
+      "ellipse": {
+        "x": 1215.8333333333335,
+        "y": 1599.3333333333335,
+        "radiusX": 10,
+        "radiusY": 10.88235294117647
+      }
+    },
+    {
+      "id": "kitchen-stool-north-east",
+      "ellipse": {
+        "x": 1289.3333333333335,
+        "y": 1599.3333333333335,
+        "radiusX": 10,
+        "radiusY": 10.88235294117647
+      }
+    },
+    {
+      "id": "kitchen-stool-east-north",
+      "ellipse": {
+        "x": 1335.3333333333335,
+        "y": 1642.3333333333335,
+        "radiusX": 10,
+        "radiusY": 10.88235294117647
+      }
+    },
+    {
+      "id": "kitchen-stool-east-south",
+      "ellipse": {
+        "x": 1335.3333333333335,
+        "y": 1683.8333333333335,
+        "radiusX": 10,
+        "radiusY": 10.88235294117647
+      }
+    }
+  ]
+}

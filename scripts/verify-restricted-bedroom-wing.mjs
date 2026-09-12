@@ -83,14 +83,16 @@ const underLucy = { x: lucyBed.x + lucyBed.width / 2, y: lucyBed.y + lucyBed.hei
 if (!lucyHide.hidesFromWatchers || !lucyHide.allowsHiding || !pointInsideShape(underLucy, { type: "rect", ...lucyHide.traversalRect })) {
   throw new Error("Lucy’s daybed is not an authored hiding space.");
 }
-if (!lucyHide.entryRegion || lucyHide.entryRegion.width < 100 || lucyHide.entryRegion.height < 20) {
+if (!lucyHide.entryRegion || lucyHide.entryRegion.width < playerRadius*4 || lucyHide.entryRegion.height < playerRadius*2) {
   throw new Error("Lucy’s bed does not have a forgiving authored hide-entry area.");
 }
+const pullOutDesk=entitiesById.get('lucy-pull-out-desk').rect;
+assert.ok(lucyHide.entryRegion.x+lucyHide.entryRegion.width<=pullOutDesk.x-playerRadius+1e-8,'The hiding entrance must clear the extended desk.');
 if (!lucyHide.allowsHiding) {
   throw new Error("Lucy’s bed cannot be distinguished from an empty-mouth crawl-only space.");
 }
 
-const seenPoint = { x: 145, y: 560 };
+const seenPoint = { ...watcher.patrol.waypoints[3] };
 const routeFrom = (start) => findForcedReturnRoute({
   start,
   returnData: region.forcedReturn,

@@ -1,0 +1,20 @@
+{
+  "source": "output/architecture/returned-furniture-measurements-complete.pdf",
+  "sourcePages": 7,
+  "units": "cm",
+  "dimensions": {
+    "F02": [232, null], "F03": [232, null], "F04": [133, 23], "F05": [28, 28], "F06": [75, 75],
+    "F07": [100, 30], "F13": [75, 37], "F15": [206, 95], "F16": [80, 28], "F17": [40, 28],
+    "F19": [206, 95], "F20": [40, 28], "F22": [193, 95], "F23": [96, 37], "F24": [40, 28],
+    "F25": [290, 198], "F26": [240, 90], "F27": [75, 75], "F28": [105, 60], "F29": [82, 55],
+    "F30": [54, 40], "F31": [160, 42], "F32": [38, 45], "F33": [84, 40], "F34": [62, 58],
+    "F35": [70, 43], "F36": [38, 38], "F37": [40, 46], "F39": [160, 47], "F41": [230, 109],
+    "F42": [48, 46], "F43": [48, 46], "F44": [48, 46], "F45": [48, 46], "F46": [48, 46],
+    "F47": [48, 46], "F48": [48, 46], "F49": [48, 46], "F50": [260, 122], "F51": [null, 58],
+    "F57": [81, 30], "F59": [200, 31], "F67": [75, 37], "F68": [75, 37], "F69": [64, 60],
+    "F70": [80, 38], "F71": [34, 34]
+  },
+  "widthAlongY": ["F04", "F07", "F13", "F17", "F20", "F24", "F31", "F33", "F39", "F41", "F42", "F43", "F44", "F45", "F46", "F47", "F67", "F68", "F70"],
+  "identicalTo": {"F19":"F15", "F20":"F17", "F24":"F17", "F27":"F06", "F43":"F42", "F44":"F42", "F45":"F42", "F46":"F42", "F47":"F42", "F48":"F42", "F49":"F42", "F67":"F13", "F68":"F13"},
+  "clarifications": {"F25":"Depth confirmed as 198 cm in chat; long side east-west after browser correction.", "F67":"West corridor wall, between windows 2 and 3 counting north to south.", "F68":"West corridor wall, between windows 4 and 5 counting north to south.", "F69":"Show extended, as drawn.", "F71":"Body diameter 34 cm; neck diameter 22 cm."}
+}

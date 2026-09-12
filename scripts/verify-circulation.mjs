@@ -73,70 +73,26 @@ function assertOpenRoute(label, points) {
   }
 }
 
-const doorwayRoutes = [
-  ["master-corridor-door", [{ x: 130, y: 410 }, { x: 130, y: 450 }]],
-  ["master-ensuite-door", [{ x: 394, y: 410 }, { x: 394, y: 450 }]],
-  ["elizabeth-bedroom-door", [{ x: 170, y: 758 }, { x: 210, y: 758 }]],
-  ["elizabeth-ensuite-door", [{ x: 223, y: 679 }, { x: 223, y: 719 }]],
-  ["julia-bedroom-door", [{ x: 170, y: 1090 }, { x: 210, y: 1090 }]],
-  ["julia-ensuite-door", [{ x: 223, y: 1102 }, { x: 223, y: 1142 }]],
-  ["lucy-bedroom-door", [{ x: 170, y: 1338 }, { x: 210, y: 1338 }]],
-  ["lucy-ensuite-door", [{ x: 438, y: 1263 }, { x: 438, y: 1303 }]],
-  ["corridor-reading-door", [{ x: 145, y: 1475 }, { x: 145, y: 1515 }]],
-  ["bathroom-door", [{ x: 1237, y: 1636 }, { x: 1237, y: 1679 }]],
-  ["utility-door", [{ x: 1493, y: 1636 }, { x: 1493, y: 1679 }]],
-];
-
-const internalDoorIds = new Set(
-  layers.architecture.doors
-    .filter((door) => !door.id.includes("exterior") && door.id !== "boot-lobby-back-door")
-    .map((door) => door.id),
-);
-for (const [id, route] of doorwayRoutes) {
-  if (!internalDoorIds.delete(id)) throw new Error(`Doorway probe does not match an internal v66 door: ${id}`);
-  assertOpenRoute(id, route);
+const doorwayRoutes = layers.architecture.doors.filter(d=>!d.exterior).map(d=>{
+ const a=d.portal, c={x:a.x+a.width/2,y:a.y+a.height/2};
+ return [d.id, a.width>a.height ? [{x:c.x,y:a.y-20},{x:c.x,y:a.y+a.height+20}] : [{x:a.x-20,y:c.y},{x:a.x+a.width+20,y:c.y}]];
+});
+for(const [id,route] of doorwayRoutes)assertOpenRoute(id,route);
+for(const passage of layers.architecture.passages){
+ const a=passage.rect,c={x:a.x+a.width/2,y:a.y+a.height/2};
+ const route=a.width<a.height?[{x:a.x-20,y:c.y},{x:a.x+a.width+20,y:c.y}]:[{x:c.x,y:a.y-20},{x:c.x,y:a.y+a.height+20}];
+ const alongY=a.width<a.height;
+ const low=(alongY?a.y:a.x)+radius,high=(alongY?a.y+a.height:a.x+a.width)-radius;
+ let crossing=false;
+ for(let v=low;v<=high;v+=2){
+  const candidates=alongY?[{x:a.x-20,y:v},{x:a.x+a.width+20,y:v}]:[{x:v,y:a.y-20},{x:v,y:a.y+a.height+20}];
+  if(sampleSegment(...candidates).every(p=>canStandAt(p.x,p.y))){crossing=true;break;}
+ }
+ if(!crossing)throw Error(passage.id+' has no usable crossing');
 }
-if (internalDoorIds.size) throw new Error(`Internal doors lack direct crossing probes: ${[...internalDoorIds].join(", ")}`);
-
-const passageRoutes = [
-  ["reading-living-north-passage", [{ x: 361, y: 1532 }, { x: 401, y: 1532 }]],
-  ["reading-living-south-passage", [{ x: 361, y: 1817 }, { x: 401, y: 1817 }]],
-  ["living-dining-north-passage", [{ x: 696, y: 1521 }, { x: 770, y: 1521 }]],
-  ["living-dining-south-passage", [{ x: 696, y: 1833 }, { x: 770, y: 1833 }]],
-  ["dining-kitchen-passage", [{ x: 918, y: 1521 }, { x: 997, y: 1521 }]],
-  ["kitchen-boot-lobby-passage", [{ x: 1143, y: 1521 }, { x: 1221, y: 1521 }]],
-];
-for (const [label, route] of passageRoutes) assertOpenRoute(label, route);
-
-const masterSouth = { x: 315, y: 360 };
-const masterNorth = { x: 315, y: 130 };
-assertOpenRoute("master west divider passage", [masterSouth, { x: 180, y: 360 }, { x: 180, y: 130 }, masterNorth]);
-assertOpenRoute("master east divider passage", [masterSouth, { x: 438, y: 360 }, { x: 438, y: 130 }, masterNorth]);
-
-for (const [label, point] of [
-  ["master cupboard divider", { x: 315, y: 322 }],
-  ["library-passage shelving", { x: 270, y: 1588 }],
-  ["north-wall library shelving", { x: 270, y: 1744 }],
-  ["south-wall library shelving", { x: 270, y: 1848 }],
-  ["service wall west of Utility door", { x: 1420, y: 1658 }],
-]) {
-  if (canStandAt(point.x, point.y)) throw new Error(`${label} should be solid at (${point.x}, ${point.y})`);
+for(const id of ['master-cupboard-divider','library-bookcase','library-north-shelving','library-south-shelving']){
+ const a=entitiesById.get(id).rect;if(canStandAt(a.x+a.width/2,a.y+a.height/2))throw Error(id+' must be solid');
 }
-
-const readingChair = entitiesById.get("reading-chair").rect;
-for (const id of ["stairs", "library-north-shelving", "library-south-shelving"]) {
-  if (rectsOverlap(readingChair, entitiesById.get(id).rect)) {
-    throw new Error(`Red reading chair overlaps ${id}`);
-  }
-}
-
-const northLibraryShelf = entitiesById.get("library-north-shelving").rect;
-const southLibraryShelf = entitiesById.get("library-south-shelving").rect;
-if (northLibraryShelf.x !== southLibraryShelf.x || northLibraryShelf.width !== southLibraryShelf.width) {
-  throw new Error("North and south library shelving must have matching length and alignment");
-}
-
-console.log(
-  `Circulation PASS: ${layers.architecture.floorZones.length} room zones, ${doorwayRoutes.length} internal doors, ` +
-  `${passageRoutes.length} passages and both master-divider routes verified from ${startingLocation.label}.`,
-);
+const north=entitiesById.get('library-north-shelving').rect,south=entitiesById.get('library-south-shelving').rect;
+if(Math.abs((south.y-north.y-north.height)/.75-142)>1e-8)throw Error('Lower library aisle must be 142 cm');
+console.log(`Circulation PASS: ${layers.architecture.floorZones.length} room zones reached; ${doorwayRoutes.length} internal doors and all passages crossed; library 142 cm aisle.`);

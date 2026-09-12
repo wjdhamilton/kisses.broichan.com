@@ -530,8 +530,8 @@ console.log('James integration PASS: ordinary play and the dedicated scenario sh
   assert.equal(run('state.james.recruitmentCount'), 0, 'Movement cancelling a pre-reveal pose must not recruit.');
 
   for (const blocker of [
-    { id: 'reveal-test-wall', type: 'rect', x: 510, y: 1540, width: 0.2, height: 80 },
-    { id: 'reveal-test-chair', type: 'rotated-rect', x: 509, y: 1540, width: 2, height: 80, rotationDegrees: 15 },
+    { id: 'reveal-test-wall', type: 'rect', x: JAMES_SCENARIOS.passage.spawn.x-45, y: JAMES_SCENARIOS.passage.spawn.y-39, width: 0.2, height: 80 },
+    { id: 'reveal-test-chair', type: 'rotated-rect', x: JAMES_SCENARIOS.passage.spawn.x-46, y: JAMES_SCENARIOS.passage.spawn.y-39, width: 2, height: 80, rotationDegrees: 15 },
   ]) {
     run('resetGame()');
     run(`standWhereJamesCanSee(); solids.push(${JSON.stringify(blocker)})`);
@@ -552,7 +552,7 @@ console.log('James integration PASS: ordinary play and the dedicated scenario sh
     'Opening controls must pause the whole encounter including reveal and helper clocks.');
   run('setControlsOpen(false)');
   until('state.james.mode === "reaction"', 1);
-  run('Object.assign(state.player,{x:650,y:1579}); state.player.action=null; state.player.velocity={x:0,y:0}');
+  run(`Object.assign(state.player,${JSON.stringify({x:JAMES_SCENARIOS.passage.spawn.x+95,y:JAMES_SCENARIOS.passage.spawn.y})}); state.player.action=null; state.player.velocity={x:0,y:0}`);
   until('state.james.mode === "pondering"');
   assert.equal(run('completedItems().length'), 0);
   const carriedId = run('state.james.carryingId');
@@ -566,7 +566,7 @@ console.log('James integration PASS: ordinary play and the dedicated scenario sh
   const stoppedAt = run('JSON.stringify({x:state.james.x,y:state.james.y})');
   key('keydown', 'b');
   until('state.james.stuporInterruptions === 1', 2);
-  run('Object.assign(state.player,{x:555,y:1627}); state.player.action=null; state.player.velocity={x:0,y:0}');
+  run(`Object.assign(state.player,${JSON.stringify(JAMES_SCENARIOS.passage.standPoint)}); state.player.action=null; state.player.velocity={x:0,y:0}`);
   until(`JSON.stringify({x:state.james.x,y:state.james.y}) !== ${JSON.stringify(stoppedAt)}`, 3);
   run('if (state.player.carryingId) releaseCarriedItem()');
   until('completedItems().length === 1');
@@ -579,7 +579,7 @@ console.log('James integration PASS: ordinary play and the dedicated scenario sh
   key('keydown', 'b');
   until('state.james.recoveryCount === 1', 2);
   run('if (state.player.carryingId) releaseCarriedItem()');
-  run('Object.assign(state.player,{x:555,y:1627}); state.player.action=null; state.player.velocity={x:0,y:0}');
+  run(`Object.assign(state.player,${JSON.stringify(JAMES_SCENARIOS.passage.standPoint)}); state.player.action=null; state.player.velocity={x:0,y:0}`);
   until('state.status === "success"', 180);
   assert.equal(run('completedItems().length'), 8);
   assert.equal(run('state.james.completedCount'), 8);
