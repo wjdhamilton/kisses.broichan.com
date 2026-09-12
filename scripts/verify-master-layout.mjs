@@ -37,6 +37,57 @@ assert.ok(Math.abs(juliaDoor.portal.y+juliaDoor.portal.height/2-room('julia-bedr
 assert.equal(juliaDoor.hinge.y,juliaDoor.portal.y+juliaDoor.portal.height);
 assert.equal(a.windows.length,26,'Include the two legs of the glazed library corner.');
 for(const prefix of ['W.G.008-library-west','W.G.008-library-south','W.G.019','W.G.020','W.G.021','W.G.022'])assert.ok(a.windows.some(w=>w.id.startsWith(prefix)));
+// Check the source's labelled openings and jamb relationships, not just that
+// every frame fits inside a wall. The old south pair passed that weaker check.
+const livingWindows=Object.fromEntries(a.windows.filter(w=>w.id.includes('-living-')).map(w=>[w.id,w.rect]));
+const close=(actual,expected,message)=>assert.ok(Math.abs(actual-expected)<1e-8,message);
+const nw=livingWindows['W.G.023-living-north'],ne=livingWindows['W.G.024-living-north'];
+const sw=livingWindows['W.G.007-living-south'],se=livingWindows['W.G.006-living-south'];
+for(const [west,east,side] of [[nw,ne,'north'],[sw,se,'south']]) {
+ close(east.width/UNITS_PER_CM,217,`${side} east opening: 2170 mm on the source plan.`);
+ close((east.x-west.x-west.width)/UNITS_PER_CM,67.7,`${side} separating pier: 677 mm on the source plan.`);
+ const door=a.doors.find(d=>d.id===`living-${side}-exterior-door`).portal;
+ close(west.x,door.x+door.width,`${side} west window meets the retained door jamb.`);
+}
+close(ne.x,se.x,'North and south east-window jambs align.');
+close(ne.x,planPoint(518,0).x,'Retain the east window jamb traced at source x=518.');
+close(nw.x+nw.width,sw.x+sw.width,'North and south west windows end at the same pier line.');
+assert.ok(sw.width/UNITS_PER_CM>170&&sw.width/UNITS_PER_CM<174,'South-west window is about 172 cm, not the old 238 cm.');
+assert.ok(nw.width/UNITS_PER_CM>57&&nw.width/UNITS_PER_CM<61,'North fixed pane is about 59 cm.');
+// The three girls' cupboard fronts open into bedrooms. Test both the visible
+// floor and structural collision so a removed drawing cannot leave a ghost wall.
+const contains=(rect,p)=>p.x>rect.x&&p.x<rect.x+rect.width&&p.y>rect.y&&p.y<rect.y+rect.height;
+for(const [girl,x,frontY,backId] of [
+ ['elizabeth',349,440,'master-shower-south'],
+ ['julia',349,706,'lucy-cupboard-south'],
+ ['lucy',264,810,'julia-ensuite-south'],
+]) {
+ const front=planPoint(x,frontY);
+ assert.ok(!a.wallSegments.some(w=>contains(w.rect,front)),`${girl}: no wall across the cupboard front.`);
+ assert.ok(!d.layers.collisionGeometry.structuralSolids.some(r=>contains(r,front)),`${girl}: no invisible front collision.`);
+ assert.ok(a.floorTransitions.some(f=>f.material==='carpet'&&contains(f.rect,front)),`${girl}: bedroom floor reaches the cupboard.`);
+ assert.ok(a.wallSegments.some(w=>w.id===backId),`${girl}: retain the bathroom partition behind the cupboard.`);
+}
+assert.deepEqual(a.wallSegments.find(w=>w.id==='julia-ensuite-north').rect,planRect(267,703,42.3,7),'The bathroom wall still meets the interlocking divider.');
+const wallById=id=>a.wallSegments.find(w=>w.id===id).rect;
+for(const id of ['lucy-corridor-south','wing-east']) {
+ const side=wallById(id),south=wallById('wing-south');
+ close(side.y+side.height,south.y,`${id}: close the corner gap at Lucy's south wall.`);
+ assert.ok(side.x>=south.x-1e-8&&side.x+side.width<=south.x+south.width+1e-8,'Both corners join the south wall.');
+}
+for(const id of ['library-bookcase','library-north-shelving','library-south-shelving']) {
+ const shelf=d.layers.fixedFixtures.find(f=>f.id===id).rect;
+ for(const edge of ['west','east']) {
+  const flank=a.wallSegments.find(({rect:w})=>w.width===WALL_THICKNESS&&
+   Math.abs((edge==='west'?w.x+w.width:w.x)-(edge==='west'?shelf.x:shelf.x+shelf.width))<1e-8&&
+   w.y<=shelf.y+1e-8&&w.y+w.height>=shelf.y+shelf.height-1e-8);
+  assert.ok(flank,`${id}: ${edge} end must be flanked by a full-depth wall.`);
+  const point={x:flank.rect.x+flank.rect.width/2,y:shelf.y+shelf.height/2};
+  assert.ok(d.layers.collisionGeometry.structuralSolids.some(r=>contains(r,point)),`${id}: flank must block gameplay too.`);
+ }
+ const frontY=id==='library-bookcase'?shelf.y-1:id==='library-north-shelving'?shelf.y+shelf.height+1:shelf.y-1;
+ assert.ok(!a.wallSegments.some(w=>contains(w.rect,{x:shelf.x+shelf.width/2,y:frontY})),`${id}: leave the shelf front open.`);
+}
 for(const who of ['master','elizabeth','julia','lucy'])for(const kind of ['basin','toilet','shower'])assert.ok(d.layers.fixedFixtures.some(f=>f.id===`${who}-ensuite-${kind}`));
 assert.ok(d.layers.fixedFixtures.some(f=>f.id==='bathroom-shower'),'James restored the old greybox main bathroom.');
 assert.ok(!d.layers.fixedFixtures.some(f=>f.id==='bathroom-bath'),'The bath on the architectural plan is outdated.');

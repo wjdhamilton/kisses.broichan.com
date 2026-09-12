@@ -19,6 +19,9 @@ import * as jamesScenario from '../src/james-scenario.js';
 import * as jamesRenderer from '../src/james-renderer.js';
 import * as cameraZoom from '../src/camera-zoom.js';
 import * as playabilityOverrides from '../src/playability-overrides.js';
+import * as furniturePlacements from '../src/furniture-placements.js';
+import * as furnitureEditor from '../src/furniture-editor.js';
+import { DEFAULT_PLACEMENTS } from '../src/furniture-defaults.js';
 
 // Run the actual game functions offline with a minimal DOM. This is an
 // automated engine regression, separate from the browser play record.
@@ -35,11 +38,11 @@ const element = id => {
   return elements.get(id);
 };
 const sandbox = vm.createContext({
-  LEVEL_DATA, ...geometry, ...movement, ...crawl, ...collision, ...pressure, ...restricted,
+  LEVEL_DATA, DEFAULT_PLACEMENTS, ...geometry, ...movement, ...crawl, ...collision, ...pressure, ...restricted,
   ...actions, ...locomotion, ...renderer, ...input, createBumtacheAudio,
   ...jamesRecruitment, ...itemOwnership, ...jamesScenario, ...jamesRenderer,
   ...cameraZoom,
-  ...playabilityOverrides,
+  ...playabilityOverrides, ...furniturePlacements, ...furnitureEditor,
   URLSearchParams, performance:{now:()=>0}, requestAnimationFrame(){},
   window:{location:{search:''},addEventListener:(type, callback)=>windowListeners.set(type, callback), localStorage:{getItem:key=>savedSettings.get(key),setItem:(key,value)=>savedSettings.set(key,value)}},
   document:{querySelector:element,querySelectorAll:()=>[]},
@@ -71,7 +74,7 @@ run(`function tap(key) {
 }`);
 
 assert.equal(run('tuning.woodFriction'),3.35,'old saved grip overrides the newly chosen default');
-run('state.player.x=550; state.player.y=1680; tap("d")');
+run('state.player.x=550; state.player.y=1710; tap("d")');
 assert.ok(Math.abs(run('state.player.x')-554)<1e-9, 'fine positioning tap must move four units');
 // The old all-or-nothing 24-unit nudge was stuck here: north endpoint was
 // beyond floor padding and east endpoint touched the first kitchen stool.
@@ -116,7 +119,7 @@ assert.equal(run('state.player.crawlSpaceId'),null,'Lucy north exit fails');
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
 console.log('Runtime layout PASS: short positioning taps, physical kitchen-stool passage, sniff/pickup/carry/drop, both sofa exits and Lucy north exit using actual game functions.');
 
-run('resetGame(); state.player.x=550; state.player.y=1680; useDogAction(); update(0.1)');
+run('resetGame(); state.player.x=550; state.player.y=1720; useDogAction(); update(0.1)');
 assert.equal(run('state.player.action?.kind'),'sniff','An unsuccessful search must also animate.');
 assert.equal(run('state.player.x'),550,'Sniffing must stay in place.');
 run('beginMovementPress("d"); update(1/60)');
@@ -129,13 +132,13 @@ assert.equal(run('state.player.action?.kind'),'sniff','A short walking tap must 
 // Keep each frame in clear floor space so this checks the input/action/physics
 // interaction independently of room boundaries, for every cardinal heading.
 for (const initialSpeed of [215,355]) for (const [key,x,y] of [['d',1,0],['a',-1,0],['w',0,-1],['s',0,1]]) {
-  run(`resetGame(); state.player.x=550; state.player.y=1680;
+  run(`resetGame(); state.player.x=550; state.player.y=1720;
     state.player.velocity={x:${x}*${initialSpeed},y:${y}*${initialSpeed}}; state.player.wasSprinting=${initialSpeed>215};
     if (${initialSpeed}>215) heldKeys.add('shift'); beginMovementPress('${key}'); useDogAction();`);
   assert.equal(run('Math.hypot(state.player.velocity.x,state.player.velocity.y)'),initialSpeed,'Space must not instantly remove momentum.');
   let previousSpeed=initialSpeed, started=false, finished=false, reachedSniffSpeed=false;
   for(let frame=0;frame<240;frame++) {
-    run('state.player.x=550; state.player.y=1680; update(1/120)');
+    run('state.player.x=550; state.player.y=1720; update(1/120)');
     const speed=run('Math.hypot(state.player.velocity.x,state.player.velocity.y)');
     const elapsed=run('state.player.action?.elapsed');
     if(frame===0) assert.ok(speed>100 && speed<initialSpeed,'Walking and running must decelerate over several frames.');
@@ -153,7 +156,7 @@ for (const initialSpeed of [215,355]) for (const [key,x,y] of [['d',1,0],['a',-1
     previousSpeed=speed;
   }
   assert.ok(started && finished && reachedSniffSpeed,'Sniff must finish after reaching its slower pace.');
-  run('state.player.x=550; state.player.y=1680; update(1/120)');
+  run('state.player.x=550; state.player.y=1720; update(1/120)');
   assert.equal(run('state.player.sprinting'),initialSpeed>215,'Ordinary movement resumes once sniffing finishes.');
 }
 console.log('Walking sniff PASS: stationary and moving sniffs, tap preservation, gradual braking before head motion in four headings, walking gait and held-Shift override.');

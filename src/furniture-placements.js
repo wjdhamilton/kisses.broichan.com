@@ -1,0 +1,348 @@
+import { UNITS_PER_CM, WIDTH_ALONG_Y, measurementFor } from './furniture-measurements.js';
+
+export const PLACEMENT_STORAGE_KEY = 'kisses-furniture-editor-v1';
+export const PLACEMENT_BASELINE = 'c01de628c83964ad9a981193c2f952053a3be95e';
+const FORMAT = 'kisses-furniture-placements';
+const copy = value => JSON.parse(JSON.stringify(value));
+const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+export function furnitureCatalogue(level) {
+  return [...level.layers.fixedFixtures, ...level.layers.furniture]
+    .filter(item => (item.planId || ['sink', 'toilet', 'shower', 'shower-screen'].includes(item.kind)) && item.visible !== false);
+}
+
+export function canRotateFurniture(item) {
+  return !placementLocked(item);
+}
+
+export function placementLocked(item) {
+  // These F-numbers identify architectural areas/door markers, not furniture.
+  return item.areaOnly || item.kind === 'cupboard-door';
+}
+
+export function furnitureOrigin(item) {
+  const { x, y } = item.rect ?? item.circle ?? item.ellipse;
+  return { x, y };
+}
+
+export function furnitureBounds(item) {
+  if (item.rect) {
+    const r = item.rect, angle = (item.rotationDegrees ?? 0) * Math.PI / 180;
+    const width = Math.abs(Math.cos(angle)) * r.width + Math.abs(Math.sin(angle)) * r.height;
+    const height = Math.abs(Math.sin(angle)) * r.width + Math.abs(Math.cos(angle)) * r.height;
+    return { x: r.x + (r.width - width) / 2, y: r.y + (r.height - height) / 2, width, height };
+  }
+  const e = item.circle ?? item.ellipse;
+  const rx = e.radius ?? e.radiusX, ry = e.radius ?? e.radiusY;
+  const angle = (item.rotationDegrees ?? 0) * Math.PI / 180;
+  const ex = Math.hypot(rx * Math.cos(angle), ry * Math.sin(angle));
+  const ey = Math.hypot(rx * Math.sin(angle), ry * Math.cos(angle));
+  return { x: e.x - ex, y: e.y - ey, width: 2 * ex, height: 2 * ey };
+}
+
+export function furnitureDimensions(item) {
+  const measured = measurementFor(item.id);
+  if (item.circle) return { diameter: item.circle.radius * 2 / UNITS_PER_CM, measured: !!measured };
+  const x = item.rect?.width ?? item.ellipse.radiusX * 2;
+  const y = item.rect?.height ?? item.ellipse.radiusY * 2;
+  return { width: (WIDTH_ALONG_Y.has(item.id) ? y : x) / UNITS_PER_CM,
+    depth: (WIDTH_ALONG_Y.has(item.id) ? x : y) / UNITS_PER_CM,
+    measured: !!measured && measured.width != null && measured.depth != null };
+}
+
+export function positionedFurniture(item, origin) {
+  if (!origin) return item;
+  const key = item.rect ? 'rect' : item.circle ? 'circle' : 'ellipse';
+  const shape = item[key], next = { ...shape, x: origin.x, y: origin.y };
+  if (origin.width != null) {
+    if (item.rect) { next.width = origin.width; next.height = origin.height; }
+    else if (item.circle) {
+      next.radius = origin.width / 2;
+      if (shape.neckRadius) next.neckRadius = shape.neckRadius * next.radius / shape.radius;
+    } else { next.radiusX = origin.width / 2; next.radiusY = origin.height / 2; }
+  }
+  return { ...item, [key]: next, ...(origin.rotationDegrees != null ? { rotationDegrees: origin.rotationDegrees } : {}) };
+}
+
+export function containsFurniturePoint(item, point) {
+  if (!item.rect) {
+    const e = item.circle ?? item.ellipse;
+    const local = rotateVector({ x: point.x - e.x, y: point.y - e.y }, -(item.rotationDegrees ?? 0));
+    return (local.x / (e.radius ?? e.radiusX)) ** 2 + (local.y / (e.radius ?? e.radiusY)) ** 2 <= 1;
+  }
+  const r = item.rect, a = -(item.rotationDegrees ?? 0) * Math.PI / 180;
+  const dx = point.x - r.x - r.width / 2, dy = point.y - r.y - r.height / 2;
+  const x = Math.cos(a) * dx - Math.sin(a) * dy + r.width / 2;
+  const y = Math.sin(a) * dx + Math.cos(a) * dy + r.height / 2;
+  if (item.outline === 'triangle') {
+    return y >= 0 && y <= r.height && x >= r.width * y / (2 * r.height) && x <= r.width * (1 - y / (2 * r.height));
+  }
+  return x >= 0 && y >= 0 && x <= r.width && y <= r.height;
+}
+
+export function constrainFurnitureOrigin(item, origin, world) {
+  const bounds = furnitureBounds(positionedFurniture(item, origin));
+  return { x: origin.x + Math.max(0, -bounds.x) - Math.max(0, bounds.x + bounds.width - world.width),
+    y: origin.y + Math.max(0, -bounds.y) - Math.max(0, bounds.y + bounds.height - world.height) };
+}
+
+export function snapFurnitureToWalls(item, origin, walls, tolerance) {
+  const b = furnitureBounds(positionedFurniture(item, origin));
+  let dx = Infinity, dy = Infinity;
+  const choose = (best, candidate) => Math.abs(candidate) <= tolerance && Math.abs(candidate) < Math.abs(best) ? candidate : best;
+  for (const { rect: w } of walls) {
+    if (b.y < w.y + w.height && b.y + b.height > w.y) {
+      dx = choose(dx, w.x - b.x - b.width);
+      dx = choose(dx, w.x + w.width - b.x);
+    }
+    if (b.x < w.x + w.width && b.x + b.width > w.x) {
+      dy = choose(dy, w.y - b.y - b.height);
+      dy = choose(dy, w.y + w.height - b.y);
+    }
+  }
+  return { x: origin.x + (Number.isFinite(dx) ? dx : 0), y: origin.y + (Number.isFinite(dy) ? dy : 0) };
+}
+
+export function validatePlacements(level, value) {
+  if (!record(value)) throw new Error('Placements must be an object keyed by stable item ID.');
+  const catalogue = new Map(furnitureCatalogue(level).map(item => [item.id, item]));
+  const result = {};
+  for (const id of Object.keys(value).sort()) {
+    const item = catalogue.get(id), point = value[id];
+    if (!item || placementLocked(item)) throw new Error(`Unknown, hidden or locked item: ${id}.`);
+    if (!record(point) || Object.keys(point).some(key => !['x', 'y', 'width', 'height', 'rotationDegrees'].includes(key)) ||
+        !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+      throw new Error(`${id}: provide finite x/y and optional width/height and rotationDegrees.`);
+    }
+    const size = item.rect ? { width: item.rect.width, height: item.rect.height } : item.circle
+      ? { width: item.circle.radius * 2, height: item.circle.radius * 2 }
+      : { width: item.ellipse.radiusX * 2, height: item.ellipse.radiusY * 2 };
+    const resizing = 'width' in point || 'height' in point;
+    if (resizing && (!Number.isFinite(point.width) || !Number.isFinite(point.height) ||
+        point.width < UNITS_PER_CM || point.height < UNITS_PER_CM ||
+        (item.circle && point.width !== point.height))) {
+      throw new Error(`${id}: width and height must both be at least 1 cm; round pieces keep equal diameters.`);
+    }
+    const rotation = point.rotationDegrees ?? item.rotationDegrees ?? 0;
+    if (!Number.isFinite(rotation) || (!canRotateFurniture(item) && rotation !== (item.rotationDegrees ?? 0))) {
+      throw new Error(`${id}: rotation must be a finite number of degrees.`);
+    }
+    const normalizedRotation = ((rotation % 360) + 360) % 360;
+    const bounds = furnitureBounds(positionedFurniture(item, point));
+    if (bounds.x < -1e-8 || bounds.y < -1e-8 || bounds.x + bounds.width > level.world.width + 1e-8 ||
+        bounds.y + bounds.height > level.world.height + 1e-8) throw new Error(`${id} is outside the map.`);
+    const base = furnitureOrigin(item);
+    const resized = resizing && (point.width !== size.width || point.height !== size.height);
+    const rotated = normalizedRotation !== (item.rotationDegrees ?? 0);
+    if (point.x !== base.x || point.y !== base.y || resized || rotated) {
+      result[id] = { x: point.x, y: point.y, ...(resized ? { width: point.width, height: point.height } : {}),
+        ...(rotated ? { rotationDegrees: normalizedRotation } : {}) };
+    }
+  }
+  return result;
+}
+
+export function placementDocument(level, placements) {
+  return { format: FORMAT, version: 2, baseline: PLACEMENT_BASELINE, units: 'world',
+    placements: validatePlacements(level, placements) };
+}
+
+export function parsePlacementDocument(level, input) {
+  const doc = typeof input === 'string' ? JSON.parse(input) : input;
+  if (!record(doc) || doc.format !== FORMAT || ![1, 2].includes(doc.version) || doc.baseline !== PLACEMENT_BASELINE || doc.units !== 'world') {
+    throw new Error('Use a Kisses placements v1 or v2 file exported from this starting layout.');
+  }
+  if (Object.keys(doc).some(key => !['format', 'version', 'baseline', 'units', 'placements'].includes(key))) {
+    throw new Error('The file contains unsupported fields. Only placements can be imported.');
+  }
+  if (doc.version === 1 && record(doc.placements) && Object.values(doc.placements).some(p => record(p) && ('width' in p || 'height' in p || 'rotationDegrees' in p))) {
+    throw new Error('Size and rotation changes require placement format version 2.');
+  }
+  return validatePlacements(level, doc.placements);
+}
+
+export function createPlacementStore(level, storage, defaults = {}) {
+  const initial = validatePlacements(level, defaults);
+  let draft = copy(initial), applied = copy(initial), past = [], future = [], transaction = null;
+  let storageError = '', restored = false;
+  try {
+    const saved = storage?.getItem(PLACEMENT_STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      const loadedDraft = parsePlacementDocument(level, parsed.draft);
+      const loadedApplied = parsePlacementDocument(level, parsed.applied);
+      draft = loadedDraft; applied = loadedApplied; restored = true;
+    }
+  } catch { storageError = 'Saved layout could not be read. Default layout loaded; export your draft before reloading.'; }
+  const listeners = new Set();
+  function notify() { for (const fn of listeners) fn(); }
+  function save() {
+    try {
+      if (!storage) throw new Error('Storage unavailable');
+      storage.setItem(PLACEMENT_STORAGE_KEY, JSON.stringify({ draft: placementDocument(level, draft), applied: placementDocument(level, applied) }));
+      storageError = '';
+    } catch { storageError = 'Local save unavailable. Export your draft to keep it before reloading.'; }
+    notify();
+  }
+  function replace(value) {
+    const next = validatePlacements(level, value);
+    if (same(next, draft)) return false;
+    past.push(copy(draft)); past = past.slice(-200); future = []; draft = next; save(); return true;
+  }
+  return {
+    get draft() { return copy(draft); }, get applied() { return copy(applied); },
+    get pending() { return !same(draft, applied); },
+    get canUndo() { return past.length > 0; }, get canRedo() { return future.length > 0; },
+    get storageError() { return storageError; }, get restored() { return restored; },
+    get isDefault() { return same(draft, initial); },
+    get defaults() { return copy(initial); },
+    subscribe(fn) { listeners.add(fn); },
+    items() { return furnitureCatalogue(level).map(item => positionedFurniture(item, draft[item.id])); },
+    replace,
+    begin() { if (!transaction) transaction = copy(draft); },
+    preview(id, origin) {
+      draft = validatePlacements(level, { ...draft, [id]: { ...draft[id], ...origin } }); notify();
+    },
+    commit() {
+      if (!transaction) return;
+      const before = transaction; transaction = null;
+      if (!same(before, draft)) { past.push(before); past = past.slice(-200); future = []; save(); }
+    },
+    cancel() { if (transaction) { draft = transaction; transaction = null; notify(); } },
+    undo() { this.cancel(); if (!past.length) return; future.push(draft); draft = past.pop(); save(); },
+    redo() { this.cancel(); if (!future.length) return; past.push(draft); draft = future.pop(); save(); },
+    discard() { this.cancel(); replace(applied); },
+    apply() { this.commit(); applied = copy(draft); save(); return copy(applied); },
+    export() { return JSON.stringify(placementDocument(level, draft), null, 2) + '\n'; },
+    import(text) { const next = parsePlacementDocument(level, text); this.cancel(); return replace(next); },
+  };
+}
+
+// Every application is rebuilt from the authored baseline, never from a previous
+// draft. Transform only the chosen shapes and their attached gameplay geometry.
+export function applyFurniturePlacements(baseline, placements) {
+  const valid = validatePlacements(baseline, placements);
+  const level = copy(baseline), baseItems = new Map(furnitureCatalogue(baseline).map(item => [item.id, item]));
+  const delta = id => {
+    const p = valid[id];
+    if (!p) return { x: 0, y: 0 };
+    const base = furnitureOrigin(baseItems.get(id));
+    return { x: p.x - base.x, y: p.y - base.y };
+  };
+  const shift = (point, id) => {
+    const d = delta(id), placement = valid[id], item = baseItems.get(id);
+    if (placement?.width == null && placement?.rotationDegrees == null) return { ...point, x: point.x + d.x, y: point.y + d.y };
+    return resizeAttachedPoint(point, item, positionedFurniture(item, placement));
+  };
+  const layers = level.layers;
+  for (const key of ['fixedFixtures', 'furniture']) layers[key] = layers[key].map(item => positionedFurniture(item, valid[item.id]));
+  for (const zone of layers.concealmentZones) {
+    if (!valid[zone.furnitureId]) continue;
+    const old = baseItems.get(zone.furnitureId), next = positionedFurniture(old, valid[zone.furnitureId]);
+    zone.entryPoint = shift(zone.entryPoint, zone.furnitureId);
+    for (const key of ['entryRegion', 'traversalRect']) if (zone[key]) zone[key] = attachedRectangle(zone[key], old, next);
+    zone.entryNormal = rotateVector(zone.entryNormal, (next.rotationDegrees ?? 0) - (old.rotationDegrees ?? 0));
+  }
+  // Lucy's desk is independently movable. Recalculate the usable north strip
+  // when either piece moves; moving the bed never drags the desk along with it.
+  if (valid['lucy-daybed'] || valid['lucy-pull-out-desk']) {
+    const bedItem = layers.furniture.find(item => item.id === 'lucy-daybed'), bed = bedItem.rect;
+    const deskItem = layers.furniture.find(item => item.id === 'lucy-pull-out-desk');
+    // Project the independent desk into the bed's frame before finding a clear
+    // entrance. The bed's north edge follows its rotation, not compass north.
+    const deskCorners = rectangleCorners(deskItem.rect).map(p => rotatePoint(p, deskItem.rect, deskItem.rotationDegrees ?? 0))
+      .map(p => rotatePoint(p, bed, -(bedItem.rotationDegrees ?? 0)));
+    const desk = { x: Math.min(...deskCorners.map(p => p.x)), y: Math.min(...deskCorners.map(p => p.y)),
+      right: Math.max(...deskCorners.map(p => p.x)), bottom: Math.max(...deskCorners.map(p => p.y)) };
+    const zone = layers.concealmentZones.find(zone => zone.furnitureId === 'lucy-daybed');
+    const left = bed.x + 12, right = bed.x + bed.width - 12;
+    const traversal = { x: left, y: bed.y - 14, width: Math.max(0, right - left), height: bed.height + 6 };
+    const entrance = { x: left, y: bed.y - 37, width: Math.max(0, right - left), height: 25 };
+    const localEntry = rotatePoint(zone.entryPoint, bed, -(bedItem.rotationDegrees ?? 0));
+    let spans = [[left, right]];
+    if (desk.y < localEntry.y + 12 && desk.bottom > entrance.y - 12) {
+      spans = [[left, Math.min(right, desk.x - 12)], [Math.max(left, desk.right + 12), right]];
+    }
+    const [start, end] = spans.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
+    zone.entryBlocked = end <= start;
+    entrance.x = zone.entryBlocked ? left : start; entrance.width = Math.max(0, end - start);
+    localEntry.x = zone.entryBlocked ? (left + right) / 2 : (start + end) / 2;
+    zone.traversalRect = rotateRectangle(traversal, bed, bedItem.rotationDegrees ?? 0);
+    zone.entryRegion = rotateRectangle(entrance, bed, bedItem.rotationDegrees ?? 0);
+    zone.entryPoint = rotatePoint(localEntry, bed, bedItem.rotationDegrees ?? 0);
+    level.qaSpawns.hide = rotatePoint({ x: localEntry.x, y: bed.y - 12 }, bed, bedItem.rotationDegrees ?? 0);
+  }
+  for (const destination of layers.storageDestinations) destination.position = shift(destination.position, destination.fixedFixtureId);
+  for (const item of layers.looseObjects) {
+    const zone = layers.concealmentZones.find(z => z.id === item.concealmentZoneId);
+    if (zone) item.position = shift(item.position, zone.furnitureId);
+  }
+  for (const point of layers.interactionPoints) {
+    const zone = layers.concealmentZones.find(z => z.id === point.concealmentZoneId);
+    const destination = layers.storageDestinations.find(d => point.id === `${d.fixedFixtureId}-interaction`);
+    const attachedId = zone?.furnitureId ?? destination?.fixedFixtureId ??
+      (point.id === level.startingLocation.id ? level.startingLocation.furnitureId : null);
+    if (attachedId) point.position = shift(point.position, attachedId);
+  }
+  level.startingLocation.spawn = shift(level.startingLocation.spawn, level.startingLocation.furnitureId);
+  level.qaSpawns.impact = shift(level.qaSpawns.impact, level.startingLocation.furnitureId);
+  return level;
+}
+
+export function placeJamesEncounter(config, baseline, placements) {
+  const id = config.lyingOnSolidId;
+  if (!id || !placements[id]) return config;
+  const item = furnitureCatalogue(baseline).find(item => item.id === id);
+  const base = furnitureOrigin(item), p = placements[id], placed = positionedFurniture(item, p);
+  const shift = point => p.width == null && p.rotationDegrees == null ? { x: point.x + p.x - base.x, y: point.y + p.y - base.y }
+    : resizeAttachedPoint(point, item, placed);
+  const spawn = shift(config.spawn), angle = (placed.rotationDegrees ?? 0) - (item.rotationDegrees ?? 0);
+  const offset = rotateVector({ x: config.playerSpawn.x - config.spawn.x, y: config.playerSpawn.y - config.spawn.y }, angle);
+  return { ...config, spawn, standPoint: shift(config.standPoint),
+    facing: rotateVector(config.facing, angle), playerFacing: rotateVector(config.playerFacing, angle),
+    playerSpawn: { x: spawn.x + offset.x, y: spawn.y + offset.y } };
+}
+
+function rotateVector(point, degrees) {
+  if (!degrees) return { ...point };
+  const angle = degrees * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
+  return { x: c * point.x - s * point.y, y: s * point.x + c * point.y };
+}
+
+function rotatePoint(point, rect, degrees) {
+  if (!degrees) return { ...point };
+  const cx = rect.x + rect.width / 2, cy = rect.y + rect.height / 2;
+  const rotated = rotateVector({ x: point.x - cx, y: point.y - cy }, degrees);
+  return { x: cx + rotated.x, y: cy + rotated.y };
+}
+
+function rectangleCorners(r) {
+  return [{ x: r.x, y: r.y }, { x: r.x + r.width, y: r.y },
+    { x: r.x + r.width, y: r.y + r.height }, { x: r.x, y: r.y + r.height }];
+}
+
+function rotateRectangle(rect, parent, degrees) {
+  if (!degrees) return rect;
+  const centre = rotatePoint({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, parent, degrees);
+  return { ...rect, x: centre.x - rect.width / 2, y: centre.y - rect.height / 2, rotationDegrees: degrees };
+}
+
+function attachedRectangle(rect, oldItem, newItem) {
+  const unrotated = { ...newItem, rotationDegrees: 0 };
+  const start = resizeAttachedPoint(rect, oldItem, unrotated);
+  const end = resizeAttachedPoint({ x: rect.x + rect.width, y: rect.y + rect.height }, oldItem, unrotated);
+  return rotateRectangle({ x: start.x, y: start.y, width: end.x - start.x, height: end.y - start.y }, newItem.rect, newItem.rotationDegrees ?? 0);
+}
+
+function resizeAttachedPoint(point, oldItem, newItem) {
+  const old = oldItem.rect ?? furnitureBounds({ ...oldItem, rotationDegrees: 0 });
+  const next = newItem.rect ?? furnitureBounds({ ...newItem, rotationDegrees: 0 });
+  const local = rotatePoint(point, old, -(oldItem.rotationDegrees ?? 0));
+  const axis = (value, start, extent, newStart, newExtent) => value < start ? newStart + value - start
+    : value > start + extent ? newStart + newExtent + value - start - extent
+      : newStart + (value - start) * newExtent / extent;
+  const resized = { x: axis(local.x, old.x, old.width, next.x, next.width),
+    y: axis(local.y, old.y, old.height, next.y, next.height) };
+  return { ...point, ...rotatePoint(resized, next, newItem.rotationDegrees ?? 0) };
+}

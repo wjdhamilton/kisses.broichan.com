@@ -93,10 +93,13 @@ const chair=get('reading-chair');assert.equal(chair.rect.width/u,75);assert.equa
 const north=get('library-north-shelving').rect,south=get('library-south-shelving').rect,library=d.layers.architecture.floorZones.find(z=>z.id==='reading-room').rect;
 assert.ok(Math.abs((south.y-north.y-north.height)/u-142)<1e-8);
 assert.ok(Math.abs((get('library-bookcase').rect.y-library.y)/u-114)<1e-8);
+const living=d.layers.architecture.floorZones.find(z=>z.id==='living-room').rect;
+assert.ok(Math.abs((get('living-grey-sofa').rect.y-living.y)/u-114)<1e-8,'Living-room north walking area must be 114 cm.');
+near(get('living-grey-sofa').rect.y,get('library-bookcase').rect.y,'Living-room and north-library circulation lines must align.');
 const extent=chair.rect.width/Math.SQRT2,cx=chair.rect.x+chair.rect.width/2,cy=chair.rect.y+chair.rect.height/2;
 assert.ok(cx-extent>=library.x&&cy+extent<=library.y+library.height,'Rotated chair fits the real room.');
 for(const wall of d.layers.collisionGeometry.structuralSolids)assert.ok(!circleTouchesSolid(cx,cy,extent,{type:'rect',...wall}),'Chair must clear walls.');
-console.log(`Furniture PASS: all 73 IDs; ${Object.keys(returned.dimensions).length} measured/shared-size instances; identical groups; added pieces including F72 cupboards and F73 hob worktop; 114/142 cm corridors; blank dimensions preserved outside explicit architectural/annotation refits.`);
+console.log(`Furniture PASS: all 73 IDs; ${Object.keys(returned.dimensions).length} measured/shared-size instances; identical groups; added pieces including F72 cupboards and F73 hob worktop; aligned 114 cm north circulation and 142 cm library aisle; blank dimensions preserved outside explicit architectural/annotation refits.`);
 
 // Regression checks for the marked misplacements, not just furniture sizes.
 const overlaps=(a,b)=>a.x<b.x+b.width-1e-8&&a.x+a.width>b.x+1e-8&&a.y<b.y+b.height-1e-8&&a.y+a.height>b.y+1e-8;
@@ -118,7 +121,7 @@ assert.equal(get('living-rug').rect.width/u,290);assert.equal(get('living-rug').
 const livingDivider=d.layers.architecture.wallSegments.find(w=>w.id==='reading-living-divider').rect;
 const media=get('living-media-sideboard').rect;
 near(media.x,livingDivider.x+livingDivider.width,'F31 now meets the library divider, as requested in the wall-fit review.');
-near(media.y+media.height/2,livingDivider.y+livingDivider.height/2+2.5,'F31 retains its old greybox alignment along the library divider.');
+near(media.y,1622.75,'Extending the library divider retains F31’s accepted furniture position.');
 for(const id of ['living-red-recliner','living-corner-storage'])assert.ok(!overlaps(media,get(id).rect),`F31 overlaps ${id}.`);
 for(const id of ['living-dining-north-gap','dining-kitchen-north-gap','kitchen-service-north-gap']){
  const gap=d.layers.architecture.passages.find(p=>p.id===id).rect;

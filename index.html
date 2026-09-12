@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=104-camera-zoom" />
+    <link rel="stylesheet" href="styles.css?v=106-furniture-transform" />
   </head>
   <body>
     <main class="app-shell">
@@ -13,6 +13,66 @@
         <div class="canvas-frame">
           <canvas id="game-canvas" tabindex="-1" aria-label="Overhead greybox house. WASD to move Broichan, Shift to sprint, Space to sniff or crawl, Q to drop, B for bum-tache, T for tail sweep, slide two fingers vertically to zoom, H for controls."></canvas>
         </div>
+
+        <nav class="furniture-mode" aria-label="Map mode">
+          <button id="furniture-play" type="button" aria-pressed="true">Play</button>
+          <button id="furniture-edit" type="button" aria-pressed="false">Edit furniture</button>
+          <span id="furniture-pending"></span>
+        </nav>
+        <aside id="furniture-editor" class="furniture-editor" aria-label="Furniture editor" hidden>
+          <p class="eyebrow">GAMEPLAY PAUSED</p>
+          <h1>Furniture draft</h1>
+          <p id="furniture-save-status" role="status"></p>
+          <label for="furniture-picker">Furniture</label>
+          <select id="furniture-picker"></select>
+          <section class="furniture-selection" aria-live="polite">
+            <h2 id="furniture-name">Select furniture on the map</h2>
+            <p id="furniture-dimensions"></p>
+            <p id="furniture-position"></p>
+          </section>
+          <div id="furniture-rotation-controls" hidden>
+            <label for="furniture-rotation">Rotation (degrees)</label>
+            <div class="furniture-buttons">
+              <button id="furniture-rotate-left" type="button" aria-label="Rotate left 90 degrees">↶ 90°</button>
+              <input id="furniture-rotation" type="number" step="1" value="0" aria-label="Rotation in degrees" />
+              <button id="furniture-rotate-right" type="button" aria-label="Rotate right 90 degrees">↷ 90°</button>
+            </div>
+          </div>
+          <label class="furniture-snap"><input id="furniture-snap" type="checkbox" /> Snap to walls while dragging</label>
+          <div class="furniture-buttons">
+            <button id="furniture-undo" type="button" disabled>Undo</button>
+            <button id="furniture-redo" type="button" disabled>Redo</button>
+          </div>
+          <button id="furniture-apply" class="furniture-primary" type="button" disabled>Apply &amp; playtest</button>
+          <button id="furniture-discard" type="button" disabled>Discard pending changes</button>
+          <p class="furniture-hint">Apply restarts play with this draft in this browser only; it does not update the game files. Play resumes the last applied layout and keeps pending edits.</p>
+          <hr />
+          <label for="furniture-room">Explore the house</label>
+          <select id="furniture-room"></select>
+          <div class="furniture-buttons furniture-navigation">
+            <button id="furniture-fit" type="button">Whole house</button>
+            <button id="furniture-zoom-out" type="button" aria-label="Zoom out">−</button>
+            <output id="furniture-zoom">100%</output>
+            <button id="furniture-zoom-in" type="button" aria-label="Zoom in">+</button>
+          </div>
+          <p class="furniture-hint">Drag a piece to move it; drag its white edge handles to resize it. Drag empty floor, or hold Space and drag, to pan. WASD also pans. Scroll to zoom around the pointer.</p>
+          <p class="furniture-hint">Arrow keys: 1 cm · Shift + arrows: 10 cm. ⌘/Ctrl Z: undo · Shift Z: redo. Escape cancels a drag. Use the angle field or quarter-turn buttons to rotate furniture. Walls, doors and stairs are locked.</p>
+          <hr />
+          <div class="furniture-buttons">
+            <button id="furniture-export" type="button">Export JSON</button>
+            <button id="furniture-import" type="button">Import JSON</button>
+          </div>
+          <input id="furniture-import-file" type="file" accept=".json,application/json" hidden />
+          <details id="furniture-export-text" hidden>
+            <summary>Exported JSON (copy if the download is unavailable)</summary>
+            <textarea id="furniture-export-json" aria-label="Exported furniture JSON" readonly rows="8" style="width:100%"></textarea>
+          </details>
+          <p class="furniture-hint"><strong>Make this the default layout:</strong> Export JSON, give the file to Codex and say “Make this arrangement the default layout.” Codex can then update the game files and test them. Edits do not sync between browsers automatically.</p>
+          <p class="furniture-hint">Import replaces the draft and can be undone. Omitted pieces return to their starting positions.</p>
+          <button id="furniture-default" type="button">Restore repository default to draft</button>
+          <button id="furniture-baseline" type="button">Restore original starting layout to draft</button>
+          <p id="furniture-notice" role="status"></p>
+        </aside>
 
         <div class="top-hud" aria-label="Level status">
           <span id="tolerance-title" class="meter-title">Lorna’s window of tolerance</span>
@@ -79,6 +139,6 @@
         </aside>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=143-wall-furniture"></script>
+    <script type="module" src="src/game.js?v=111-accepted-layout"></script>
   </body>
 </html>

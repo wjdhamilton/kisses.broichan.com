@@ -4,7 +4,7 @@ const sofa = LEVEL_DATA.layers.furniture.find(e=>e.id==='living-grey-sofa').rect
 const sofaCentre = {x:sofa.x+sofa.width/2,y:sofa.y+sofa.height/2};
 const navigation = Object.freeze({ bounds: { x: 0, y: 0, ...LEVEL_DATA.world }, cellSize: 8 });
 const scatteredItems = Object.freeze([
-  p(245,968), p(390,974), p(438,1045), p(530,1038),
+  p(245,968), p(390,974), p(438,1045), p(530,1060),
   p(410,1108), p(520,1098), p(575,1100), p(668,978),
 ]);
 
@@ -19,8 +19,8 @@ export const JAMES_SCENARIOS = Object.freeze({
   }),
   open: Object.freeze({
     id: "open", label: "Open living room", instruction: "James is crossing the living room. Recruit him, then see how he routes around the furniture.",
-    spawn: p(465,1045), facing: { x: 1, y: 0 },
-    playerSpawn: p(510,1045), playerFacing: { x: -1, y: 0 },
+    spawn: p(465,1068), facing: { x: 1, y: 0 },
+    playerSpawn: p(510,1068), playerFacing: { x: -1, y: 0 },
     items: scatteredItems, navigation,
   }),
   wall: Object.freeze({

@@ -1,0 +1,374 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { LEVEL_DATA } from '../src/level-data.js';
+import { DEFAULT_PLACEMENTS, DEFAULT_PLACEMENT_DOCUMENT, DEFAULT_LEVEL_DATA } from '../src/furniture-defaults.js';
+import { JAMES_ENCOUNTER } from '../src/james-scenario.js';
+import { entityCollider, circleTouchesSolid } from '../src/collision-geometry.js';
+import * as placements from '../src/furniture-placements.js';
+import { editorWorldPoint, mountFurnitureEditor } from '../src/furniture-editor.js';
+import { furniturePlacement, furnitureResizeHandles } from '../src/furniture-wall-collision.js';
+import { furnitureDepthRange } from '../src/crawl-physics.js';
+
+const { createPlacementStore, furnitureCatalogue, furnitureOrigin, furnitureBounds, furnitureDimensions,
+  applyFurniturePlacements, placementDocument, placeJamesEncounter, containsFurniturePoint, PLACEMENT_STORAGE_KEY } = placements;
+const baselineJSON = JSON.stringify(LEVEL_DATA);
+assert.deepEqual(DEFAULT_PLACEMENT_DOCUMENT, JSON.parse(readFileSync(new URL('../layouts/accepted-furniture.json', import.meta.url))), 'Runtime defaults must match the exact accepted export.');
+const defaultStore = createPlacementStore(LEVEL_DATA, undefined, DEFAULT_PLACEMENTS);
+assert.deepEqual(defaultStore.applied, DEFAULT_PLACEMENTS, 'Fresh browsers load the accepted arrangement without local storage.');
+assert.equal(defaultStore.pending, false);
+assert.equal(defaultStore.isDefault, true);
+const existingDraft = { ...DEFAULT_PLACEMENTS, 'living-grey-sofa': { x: 520, y: 1630 } };
+const existingStorage = { getItem: () => JSON.stringify({draft: placementDocument(LEVEL_DATA, existingDraft), applied: placementDocument(LEVEL_DATA, DEFAULT_PLACEMENTS)}) };
+const preservedStore = createPlacementStore(LEVEL_DATA, existingStorage, DEFAULT_PLACEMENTS);
+assert.deepEqual(preservedStore.draft, existingDraft, 'A repository update must not replace an existing pending draft.');
+assert.deepEqual(preservedStore.applied, DEFAULT_PLACEMENTS);
+assert.equal(preservedStore.pending, true);
+const catalogue = furnitureCatalogue(LEVEL_DATA);
+const base = id => catalogue.find(item => item.id === id);
+const moved = (id, x, y) => { const p = furnitureOrigin(base(id)); return { x: p.x + x, y: p.y + y }; };
+const memory = new Map();
+const storage = { getItem: key => memory.get(key), setItem: (key, value) => memory.set(key, value) };
+const store = createPlacementStore(LEVEL_DATA, storage);
+assert.deepEqual(applyFurniturePlacements(LEVEL_DATA, {}), LEVEL_DATA, 'No-op application must preserve every starting coordinate exactly');
+assert.equal(catalogue.filter(i => i.planId).length, 72, 'All F01–F73 except hidden F58 are selectable');
+assert.equal(catalogue.filter(i => !i.planId).length, 18, 'All sanitary fixtures and three shower screens are selectable');
+assert.ok(catalogue.filter(i => !i.planId).every(i => placements.canRotateFurniture(i) && !placements.placementLocked(i)));
+assert.ok(!catalogue.some(item => item.planId === 'F58'));
+assert.deepEqual(furnitureDimensions(base('reading-keyboard')), { width: 133, depth: 23, measured: true });
+assert.deepEqual(furnitureDimensions(base('dining-table')), { width: 230, depth: 109, measured: true });
+assert.equal(furnitureDimensions(base('reading-stool')).diameter, 28);
+
+const sofaMove = moved('living-grey-sofa', 40, 80);
+store.begin(); store.preview('living-grey-sofa', moved('living-grey-sofa', 10, 20));
+store.preview('living-grey-sofa', sofaMove); store.commit();
+assert.ok(store.pending); assert.deepEqual(store.applied, {});
+assert.equal(store.canUndo, true); store.undo(); assert.deepEqual(store.draft, {}); assert.equal(store.canUndo, false);
+store.redo(); assert.deepEqual(store.draft, { 'living-grey-sofa': sofaMove });
+const restored = createPlacementStore(LEVEL_DATA, storage);
+assert.deepEqual(restored.draft, store.draft); assert.deepEqual(restored.applied, {});
+assert.ok(restored.pending, 'Reload never applies a pending draft');
+const exported = store.export();
+const imported = createPlacementStore(LEVEL_DATA, storage);
+imported.discard(); imported.import(exported); assert.deepEqual(imported.draft, store.draft);
+imported.undo(); assert.deepEqual(imported.draft, {}); imported.redo();
+imported.apply(); imported.begin(); imported.preview('reading-stool', moved('reading-stool', 6, 0)); imported.commit();
+imported.discard(); assert.deepEqual(imported.draft, imported.applied);
+const afterApply = createPlacementStore(LEVEL_DATA, storage);
+assert.deepEqual(afterApply.applied, { 'living-grey-sofa': sofaMove });
+assert.equal(afterApply.pending, false);
+imported.begin(); imported.preview('reading-stool', moved('reading-stool', 3, 4)); imported.cancel();
+assert.deepEqual(imported.draft, imported.applied, 'Cancelled gesture must not persist');
+imported.undo(); imported.replace({ 'reading-stool': moved('reading-stool', 6, 0) });
+assert.equal(imported.canRedo, false, 'A new edit invalidates redo');
+
+for (const bad of [
+  { 'boot-lobby-coat-hooks': { x: 2, y: 2 } },
+  { 'master-cupboard-band': { x: 2, y: 2 } },
+  { 'dining-cupboard-door': { x: 2, y: 2 } },
+  { stairs: { x: 2, y: 2 } }, { unknown: { x: 2, y: 2 } },
+  { 'living-grey-sofa': { x: 2, y: 2, width: 10 } },
+  { 'living-grey-sofa': { ...sofaMove, rotationDegrees: '90' } },
+  { 'living-grey-sofa': { ...sofaMove, rotationDegrees: Infinity } },
+  { 'reading-stool': { x: 123, y: 1690, width: 20, height: 30 } },
+  { 'living-grey-sofa': { x: null, y: 2 } },
+  { 'living-grey-sofa': { x: '20', y: 2 } },
+  { 'living-grey-sofa': { x: Infinity, y: 2 } },
+  { 'living-grey-sofa': { x: -1, y: 2 } },
+]) {
+  const before = imported.draft;
+  assert.throws(() => imported.import({ ...placementDocument(LEVEL_DATA, {}), placements: bad }));
+  assert.deepEqual(imported.draft, before, 'Invalid import must be atomic');
+}
+assert.throws(() => imported.import('{'));
+assert.throws(() => imported.import({ ...JSON.parse(exported), baseline: 'another-baseline' }));
+assert.throws(() => imported.import({ ...JSON.parse(exported), architecture: {} }));
+const quotaStore = createPlacementStore(LEVEL_DATA, { getItem() { return null; }, setItem() { throw Error('Quota'); } });
+quotaStore.replace({ 'living-grey-sofa': sofaMove });
+assert.match(quotaStore.storageError, /Export/); assert.ok(JSON.parse(quotaStore.export()).placements['living-grey-sofa']);
+const corrupt = createPlacementStore(LEVEL_DATA, { getItem: () => 'corrupt' });
+assert.deepEqual(corrupt.draft, {}); assert.ok(corrupt.storageError);
+
+const overrides = { 'living-grey-sofa': sofaMove, 'lucy-daybed': moved('lucy-daybed', -20, -45),
+  'boot-lobby-shoe-shelf': moved('boot-lobby-shoe-shelf', 40, 0),
+  'library-bookcase': moved('library-bookcase', 0, -10),
+  'bathroom-towel-rail': moved('bathroom-towel-rail', 10, 0),
+  'kitchen-island': moved('kitchen-island', 0, 20), 'broichan-bed': moved('broichan-bed', -15, 0),
+  'reading-chair': moved('reading-chair', 20, 0), 'boot-lobby-milk-churn': moved('boot-lobby-milk-churn', 0, 20) };
+const result = applyFurniturePlacements(LEVEL_DATA, overrides);
+for (const original of [...LEVEL_DATA.layers.fixedFixtures, ...LEVEL_DATA.layers.furniture]) {
+  const item = [...result.layers.fixedFixtures, ...result.layers.furniture].find(i => i.id === original.id);
+  if (!overrides[item.id]) assert.deepEqual(item, original, `Unselected ${item.id} must stay exactly unchanged`);
+  else {
+    const key = item.rect ? 'rect' : item.circle ? 'circle' : 'ellipse';
+    assert.deepEqual({ ...item, [key]: { ...item[key], ...furnitureOrigin(original) } }, original, 'Only position may change');
+  }
+}
+assert.deepEqual(result.layers.architecture, LEVEL_DATA.layers.architecture);
+assert.deepEqual(result.layers.collisionGeometry, LEVEL_DATA.layers.collisionGeometry);
+assert.equal(JSON.stringify(LEVEL_DATA), baselineJSON, 'The authored baseline must never mutate');
+assert.deepEqual(applyFurniturePlacements(LEVEL_DATA, overrides), result, 'Repeated Apply must not accumulate drift');
+for (const zone of result.layers.concealmentZones) {
+  const original = LEVEL_DATA.layers.concealmentZones.find(z => z.id === zone.id);
+  const old = furnitureOrigin(base(zone.furnitureId)), dest = overrides[zone.furnitureId];
+  for (const key of zone.furnitureId === 'lucy-daybed' ? ['traversalRect'] : ['entryPoint', 'entryRegion', 'traversalRect']) if (original[key]) {
+    assert.ok(Math.abs(zone[key].x - original[key].x - dest.x + old.x) < 1e-8);
+    assert.ok(Math.abs(zone[key].y - original[key].y - dest.y + old.y) < 1e-8);
+  }
+}
+for (const destination of result.layers.storageDestinations) {
+  const previous = LEVEL_DATA.layers.storageDestinations.find(d => d.id === destination.id);
+  const b = furnitureOrigin(base(destination.fixedFixtureId)), p = overrides[destination.fixedFixtureId];
+  assert.ok(Math.abs(destination.position.x - previous.position.x - p.x + b.x) < 1e-8);
+  assert.ok(Math.abs(destination.position.y - previous.position.y - p.y + b.y) < 1e-8);
+  assert.deepEqual(result.layers.interactionPoints.find(i => i.id === `${destination.fixedFixtureId}-interaction`).position, destination.position);
+}
+const bedMoved = result.layers.concealmentZones.find(z => z.furnitureId === 'lucy-daybed');
+assert.ok(bedMoved.entryRegion.width > 0);
+assert.equal(circleTouchesSolid(bedMoved.entryPoint.x, bedMoved.entryPoint.y, 12, entityCollider(base('lucy-pull-out-desk'))), false, 'The moved bed entrance must clear the independently placed desk');
+const deskAway = applyFurniturePlacements(LEVEL_DATA, { 'lucy-pull-out-desk': moved('lucy-pull-out-desk', 0, -120) });
+assert.equal(deskAway.layers.concealmentZones[1].entryRegion.width, base('lucy-daybed').rect.width - 24, 'Moving the desk away opens the full entrance strip');
+const deskOnly = applyFurniturePlacements(LEVEL_DATA, { 'lucy-pull-out-desk': moved('lucy-pull-out-desk', -45, 0) });
+assert.deepEqual(deskOnly.layers.furniture.find(i => i.id === 'lucy-daybed'), base('lucy-daybed'));
+assert.notEqual(deskOnly.layers.concealmentZones[1].entryPoint.x, LEVEL_DATA.layers.concealmentZones[1].entryPoint.x);
+assert.equal(circleTouchesSolid(deskOnly.layers.concealmentZones[1].entryPoint.x, deskOnly.layers.concealmentZones[1].entryPoint.y, 12, entityCollider(deskOnly.layers.furniture.find(i => i.id === 'lucy-pull-out-desk'))), false);
+const together = applyFurniturePlacements(LEVEL_DATA, { 'lucy-daybed': moved('lucy-daybed', 0, -45), 'lucy-pull-out-desk': moved('lucy-pull-out-desk', 0, -45) });
+assert.equal(together.layers.concealmentZones[1].entryRegion.width, LEVEL_DATA.layers.concealmentZones[1].entryRegion.width);
+const james = placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, overrides);
+assert.equal(james.spawn.x, JAMES_ENCOUNTER.spawn.x + 40);
+assert.equal(james.standPoint.y, JAMES_ENCOUNTER.standPoint.y + 80);
+assert.equal(james.playerSpawn.y, JAMES_ENCOUNTER.playerSpawn.y + 80);
+assert.equal(result.layers.looseObjects[0].position.y, LEVEL_DATA.layers.looseObjects[0].position.y + 80);
+assert.equal(result.startingLocation.spawn.x, LEVEL_DATA.startingLocation.spawn.x - 15);
+const chair = result.layers.furniture.find(i => i.id === 'reading-chair');
+assert.equal(entityCollider(chair).rotationDegrees, 45);
+assert.ok(containsFurniturePoint(chair, { x: chair.rect.x + chair.rect.width / 2, y: chair.rect.y + chair.rect.height / 2 }));
+const chairBounds = furnitureBounds(chair);
+assert.equal(containsFurniturePoint(chair, { x: chairBounds.x, y: chairBounds.y }), false);
+assert.equal(containsFurniturePoint(base('living-nesting-table-small'), furnitureOrigin(base('living-nesting-table-small'))), true);
+assert.equal(containsFurniturePoint(base('reading-stool'), { x: 123, y: 1690.7083333333335 }), true);
+console.log('Furniture draft PASS: exact baseline, isolated moves, dimensions, undo/redo, cancellation, atomic import, export, reload, separate applied layout and storage failure recovery.');
+console.log('Furniture attachment PASS: storage and interactions, hidden shoe, bed entrances, start points, James sofa references and rotated collision.');
+
+const sizeRotationDraft = {
+  'living-grey-sofa': { ...sofaMove, width: 210, height: 75, rotationDegrees: 37 },
+  'bathroom-sink': { ...moved('bathroom-sink', -20, -40), width: 30, height: 45, rotationDegrees: 90 },
+  'lucy-daybed': { ...moved('lucy-daybed', 0, -40), width: 110, height: 170, rotationDegrees: 90 },
+  'bathroom-towel-rail': { ...moved('bathroom-towel-rail', 20, -20), width: 20, height: 30, rotationDegrees: 270 },
+};
+const resizedStore = createPlacementStore(LEVEL_DATA, storage);
+resizedStore.replace(sizeRotationDraft);
+assert.equal(JSON.parse(resizedStore.export()).version, 2);
+const roundTrip = createPlacementStore(LEVEL_DATA, storage);
+assert.deepEqual(roundTrip.draft, resizedStore.draft);
+roundTrip.import(resizedStore.export()); roundTrip.apply();
+assert.deepEqual(createPlacementStore(LEVEL_DATA, storage).applied, resizedStore.draft);
+roundTrip.begin(); roundTrip.preview('bathroom-sink', moved('bathroom-sink', -10, -40)); roundTrip.commit();
+assert.equal(roundTrip.draft['bathroom-sink'].width, 30, 'Moving retains stretched dimensions');
+assert.equal(roundTrip.draft['bathroom-sink'].rotationDegrees, 90, 'Moving retains angle');
+roundTrip.undo(); assert.deepEqual(roundTrip.draft, resizedStore.draft); roundTrip.redo(); roundTrip.discard();
+assert.deepEqual(roundTrip.draft, resizedStore.draft);
+assert.throws(() => roundTrip.import({ ...JSON.parse(roundTrip.export()), version: 1 }));
+roundTrip.import({ ...placementDocument(LEVEL_DATA, { 'living-grey-sofa': sofaMove }), version: 1 });
+assert.deepEqual(roundTrip.draft, { 'living-grey-sofa': sofaMove }, 'Existing v1 files remain compatible');
+const transformed = applyFurniturePlacements(LEVEL_DATA, sizeRotationDraft);
+const transformedSofa = transformed.layers.furniture.find(i => i.id === 'living-grey-sofa');
+const transformedZone = transformed.layers.concealmentZones[0];
+assert.equal(transformedZone.traversalRect.rotationDegrees, 37);
+assert.ok(Math.abs(transformedZone.entryNormal.x + Math.sin(37 * Math.PI / 180)) < 1e-9);
+const transformedJames = placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, sizeRotationDraft);
+assert.ok(Math.abs(transformedJames.facing.y - Math.sin(37 * Math.PI / 180)) < 1e-9);
+assert.ok(circleTouchesSolid(transformedJames.spawn.x, transformedJames.spawn.y, 1, entityCollider(transformedSofa)));
+assert.equal(transformed.layers.fixedFixtures.find(i => i.id === 'bathroom-sink').rotationDegrees, 90);
+const towelStorage = transformed.layers.storageDestinations.find(i => i.fixedFixtureId === 'bathroom-towel-rail');
+assert.deepEqual(towelStorage.position, transformed.layers.interactionPoints.find(i => i.id === 'bathroom-towel-rail-interaction').position);
+const rotatedBed = transformed.layers.furniture.find(i => i.id === 'lucy-daybed');
+const rotatedZone = transformed.layers.concealmentZones[1];
+assert.equal(rotatedZone.entryRegion.rotationDegrees, 90);
+assert.ok(Math.abs(rotatedZone.entryNormal.x - 1) < 1e-9);
+const depthRange = furnitureDepthRange({ ...rotatedBed.rect, rotationDegrees: 90 }, rotatedZone.entryPoint, rotatedZone.entryNormal);
+assert.ok(Math.abs(depthRange.far - depthRange.near - rotatedBed.rect.height) < 1e-8);
+assert.equal(JSON.stringify(LEVEL_DATA), baselineJSON);
+console.log('Furniture transforms PASS: sanitary editing, size/angle persistence, v2 round trip and v1 migration, resized/rotated James, storage and bed entrances.');
+
+// Exercise the real controller events at non-zero canvas offsets, multiple zooms
+// and panned cameras. The renderer and pointers share the same CSS-pixel view.
+const elements = new Map(), windowListeners = new Map();
+let bounds = { left: 37, top: 21, width: 920, height: 740 }, capture;
+function element(id) {
+  if (!elements.has(id)) elements.set(id, { value: '', checked: false, style: {}, hidden: true, textContent: '',
+    classList: { toggle() {} }, append() {}, focus() {}, setAttribute() {}, listeners: {},
+    addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); },
+    getBoundingClientRect: () => bounds, setPointerCapture(id) { capture = id; },
+    hasPointerCapture(id) { return capture === id; }, releasePointerCapture() { capture = null; } });
+  return elements.get(id);
+}
+const drawing = new Proxy({}, { get: (_, key) => key === 'measureText' ? text => ({ width: text.length * 7 }) : () => {} });
+const uiStore = createPlacementStore(LEVEL_DATA, { getItem: () => null, setItem() {} });
+const fakeWindow = { addEventListener(type, fn) { (windowListeners.get(type) ?? windowListeners.set(type, []).get(type)).push(fn); } };
+const ui = mountFurnitureEditor({ document: { querySelector: element, createElement: () => element('option'), body: element('body') },
+  window: fakeWindow, canvas: element('#game-canvas'), baseline: LEVEL_DATA, store: uiStore,
+  onMode() {}, onApply() {}, getPlayView: () => ({ scale: 1.7, offsetX: -200, offsetY: -2300 }) });
+function event(id, type, props = {}) {
+  const e = { pointerId: 1, button: 0, preventDefault() {}, target: { tagName: 'CANVAS' }, key: '', ...props };
+  const handlers = id === 'window' ? windowListeners.get(type) : element(id).listeners[type];
+  for (const fn of handlers ?? []) fn(e);
+}
+ui.setMode(true);
+const select = id => { element('#furniture-picker').value = id; event('#furniture-picker', 'change'); };
+for (const id of ['living-grey-sofa', 'master-bed', 'reading-chair', 'boot-lobby-milk-churn']) {
+  select(id);
+  for (const zoomButton of ['#furniture-zoom-in', '#furniture-zoom-out']) {
+    event(zoomButton, 'click');
+    event('window', 'keydown', { key: 'd' });
+    const view = ui.viewFor(bounds), item = uiStore.items().find(i => i.id === id), b = furnitureBounds(item), origin = furnitureOrigin(item);
+    const from = { clientX: bounds.left + view.offsetX + (b.x + b.width / 2) * view.scale,
+      clientY: bounds.top + view.offsetY + (b.y + b.height / 2) * view.scale };
+    const pointer = editorWorldPoint({ x: from.clientX, y: from.clientY }, bounds, view);
+    assert.ok(containsFurniturePoint(item, pointer));
+    event('#game-canvas', 'pointerdown', from); event('#game-canvas', 'pointerup', from);
+    assert.deepEqual(furnitureOrigin(uiStore.items().find(i => i.id === id)), origin, 'Clicking must not round or snap the piece');
+    event('#game-canvas', 'pointerdown', from);
+    event('#game-canvas', 'pointermove', { clientX: from.clientX + 30 * view.scale, clientY: from.clientY + 16 * view.scale });
+    event('#game-canvas', 'pointerup');
+    let next = furnitureOrigin(uiStore.items().find(i => i.id === id));
+    assert.ok(Math.abs(next.x - origin.x - 30) < 1e-8 && Math.abs(next.y - origin.y - 16) < 1e-8, `${id}: zoom/pan drag mismatch`);
+    uiStore.undo(); assert.deepEqual(furnitureOrigin(uiStore.items().find(i => i.id === id)), origin);
+  }
+}
+select('living-grey-sofa');
+event('window', 'keydown', { key: 'ArrowRight' });
+event('window', 'keydown', { key: 'ArrowRight', repeat: true });
+event('window', 'keyup', { key: 'ArrowRight' });
+assert.equal(uiStore.draft['living-grey-sofa'].x, base('living-grey-sofa').rect.x + 1.5);
+uiStore.undo(); assert.deepEqual(uiStore.draft, {});
+event('window', 'keydown', { key: 'ArrowDown', shiftKey: true });
+event('window', 'keyup', { key: 'ArrowDown' });
+assert.equal(uiStore.draft['living-grey-sofa'].y, base('living-grey-sofa').rect.y + 7.5);
+uiStore.undo();
+const keyboard = base('reading-keyboard'), p = furnitureOrigin(keyboard);
+assert.deepEqual(placements.snapFurnitureToWalls(keyboard, { x: p.x + 4, y: p.y }, LEVEL_DATA.layers.architecture.wallSegments, 6), p);
+ui.draw(drawing);
+for (const id of ['living-grey-sofa', 'master-ensuite-toilet']) {
+  select(id);
+  for (const zoom of ['#furniture-zoom-in', '#furniture-zoom-out']) {
+    event(zoom, 'click'); event('window', 'keydown', { key: 'a' });
+    const view = ui.viewFor(bounds), item = uiStore.items().find(i => i.id === id);
+    const h = furnitureResizeHandles(item).find(h => h.edge === 'west');
+    const from = { clientX: bounds.left + view.offsetX + h.x * view.scale, clientY: bounds.top + view.offsetY + h.y * view.scale };
+    event('#game-canvas', 'pointerdown', from);
+    event('#game-canvas', 'pointermove', { clientX: from.clientX + 9 * view.scale, clientY: from.clientY });
+    event('#game-canvas', 'pointerup');
+    assert.ok(Math.abs(uiStore.draft[id].width - furniturePlacement(item).width + 9) < 1e-8, 'Edge handles shrink at the displayed zoom');
+    uiStore.undo(); assert.deepEqual(uiStore.draft, {});
+  }
+}
+select('living-grey-sofa'); element('#furniture-rotation').value = '13'; event('#furniture-rotation', 'change');
+assert.equal(uiStore.draft['living-grey-sofa'].rotationDegrees, 13);
+uiStore.undo(); assert.deepEqual(uiStore.draft, {}); uiStore.redo();
+assert.equal(uiStore.draft['living-grey-sofa'].rotationDegrees, 13); uiStore.undo();
+console.log('Furniture input PASS: real controller selection, drag/click distinction, multiple zooms and camera positions, shape picking, cm nudges, gesture undo and optional wall snap.');
+
+// Run actual game code, loading its named imports like the existing James test.
+const gameURL = new URL('../src/game.js', import.meta.url), source = readFileSync(gameURL, 'utf8');
+const pattern = /^import\s+([\s\S]*?)\s+from\s+["']([^"']+)["'];\n/gm, bindings = {};
+for (const match of source.matchAll(pattern)) {
+  const module = await import(new URL(match[2].split('?')[0], gameURL));
+  for (const binding of match[1].replace(/[{}]/g, '').split(',').map(s => s.trim()).filter(Boolean)) {
+    const [name, alias = name] = binding.split(/\s+as\s+/); bindings[alias] = module[name];
+  }
+}
+const engineElements = new Map(), engineEvents = new Map();
+const engineElement = id => {
+  if (!engineElements.has(id)) engineElements.set(id, { hidden: true, style: {}, dataset: {}, classList: { toggle() {} },
+    setAttribute() {}, addEventListener() {}, getContext: () => drawing, getBoundingClientRect: () => ({ width: 1000, height: 800 }) });
+  return engineElements.get(id);
+};
+const sandbox = vm.createContext({ ...bindings, URLSearchParams, performance: { now: () => 0 }, requestAnimationFrame() {},
+  window: { location: { search: '' }, addEventListener: (type, fn) => engineEvents.set(type, fn),
+    localStorage: { getItem: () => null, setItem() {} } }, document: { querySelector: engineElement, querySelectorAll: () => [] } });
+vm.runInContext(source.replace(pattern, ''), sandbox);
+const run = code => vm.runInContext(code, sandbox);
+assert.equal(run('JSON.stringify(activeLevel)'), JSON.stringify(DEFAULT_LEVEL_DATA), 'The actual game starts with all accepted geometry and attached positions.');
+assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'), 'The accepted start is clear; only Broichan may be moved off obstructed spawn geometry.');
+const defaultAccess = JSON.parse(run(`JSON.stringify((() => {
+ const radius=state.player.radius,step=4,origin={x:state.player.x,y:state.player.y};
+ const queue=[origin],seen=new Set(['0,0']);
+ for(let n=0;n<queue.length;n++) {
+  const p=queue[n];
+  for(const [dx,dy] of [[step,0],[-step,0],[0,step],[0,-step]]) {
+   const q={x:p.x+dx,y:p.y+dy};
+   const key=Math.round((q.x-origin.x)/step)+','+Math.round((q.y-origin.y)/step);
+   if(!seen.has(key)&&canStandAt(q.x,q.y,radius)){seen.add(key);queue.push(q);}
+  }
+ }
+ const near=(point,distance)=>queue.some(p=>Math.hypot(p.x-point.x,p.y-point.y)<=distance);
+ return {
+  rooms:layers.architecture.floorZones.filter(({rect:r})=>!queue.some(p=>p.x>r.x+radius&&p.x<r.x+r.width-radius&&p.y>r.y+radius&&p.y<r.y+r.height-radius)).map(r=>r.id),
+  storage:layers.storageDestinations.filter(d=>!near(d.position,d.radius)).map(d=>d.id),
+  hiding:layers.concealmentZones.filter(z=>!near(z.entryPoint,z.entryRadius)).map(z=>z.id),
+  items:layers.looseObjects.filter(i=>i.required&&i.initialState!=='hidden'&&!near(i.position,i.radius+radius)).map(i=>i.id)
+ };
+})())`));
+assert.deepEqual(defaultAccess, {rooms:[],storage:[],hiding:[],items:[]}, 'The accepted layout must keep every room, storage destination, hiding entrance and required item reachable.');
+console.log('Accepted layout PASS: exact export, fresh-browser defaults, saved-draft preservation, actual runtime geometry, clear start and whole-house gameplay access.');
+run('setFurnitureEditing(true)');
+const frozen = run('JSON.stringify(state)');
+for (const key of ['w', 'r', 'b', 'q', ' ']) engineEvents.get('keydown')({ key, code: key === ' ' ? 'Space' : '', preventDefault() {} });
+run('update(1)'); assert.equal(run('JSON.stringify(state)'), frozen, 'Editing must pause actors, items, actions and clocks');
+run(`placementStore.replace(${JSON.stringify({ 'living-grey-sofa': sofaMove })});`);
+assert.equal(run('furnitureById.get("living-grey-sofa").rect.y'), base('living-grey-sofa').rect.y, 'Pending move must not enter the game');
+const oldSolids = run('solids');
+run('applyFurnitureLayout(placementStore.apply()); setFurnitureEditing(false);');
+assert.notEqual(run('solids'), oldSolids, 'Apply must invalidate the navigation collision cache');
+assert.equal(run('state.james.y'), JAMES_ENCOUNTER.spawn.y + 80);
+assert.equal(run('state.james.config.standPoint.y'), JAMES_ENCOUNTER.standPoint.y + 80);
+assert.equal(run('furnitureById.get("living-grey-sofa").rect.y'), sofaMove.y);
+const sofaSolid = run('solids.find(s => s.id === "living-grey-sofa")');
+assert.ok(circleTouchesSolid(sofaMove.x + 90, sofaMove.y + 33.75, 12, sofaSolid));
+assert.equal(circleTouchesSolid(base('living-grey-sofa').rect.x + 90, base('living-grey-sofa').rect.y + 33.75, 12, sofaSolid), false);
+run(`Object.assign(state.player, concealmentById.get('living-grey-sofa-under').entryPoint); useDogAction(); useDogAction();`);
+assert.equal(run('state.player.crawlSpaceId'), 'living-grey-sofa-under');
+run('beginMovementPress("w"); for(let i=0;i<360;i++) update(1/120); endMovementPress("w");');
+assert.equal(run('state.player.carryingId'), 'loose-shoe', 'Moved hidden shoe must remain physically retrievable');
+assert.equal(run('state.player.crawlSpaceId'), null, 'Moved sofa exit must work');
+
+run(`placementStore.replace(${JSON.stringify({ 'lucy-daybed': moved('lucy-daybed', -20, -45) })}); applyFurnitureLayout(placementStore.apply());
+  Object.assign(state.player, activeLevel.qaSpawns.hide); useDogAction();`);
+assert.equal(run('state.player.crawlSpaceId'), 'lucy-daybed-under');
+run('beginMovementPress("s"); for(let i=0;i<30;i++) update(1/120); endMovementPress("s"); beginMovementPress("w"); for(let i=0;i<120;i++) update(1/120); endMovementPress("w");');
+assert.equal(run('state.player.crawlSpaceId'), null, 'Moved Lucy bed entrance must allow return');
+
+run(`placementStore.replace(${JSON.stringify({ 'library-bookcase': moved('library-bookcase', 0, -20) })}); applyFurnitureLayout(placementStore.apply());
+  const destination = layers.storageDestinations.find(d => d.id === 'library-bookcase-storage');
+  const book = state.looseItems.find(i => i.id === 'loose-paperback');
+  claimItem(state.player, book, 'player');
+  Object.assign(state.player, {x:destination.position.x, y:destination.position.y-25, facing:{x:0,y:1}}); maybeStore();`);
+assert.equal(run('book.state'), 'stored', 'Actual gameplay must store at the moved destination');
+assert.equal(run('book.position.y'), LEVEL_DATA.layers.storageDestinations[1].position.y - 20);
+run('draw(); resetGame();');
+assert.equal(run('fixturesById.get("library-bookcase").rect.y'), base('library-bookcase').rect.y - 20, 'Restart retains applied placements');
+const entry = LEVEL_DATA.layers.concealmentZones[0].entryPoint;
+run(`placementStore.replace({'reading-chair':{x:${entry.x-28.125},y:${entry.y-28.125}}}); applyFurnitureLayout(placementStore.apply());
+  Object.assign(state.player, concealmentById.get('living-grey-sofa-under').entryPoint); useDogAction(); useDogAction();`);
+assert.equal(run('state.player.crawlSpaceId'), null, 'An obstructed relocated crawl entrance must not teleport into other furniture');
+assert.match(run('state.message'), /blocked/);
+run(`placementStore.replace({'living-grey-sofa':{...${JSON.stringify(furnitureOrigin(base('living-grey-sofa')))},rotationDegrees:90}});
+  applyFurnitureLayout(placementStore.apply());
+  Object.assign(state.player, concealmentById.get('living-grey-sofa-under').entryPoint); useDogAction(); useDogAction();`);
+assert.equal(run('state.player.crawlSpaceId'), 'living-grey-sofa-under', 'Rotated sofa entrance is usable');
+assert.ok(Math.abs(run('state.james.facing.y') - 1) < 1e-8, 'James lies along the rotated sofa');
+run('beginMovementPress("d"); for(let i=0;i<360;i++) update(1/120); endMovementPress("d");');
+assert.equal(run('state.player.carryingId'), 'loose-shoe', 'Rotated hidden shoe remains retrievable');
+assert.equal(run('state.player.crawlSpaceId'), null, 'Rotated sofa can be crossed and exited');
+run(`placementStore.replace({'lucy-daybed':{...${JSON.stringify(furnitureOrigin(base('lucy-daybed')))},rotationDegrees:90},
+  'lucy-pull-out-desk':${JSON.stringify(moved('lucy-pull-out-desk', 0, -120))}}); applyFurnitureLayout(placementStore.apply());
+  Object.assign(state.player, activeLevel.qaSpawns.hide); useDogAction();`);
+assert.equal(run('state.player.crawlSpaceId'), 'lucy-daybed-under', 'Rotated Lucy bed entrance works');
+run('beginMovementPress("a"); for(let i=0;i<30;i++) update(1/120); endMovementPress("a"); beginMovementPress("d"); for(let i=0;i<180;i++) update(1/120); endMovementPress("d");');
+assert.equal(run('state.player.crawlSpaceId'), null, 'Rotated bed allows return through the rotated entrance');
+run(`placementStore.replace(${JSON.stringify(sizeRotationDraft)}); applyFurnitureLayout(placementStore.apply()); draw();`);
+assert.equal(run('solids.find(s => s.id === "bathroom-sink").rotationDegrees'), 90);
+assert.equal(run('solids.find(s => s.id === "bathroom-sink").width'), 30);
+assert.equal(JSON.stringify(LEVEL_DATA), baselineJSON);
+console.log('Furniture gameplay PASS: pause/input isolation, explicit Apply, rebuilt collision/navigation, James sofa, moved crawl/hide retrieval and exits, moved storage delivery and restart.');

@@ -26,7 +26,12 @@ export function furnitureDepthRange(furnitureRect, entryPoint, entryNormal) {
     { x: furnitureRect.x, y: furnitureRect.y + furnitureRect.height },
     { x: furnitureRect.x + furnitureRect.width, y: furnitureRect.y + furnitureRect.height },
   ];
-  const projections = corners.map((corner) => inwardDistanceFromEntry(corner, entryPoint, entryNormal));
+  const angle = (furnitureRect.rotationDegrees ?? 0) * Math.PI / 180;
+  const cx = furnitureRect.x + furnitureRect.width / 2, cy = furnitureRect.y + furnitureRect.height / 2;
+  const projections = corners.map(corner => angle ? {
+    x: cx + Math.cos(angle) * (corner.x - cx) - Math.sin(angle) * (corner.y - cy),
+    y: cy + Math.sin(angle) * (corner.x - cx) + Math.cos(angle) * (corner.y - cy),
+  } : corner).map((corner) => inwardDistanceFromEntry(corner, entryPoint, entryNormal));
   return { near: Math.min(...projections), far: Math.max(...projections) };
 }
 

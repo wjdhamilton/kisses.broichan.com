@@ -597,3 +597,66 @@ body { overflow: hidden; background: #101720; }
   .dog-actions kbd { display: none; }
   .status-toast { max-width: calc(100% - 24px); }
 }
+
+/* Furniture editing is a separate, paused view of the same overhead map. */
+.furniture-mode {
+  position: absolute; z-index: 4; top: 64px; left: 12px;
+  display: flex; align-items: center; gap: 4px; padding: 4px;
+  border: 1px solid #63778a; border-radius: 10px; background: #14212fec;
+}
+.furniture-mode button, .furniture-editor button {
+  padding: 9px 12px; border: 1px solid #4c657a; border-radius: 7px;
+  background: #21364a; color: #edf6ff; cursor: pointer; font-size: 0.8rem;
+}
+.furniture-mode button[aria-pressed="true"] { background: #f4d69a; color: #202c38; border-color: #f4d69a; font-weight: 750; }
+#furniture-pending { font-size: 0.7rem; color: #f4d69a; padding: 0 5px; }
+#furniture-pending:empty { display: none; }
+.furniture-editor {
+  position: absolute; z-index: 5; inset: 0 0 0 auto; width: 304px;
+  padding: 22px 18px; overflow-y: auto; overscroll-behavior: contain;
+  background: #14212f; border-left: 1px solid #4c657a;
+}
+.furniture-editor[hidden] { display: none; }
+.furniture-editor h1 { font-size: 1.5rem; margin: 8px 0 12px; }
+.furniture-editor h2 { font-size: 0.95rem; line-height: 1.4; margin: 0 0 8px; }
+.furniture-editor p { font-size: 0.77rem; line-height: 1.5; color: #b9cbdc; margin-bottom: 12px; }
+.furniture-editor label { display: block; font-size: 0.78rem; margin: 12px 0 7px; }
+.furniture-editor select {
+  width: 100%; min-height: 37px; border: 1px solid #58738a; border-radius: 6px;
+  padding: 6px; background: #21364a; color: #f0f6fc; font: inherit; font-size: 0.8rem;
+}
+.furniture-selection { border: 1px solid #485d71; border-radius: 8px; padding: 12px; margin-top: 14px; min-height: 118px; }
+#furniture-dimensions { white-space: pre-line; margin-bottom: 6px; }
+#furniture-position { font-size: 0.68rem; margin: 0; }
+.furniture-editor .furniture-snap { display: flex; align-items: center; gap: 6px; margin: 15px 0; }
+.furniture-editor button { width: 100%; margin-bottom: 7px; }
+.furniture-editor button:disabled { opacity: 0.4; cursor: default; }
+.furniture-editor button:hover:not(:disabled), .furniture-mode button:hover { border-color: #ffe4ac; }
+.furniture-editor button:focus-visible, .furniture-mode button:focus-visible, .furniture-editor select:focus-visible { outline: 2px solid #ffe4ac; outline-offset: 2px; }
+.furniture-buttons { display: flex; gap: 7px; align-items: center; }
+.furniture-editor .furniture-primary { background: #f4d69a; color: #202c38; font-weight: 750; border-color: #f4d69a; }
+.furniture-editor .furniture-hint { font-size: 0.71rem; }
+.furniture-editor hr { border: 0; border-top: 1px solid #3c5165; margin: 17px 0; }
+.furniture-navigation { margin: 9px 0; }
+.furniture-navigation button { width: auto; flex: 1; padding: 7px; margin: 0; }
+#furniture-zoom { font-size: 0.7rem; min-width: 35px; text-align: center; }
+#furniture-save-status { color: #c2dfb3; }
+#furniture-save-status.save-error, #furniture-notice { color: #f4d69a; }
+.editing-furniture .canvas-frame { right: 304px; }
+.editing-furniture .furniture-mode { top: 12px; }
+.editing-furniture .top-hud, .editing-furniture .carried-indicator,
+.editing-furniture .status-toast, .editing-furniture .dog-actions,
+.editing-furniture .corner-button, .editing-furniture .character-readout,
+.editing-furniture .james-readout, .editing-furniture .camera-zoom { display: none; }
+@media (max-width: 700px) {
+  .furniture-editor { width: 236px; padding: 14px 10px; }
+  .editing-furniture .canvas-frame { right: 236px; }
+  .furniture-mode { max-width: calc(100% - 24px); flex-wrap: wrap; }
+  .editing-furniture .furniture-mode { max-width: calc(100% - 256px); left: 6px; }
+  .furniture-mode button { padding: 7px; font-size: 0.72rem; }
+}
+#furniture-rotation-controls[hidden] { display: none; }
+#furniture-rotation-controls .furniture-buttons { display: grid; grid-template-columns: 1fr 76px 1fr; }
+#furniture-rotation { width: 100%; min-width: 0; padding: 8px 5px; border: 1px solid #58738a; border-radius: 6px; color: #f0f6fc; background: #21364a; font: inherit; font-size: 0.8rem; }
+#furniture-rotation:focus-visible { outline: 2px solid #ffe4ac; outline-offset: 2px; }
+#furniture-rotation-controls button { margin: 0; }

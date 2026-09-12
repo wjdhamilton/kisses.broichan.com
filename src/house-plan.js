@@ -33,6 +33,12 @@ const door = (id, label, x,y,w,h,hx,hy,swing, exterior=false) => {
 };
 const window = (id, x,y,w,h) => ({ id, rect:r(x,y,w,h) });
 const passage = (id, x,y,w,h) => ({ id, label:id.replaceAll('-', ' '), rect:r(x,y,w,h), traversable:true });
+// Living-room elevations share aligned jambs. The plan dimensions the east
+// windows at 2170 mm and their west piers at 677 mm (not window widths).
+// Anchor those dimensions at the traced east-window west jamb, x=518.
+const livingEastWindowX = 518;
+const livingEastWindowWidth = 217 * SOURCE_PIXELS_PER_METRE / 100;
+const livingWestWindowEnd = livingEastWindowX - 67.7 * SOURCE_PIXELS_PER_METRE / 100;
 
 export const HOUSE_ARCHITECTURE = {
   floorZones: [
@@ -58,7 +64,7 @@ export const HOUSE_ARCHITECTURE = {
   wallSegments: [
     wall('wing-north',157,77,238,7),
     wall('wing-west',157,84,7,853),
-    wall('wing-east',388,84,7,853),
+    wall('wing-east',388,84,7,856),
     wall('master-south-west',203,293,112,6), wall('master-south-east',352,293,36,6),
     wall('master-store-entry-north',218,299,6,22), wall('master-store-entry-south',218,357,6,12),
     wall('master-store-ensuite',266,299,6,60),
@@ -69,24 +75,32 @@ export const HOUSE_ARCHITECTURE = {
     wall('elizabeth-corridor-north',218,369,7,89.6),
     wall('elizabeth-corridor-south',218,497.6,7,82.4),
     wall('elizabeth-ensuite-south',266,437,44,6),
-    wall('elizabeth-cupboard-south',310,437,78,6),
+    // F14 opens directly into Elizabeth's room; no wall across its front.
     // Keep this shared wall centred between the two fixed bed placements.
     wall('elizabeth-julia-wall',225,569.5,163,7),
     wall('julia-corridor-north',218,580,7,42),
     wall('julia-corridor-south',218,661,7,166.2),
-    wall('julia-ensuite-north',267,703,37,8),
-    wall('lucy-cupboard-north',304,703,84,6),
+    // Continue the bathroom partition only to the interlocking divider.
+    // F21's east bay opens north into Julia's bedroom.
+    wall('julia-ensuite-north',267,703,42.3,8),
     wall('ensuite-interlock-divider',302.3,709,7,105),
     wall('julia-ensuite-south',225,780,77.3,7),
-    wall('julia-cupboard-south',225,807,79,7),
+    // F18's west bay opens south into Lucy's room; retain its bathroom back.
     wall('lucy-cupboard-south',309.3,730,78.7,7),
     wall('lucy-ensuite-south',309.3,807,37.7,7),
-    wall('lucy-corridor-south',218,866.2,7,70.8),
+    wall('lucy-corridor-south',218,866.2,7,73.8),
     wall('wing-south',218,940,177,7),
     wall('reading-west',157,937,7,236), wall('reading-south',157,1173,214,7),
     // Shelf front follows James's 114 cm north aisle; the south end was
     // previously truncated before the end of the wall on the source plan.
-    wall('reading-living-divider',357.635,998.3,13.365,91.7),
+    wall('reading-living-divider',357.635,998.3,13.365,92.2),
+    // F01–F03 are recessed shelving with walls flanking their ends. Retain
+    // their accepted footprints and 114/142 cm front aisles. These returns
+    // are fixed architecture; moving a shelf in the editor never moves them.
+    wall('library-f01-west-flank',215,998.3,7,18.6),
+    wall('library-f02-west-flank',246.235,1071.9,7,18.6),
+    wall('library-f03-west-flank',246.235,1154.4,7,18.6),
+    wall('library-f03-east-flank',357.635,1154.4,7,18.6),
     wall('main-north',395,940,802,7),
     wall('main-south-west',410,1173,534,7),
     // Plan-labelled clear passages: 120 cm north and 87 cm south.
@@ -137,22 +151,22 @@ export const HOUSE_ARCHITECTURE = {
     ...[[15,309,337],[14,417,447],[13,526,556],[12,635,665],[11,744,774],[10,853,880],[9,961,992]].map(([id,a,b])=>window(`W.G.${String(id).padStart(3,'0')}-west`,152,a,9,b-a)),
     window('W.G.008-library-west',152,1095,9,78),
     window('W.G.008-library-south',155,1176,117,9),
-    window('W.G.007-living-south',410,1176,107,9),
-    window('W.G.006-living-south',548,1176,65,9),
+    window('W.G.007-living-south',410,1176,livingWestWindowEnd-410,9),
+    window('W.G.006-living-south',livingEastWindowX,1176,livingEastWindowWidth,9),
     window('W.G.005-dining-south',662,1176,97,9),
     window('W.G.004-kitchen-south',848,1176,96,9),
     window('W.G.003-bathroom-south',1041,1149,39,9),
     window('W.G.002-utility-east',1194,1078,9,38),
     window('W.G.001-lobby-east',1194,993,9,37),
-    window('W.G.023-living-north',462,931,29,10),
-    window('W.G.024-living-north',518,931,97,10),
+    window('W.G.023-living-north',461,931,livingWestWindowEnd-461,10),
+    window('W.G.024-living-north',livingEastWindowX,931,livingEastWindowWidth,10),
     window('W.G.025-lobby-north',1040,931,88,10),
   ],
   columns: [],
   passages: [
     passage('master-shower-access',310,350,78,28),
     passage('reading-living-north-passage',357.635,947,13.365,51.3),
-    passage('reading-living-south-passage',357.635,1090,13.365,83),
+    passage('reading-living-south-passage',357.635,1090.5,13.365,63.9),
     passage('living-dining-north-gap',615,947,11,54),
     passage('living-dining-south-lane',615,1133.85,11,39.15),
     passage('dining-kitchen-north-gap',780,947,8,54),
@@ -200,6 +214,11 @@ HOUSE_ARCHITECTURE.floorTransitions = [
   {id:'elizabeth-julia-floor-infill',material:'carpet',rect:r(225,566,163,14)},
   {id:'wing-south-floor-infill',material:'carpet',rect:r(218,937,177,3)},
   {id:'kitchen-east-floor',material:'brick',rect:r(944,947,35,197)},
+  // Bedroom carpet continues into the cupboard bays and across their open
+  // fronts, including when a cupboard is deliberately moved in the editor.
+  {id:'elizabeth-cupboard-floor',material:'carpet',rect:r(310,416,78,28)},
+  {id:'julia-cupboard-floor',material:'carpet',rect:r(309.3,703,78.7,27)},
+  {id:'lucy-cupboard-floor',material:'carpet',rect:r(225,787,77.3,27)},
   ...HOUSE_ARCHITECTURE.passages.map(a=>({id:a.id+'-floor',material:a.id==='master-shower-access'?'bathroom-tile':'brick',rect:a.rect})),
   ...HOUSE_ARCHITECTURE.doors.filter(a=>!a.exterior).map(a=>({id:a.id.replace(/-door$/,'-threshold'),material:a.id.includes('bathroom')||a.id.includes('utility')?'slate':a.id==='corridor-reading-door'?'oak':'carpet',rect:a.portal})),
 ];

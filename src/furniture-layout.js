@@ -632,12 +632,13 @@ export const MOVABLE_FURNITURE = [
     "kind": "sofa",
     "rect": {
       "x": 546.4169215086646,
-      "y": 1570.096846846847,
+      "y": 1603.8333333333335,
       "width": 180,
       "height": 67.5
     },
     "collides": true,
-    "planId": "F26"
+    "planId": "F26",
+    "placementNote": "Back edge follows the 114 cm north circulation line shared with the library passage."
   },
   {
     "id": "living-red-recliner",

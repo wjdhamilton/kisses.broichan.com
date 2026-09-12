@@ -1,4 +1,4 @@
-import { HOUSE_ARCHITECTURE, SANITARY_FIXTURES, SHOWER_SCREENS, planRect, planPoint } from './house-plan.js';
+import { HOUSE_ARCHITECTURE, SANITARY_FIXTURES, SHOWER_SCREENS, planRect, planPoint } from './house-plan.js?v=109-library-walls';
 import { FIXED_FURNITURE, MOVABLE_FURNITURE } from './furniture-layout.js';
 import { withMeasuredFurnitureSize } from './furniture-measurements.js';
 

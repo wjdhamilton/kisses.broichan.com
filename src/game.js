@@ -1,4 +1,7 @@
-import { entityCollider, circleTouchesSolid, contactNormal } from "./collision-geometry.js?v=1";
+import { createPlacementStore, applyFurniturePlacements, placeJamesEncounter } from "./furniture-placements.js?v=111-accepted-layout";
+import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=111-accepted-layout";
+import { mountFurnitureEditor } from "./furniture-editor.js?v=111-accepted-layout";
+import { entityCollider, circleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=1";
 import { advanceLocomotion } from "./broichan-locomotion.js?v=6-walking-sniff";
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=8-display-timer";
@@ -10,7 +13,7 @@ import { drawJames } from "./james-renderer.js?v=7-fair-consistent-palette";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
-import { LEVEL_DATA } from "./level-data.js?v=99-wall-furniture";
+import { LEVEL_DATA } from "./level-data.js?v=109-library-walls";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
 import { toleranceForState } from "./pressure-model.js?v=2-progressive-drain";
 import {
@@ -65,20 +68,27 @@ const jamesReadout = document.querySelector("#james-readout");
 const cameraZoomOutput = document.querySelector("#camera-zoom");
 const choir = createBumtacheAudio();
 
-const { layers, world } = LEVEL_DATA;
-const furniture = furnitureWithPlayabilityOverrides(layers.furniture);
-const furnitureById = new Map(furniture.map((entity) => [entity.id, entity]));
-const fixedFixtures = furnitureWithPlayabilityOverrides(layers.fixedFixtures);
-const fixturesById = new Map(fixedFixtures.map((entity) => [entity.id, entity]));
-const concealmentById = new Map(layers.concealmentZones.map((zone) => [zone.id, zone]));
+let placementStorage;
+try { placementStorage = window.localStorage; } catch { /* Export remains available. */ }
+const placementStore = createPlacementStore(LEVEL_DATA, placementStorage, DEFAULT_PLACEMENTS);
+let activeLevel = applyFurniturePlacements(LEVEL_DATA, placementStore.applied);
+let { layers } = activeLevel;
+const { world } = LEVEL_DATA;
+let editingFurniture = false;
+let editorUI = null;
+let furniture = furnitureWithPlayabilityOverrides(layers.furniture);
+let furnitureById = new Map(furniture.map((entity) => [entity.id, entity]));
+let fixedFixtures = furnitureWithPlayabilityOverrides(layers.fixedFixtures);
+let fixturesById = new Map(fixedFixtures.map((entity) => [entity.id, entity]));
+let concealmentById = new Map(layers.concealmentZones.map((zone) => [zone.id, zone]));
 const restrictedRegions = layers.restrictedRegions ?? [];
 const watchers = layers.detectionGeometry?.watchers ?? [];
 const query = new URLSearchParams(window.location.search);
 const scenario = query.get("scenario");
 const jamesPosition = query.get("position") ?? "passage";
 const jamesPressureMode = scenario === "james" && query.get("pressure") === "1";
-const jamesEncounter = jamesScenario(jamesPosition);
-const jamesConfig = scenario === "james" ? jamesEncounter : JAMES_ENCOUNTER;
+let jamesEncounter = placeJamesEncounter(jamesScenario(jamesPosition), LEVEL_DATA, placementStore.applied);
+let jamesConfig = scenario === "james" ? jamesEncounter : placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, placementStore.applied);
 const TUNING_STORAGE_KEY = "kisses-movement-tuning-v3";
 const tuning = { woodFriction: 3.35, lornaEnabled: false, jamesToleranceSeconds: 30 };
 try {
@@ -148,7 +158,7 @@ function makeSolids() {
   return solids;
 }
 
-const solids = makeSolids();
+let solids = makeSolids();
 const walkableFloorRegions = [
   ...layers.collisionGeometry.walkableRegions,
   ...layers.collisionGeometry.doorwayBridges.map(bridge => bridge.rect),
@@ -169,12 +179,14 @@ function hitsSolid(x, y, radius, ignoredSolidIds = new Set()) {
 }
 
 function pointInsideRect(point, shape) {
+  if (shape.rotationDegrees) point = localPoint(point, { ...shape, type: 'rotated-rect' });
   return point.x >= shape.x && point.x <= shape.x + shape.width &&
     point.y >= shape.y && point.y <= shape.y + shape.height;
 }
 
 function distanceToEntry(point, zone) {
   if (!zone.entryRegion) return Math.hypot(zone.entryPoint.x - point.x, zone.entryPoint.y - point.y);
+  if (zone.entryRegion.rotationDegrees) point = localPoint(point, { ...zone.entryRegion, type: 'rotated-rect' });
   const nearestX = Math.max(zone.entryRegion.x, Math.min(point.x, zone.entryRegion.x + zone.entryRegion.width));
   const nearestY = Math.max(zone.entryRegion.y, Math.min(point.y, zone.entryRegion.y + zone.entryRegion.height));
   return Math.hypot(point.x - nearestX, point.y - nearestY);
@@ -199,7 +211,7 @@ function canStandAt(x, y, radius) {
 }
 
 function scenarioConfig() {
-  const pressure = LEVEL_DATA.pressure;
+  const pressure = activeLevel.pressure;
   if (scenario === "james") {
     const practiceItemCount = createJamesScenarioItems(jamesEncounter).length;
     return { time: pressure.pressureHorizonSeconds,
@@ -232,7 +244,7 @@ function scenarioConfig() {
   if (scenario === "carry") {
     return { time: 90, threshold: pressure.tolerancePressureThreshold, label: "Carry QA scenario: Broichan starts with the loose shoe in his mouth." };
   }
-  return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold, label: LEVEL_DATA.qaSpawns[scenario] ? "House layout review." : "Starting at Broichan’s Bed." };
+  return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold, label: activeLevel.qaSpawns[scenario] ? "House layout review." : "Starting at Broichan’s Bed." };
 }
 
 function newState() {
@@ -243,10 +255,10 @@ function newState() {
   const hideCarryQa = scenario === "hide-carry";
   const carryQa = scenario === "carry";
   const playerSpawn = clonePoint(scenario === "james" ? jamesEncounter.playerSpawn
-    : impactQa ? LEVEL_DATA.qaSpawns.impact
-      : restrictedQa ? LEVEL_DATA.qaSpawns.restricted
-        : hideQa || hideCarryQa ? LEVEL_DATA.qaSpawns.hide
-          : LEVEL_DATA.qaSpawns[scenario] ?? LEVEL_DATA.startingLocation.spawn);
+    : impactQa ? activeLevel.qaSpawns.impact
+      : restrictedQa ? activeLevel.qaSpawns.restricted
+        : hideQa || hideCarryQa ? activeLevel.qaSpawns.hide
+          : activeLevel.qaSpawns[scenario] ?? activeLevel.startingLocation.spawn);
   const looseItems = scenario === "james" ? createJamesScenarioItems(jamesEncounter) : layers.looseObjects.map((item) => ({
     ...item,
     position: clonePoint(item.position),
@@ -341,10 +353,48 @@ function setMessage(message) {
   statusText.textContent = message;
 }
 
+function setFurnitureEditing(active) {
+  editingFurniture = active;
+  choir.stop();
+  clearMovementKeys();
+  if (active) { cancelTapSteps(); setControlsOpen(false); }
+}
+
+function ensurePlaytestSpawn() {
+  if (!Object.keys(placementStore.applied).length || canStandAt(state.player.x, state.player.y, state.player.radius)) return;
+  const origin = clonePoint(state.player);
+  // Furniture stays exactly where placed. Only a blocked player start is repaired.
+  for (let distance = 8; distance < Math.hypot(world.width, world.height); distance += 8) {
+    for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 32) {
+      const point = { x: origin.x + Math.cos(angle) * distance, y: origin.y + Math.sin(angle) * distance };
+      if (canStandAt(point.x, point.y, state.player.radius)) {
+        Object.assign(state.player, point); state.camera = clonePoint(point); state.cameraStart = clonePoint(point);
+        state.message = 'Playtest started beside the blocked starting point.';
+        return;
+      }
+    }
+  }
+}
+
+function applyFurnitureLayout(placements) {
+  activeLevel = applyFurniturePlacements(LEVEL_DATA, placements);
+  layers = activeLevel.layers;
+  furniture = furnitureWithPlayabilityOverrides(layers.furniture);
+  fixedFixtures = furnitureWithPlayabilityOverrides(layers.fixedFixtures);
+  furnitureById = new Map(furniture.map(item => [item.id, item]));
+  fixturesById = new Map(fixedFixtures.map(item => [item.id, item]));
+  concealmentById = new Map(layers.concealmentZones.map(zone => [zone.id, zone]));
+  solids = makeSolids();
+  jamesEncounter = placeJamesEncounter(jamesScenario(jamesPosition), LEVEL_DATA, placements);
+  jamesConfig = scenario === 'james' ? jamesEncounter : placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, placements);
+  resetGame();
+}
+
 function resetGame() {
   choir.stop();
   clearMovementKeys();
   state = newState();
+  ensurePlaytestSpawn();
   setMessage(state.message);
   updateHud();
 }
@@ -762,7 +812,7 @@ function activeCrawlContext() {
     zone,
     furniture,
     depth: zone && furniture?.rect
-      ? crawlDepth(state.player, zone.entryPoint, zone.entryNormal, furniture.rect)
+      ? crawlDepth(state.player, zone.entryPoint, zone.entryNormal, { ...furniture.rect, rotationDegrees: furniture.rotationDegrees })
       : 0,
   };
 }
@@ -775,7 +825,7 @@ function updateCrawlState() {
     (state.player.x - crawlSpace.entryPoint.x) * crawlSpace.entryNormal.x +
     (state.player.y - crawlSpace.entryPoint.y) * crawlSpace.entryNormal.y;
   const inwardDistance = inwardDistanceFromEntry(state.player, crawlSpace.entryPoint, crawlSpace.entryNormal);
-  const furnitureDepth = furnitureDepthRange(furniture.rect, crawlSpace.entryPoint, crawlSpace.entryNormal);
+  const furnitureDepth = furnitureDepthRange({ ...furniture.rect, rotationDegrees: furniture.rotationDegrees }, crawlSpace.entryPoint, crawlSpace.entryNormal);
   const exitedOriginalSide = outwardDistance >= 10;
   const exitedFarSide = inwardDistance >= furnitureDepth.far + state.player.radius + 2;
   if (!exitedOriginalSide && !exitedFarSide && pointInsideRect(state.player, crawlSpace.traversalRect)) return;
@@ -789,7 +839,7 @@ function updateCrawlState() {
 }
 
 function useDogAction() {
-  if (state.status !== "playing" || !controlsPanel.hidden || isPlayerControlLocked(state.player)) return;
+  if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden || isPlayerControlLocked(state.player)) return;
   cancelTapSteps();
   cancelCharacterAction();
   state.sniffPulse = 0.65;
@@ -820,6 +870,12 @@ function useDogAction() {
     distance <= zone.entryRadius && (zone.allowsHiding || concealedItemsIn(zone).some((item) => item.state === "revealed"))
   ));
   if (crawlTarget) {
+    const zone = crawlTarget.zone, entry = zone.entryPoint;
+    if (zone.entryBlocked || !hasFloorAt(entry.x, entry.y, state.player.radius) ||
+        hitsSolid(entry.x, entry.y, state.player.radius, new Set([zone.furnitureId]))) {
+      setMessage('This crawl entrance is blocked. Leave a clear approach when placing furniture.');
+      return;
+    }
     if (state.player.carryingId && !crawlTarget.zone.allowsHiding) {
       setMessage("Broichan needs an empty mouth before crawling under the sofa.");
       return;
@@ -992,7 +1048,7 @@ function fail(reason) {
 }
 
 function update(dt) {
-  if (state.status !== "playing" || !controlsPanel.hidden) return;
+  if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden) return;
   state.animationTime += dt;
   state.sniffPulse = Math.max(0, state.sniffPulse - dt);
   updateWatchers(dt);
@@ -1040,7 +1096,7 @@ function update(dt) {
 }
 
 function updateHud() {
-  const actionBlocked = state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player);
+  const actionBlocked = editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player);
   for (const button of actionButtons) {
     button.disabled = actionBlocked;
     button.setAttribute("aria-pressed", String(state.player.action?.kind === button.dataset.dogAction));
@@ -1135,6 +1191,7 @@ function canvasMetrics() {
 }
 
 function viewFor(metrics) {
+  if (editingFurniture && editorUI) return editorUI.viewFor(metrics);
   const baseScale = Math.max(metrics.height / CAMERA_WORLD_HEIGHT, metrics.width / CAMERA_WORLD_WIDTH);
   const zoom = clampCameraZoom(state.cameraZoom);
   const scale = baseScale * zoom;
@@ -1197,9 +1254,9 @@ function withWorldTransform(metrics, view) {
 function fillRectShape(shape, fill, stroke = null, lineWidth = 2) {
   if (!shape.rect && !shape.circle && !shape.ellipse) return;
   context.save();
-  if (shape.rect && shape.rotationDegrees) {
-    const centerX = shape.rect.x + shape.rect.width / 2;
-    const centerY = shape.rect.y + shape.rect.height / 2;
+  if (shape.rotationDegrees) {
+    const centerX = shape.rect ? shape.rect.x + shape.rect.width / 2 : (shape.circle ?? shape.ellipse).x;
+    const centerY = shape.rect ? shape.rect.y + shape.rect.height / 2 : (shape.circle ?? shape.ellipse).y;
     context.translate(centerX, centerY);
     context.rotate(shape.rotationDegrees * Math.PI / 180);
     context.translate(-centerX, -centerY);
@@ -1285,6 +1342,11 @@ function drawFixtureDetail(fixture) {
   const r=fixture.rect;
   if (!r) return;
   context.save();
+  if (fixture.rotationDegrees) {
+    context.translate(r.x + r.width / 2, r.y + r.height / 2);
+    context.rotate(fixture.rotationDegrees * Math.PI / 180);
+    context.translate(-r.x - r.width / 2, -r.y - r.height / 2);
+  }
   context.translate(r.x,r.y);
   const w=r.width,h=r.height;
   context.strokeStyle="#536879";
@@ -1340,9 +1402,9 @@ function drawFixtureDetail(fixture) {
   context.restore();
 }
 
-function drawStaticEntities() {
-  for (const item of furniture.filter(e=>e.kind==="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
-  for (const fixture of fixedFixtures.filter(e=>e.visible!==false).sort((a,b)=>(a.kind==="shower"?-1:0)-(b.kind==="shower"?-1:0))) {
+function drawStaticEntities(renderFurniture = furniture, renderFixtures = fixedFixtures) {
+  for (const item of renderFurniture.filter(e=>e.kind==="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
+  for (const fixture of renderFixtures.filter(e=>e.visible!==false).sort((a,b)=>(a.kind==="shower"?-1:0)-(b.kind==="shower"?-1:0))) {
     context.save();
     if (fixture.areaOnly) context.globalAlpha=0.25;
     if (!['coat-hooks','towel-rail','drying-rack'].includes(fixture.kind)) {
@@ -1364,7 +1426,7 @@ function drawStaticEntities() {
       context.stroke();
     }
   }
-  for (const item of furniture.filter(e=>e.kind!=="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
+  for (const item of renderFurniture.filter(e=>e.kind!=="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
 }
 
 function drawConcealmentZones() {
@@ -1375,12 +1437,15 @@ function drawConcealmentZones() {
     const furniture = furnitureById.get(zone.furnitureId);
     if (!furniture?.rect) continue;
 
-    const tunnelLeft = Math.max(furniture.rect.x, zone.traversalRect.x);
-    const tunnelTop = Math.max(furniture.rect.y, zone.traversalRect.y);
-    const tunnelRight = Math.min(furniture.rect.x + furniture.rect.width, zone.traversalRect.x + zone.traversalRect.width);
-    const tunnelBottom = Math.min(furniture.rect.y + furniture.rect.height, zone.traversalRect.y + zone.traversalRect.height);
-    context.fillStyle = isHideZone ? "rgba(26, 93, 88, 0.62)" : "rgba(19, 33, 43, 0.62)";
-    context.fillRect(tunnelLeft, tunnelTop, tunnelRight - tunnelLeft, tunnelBottom - tunnelTop);
+    const r = furniture.rect, cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+    const angle = (furniture.rotationDegrees ?? 0) * Math.PI / 180;
+    context.save();
+    context.translate(cx, cy); context.rotate(angle); context.translate(-cx, -cy);
+    context.beginPath(); context.rect(r.x, r.y, r.width, r.height); context.clip();
+    context.translate(cx, cy); context.rotate(-angle); context.translate(-cx, -cy);
+    fillRectShape({ rect: zone.traversalRect, rotationDegrees: zone.traversalRect.rotationDegrees },
+      isHideZone ? "rgba(26, 93, 88, 0.62)" : "rgba(19, 33, 43, 0.62)");
+    context.restore();
 
     const pulse = 0.5 + Math.sin(performance.now() / 230) * 0.15;
     context.save();
@@ -1388,7 +1453,7 @@ function drawConcealmentZones() {
     context.strokeStyle = isHideZone ? `rgba(129, 241, 204, ${pulse})` : `rgba(112, 209, 244, ${pulse})`;
     context.lineWidth = 2;
     if (zone.entryRegion) {
-      context.strokeRect(zone.entryRegion.x, zone.entryRegion.y, zone.entryRegion.width, zone.entryRegion.height);
+      fillRectShape({ rect: zone.entryRegion, rotationDegrees: zone.entryRegion.rotationDegrees }, 'transparent', context.strokeStyle);
     } else {
       context.beginPath();
       context.arc(zone.entryPoint.x, zone.entryPoint.y, zone.entryRadius, 0, Math.PI * 2);
@@ -1405,7 +1470,7 @@ function drawConcealmentZones() {
   }
 }
 
-function drawLabels(view) {
+function drawLabels(view, renderedFurnitureById = furnitureById) {
   const labelSize = Math.max(11, 15 / view.scale * 0.62);
   context.font = `800 ${labelSize}px system-ui, sans-serif`;
   context.fillStyle = "rgba(20, 31, 42, 0.8)";
@@ -1413,9 +1478,10 @@ function drawLabels(view) {
   context.textBaseline = "middle";
   for (const zone of layers.architecture.floorZones) {
     if (zone.rect.width < 130 || zone.rect.height < 90) continue;
+    if (editingFurniture && context.measureText(zone.label).width > zone.rect.width - 8) continue;
     context.fillText(zone.label, zone.rect.x + zone.rect.width / 2, zone.rect.y + 20);
   }
-  const bed = furnitureById.get("broichan-bed");
+  const bed = renderedFurnitureById.get("broichan-bed");
   context.font = `800 ${labelSize * 0.8}px system-ui, sans-serif`;
   context.fillStyle = "#782f42";
   context.fillText("BROICHAN'S BED", bed.rect.x + 20, bed.rect.y + 64);
@@ -1679,6 +1745,14 @@ function draw() {
   for (const transition of layers.architecture.floorTransitions) drawFloor(transition);
   drawWalls();
   drawWindowsAndDoors();
+  if (editingFurniture) {
+    const draftItems = new Map(placementStore.items().map(item => [item.id, item]));
+    drawStaticEntities(layers.furniture.map(item => draftItems.get(item.id) ?? item),
+      layers.fixedFixtures.map(item => draftItems.get(item.id) ?? item));
+    drawLabels(view, draftItems);
+    editorUI?.draw(context);
+    return;
+  }
   drawStaticEntities();
   drawConcealmentZones();
   drawRestrictedWing();
@@ -1776,7 +1850,7 @@ function cancelCharacterAction() {
 }
 
 function performCharacterAction(kind) {
-  if (state.status !== "playing" || !controlsPanel.hidden) return;
+  if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden) return;
   if (!canPerformAction(state.player)) {
     setMessage(state.player.crawlSpaceId ? "Broichan needs to come out before striking a pose." : "Let Broichan get back on his paws first.");
     return;
@@ -1801,6 +1875,7 @@ function toggleCharacterSound() {
 }
 
 window.addEventListener("keydown", (event) => {
+  if (editingFurniture) return;
   // During play, Space always belongs to Broichan, including when the help
   // button still has keyboard focus. Suppress the browser's button click.
   if (event.code === "Space" && controlsPanel.hidden) {
@@ -1849,6 +1924,7 @@ window.addEventListener("keydown", (event) => {
 });
 
 window.addEventListener("keyup", (event) => {
+  if (editingFurniture) return;
   if (event.code === "Space" && controlsPanel.hidden) event.preventDefault();
   const key = normaliseKey(event.key);
   if (event.key === "Shift") heldKeys.delete("shift");
@@ -1858,12 +1934,13 @@ window.addEventListener("keyup", (event) => {
 });
 
 canvas.addEventListener("wheel", (event) => {
-  if (!controlsPanel.hidden) return;
+  if (editingFurniture || !controlsPanel.hidden) return;
   event.preventDefault();
   setCameraZoom(cameraZoomFromScroll(state.cameraZoom, event.deltaY));
 }, { passive: false });
 
 window.addEventListener("blur", () => {
+  if (editingFurniture) return;
   clearMovementKeys();
   cancelTapSteps();
   cancelCharacterAction();
@@ -1909,5 +1986,12 @@ for (const button of document.querySelectorAll(".move-button")) {
   // Pointer controls share immediate walking and release-only tap detection.
 }
 
+ensurePlaytestSpawn();
+// Offline engine regressions provide a minimal DOM; browser UI mounts in the real document.
+if (document.createElement) {
+  editorUI = mountFurnitureEditor({ document, window, canvas, baseline: LEVEL_DATA, store: placementStore,
+    onMode: setFurnitureEditing, onApply: applyFurnitureLayout, getPlayView: () => viewFor(canvasMetrics()) });
+  if (query.get('edit') === '1') editorUI.setMode(true);
+}
 updateHud();
 requestAnimationFrame(frame);
