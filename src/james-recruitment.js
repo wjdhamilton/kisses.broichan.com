@@ -53,6 +53,7 @@ export function createJames(config = {}) {
   const spawn = config.spawn ?? { x: 180, y: 1642 };
   const startsLying = Boolean(config.startLying);
   return {
+    id: 'james',
     x: spawn.x, y: spawn.y, radius: JAMES_RECRUITMENT.radius,
     facing: normalise(config.facing ?? { x: 1, y: 0 }),
     mode: startsLying ? "lounging" : "obstruct", recruited: false, carryingId: null, targetItemId: null,
@@ -164,9 +165,10 @@ function beginGettingUp(james) {
 }
 
 function playerOccupies(james, point, context) {
-  const player = context.player;
-  return Boolean(player && !player.crawlSpaceId &&
-    distance(point, player) < james.radius + (player.radius ?? 14));
+  return dynamicObstacles(james, context).some(actor => (
+    !(actor === context.player && actor.crawlSpaceId)
+    && distance(point, actor) < james.radius + (actor.radius ?? 14)
+  ));
 }
 
 // Called once at the existing bum-tache reveal moment, not on B key-down or
@@ -213,6 +215,17 @@ function navigationFor(james, context) {
   return navigation;
 }
 
+function dynamicObstacles(james, context) {
+  const actors = [context.player, ...(context.dynamicActors ?? [])].filter(Boolean);
+  const seen = new Set();
+  return actors.filter(actor => {
+    const id = actor.id ?? (actor === context.player ? 'player' : null);
+    if (!id || id === james.id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
 function walkable(james, context, point, avoidPlayer = true) {
   const bounds = boundsFor(james, context);
   const radius = james.radius;
@@ -228,7 +241,8 @@ function walkable(james, context, point, avoidPlayer = true) {
     if (navigation.staticWalkability.size > 50000) navigation.staticWalkability.clear();
   }
   if (!clear) return false;
-  if (avoidPlayer && context.player && distance(point, context.player) < radius + (context.player.radius ?? 14) - 0.0001) return false;
+  if (avoidPlayer && dynamicObstacles(james, context).some(actor =>
+    distance(point, actor) < radius + (actor.radius ?? 14) - 0.0001)) return false;
   return true;
 }
 
@@ -257,10 +271,9 @@ function traversable(james, context, from, to) {
     ];
     if (isSightBlocked(start, end, expanded)) return false;
   }
-  if (context.player && isSightBlocked(from, to, [{
-    type: "circle", x: context.player.x, y: context.player.y,
-    radius: radius + (context.player.radius ?? 14),
-  }])) return false;
+  if (dynamicObstacles(james, context).some(actor => isSightBlocked(from, to, [{
+    type: "circle", x: actor.x, y: actor.y, radius: radius + (actor.radius ?? 14),
+  }]))) return false;
   const steps = Math.max(1, Math.ceil(distance(from, to) / 3));
   for (let step = 1; step <= steps; step += 1) {
     const fraction = step / steps;
@@ -339,7 +352,6 @@ function startRouteSearch(james, target, reach, context) {
   const heuristic = (point) => Math.max(0, distance(point, target) - reach);
   navigation.search = {
     bounds, cell, columns, rows, pointFor, target: { ...target }, reach, goals,
-    player: context.player ? { x: context.player.x, y: context.player.y } : null,
     startKey: key, open: [{ key, column: start.column, row: start.row, cost: 0, priority: heuristic(start.point) }],
     costs: new Map([[key, 0]]), previous: new Map(), heuristic, examined: 0,
   };
@@ -360,11 +372,6 @@ function advanceRouteSearch(james, context) {
   const navigation = navigationFor(james, context);
   const search = navigation.search;
   if (!search) return;
-  if (search.player && context.player && distance(search.player, context.player) > 5) {
-    navigation.search = null;
-    james.replanRemaining = 0;
-    return;
-  }
   const started = clockNow();
   for (let expanded = 0; expanded < JAMES_RECRUITMENT.navigationNodesPerFrame && search.open.length; expanded += 1) {
     if (expanded > 0 && clockNow() - started >= JAMES_RECRUITMENT.navigationMillisecondsPerFrame) break;

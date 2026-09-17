@@ -1,4 +1,4 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=20-house-roaming';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=23-three-cats';
 import { circleTouchesSolid } from './collision-geometry.js?v=1';
 import { isSightBlocked } from './restricted-wing.js?v=4-layout-refresh-1';
 
@@ -116,17 +116,19 @@ export function drawGirlsEncounter(context, { encounter, time = 0, solids = [] }
   if (!encounter) return;
   const tub = encounter.tub;
   context.save();
-  context.fillStyle = 'rgba(100, 153, 205, 0.28)';
-  context.strokeStyle = '#9fd3ff';
-  context.lineWidth = 3;
-  context.beginPath();
-  context.arc(tub.position.x, tub.position.y, tub.radius, 0, Math.PI * 2);
-  context.fill();
-  context.stroke();
-  context.font = '800 9px system-ui, sans-serif';
-  context.fillStyle = '#e4f4ff';
-  context.textAlign = 'center';
-  context.fillText('PROVISIONAL LEGO TUB', tub.position.x, tub.position.y - tub.radius - 7);
+  if (tub) {
+    context.fillStyle = 'rgba(100, 153, 205, 0.28)';
+    context.strokeStyle = '#9fd3ff';
+    context.lineWidth = 3;
+    context.beginPath();
+    context.arc(tub.position.x, tub.position.y, tub.radius, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.font = '800 9px system-ui, sans-serif';
+    context.fillStyle = '#e4f4ff';
+    context.textAlign = 'center';
+    context.fillText('PROVISIONAL LEGO TUB', tub.position.x, tub.position.y - tub.radius - 7);
+  }
   for (const piece of encounter.lego) {
     if (piece.tidy) continue;
     context.fillStyle = piece.colour;
@@ -159,45 +161,6 @@ export function drawGirlsEncounter(context, { encounter, time = 0, solids = [] }
       context.arc(length * fraction, wobble, radius, 0, Math.PI * 2);
       context.fill();
     }
-    context.restore();
-  }
-  if (encounter.cat) {
-    const cat = encounter.cat;
-    const angle = cat.carriedBy
-      ? Math.atan2(encounter.girls.find(girl => girl.id === cat.carriedBy)?.facing.y ?? 0,
-        encounter.girls.find(girl => girl.id === cat.carriedBy)?.facing.x ?? 1)
-      : 0;
-    context.save();
-    context.translate(cat.x, cat.y);
-    context.rotate(angle);
-    context.fillStyle = '#6e7380';
-    context.strokeStyle = '#252b34';
-    context.lineWidth = 2;
-    context.beginPath();
-    context.ellipse(0, 0, 12, 8, 0, 0, Math.PI * 2);
-    context.fill();
-    context.stroke();
-    context.beginPath();
-    context.arc(10, -2, 6, 0, Math.PI * 2);
-    context.fill();
-    context.stroke();
-    context.beginPath();
-    context.moveTo(8, -7); context.lineTo(10, -13); context.lineTo(13, -7);
-    context.moveTo(13, -6); context.lineTo(16, -12); context.lineTo(18, -5);
-    context.fill();
-    context.stroke();
-    context.beginPath();
-    context.moveTo(-11, -2);
-    context.quadraticCurveTo(-23, -15, -17, -22);
-    context.stroke();
-    context.rotate(-angle);
-    context.font = '800 8px system-ui, sans-serif';
-    context.fillStyle = '#f0f2f6';
-    context.textAlign = 'center';
-    const catLabel = cat.mode === 'obstructing'
-      ? cat.warningRemaining > 0 ? 'HISS! · CALL LUCY' : 'CAT · HOLD SPACE NEARBY'
-      : cat.mode.toUpperCase();
-    context.fillText(catLabel, 0, -17);
     context.restore();
   }
   for (const girl of encounter.girls) {

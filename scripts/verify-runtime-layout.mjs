@@ -21,6 +21,9 @@ import * as jamesRenderer from '../src/james-renderer.js';
 import * as girlsEncounter from '../src/girls-encounter.js';
 import * as girlsScenario from '../src/girls-scenario.js';
 import * as girlsRenderer from '../src/girls-renderer.js';
+import * as catSystem from '../src/cat-system.js';
+import * as catsScenario from '../src/cats-scenario.js';
+import * as catRenderer from '../src/cat-renderer.js';
 import * as cameraZoom from '../src/camera-zoom.js';
 import * as playabilityOverrides from '../src/playability-overrides.js';
 import * as furniturePlacements from '../src/furniture-placements.js';
@@ -45,7 +48,7 @@ const sandbox = vm.createContext({
   LEVEL_DATA, DEFAULT_PLACEMENTS, ...geometry, ...movement, ...crawl, ...collision, ...pressure, ...restricted,
   ...actions, ...locomotion, ...renderer, ...input, createBumtacheAudio, createBroichanCallAudio,
   ...jamesRecruitment, ...itemOwnership, ...jamesScenario, ...jamesRenderer,
-  ...girlsEncounter, ...girlsScenario, ...girlsRenderer,
+  ...girlsEncounter, ...girlsScenario, ...girlsRenderer, ...catSystem, ...catsScenario, ...catRenderer,
   ...cameraZoom,
   ...playabilityOverrides, ...furniturePlacements, ...furnitureEditor,
   URLSearchParams, performance:{now:()=>0}, requestAnimationFrame(){},
@@ -69,7 +72,10 @@ assert.equal(run('state.cameraZoom>1'), true, 'Sliding up must increase the live
 run('state.player.x=435; state.player.y=1579; state.cameraZoom=0.65; viewFor({width:1000,height:800,ratio:1})');
 assert.equal(run('state.camera.x'), 435, 'Zooming out near a world edge must keep Broichan centred horizontally.');
 assert.equal(run('state.camera.y'), 1579, 'Zooming out near a world edge must keep Broichan centred vertically.');
-run('resetGame()');
+assert.equal(run('state.cats.cats.length'), 3, 'The normal game must initialise the three-cat system.');
+// Keep the pre-existing house, crawl and locomotion regressions deterministic;
+// autonomous actor collision and route recovery are exercised by verify-cats.
+run('resetGame(); state.cats=null');
 // Complete a real release-triggered animated tap; advance the engine so
 // movement, collision, crawl exit and pickup all run together.
 run(`function tap(key) {
@@ -91,7 +97,7 @@ assert.ok(run('state.player.x')>lobbyFloor.x,`kitchen passage ended at ${run('st
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
 
 const sofa=LEVEL_DATA.layers.concealmentZones.find(zone=>zone.id==='living-grey-sofa-under');
-run('resetGame()');
+run('resetGame(); state.cats=null');
 run(`Object.assign(state.player,${JSON.stringify(sofa.entryPoint)});`);
 const spaceEvent = () => ({key:' ', code:'Space', repeat:false, target:{tagName:'BUTTON'},
   defaultPrevented:false, preventDefault(){this.defaultPrevented=true;}});
@@ -114,18 +120,18 @@ run('dropCarriedItem()');
 assert.equal(run('state.player.carryingId'),null);
 assert.equal(run('state.looseItems.find(item=>item.id==="loose-shoe").state'),'loose');
 
-run('resetGame()');
+run('resetGame(); state.cats=null');
 run(`Object.assign(state.player,${JSON.stringify(sofa.entryPoint)}); useDogAction(); useDogAction(); tap("w"); for(let i=0;i<12;i++) tap("s");`);
 assert.equal(run('state.player.crawlSpaceId'),null,'sofa original-side exit fails');
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
 
-run('resetGame()');
+run('resetGame(); state.cats=null');
 run(`Object.assign(state.player,${JSON.stringify(LEVEL_DATA.qaSpawns.hide)}); useDogAction(); tap("s"); tap("s"); for(let i=0;i<12;i++) tap("w");`);
 assert.equal(run('state.player.crawlSpaceId'),null,'Lucy north exit fails');
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
 console.log('Runtime layout PASS: short positioning taps, physical kitchen-stool passage, sniff/pickup/carry/drop, both sofa exits and Lucy north exit using actual game functions.');
 
-run('resetGame(); state.player.x=550; state.player.y=1720; useDogAction(); update(0.1)');
+run('resetGame(); state.cats=null; state.player.x=550; state.player.y=1720; useDogAction(); update(0.1)');
 assert.equal(run('state.player.action?.kind'),'sniff','An unsuccessful search must also animate.');
 assert.equal(run('state.player.x'),550,'Sniffing must stay in place.');
 run('beginMovementPress("d"); update(1/60)');
@@ -138,7 +144,7 @@ assert.equal(run('state.player.action?.kind'),'sniff','A short walking tap must 
 // Keep each frame in clear floor space so this checks the input/action/physics
 // interaction independently of room boundaries, for every cardinal heading.
 for (const initialSpeed of [215,355]) for (const [key,x,y] of [['d',1,0],['a',-1,0],['w',0,-1],['s',0,1]]) {
-  run(`resetGame(); state.player.x=550; state.player.y=1720;
+  run(`resetGame(); state.cats=null; state.player.x=550; state.player.y=1720;
     state.player.velocity={x:${x}*${initialSpeed},y:${y}*${initialSpeed}}; state.player.wasSprinting=${initialSpeed>215};
     if (${initialSpeed}>215) heldKeys.add('shift'); beginMovementPress('${key}'); useDogAction();`);
   assert.equal(run('Math.hypot(state.player.velocity.x,state.player.velocity.y)'),initialSpeed,'Space must not instantly remove momentum.');
@@ -167,7 +173,7 @@ for (const initialSpeed of [215,355]) for (const [key,x,y] of [['d',1,0],['a',-1
 }
 console.log('Walking sniff PASS: stationary and moving sniffs, tap preservation, gradual braking before head motion in four headings, walking gait and held-Shift override.');
 
-run('resetGame(); controlsPanel.hidden=true;');
+run('resetGame(); state.cats=null; controlsPanel.hidden=true;');
 assert.equal(run('tuning.lornaEnabled'),false);
 const watcherBefore = run('JSON.stringify(state.watcherStates)');
 const timeBefore = run('state.timeLeft');
@@ -188,7 +194,7 @@ assert.equal(run('state.player.forcedReturn'),null);
 assert.equal(run('state.player.carryingId'),'loose-shoe');
 element('#wood-friction').value='3';
 element('#wood-friction').listeners.input();
-run('resetGame(); controlsPanel.hidden=true; state.player.x=145; state.player.y=1360; state.player.velocity={x:0,y:355}; state.player.wasSprinting=true; updatePlayer(0.1)');
+run('resetGame(); state.cats=null; controlsPanel.hidden=true; state.player.x=145; state.player.y=1360; state.player.velocity={x:0,y:355}; state.player.wasSprinting=true; updatePlayer(0.1)');
 assert.ok(Math.abs(run('state.player.velocity.y')-283)<1e-9,'slider value does not reach actual wood movement');
 assert.equal(run('tuning.woodFriction'),3,'restart loses slider setting');
 assert.deepEqual(JSON.parse(savedSettings.get('kisses-movement-tuning-v3')),{woodFriction:3,lornaEnabled:false,jamesToleranceSeconds:30});
@@ -207,7 +213,7 @@ const movementEvent = key => ({key, code:key==='Shift'?'ShiftLeft':`Key${key.toU
 for (const [floorX,floorY] of [[500,1680],[125,1332]]) for (const fps of [30,60,120]) {
   const traces=[];
   for (const [from,to,x,y] of [['d','a',1,0],['a','d',-1,0],['s','w',0,1],['w','s',0,-1]]) {
-    run(`resetGame(); controlsPanel.hidden=true; tuning.woodFriction=3.35; state.player.x=${floorX}; state.player.y=${floorY};
+    run(`resetGame(); state.cats=null; controlsPanel.hidden=true; tuning.woodFriction=3.35; state.player.x=${floorX}; state.player.y=${floorY};
       state.player.facing={x:${x},y:${y}};`);
     windowListeners.get('keydown')(movementEvent('Shift'));
     windowListeners.get('keydown')(movementEvent(from));

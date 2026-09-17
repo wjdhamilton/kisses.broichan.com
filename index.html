@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=106-furniture-transform" />
+    <link rel="stylesheet" href="styles.css?v=107-three-cats" />
   </head>
   <body>
     <main class="app-shell">
@@ -93,6 +93,7 @@
         <p id="character-readout" class="character-readout" hidden></p>
         <p id="james-readout" class="james-readout" aria-label="James encounter" hidden></p>
         <p id="girls-readout" class="girls-readout" aria-label="Girls encounter" hidden></p>
+        <p id="cats-readout" class="cats-readout" aria-label="Cat characters" hidden></p>
         <output id="camera-zoom" class="camera-zoom" aria-label="Camera zoom" aria-live="polite">100%</output>
         <nav class="dog-actions" aria-label="Broichan's actions">
           <button type="button" data-dog-action="bumtache" aria-pressed="false">Bum-tache <kbd>B</kbd></button>
@@ -124,6 +125,7 @@
           <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to sniff or crawl at a revealed opening, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. Slide two fingers up or down over the map to zoom in or out, centred on Broichan. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
           <p>Face your audience, then press <kbd>B</kbd>: Broichan turns side-on, points nose and bum towards them, and shines with an angelic “aaaah!”. Hold <kbd>T</kbd> to keep sweeping; add <kbd>WASD</kbd> and he backs tail-first in the chosen direction until <kbd>T</kbd> is released. He automatically looks back as part of both actions. Come out from under furniture before posing.</p>
           <p>The focused <a href="?scenario=girls">girls’ Lego encounter</a> provisionally introduces unlimited birthday-day farting with <kbd>F</kbd>. Each bounded green cloud clears reached girls or releases a cuddle; once they leave, steer Broichan backwards with <kbd>T</kbd> + <kbd>WASD</kbd>. Only Lego inside the visible tail’s path moves, in the direction the tail points. Try the separate <a href="?scenario=girls&amp;position=cuddle">cuddle start</a>.</p>
+          <p>Meet all three greybox cats in the deterministic <a href="?scenario=cats">cats character scenario</a>. Ash, Marmalade and Domino all block Broichan; hold <kbd>Space</kbd> near any one to call Lucy for that cat.</p>
           <p>James notices the bum-tache when he is close, looking, and in front of its light. He usually gets on with tidying by himself, but may become stuck pondering an item or stop to look at his phone. Flash again to get his attention and recover useful help. Try: <a href="?scenario=james&amp;position=passage">sofa start</a>, <a href="?scenario=james&amp;position=passage&amp;pressure=1">sofa start under time pressure</a>, <a href="?scenario=james&amp;position=open">open room</a>, or <a href="?scenario=james&amp;position=wall">around a wall</a>. Each scatters eight items around the shared house; practice starts frozen and the pressure link starts Lorna and the clock.</p>
           <div class="d-pad" aria-label="Direction controls">
             <button class="move-button up" type="button" data-key="w" aria-label="Move up">▲</button>
@@ -137,11 +139,11 @@
           <button id="restart-button" class="restart-button" type="button">Restart level <kbd>R</kbd></button>
           <details class="qa-details">
             <summary>Prototype QA scenarios</summary>
-            <p>Girls: <a href="?scenario=girls">reading-room Lego</a> · <a href="?scenario=girls&amp;position=cuddle">cuddle escape</a>. James recruitment: <a href="?scenario=james&amp;position=passage">passage</a> · <a href="?scenario=james&amp;position=passage&amp;pressure=1">passage under pressure</a> · <a href="?scenario=james&amp;position=open">open room</a> · <a href="?scenario=james&amp;position=wall">wall</a>. <a href="?scenario=character">Character practice</a> freezes tolerance while you try poses. <a href="?scenario=completion">Completion</a> starts at 3/4 with only the hidden shoe remaining. <a href="?scenario=tolerance">Tolerance failure</a> uses a deliberately tight pressure threshold. <a href="?scenario=restricted">Restricted wing</a> starts unseen in the lower bedroom corridor. <a href="?scenario=hide">Hide</a> starts beside Lucy's bed. <a href="?scenario=carry">Carry</a> starts with the shoe held.</p>
+            <p>Cats: <a href="?scenario=cats">three distinct cats and Lucy</a>. Girls: <a href="?scenario=girls">reading-room Lego</a> · <a href="?scenario=girls&amp;position=cuddle">cuddle escape</a>. James recruitment: <a href="?scenario=james&amp;position=passage">passage</a> · <a href="?scenario=james&amp;position=passage&amp;pressure=1">passage under pressure</a> · <a href="?scenario=james&amp;position=open">open room</a> · <a href="?scenario=james&amp;position=wall">wall</a>. <a href="?scenario=character">Character practice</a> freezes tolerance while you try poses. <a href="?scenario=completion">Completion</a> starts at 3/4 with only the hidden shoe remaining. <a href="?scenario=tolerance">Tolerance failure</a> uses a deliberately tight pressure threshold. <a href="?scenario=restricted">Restricted wing</a> starts unseen in the lower bedroom corridor. <a href="?scenario=hide">Hide</a> starts beside Lucy's bed. <a href="?scenario=carry">Carry</a> starts with the shoe held.</p>
           </details>
         </aside>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=143-faster-mess"></script>
+    <script type="module" src="src/game.js?v=144-three-cats"></script>
   </body>
 </html>

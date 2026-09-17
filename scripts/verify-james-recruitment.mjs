@@ -238,6 +238,28 @@ console.log('James visibility PASS: rendered head cone, standing/sofa gaze, thin
 console.log('James sofa exit PASS: an occupied landing keeps him on the sofa until Broichan moves.');
 
 {
+  const { james, player, context, step, until } = fixture({
+    spawn: point(100, 100), standPoint: point(100, 140),
+    startLying: true, facing: point(1, 0), randomValues: [0.9, 0.9],
+  });
+  Object.assign(player, { x: 220, y: 220, radius: 10 });
+  const cat = { id: 'landing-cat', x: 100, y: 140, radius: 13 };
+  context.dynamicActors = [cat];
+  assert.ok(recruitment.reactJamesToReveal(james, {
+    origin: point(50, 100), direction: point(1, 0), player, solids: context.solids,
+  }));
+  until(() => james.mode === 'getting-up');
+  for (let frame = 0; frame < 2 * 60; frame++) step();
+  assert.equal(james.waitingToStand, true,
+    'James must reserve his get-up path against a cat, not materialise through it.');
+  Object.assign(cat, { x: 220, y: 180 });
+  until(() => james.mode === 'seeking', 3);
+  assert.ok(Math.hypot(james.x - cat.x, james.y - cat.y) >= james.radius + cat.radius,
+    'James must finish standing clear of the moved cat.');
+}
+console.log('James cat-aware sofa exit PASS: a live cat blocks and releases the get-up path safely.');
+
+{
   const { james, player, items, step, until, flash } = fixture({ randomValues: [0.9, 0.9] });
   Object.assign(player, { x: 130, y: 100, radius: 10 });
   assert.ok(flash());
@@ -669,3 +691,23 @@ console.log('James runtime PASS: sofa rise, real B reveal timing/cancellation/wa
     `Storage must be reached by physically travelling around the wall: wentAround=${wentAroundWall}, travelled=${travelled}.`);
 }
 console.log('James routing PASS: full-body obstacle clearance, bounded per-frame movement and an actual detour to storage.');
+
+{
+  const { james, items, context, step, flash } = fixture({ randomValues: [0.9, 0.9] });
+  const wall = { id: 'route-wall', type: 'rect', x: 230, y: 0, width: 30, height: 320 };
+  const farCat = { id: 'far-moving-cat', x: 450, y: 450, radius: 13 };
+  context.solids = [wall];
+  context.dynamicActors = [farCat];
+  flash();
+  let storedFrame = null;
+  for (let frame = 0; frame < 40 * 60 && storedFrame === null; frame += 1) {
+    farCat.x = 440 + Math.sin(frame / 9) * 10;
+    farCat.y = 440 + Math.cos(frame / 11) * 10;
+    step();
+    if (items[0].state === 'stored') storedFrame = frame;
+  }
+  assert.notEqual(storedFrame, null,
+    'A moving cat elsewhere in the house must not continuously restart James\'s incremental route search.');
+  assert.ok(storedFrame < 40 * 60, 'James must retain bounded progress around the wall with a moving cat present.');
+}
+console.log('James moving-cat route PASS: unrelated cat motion cannot starve incremental navigation.');

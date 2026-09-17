@@ -1,4 +1,5 @@
 import { planPoint } from './house-plan.js?v=109-library-walls';
+import { CAT_CHARACTERS, catsScenario } from './cats-scenario.js?v=1-three-cats';
 
 const p = planPoint;
 const legoPlayCentre = p(214, 1127);
@@ -25,20 +26,7 @@ const returnRoutes = Object.freeze(Object.fromEntries(Object.entries(roomRoutes)
   id, Object.freeze([...route].reverse().concat(returnTargets[id])),
 ])));
 
-const catEncounter = Object.freeze({
-  id: 'reading-room-cat',
-  label: 'OBSTRUCTING CAT',
-  position: p(388, 1120),
-  lucyApproachRoute: Object.freeze([
-    p(242, 847), p(202, 847), p(202, 920), p(202, 960), p(190, 1010), p(190, 1100), p(345, 1120), p(368, 1120),
-  ]),
-  lucyPlayApproachRoute: Object.freeze([
-    p(345, 1120), p(368, 1120),
-  ]),
-  lucyReturnRoute: Object.freeze([
-    p(345, 1120), p(190, 1100), p(190, 1010), p(202, 960), p(202, 920), p(202, 847), p(242, 847), p(250, 890),
-  ]),
-});
+const catsQa = catsScenario('cats');
 
 // These props and placements belong only to the focused character encounter.
 // They are deliberately not part of the accepted house or furniture data.
@@ -50,6 +38,7 @@ export const GIRLS_SCENARIOS = Object.freeze({
     playerSpawn: p(300, 1130),
     playerFacing: { x: 1, y: 0 },
     unlimitedFarts: true,
+    fartEnabled: true,
     cuddleEnabled: true,
     cuddleOnlyAfterRoomTidy: true,
     playCircle: Object.freeze({ centre: legoPlayCentre, radius: 58 }),
@@ -63,8 +52,7 @@ export const GIRLS_SCENARIOS = Object.freeze({
     ]),
     roomRoutes,
     returnRoutes,
-    cat: catEncounter,
-    requireCatRemoval: true,
+    requiredCatIds: Object.freeze([CAT_CHARACTERS.ash.id]),
     legoTub: Object.freeze({ id: 'girls-lego-tub', label: 'PROVISIONAL LEGO TUB', position: p(246, 1075), radius: 31 }),
     lego: Object.freeze([
       Object.freeze({ id: 'lego-red', colour: '#e45454', position: p(214, 1127) }),
@@ -88,6 +76,7 @@ export const GIRLS_SCENARIOS = Object.freeze({
     playerSpawn: p(330, 1125),
     playerFacing: { x: 1, y: 0 },
     unlimitedFarts: true,
+    fartEnabled: true,
     cuddleEnabled: true,
     cuddleGirlId: 'lucy',
     girls: Object.freeze([
@@ -103,6 +92,32 @@ export const GIRLS_SCENARIOS = Object.freeze({
       Object.freeze({ id: 'lego-blue', colour: '#4f86dc', position: p(280, 1142) }),
       Object.freeze({ id: 'lego-yellow', colour: '#e8c84d', position: p(305, 1138) }),
     ]),
+  }),
+  cats: Object.freeze({
+    id: 'cats',
+    label: 'Three-cat character prototype',
+    hudTitle: 'LUCY AND THE CATS',
+    random: () => 0.5,
+    instruction: catsQa.instruction,
+    playerSpawn: catsQa.playerSpawn,
+    playerFacing: catsQa.playerFacing,
+    fartEnabled: false,
+    fartSupply: 0,
+    cuddleEnabled: false,
+    catTaskResumeMode: 'mischief',
+    requiredCatIds: catsQa.requiredCatIds,
+    lucyRoomDestination: catsQa.lucyRoomDestination,
+    girls: Object.freeze([
+      Object.freeze({
+        id: 'lucy', label: 'Lucy', colour: '#78b67f', spawn: p(250, 890),
+        facing: facePoint(p(250, 890), p(300, 900)), initialMode: 'mischief',
+        roomItems: 0, messDropCount: 0,
+      }),
+    ]),
+    roomRoutes: Object.freeze({ lucy: Object.freeze([]) }),
+    returnRoutes: Object.freeze({ lucy: Object.freeze([]) }),
+    legoTub: null,
+    lego: Object.freeze([]),
   }),
 });
 

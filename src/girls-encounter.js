@@ -1,5 +1,19 @@
 import { circleTouchesSolid } from './collision-geometry.js?v=1';
 import { isSightBlocked } from './restricted-wing.js?v=4-layout-refresh-1';
+import {
+  CAT_PROTOTYPE,
+  beginCatCollection,
+  carryCat,
+  catById,
+  holdCatForLucyCall,
+  nearestCallableCat,
+  releaseCatFromLucyCall,
+  releaseCatReservation,
+  requiredCatsSettled,
+  reserveCatForLucy,
+  settleCatWithLucy,
+  syncCarriedCat,
+} from './cat-system.js?v=1-three-cats';
 
 export const GIRLS_PROTOTYPE = Object.freeze({
   girlRadius: 14,
@@ -15,21 +29,19 @@ export const GIRLS_PROTOTYPE = Object.freeze({
   sweepSpeed: 45,
   messDropMinDistance: 24,
   messDropMaxDistance: 48,
-  lucyCallRange: 66,
-  lucyCallHold: 0.6,
-  catRadius: 13,
-  catGuardRadius: 34,
-  catPickupDuration: 0.75,
   roomTidySecondsPerItem: 2.4,
   playCirclePushPadding: 3,
   playCircleApproachSpeed: 105,
   playCirclePushSpeed: 68,
   playCircleContactOverlap: 0,
+  playCircleBlockedAbortDelay: 1.25,
+  playCircleReleaseGrace: 0.8,
   roamPauseMin: 2.5,
   roamPauseMax: 6.5,
   couchFlipDuration: 1.15,
   couchSitDuration: 1.6,
   couchStandDuration: 0.65,
+  couchBlockedAbortDelay: 1.8,
   routeReplanDelay: 0.2,
 });
 
@@ -72,6 +84,8 @@ export function createGirlsEncounter(config) {
       routeIndex: 0,
       routeTarget: null,
       routeReplanRemaining: 0,
+      blockedFor: 0,
+      blockedById: null,
       exitDelay: girl.exitDelay ?? 0,
       waitingForRoute: false,
       leftPlayArea: girl.initialMode === 'tidying',
@@ -89,7 +103,7 @@ export function createGirlsEncounter(config) {
       acrobatics: null,
       trait: GIRL_FUTURE_TRAITS[girl.id],
     })),
-    lego: config.lego.map(piece => ({
+    lego: (config.lego ?? []).map(piece => ({
       ...piece,
       x: piece.position.x,
       y: piece.position.y,
@@ -97,13 +111,14 @@ export function createGirlsEncounter(config) {
       scoot: null,
       tidy: false,
     })),
-    tub: { ...config.legoTub, position: { ...config.legoTub.position } },
+    tub: config.legoTub ? { ...config.legoTub, position: { ...config.legoTub.position } } : null,
     playCircle: config.playCircle ? {
       centre: { ...config.playCircle.centre },
       radius: config.playCircle.radius,
     } : null,
     playCircleIntrusions: 0,
     playCirclePush: null,
+    playCircleReleaseRemaining: 0,
     fartSupply: config.unlimitedFarts ? Infinity : (config.fartSupply ?? GIRLS_PROTOTYPE.fartSupply),
     gasClouds: [],
     cuddledBy: null,
@@ -112,16 +127,6 @@ export function createGirlsEncounter(config) {
     messCreatedCount: 0,
     messTarget: config.girls.reduce((total, girl) => total + (girl.messDropCount ?? 1), 0),
     random: config.random ?? Math.random,
-    cat: config.cat ? {
-      ...config.cat,
-      x: config.cat.position.x,
-      y: config.cat.position.y,
-      radius: GIRLS_PROTOTYPE.catRadius,
-      mode: 'obstructing',
-      carriedBy: null,
-      warningRemaining: 0,
-    } : null,
-    catIntrusions: 0,
     complete: false,
   };
 }
@@ -144,8 +149,12 @@ export function roomItemsRemaining(encounter) {
   return encounter?.girls.reduce((total, girl) => total + girl.roomItemsRemaining, 0) ?? 0;
 }
 
-export function catNeedsLucy(encounter) {
-  return encounter?.cat?.mode === 'obstructing';
+export function catNeedsLucy(cats, catId = null) {
+  if (catId) {
+    const cat = catById(cats, catId);
+    return Boolean(cat && !['being-collected', 'carried', 'cuddling-in-room'].includes(cat.mode));
+  }
+  return Boolean(cats?.cats.some(cat => !['being-collected', 'carried', 'cuddling-in-room'].includes(cat.mode)));
 }
 
 const PLAY_CIRCLE_PROTESTS = Object.freeze({
@@ -175,14 +184,6 @@ function clearPushTarget(centre, radius, player, canStand) {
   return null;
 }
 
-function pushPlayerFrom(centre, target, player) {
-  const direction = normalise({ x: target.x - centre.x, y: target.y - centre.y });
-  player.x = target.x;
-  player.y = target.y;
-  player.velocity = { x: direction.x * GIRLS_PROTOTYPE.girlSpeed, y: direction.y * GIRLS_PROTOTYPE.girlSpeed };
-  return direction;
-}
-
 /**
  * Before the opening fart, the nearest girl claims an intruding Broichan and
  * approaches him. Actual paired motion is advanced by updatePlayCirclePush().
@@ -190,7 +191,8 @@ function pushPlayerFrom(centre, target, player) {
 export function beginPlayCirclePush(encounter, player, { canStand, onMessage } = {}) {
   const circle = encounter?.playCircle;
   const playingGirls = encounter?.girls.filter(girl => !girl.leftPlayArea && girl.mode === 'playing') ?? [];
-  if (!circle || !player || encounter.playCirclePush || playingGirls.length === 0) return { started: false };
+  if (!circle || !player || encounter.playCirclePush || encounter.playCircleReleaseRemaining > 0
+    || playingGirls.length === 0) return { started: false };
 
   const girl = [...playingGirls].sort((left, right) => distance(left, player) - distance(right, player))[0];
   const target = clearPushTarget(circle.centre, circle.radius, player,
@@ -206,6 +208,7 @@ export function beginPlayCirclePush(encounter, player, { canStand, onMessage } =
     direction,
     returnPosition: { x: girl.x, y: girl.y },
     returnFacing: { ...girl.facing },
+    blockedFor: 0,
   };
   girl.mode = 'restraining';
   girl.speech = speech;
@@ -227,6 +230,26 @@ function finishPlayCirclePush(encounter, player, girl, push, onMessage) {
   girl.speechRemaining = 1.8;
   startRoute(girl, 'returning-from-push', [push.returnPosition]);
   onMessage?.(`${girl.label} releases Broichan outside the play circle.`);
+}
+
+function abortBlockedPlayCirclePush(encounter, player, girl, push, onMessage) {
+  encounter.playCirclePush = null;
+  encounter.playCircleReleaseRemaining = GIRLS_PROTOTYPE.playCircleReleaseGrace;
+  player.velocity = { x: 0, y: 0 };
+  girl.playReturnFacing = push.returnFacing;
+  girl.speech = 'The way is blocked — go!';
+  girl.speechRemaining = 1.8;
+  startRoute(girl, 'returning-from-push', [push.returnPosition]);
+  onMessage?.(`${girl.label} lets go because the way out is blocked.`);
+}
+
+function waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, onMessage) {
+  push.blockedFor = (push.blockedFor ?? 0) + dt;
+  if (push.blockedFor < GIRLS_PROTOTYPE.playCircleBlockedAbortDelay) {
+    return { active: true, moved: 0, waiting: true };
+  }
+  abortBlockedPlayCirclePush(encounter, player, girl, push, onMessage);
+  return { active: false, moved: 0, waiting: false, aborted: true };
 }
 
 /** Move the restraining girl into contact, then move both actors together. */
@@ -251,6 +274,7 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
     const next = { x: girl.x + direction.x * step, y: girl.y + direction.y * step };
     girl.facing = direction;
     if (canGirlStand(girl, next, encounter, { ...context, ignorePlayerForGirlId: girl.id })) {
+      push.blockedFor = 0;
       girl.x = next.x;
       girl.y = next.y;
       if (remaining <= step + 0.001) {
@@ -260,7 +284,7 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
       }
       return { active: true, moved: 0 };
     }
-    return { active: true, moved: 0, waiting: true };
+    return waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context.onMessage);
   }
 
   const delta = { x: push.target.x - player.x, y: push.target.y - player.y };
@@ -279,8 +303,11 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
   const playerClear = !context.canPlayerStand
     || context.canPlayerStand(nextPlayer, player.radius ?? 14, girl.id);
   const girlClear = canGirlStand(girl, nextGirl, encounter, { ...context, ignorePlayerForGirlId: girl.id });
-  if (!playerClear || !girlClear) return { active: true, moved: 0, waiting: true };
+  if (!playerClear || !girlClear) {
+    return waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context.onMessage);
+  }
 
+  push.blockedFor = 0;
   player.x = nextPlayer.x;
   player.y = nextPlayer.y;
   player.facing = { ...direction };
@@ -296,41 +323,33 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
   return { active: true, moved: step };
 }
 
-/** The blocking cat yields only when Lucy physically comes to collect it. */
-export function repelPlayerFromCat(encounter, player, { canStand, onMessage } = {}) {
-  const cat = encounter?.cat;
-  if (!cat || cat.mode !== 'obstructing' || !player) return { pushed: false };
-  const target = clearPushTarget(cat, GIRLS_PROTOTYPE.catGuardRadius, player, canStand);
-  if (!target) return { pushed: false };
-
-  const direction = pushPlayerFrom(cat, target, player);
-  cat.warningRemaining = 2;
-  encounter.catIntrusions += 1;
-  onMessage?.('The cat hisses and drives Broichan back. Hold Space nearby to call Lucy.');
-  return { pushed: true, target, direction };
-}
-
-function refreshCompletion(encounter) {
+function refreshCompletion(encounter, cats) {
   encounter.complete = legoRemaining(encounter) === 0 && roomItemsRemaining(encounter) === 0
     && encounter.messCreatedCount >= encounter.messTarget
-    && (!encounter.config.requireCatRemoval || encounter.cat?.mode === 'cuddling-in-room');
+    && requiredCatsSettled(cats, encounter.config.requiredCatIds ?? []);
 }
 
-export function canCallLucy(encounter, player) {
+export function canCallLucy(encounter, cats, player, targetCatId = encounter?.lucyCall?.targetCatId ?? null) {
   const lucy = girlById(encounter, 'lucy');
   const unavailable = ['going-to-cat', 'collecting-cat', 'carrying-cat', 'cuddling', 'restraining'];
-  return Boolean(catNeedsLucy(encounter) && lucy && !unavailable.includes(lucy.mode) && player
-    && distance(player, encounter.cat) <= GIRLS_PROTOTYPE.lucyCallRange);
+  const cat = nearestCallableCat(cats, player, {
+    allowedIds: encounter?.config.requiredCatIds ?? null,
+    targetCatId,
+  });
+  return Boolean(cat && (!targetCatId || cat.id === targetCatId)
+    && lucy && !unavailable.includes(lucy.mode) && player);
 }
 
-export function beginLucyCall(encounter, player) {
-  if (!canCallLucy(encounter, player)) return false;
-  encounter.lucyCall = { elapsed: 0 };
+export function beginLucyCall(encounter, cats, player) {
+  if (!encounter || encounter.lucyCall) return false;
+  const cat = nearestCallableCat(cats, player, { allowedIds: encounter.config.requiredCatIds ?? null });
+  if (!cat || !canCallLucy(encounter, cats, player, cat.id)) return false;
+  encounter.lucyCall = { elapsed: 0, targetCatId: cat.id, routeRetryRemaining: 0 };
+  holdCatForLucyCall(cats, cat.id);
   return true;
 }
 
-function lucyRouteToCat(encounter, lucy) {
-  const cat = encounter.config.cat;
+function lucyRouteToCat(lucy, cat) {
   const roomApproach = cat?.lucyApproachRoute ?? [];
   const playApproach = cat?.lucyPlayApproachRoute ?? roomApproach;
   if (lucy.mode === 'going-to-room') {
@@ -343,11 +362,11 @@ function lucyRouteToCat(encounter, lucy) {
   return roomApproach;
 }
 
-function plannedLucyRouteToCat(encounter, lucy, context, fallbackRoute) {
+function plannedLucyRouteToCat(lucy, cat, context, fallbackRoute) {
   if (!context.planRoute) return fallbackRoute;
-  const fallbackMatchesCurrentLocation = ['going-to-room', 'returning-to-play', 'playing', 'reacting', 'tidying']
+  const fallbackMatchesCurrentLocation = fallbackRoute.length > 0
+    && ['going-to-room', 'returning-to-play', 'playing', 'reacting', 'tidying']
     .includes(lucy.mode);
-  const cat = encounter.cat;
   if (!cat) return null;
   const preferred = fallbackRoute[fallbackRoute.length - 1];
   const clearance = lucy.radius + cat.radius + 4;
@@ -455,12 +474,11 @@ export function tryStartCuddle(encounter, player, girlId = encounter?.config.cud
 function canGirlStand(girl, point, encounter, context) {
   if (context.isWalkable && !context.isWalkable(point, girl.radius)) return false;
   if ((context.solids ?? []).some(solid => circleTouchesSolid(point.x, point.y, girl.radius, solid))) return false;
+  const ignoredActorIds = [];
+  if (context.ignorePlayerForGirlId === girl.id) ignoredActorIds.push('player');
+  if (context.canActorStand && !context.canActorStand(girl, point, { ignoreActorIds: ignoredActorIds })) return false;
   if (context.player && context.ignorePlayerForGirlId !== girl.id
     && distance(point, context.player) < girl.radius + (context.player.radius ?? 14) - 0.001) return false;
-  if (encounter.cat?.mode === 'obstructing' && girl.mode !== 'going-to-cat'
-    && distance(point, encounter.cat) < girl.radius + encounter.cat.radius - 0.001) return false;
-  // Their authored room routes are a small, staggered crowd movement. They may
-  // brush past one another rather than deadlocking in a single-width exit.
   return true;
 }
 
@@ -470,6 +488,8 @@ function startRoute(girl, mode, route) {
   girl.routeIndex = 0;
   girl.routeTarget = route?.length ? { ...route[route.length - 1] } : null;
   girl.routeReplanRemaining = 0;
+  girl.blockedFor = 0;
+  girl.blockedById = null;
   girl.waitingForRoute = false;
 }
 
@@ -480,19 +500,33 @@ function finishGirlRoute(girl, encounter, context) {
     girl.speechRemaining = 1.8;
     girl.leftPlayArea = true;
   } else if (girl.mode === 'going-to-cat') {
+    const targetCatId = girl.catTask?.targetCatId;
+    if (!targetCatId || !beginCatCollection(context.cats, targetCatId)) {
+      girl.mode = girl.catTask?.resumeMode ?? 'mischief';
+      girl.catTask = null;
+      return;
+    }
     girl.mode = 'collecting-cat';
-    girl.actionRemaining = GIRLS_PROTOTYPE.catPickupDuration;
+    girl.actionRemaining = CAT_PROTOTYPE.pickupDuration;
     girl.speech = 'Come here, lovely.';
     girl.speechRemaining = 2;
-    encounter.cat.mode = 'being-collected';
   } else if (girl.mode === 'carrying-cat') {
+    const targetCatId = girl.catTask?.targetCatId;
+    const settled = settleCatWithLucy(context.cats, targetCatId, null, {
+      isClear: (cat, point) => !context.canActorStand
+        || context.canActorStand(cat, point, { ignoreActorIds: [girl.id, cat.id] }),
+    });
+    if (!settled) {
+      girl.waitingForRoute = true;
+      girl.speech = 'Please give us room.';
+      girl.speechRemaining = 1.2;
+      return;
+    }
     girl.speech = 'You can cuddle here.';
     girl.speechRemaining = 2;
-    encounter.cat.mode = 'cuddling-in-room';
-    encounter.cat.carriedBy = null;
-    encounter.cat.x = girl.x + 17;
-    encounter.cat.y = girl.y + 4;
-    girl.mode = 'tidying';
+    girl.mode = girl.catTask?.resumeMode ?? 'tidying';
+    girl.leftPlayArea = girl.mode === 'tidying' ? true : girl.leftPlayArea;
+    girl.catTask = null;
   } else if (girl.mode === 'returning-to-play') {
     girl.mode = 'mischief';
     girl.leftPlayArea = false;
@@ -552,8 +586,8 @@ function resetRoamTimer(girl, encounter) {
   girl.roamActivityRemaining = GIRLS_PROTOTYPE.roamPauseMin + randomUnit(encounter) * spread;
 }
 
-function plannedRoute(context, girl, target) {
-  const planned = context.planRoute?.(girl, target);
+function plannedRoute(context, girl, target, options = {}) {
+  const planned = context.planRoute?.(girl, target, options);
   if (planned === null) return null;
   return planned?.length ? planned : [{ ...target }];
 }
@@ -571,6 +605,7 @@ function beginCouchAcrobatics(girl, encounter, context) {
     direction: normalise(couch.direction ?? { x: 0, y: 1 }),
     elapsed: 0,
     progress: 0,
+    blockedFor: 0,
   };
   girl.speech = 'I’m going over the sofa!';
   girl.speechRemaining = 1.8;
@@ -648,6 +683,51 @@ function advanceGirlWander(girl, encounter, dt, context) {
   girl.wanderRemaining = Math.max(0, girl.wanderRemaining - dt);
 }
 
+function couchRecoveryPoint(girl, encounter, routine, context) {
+  const clearance = GIRLS_PROTOTYPE.girlRadius * 2 + 4;
+  const directions = [
+    { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 },
+    { x: Math.SQRT1_2, y: Math.SQRT1_2 }, { x: -Math.SQRT1_2, y: Math.SQRT1_2 },
+    { x: Math.SQRT1_2, y: -Math.SQRT1_2 }, { x: -Math.SQRT1_2, y: -Math.SQRT1_2 },
+  ];
+  const candidates = [{ ...routine.approach }, { ...routine.stand }];
+  for (const anchor of [routine.approach, routine.stand]) {
+    for (const multiplier of [1, 1.5, 2]) {
+      for (const direction of directions) {
+        candidates.push({
+          x: anchor.x + direction.x * clearance * multiplier,
+          y: anchor.y + direction.y * clearance * multiplier,
+        });
+      }
+    }
+  }
+  return candidates.find(point => canGirlStand(girl, point, encounter, context)
+    && !(context.blockerAt?.(girl, point) ?? null)) ?? null;
+}
+
+function waitForCouchRouteOrAbort(girl, encounter, routine, dt, context, blocker = null) {
+  routine.blockedFor = (routine.blockedFor ?? 0) + dt;
+  girl.waitingForRoute = true;
+  girl.blockedById = blocker?.id ?? 'geometry';
+  if (routine.blockedFor < GIRLS_PROTOTYPE.couchBlockedAbortDelay) return;
+  const recovery = couchRecoveryPoint(girl, encounter, routine, context);
+  if (!recovery) return;
+  girl.x = recovery.x;
+  girl.y = recovery.y;
+  girl.mode = 'mischief';
+  girl.acrobatics = null;
+  girl.route = null;
+  girl.routeIndex = 0;
+  girl.routeTarget = null;
+  girl.routeReplanRemaining = 0;
+  girl.waitingForRoute = false;
+  girl.blockedById = null;
+  girl.blockedFor = 0;
+  girl.speech = 'I’ll try that later.';
+  girl.speechRemaining = 1.5;
+  resetRoamTimer(girl, encounter);
+}
+
 function advanceCouchAcrobatics(girl, encounter, dt, context) {
   const routine = girl.acrobatics;
   if (!routine) {
@@ -656,11 +736,25 @@ function advanceCouchAcrobatics(girl, encounter, dt, context) {
     return;
   }
   if (girl.mode === 'couch-flipping') {
-    routine.elapsed = Math.min(GIRLS_PROTOTYPE.couchFlipDuration, routine.elapsed + dt);
-    routine.progress = routine.elapsed / GIRLS_PROTOTYPE.couchFlipDuration;
-    const eased = routine.progress * routine.progress * (3 - 2 * routine.progress);
-    girl.x = routine.approach.x + (routine.seated.x - routine.approach.x) * eased;
-    girl.y = routine.approach.y + (routine.seated.y - routine.approach.y) * eased;
+    const nextElapsed = Math.min(GIRLS_PROTOTYPE.couchFlipDuration, routine.elapsed + dt);
+    const nextProgress = nextElapsed / GIRLS_PROTOTYPE.couchFlipDuration;
+    const eased = nextProgress * nextProgress * (3 - 2 * nextProgress);
+    const next = {
+      x: routine.approach.x + (routine.seated.x - routine.approach.x) * eased,
+      y: routine.approach.y + (routine.seated.y - routine.approach.y) * eased,
+    };
+    const blocker = context.blockerAt?.(girl, next) ?? null;
+    if (blocker) {
+      waitForCouchRouteOrAbort(girl, encounter, routine, dt, context, blocker);
+      return;
+    }
+    girl.waitingForRoute = false;
+    girl.blockedById = null;
+    routine.blockedFor = 0;
+    routine.elapsed = nextElapsed;
+    routine.progress = nextProgress;
+    girl.x = next.x;
+    girl.y = next.y;
     girl.facing = { ...routine.direction };
     if (routine.progress >= 1) {
       girl.mode = 'couch-sitting';
@@ -674,26 +768,65 @@ function advanceCouchAcrobatics(girl, encounter, dt, context) {
     routine.elapsed += dt;
     if (routine.elapsed < GIRLS_PROTOTYPE.couchSitDuration) return;
     if (!canGirlStand(girl, routine.stand, encounter, context)) {
-      girl.waitingForRoute = true;
+      const blocker = context.blockerAt?.(girl, routine.stand) ?? null;
+      waitForCouchRouteOrAbort(girl, encounter, routine, dt, context, blocker);
       return;
     }
     girl.waitingForRoute = false;
+    girl.blockedById = null;
+    routine.blockedFor = 0;
     girl.mode = 'couch-standing-up';
     routine.elapsed = 0;
     return;
   }
   if (girl.mode === 'couch-standing-up') {
-    routine.elapsed = Math.min(GIRLS_PROTOTYPE.couchStandDuration, routine.elapsed + dt);
-    routine.progress = routine.elapsed / GIRLS_PROTOTYPE.couchStandDuration;
-    const eased = routine.progress * routine.progress * (3 - 2 * routine.progress);
-    girl.x = routine.seated.x + (routine.stand.x - routine.seated.x) * eased;
-    girl.y = routine.seated.y + (routine.stand.y - routine.seated.y) * eased;
+    const nextElapsed = Math.min(GIRLS_PROTOTYPE.couchStandDuration, routine.elapsed + dt);
+    const nextProgress = nextElapsed / GIRLS_PROTOTYPE.couchStandDuration;
+    const eased = nextProgress * nextProgress * (3 - 2 * nextProgress);
+    const next = {
+      x: routine.seated.x + (routine.stand.x - routine.seated.x) * eased,
+      y: routine.seated.y + (routine.stand.y - routine.seated.y) * eased,
+    };
+    const blocker = context.blockerAt?.(girl, next) ?? null;
+    if (blocker) {
+      waitForCouchRouteOrAbort(girl, encounter, routine, dt, context, blocker);
+      return;
+    }
+    girl.waitingForRoute = false;
+    girl.blockedById = null;
+    routine.blockedFor = 0;
+    routine.elapsed = nextElapsed;
+    routine.progress = nextProgress;
+    girl.x = next.x;
+    girl.y = next.y;
     if (routine.progress >= 1) {
       girl.mode = 'mischief';
       girl.acrobatics = null;
       resetRoamTimer(girl, encounter);
     }
   }
+}
+
+function tryGirlYield(girl, direction, blocker, encounter, dt, context) {
+  if (!blocker || blocker.id?.localeCompare(girl.id) > 0) return false;
+  const bias = [...girl.id].reduce((total, value) => total + value.charCodeAt(0), 0) % 2 ? 1 : -1;
+  const step = Math.min(GIRLS_PROTOTYPE.girlSpeed * 0.4 * dt, 5);
+  for (const side of [bias, -bias, 0]) {
+    const heading = side === 0
+      ? { x: -direction.x, y: -direction.y }
+      : { x: -direction.y * side, y: direction.x * side };
+    const next = { x: girl.x + heading.x * step, y: girl.y + heading.y * step };
+    if (!canGirlStand(girl, next, encounter, context)) continue;
+    girl.x = next.x;
+    girl.y = next.y;
+    girl.facing = heading;
+    // Keep the collision-safe route that was already planned. Replacing it
+    // with only the final destination makes a successful sidestep cut
+    // straight through any walls between the actor and that destination.
+    girl.routeReplanRemaining = 0;
+    return true;
+  }
+  return false;
 }
 
 function advanceGirlRoute(girl, encounter, dt, context) {
@@ -709,9 +842,11 @@ function advanceGirlRoute(girl, encounter, dt, context) {
   const step = Math.min(remaining, GIRLS_PROTOTYPE.girlSpeed * dt);
   const next = { x: girl.x + facing.x * step, y: girl.y + facing.y * step };
   if (!canGirlStand(girl, next, encounter, context)) {
-    const playerBlocksNextStep = context.player && context.ignorePlayerForGirlId !== girl.id
-      && distance(next, context.player) < girl.radius + (context.player.radius ?? 14) - 0.001;
-    if (playerBlocksNextStep && context.planRoute && girl.routeTarget && girl.routeReplanRemaining <= 0) {
+    const blocker = context.blockerAt?.(girl, next) ?? null;
+    girl.blockedFor = (girl.blockedFor ?? 0) + dt;
+    girl.blockedById = blocker?.id ?? 'geometry';
+    if (girl.blockedFor >= 0.55 && tryGirlYield(girl, facing, blocker, encounter, dt, context)) return;
+    if (context.planRoute && girl.routeTarget && girl.routeReplanRemaining <= 0) {
       const replanned = plannedRoute(context, girl, girl.routeTarget);
       girl.routeReplanRemaining = GIRLS_PROTOTYPE.routeReplanDelay;
       if (replanned) {
@@ -725,6 +860,8 @@ function advanceGirlRoute(girl, encounter, dt, context) {
     return;
   }
   girl.waitingForRoute = false;
+  girl.blockedFor = 0;
+  girl.blockedById = null;
   girl.x = next.x;
   girl.y = next.y;
   if (['roaming-to-destination', 'approaching-couch'].includes(girl.mode)) {
@@ -735,7 +872,7 @@ function advanceGirlRoute(girl, encounter, dt, context) {
 
 export function updateGirls(encounter, dt, context = {}) {
   if (!encounter) return;
-  if (encounter.cat) encounter.cat.warningRemaining = Math.max(0, encounter.cat.warningRemaining - dt);
+  encounter.playCircleReleaseRemaining = Math.max(0, (encounter.playCircleReleaseRemaining ?? 0) - dt);
   for (const cloud of encounter.gasClouds) cloud.age += dt;
   encounter.gasClouds = encounter.gasClouds.filter(cloud => cloud.age < cloud.duration);
   for (const girl of encounter.girls) {
@@ -774,48 +911,73 @@ export function updateGirls(encounter, dt, context = {}) {
     if (girl.mode === 'collecting-cat') {
       girl.actionRemaining = Math.max(0, girl.actionRemaining - dt);
       if (girl.actionRemaining === 0) {
-        encounter.cat.mode = 'carried';
-        encounter.cat.carriedBy = girl.id;
-        startRoute(girl, 'carrying-cat', encounter.config.cat?.lucyReturnRoute ?? []);
+        const targetCat = catById(context.cats, girl.catTask?.targetCatId);
+        const fallbackRoute = targetCat?.lucyReturnRoute ?? [];
+        const destination = encounter.config.lucyRoomDestination
+          ?? fallbackRoute[fallbackRoute.length - 1]
+          ?? targetCat?.cuddleSpot;
+        const route = context.planRoute && destination
+          ? plannedRoute(context, girl, destination)
+          : fallbackRoute;
+        if (!targetCat || !route) {
+          girl.actionRemaining = CAT_PROTOTYPE.routeReplanDelay;
+          girl.waitingForRoute = true;
+          girl.speech = 'I need a clear way back.';
+          girl.speechRemaining = 1.2;
+        } else if (carryCat(context.cats, targetCat.id, girl.id)) {
+          startRoute(girl, 'carrying-cat', route.length ? route : [{ ...destination }]);
+        }
       }
     }
-    if (encounter.cat?.carriedBy === girl.id) {
-      encounter.cat.x = girl.x + girl.facing.x * 13;
-      encounter.cat.y = girl.y + girl.facing.y * 13;
-    }
+    if (girl.catTask?.targetCatId) syncCarriedCat(context.cats, girl.catTask.targetCatId, girl);
   }
   if (encounter.lucyCall) {
-    if (!context.callHeld || !canCallLucy(encounter, context.player)) {
+    const call = encounter.lucyCall;
+    if (!context.callHeld || !canCallLucy(encounter, context.cats, context.player, call.targetCatId)) {
+      if (!releaseCatFromLucyCall(context.cats, call.targetCatId)) {
+        releaseCatReservation(context.cats, call.targetCatId);
+      }
       encounter.lucyCall = null;
       context.onLucyCallCancelled?.();
     } else {
-      encounter.lucyCall.elapsed += dt;
-      if (encounter.lucyCall.elapsed >= GIRLS_PROTOTYPE.lucyCallHold) {
+      call.elapsed += dt;
+      call.routeRetryRemaining = Math.max(0, call.routeRetryRemaining - dt);
+      if (call.elapsed >= CAT_PROTOTYPE.lucyCallHold && call.routeRetryRemaining === 0) {
         const lucy = girlById(encounter, 'lucy');
-        encounter.lucyCall = null;
-        const fallbackRoute = lucyRouteToCat(encounter, lucy);
-        const route = plannedLucyRouteToCat(encounter, lucy, context, fallbackRoute);
+        const targetCat = catById(context.cats, call.targetCatId);
+        reserveCatForLucy(context.cats, call.targetCatId);
+        const fallbackRoute = lucyRouteToCat(lucy, targetCat);
+        const route = plannedLucyRouteToCat(lucy, targetCat, context, fallbackRoute);
         if (!route) {
           lucy.speech = 'I can’t get through!';
           lucy.speechRemaining = 2;
-          context.onLucyRouteBlocked?.();
-          return;
+          call.routeRetryRemaining = CAT_PROTOTYPE.routeReplanDelay;
+          if (!call.routeBlockedNotified) {
+            call.routeBlockedNotified = true;
+            context.onLucyRouteBlocked?.();
+          }
+        } else {
+          encounter.lucyCall = null;
+          lucy.catTask = {
+            targetCatId: targetCat.id,
+            resumeMode: encounter.config.catTaskResumeMode ?? 'tidying',
+          };
+          lucy.speech = 'I heard you!';
+          lucy.speechRemaining = 2;
+          lucy.leftPlayArea = true;
+          startRoute(lucy, 'going-to-cat', route);
+          context.onLucySummoned?.(targetCat);
         }
-        lucy.speech = 'I heard you!';
-        lucy.speechRemaining = 2;
-        lucy.leftPlayArea = true;
-        startRoute(lucy, 'going-to-cat', route);
-        context.onLucySummoned?.();
       }
     }
   }
   if (encounter.config.cuddleEnabled && !encounter.cuddledBy) {
     tryStartCuddle(encounter, context.player, encounter.config.cuddleGirlId);
   }
-  refreshCompletion(encounter);
+  refreshCompletion(encounter, context.cats);
 }
 
-export function sweepLego(encounter, { player, pose, tail, dt, solids = [] } = {}) {
+export function sweepLego(encounter, { player, pose, tail, dt, solids = [], cats = null } = {}) {
   const girlsStillPlaying = encounter?.girls.some(girl =>
     !girl.leftPlayArea && ['playing', 'reacting', 'restraining', 'returning-from-push'].includes(girl.mode));
   if (!encounter || girlsStillPlaying || !player) return 0;
@@ -873,6 +1035,6 @@ export function sweepLego(encounter, { player, pose, tail, dt, solids = [] } = {
     piece.y = next.y;
     moved += step;
   }
-  refreshCompletion(encounter);
+  refreshCompletion(encounter, cats);
   return moved;
 }

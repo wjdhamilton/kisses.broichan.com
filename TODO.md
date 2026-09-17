@@ -40,6 +40,10 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 - [x] Elizabeth, Julia and Lucy's room-tidying changes the item count: they clear 3, 4 and 3 room items respectively before returning to the shared house — completed 14 September 2026. Each then drops a cleanable book and can resume obstructing or cuddling Broichan.
 
+## Cats
+
+- [x] Implement Ash, Marmalade and Domino as three distinct greybox characters through one shared cat system — completed 17 September 2026. All three physically block Broichan, use collision-safe locations and live-actor route recovery, and can be individually selected, reached and carried to Lucy's room through the generalised Lucy interaction. Final art, animation and supernatural story mechanics remain later work.
+
 ## Broichan's bum-tache animation
 
 - [ ] The bum-tache should point down — recorded 4 September 2026.
