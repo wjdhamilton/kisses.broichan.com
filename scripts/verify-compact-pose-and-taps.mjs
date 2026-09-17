@@ -99,6 +99,7 @@ const state = { status:"playing", player: { x:0, y:0, facing:{x:1,y:0}, velocity
 const harness = {
   state, tuning:{woodFriction:3.35}, heldKeys:new Set(), movementPresses:new Map(), performance:{now:()=>now * 1000},
   controlsPanel:{hidden:true}, playerControlLocked:()=>false,
+  girlsRestrainingPlayer:()=>false,
   canPerformAction:()=>true, cancelCharacterAction:()=>{}, advanceAction:()=>({action:null,reveal:false}),
   floorMaterialAt:()=>"brick", updateCrawlState:()=>{}, IMPACT_RESPONSE_MIN_SPEED:300,
   heldMovement, releasedTapDistance, beginTapStep, advanceTapStep, nextVelocity, nextMovementFacing, TAP_STEP_SECONDS, WALK_SPEED,

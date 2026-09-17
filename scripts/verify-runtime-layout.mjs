@@ -13,6 +13,7 @@ import * as locomotion from '../src/broichan-locomotion.js';
 import * as renderer from '../src/broichan-renderer.js';
 import * as input from '../src/movement-input.js';
 import { createBumtacheAudio } from '../src/bumtache-audio.js';
+import { createBroichanCallAudio } from '../src/broichan-call-audio.js';
 import * as jamesRecruitment from '../src/james-recruitment.js';
 import * as itemOwnership from '../src/item-ownership.js';
 import * as jamesScenario from '../src/james-scenario.js';
@@ -42,7 +43,7 @@ const element = id => {
 };
 const sandbox = vm.createContext({
   LEVEL_DATA, DEFAULT_PLACEMENTS, ...geometry, ...movement, ...crawl, ...collision, ...pressure, ...restricted,
-  ...actions, ...locomotion, ...renderer, ...input, createBumtacheAudio,
+  ...actions, ...locomotion, ...renderer, ...input, createBumtacheAudio, createBroichanCallAudio,
   ...jamesRecruitment, ...itemOwnership, ...jamesScenario, ...jamesRenderer,
   ...girlsEncounter, ...girlsScenario, ...girlsRenderer,
   ...cameraZoom,
@@ -55,6 +56,7 @@ const source = readFileSync(new URL('../src/game.js',import.meta.url),'utf8')
   .replace(/^import [\s\S]*? from "[^"]+";\n/gm,'');
 vm.runInContext(source,sandbox);
 const run = text => vm.runInContext(text,sandbox);
+assert.equal(run('SHAPES.wall'), '#ffffff', 'The rendered house walls must be white.');
 assert.equal(run('state.camera.x'), run('state.player.x'), 'The initial camera must centre on Broichan horizontally.');
 assert.equal(run('state.camera.y'), run('state.player.y'), 'The initial camera must centre on Broichan vertically.');
 run('viewFor({width:1000,height:800,ratio:1})');

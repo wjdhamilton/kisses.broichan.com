@@ -7,7 +7,7 @@ const approach = (a, b, dt) => a + Math.sign(b - a) * Math.min(Math.abs(b - a), 
 export function locomotionState(player, pose = {}, speed = Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0)) {
   if (player.crawlSpaceId) return "crouch";
   if (player.impactRecovery > 0) return "sit";
-  if (["bumtache", "sweep"].includes(pose.kind)) return "stand";
+  if (pose.kind === "bumtache" || (pose.kind === "sweep" && !(pose.held && speed > 0.5))) return "stand";
   if (player.stepPhase != null || speed > 0.5) return player.sprinting || player.forcedReturn || speed > 241 ? "run" : "walk";
   if (pose.kind === "sniff") return "stand";
   return "sit";
@@ -44,7 +44,7 @@ export function locomotionPose(player, pose = {}, time = 0) {
   const state = locomotionState(player, pose);
   const moving = speed > 0.5 || player.stepPhase != null;
   const saved = player.locomotion;
-  const action = ["bumtache", "sweep"].includes(pose.kind) || (pose.kind === "sniff" && !moving);
+  const action = pose.kind === "bumtache" || (pose.kind === "sweep" && !pose.held) || (pose.kind === "sniff" && !moving);
   return {
     state: saved?.state ?? state,
     sit: action || pose.kind === "sniff" ? 0 : saved?.sit ?? Number(state === "sit"),

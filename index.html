@@ -11,7 +11,7 @@
     <main class="app-shell">
       <section class="play-area" aria-label="Playable overhead house map">
         <div class="canvas-frame">
-          <canvas id="game-canvas" tabindex="-1" aria-label="Overhead greybox house. WASD to move Broichan, Shift to sprint, Space to sniff or crawl, Q to drop, B for bum-tache, T for tail sweep, slide two fingers vertically to zoom, H for controls."></canvas>
+          <canvas id="game-canvas" tabindex="-1" aria-label="Overhead greybox house. WASD to move Broichan, Shift to sprint, Space to sniff or crawl, Q to drop, B for bum-tache, hold T plus WASD to back up while tail sweeping, slide two fingers vertically to zoom, H for controls."></canvas>
         </div>
 
         <nav class="furniture-mode" aria-label="Map mode">
@@ -98,7 +98,7 @@
           <button type="button" data-dog-action="bumtache" aria-pressed="false">Bum-tache <kbd>B</kbd></button>
           <button type="button" data-dog-action="sweep" aria-pressed="false">Tail sweep <kbd>T</kbd></button>
           <button type="button" data-dog-action="fart" aria-pressed="false" hidden>Fart <kbd>F</kbd></button>
-          <button id="sound-toggle" type="button" aria-pressed="true" aria-label="Toggle angelic sound">Sound on</button>
+          <button id="sound-toggle" type="button" aria-pressed="true" aria-label="Toggle character sounds">Sound on</button>
         </nav>
         <button id="controls-toggle" class="corner-button" type="button" aria-controls="controls-panel" aria-expanded="false" aria-label="Show controls">?<span>H</span></button>
 
@@ -122,8 +122,8 @@
             <p>Switch off for free practice: no patrol, forced returns or tolerance countdown.</p>
           </section>
           <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to sniff or crawl at a revealed opening, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. Slide two fingers up or down over the map to zoom in or out, centred on Broichan. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
-          <p>Face your audience, then press <kbd>B</kbd>: Broichan turns side-on, points nose and bum towards them, and shines with an angelic “aaaah!”. <kbd>T</kbd> sweeps his tail. He automatically looks back as part of both actions. Move to interrupt; come out from under furniture before posing.</p>
-          <p>The focused <a href="?scenario=girls">girls’ Lego encounter</a> provisionally introduces <kbd>F</kbd> to fart. The finite green cloud clears reached girls or releases a cuddle; once they leave, use <kbd>T</kbd> to sweep Lego into the marked prototype tub. Try the separate <a href="?scenario=girls&amp;position=cuddle">cuddle start</a>.</p>
+          <p>Face your audience, then press <kbd>B</kbd>: Broichan turns side-on, points nose and bum towards them, and shines with an angelic “aaaah!”. Hold <kbd>T</kbd> to keep sweeping; add <kbd>WASD</kbd> and he backs tail-first in the chosen direction until <kbd>T</kbd> is released. He automatically looks back as part of both actions. Come out from under furniture before posing.</p>
+          <p>The focused <a href="?scenario=girls">girls’ Lego encounter</a> provisionally introduces unlimited birthday-day farting with <kbd>F</kbd>. Each bounded green cloud clears reached girls or releases a cuddle; once they leave, steer Broichan backwards with <kbd>T</kbd> + <kbd>WASD</kbd>. Only Lego inside the visible tail’s path moves, in the direction the tail points. Try the separate <a href="?scenario=girls&amp;position=cuddle">cuddle start</a>.</p>
           <p>James notices the bum-tache when he is close, looking, and in front of its light. He usually gets on with tidying by himself, but may become stuck pondering an item or stop to look at his phone. Flash again to get his attention and recover useful help. Try: <a href="?scenario=james&amp;position=passage">sofa start</a>, <a href="?scenario=james&amp;position=passage&amp;pressure=1">sofa start under time pressure</a>, <a href="?scenario=james&amp;position=open">open room</a>, or <a href="?scenario=james&amp;position=wall">around a wall</a>. Each scatters eight items around the shared house; practice starts frozen and the pressure link starts Lorna and the clock.</p>
           <div class="d-pad" aria-label="Direction controls">
             <button class="move-button up" type="button" data-key="w" aria-label="Move up">▲</button>
@@ -142,6 +142,6 @@
         </aside>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=112-girls-prototype"></script>
+    <script type="module" src="src/game.js?v=143-faster-mess"></script>
   </body>
 </html>

@@ -10,6 +10,12 @@ assert.equal(locomotionState({...base,velocity:{x:355,y:0}}), "run");
 assert.equal(locomotionState({...base,crawlSpaceId:"bed"}), "crouch", "A stopped dog must remain low under furniture.");
 assert.equal(locomotionState(base,{kind:"bumtache",amount:1}), "stand", "B must override the seated idle pose.");
 assert.equal(locomotionState(base,{kind:"sweep",amount:1}), "stand");
+const backingSweepPlayer = {...base, velocity:{x:0,y:-100}};
+const backingSweepPose = {kind:"sweep",amount:1,sweep:0.5,held:true};
+assert.equal(locomotionState(backingSweepPlayer, backingSweepPose), "walk",
+  "Holding T while moving must animate a backward walk instead of sliding on planted legs.");
+assert.equal(locomotionPose(backingSweepPlayer, backingSweepPose).action, false,
+  "A moving held sweep must keep the gait active beneath the upper-body sweep.");
 
 for (const clip of Object.values(CANINE_MOTION)) {
   assert.equal(clip.frames.length,32);

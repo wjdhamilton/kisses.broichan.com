@@ -18,11 +18,12 @@ export function canPerformAction(player) {
   return !player.crawlSpaceId && !player.forcedReturn && !(player.impactRecovery > 0);
 }
 
-export function startAction(kind, player) {
+export function startAction(kind, player, { held = false } = {}) {
   if (!Object.hasOwn(ACTION_DURATIONS, kind) || !canPerformAction(player)) return null;
   const length = Math.hypot(player.facing.x, player.facing.y) || 1;
   return {
     kind, elapsed: 0, release: null, soundTriggered: false,
+    held: kind === "sweep" && held,
     targetFacing: { x: player.facing.x / length, y: player.facing.y / length },
   };
 }
@@ -35,10 +36,12 @@ export function actionPose(action) {
     : action.kind === "bumtache" ? BUMTACHE_SETTLE_TIME
       : POSE_SETTLE_TIME;
   const returnTime = action.kind === "bumtache" ? BUMTACHE_RETURN_TIME : 0.4;
-  const amount = smooth(action.elapsed / settleTime) * smooth((end - action.elapsed) / returnTime);
+  const endEnvelope = action.kind === "sweep" && action.held ? 1 : smooth((end - action.elapsed) / returnTime);
+  const amount = smooth(action.elapsed / settleTime) * endEnvelope;
   const release = action.release === null ? 1 : 1 - smooth(action.release / RELEASE_TIME);
   return {
     kind: action.kind,
+    held: Boolean(action.held),
     targetFacing: action.targetFacing,
     amount: amount * release,
     sniff: action.kind === "sniff" ? Math.sin(Math.max(0, action.elapsed - 0.22) * Math.PI * 9) * amount * release : 0,
@@ -49,7 +52,7 @@ export function actionPose(action) {
 }
 
 export function releaseAction(action) {
-  return action && action.release === null ? { ...action, release: 0 } : action;
+  return action && action.release === null ? { ...action, held: false, release: 0 } : action;
 }
 
 export function advanceAction(action, dt) {
@@ -61,6 +64,7 @@ export function advanceAction(action, dt) {
     return { action: next.release >= RELEASE_TIME ? null : next, reveal: false };
   }
   next.elapsed += delta;
+  if (next.kind === "sweep" && next.held) return { action: next, reveal: false };
   if (next.elapsed >= ACTION_DURATIONS[next.kind]) return { action: null, reveal: false };
   const reveal = next.kind === "bumtache" && !next.soundTriggered && next.elapsed >= REVEAL_TIME;
   if (reveal) next.soundTriggered = true;

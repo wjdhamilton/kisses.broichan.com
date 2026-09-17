@@ -1,4 +1,4 @@
-import { locomotionPose, legChain, torsoMotion } from "./broichan-locomotion.js?v=6-walking-sniff";
+import { locomotionPose, legChain, torsoMotion } from "./broichan-locomotion.js?v=7-held-sweep";
 import { TAIL_SEGMENT_WEIGHTS } from "./canine-tail-data.js?v=1";
 
 // Canvas character rig. Coordinates are visual only: the player's collision
@@ -163,6 +163,38 @@ export function broichanAnchors(player, pose = {}, time = 0) {
   return anchorsForRig(player, rig(player, pose, time));
 }
 
+/** The visible tail's root, tip and direction, shared with sweep interactions. */
+export function sweepTailGeometry(player, pose = {}, time = 0) {
+  const r = rig(player, pose, time);
+  const shape = tailShape(r, pose);
+  // Sample the centre of the same curved silhouette drawn by drawTail().
+  // Interaction code uses this polyline rather than a broad root-to-tip band.
+  const localStart = { x: shape.root.x + 2, y: shape.root.y };
+  const localControl1 = { x: shape.centre.x - 0.5, y: shape.centre.y - 0.15 };
+  const localControl2 = { ...shape.tip };
+  const arc = Array.from({ length: 9 }, (_, index) => {
+    const t = index / 8;
+    const u = 1 - t;
+    return worldPoint(player, r, {
+      x: u ** 3 * localStart.x + 3 * u ** 2 * t * localControl1.x
+        + 3 * u * t ** 2 * localControl2.x + t ** 3 * shape.tip.x,
+      y: u ** 3 * localStart.y + 3 * u ** 2 * t * localControl1.y
+        + 3 * u * t ** 2 * localControl2.y + t ** 3 * shape.tip.y,
+    });
+  });
+  const root = arc[0];
+  const tip = arc.at(-1);
+  const length = Math.hypot(tip.x - root.x, tip.y - root.y) || 1;
+  return {
+    root,
+    tip,
+    arc,
+    halfWidth: 4 * r.scale,
+    direction: { x: (tip.x - root.x) / length, y: (tip.y - root.y) / length },
+    active: shape.sweeping > 0.1 && Math.abs(shape.sweep) > 0.22,
+  };
+}
+
 // Five fixed-length links follow the reference rig's Tail1–Tail6 proportions.
 // Joint angles are authored for a raised Labrador tail, not copied from the
 // husky's curled rest pose. Bend and lift are distributed along the chain.
@@ -286,7 +318,7 @@ function drawLeg(ctx, hipX, hipY, chain, side) {
   }
 }
 
-function drawTail(ctx, r, pose, time) {
+function tailShape(r, pose) {
   const lift = pose.kind === "bumtache" ? r.amount : 0;
   const sweeping = pose.kind === "sweep" ? r.amount : 0;
   const sweep = clamp(pose.sweep ?? 0, -1, 1);
@@ -299,6 +331,14 @@ function drawTail(ctx, r, pose, time) {
   const tipY = rootY + wag * (1 - lift) * (1 - sweeping) - lift * 12 + sweep * sweeping * 19 + r.sitAmount * 7;
   const centreX = rootX - 7 - lift * 3;
   const centreY = mix(tipY * 0.55, rootY + 4, lift);
+  return { lift, sweeping, sweep, root, tip: { x: tipX, y: tipY }, centre: { x: centreX, y: centreY } };
+}
+
+function drawTail(ctx, r, pose, time) {
+  const { lift, sweeping, sweep, root, tip, centre } = tailShape(r, pose);
+  const rootX = root.x, rootY = root.y;
+  const tipX = tip.x, tipY = tip.y;
+  const centreX = centre.x, centreY = centre.y;
   ctx.beginPath();
   ctx.moveTo(rootX + 2, rootY - 3.5);
   ctx.bezierCurveTo(centreX, centreY - 3.8, tipX - 1, tipY - 1.5, tipX, tipY);

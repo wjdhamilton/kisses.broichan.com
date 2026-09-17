@@ -2,21 +2,22 @@ import { createPlacementStore, applyFurniturePlacements, placeJamesEncounter } f
 import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=111-accepted-layout";
 import { mountFurnitureEditor } from "./furniture-editor.js?v=111-accepted-layout";
 import { entityCollider, circleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=1";
-import { advanceLocomotion } from "./broichan-locomotion.js?v=6-walking-sniff";
+import { advanceLocomotion } from "./broichan-locomotion.js?v=7-held-sweep";
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
-import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=9-fart-action";
-import { drawBroichanBody, drawBroichanGlory, broichanAnchors } from "./broichan-renderer.js?v=24-sofa-gaze";
+import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=10-held-sweep";
+import { drawBroichanBody, drawBroichanGlory, broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=26-tail-arc";
 import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=10-route-pondering";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=7-fair-consistent-palette";
-import { createGirlsEncounter, emitFart, girlsInPlayArea, legoRemaining, sweepLego, updateGirls } from "./girls-encounter.js?v=1-girls";
-import { girlsScenario } from "./girls-scenario.js?v=1-girls";
-import { drawGirlsEncounter } from "./girls-renderer.js?v=1-girls";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, repelPlayerFromCat, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=22-faster-mess";
+import { girlsScenario } from "./girls-scenario.js?v=9-house-roaming";
+import { drawGirlsEncounter } from "./girls-renderer.js?v=13-couch-acrobatics";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
+import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
-import { LEVEL_DATA } from "./level-data.js?v=109-library-walls";
+import { LEVEL_DATA } from "./level-data.js?v=124-library-window-end";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
 import { toleranceForState } from "./pressure-model.js?v=2-progressive-drain";
 import {
@@ -71,6 +72,7 @@ const jamesReadout = document.querySelector("#james-readout");
 const girlsReadout = document.querySelector("#girls-readout");
 const cameraZoomOutput = document.querySelector("#camera-zoom");
 const choir = createBumtacheAudio();
+const broichanCall = createBroichanCallAudio();
 
 let placementStorage;
 try { placementStorage = window.localStorage; } catch { /* Export remains available. */ }
@@ -94,7 +96,7 @@ const girlsPosition = query.get("position") ?? "reading";
 const jamesPressureMode = scenario === "james" && query.get("pressure") === "1";
 let jamesEncounter = placeJamesEncounter(jamesScenario(jamesPosition), LEVEL_DATA, placementStore.applied);
 let jamesConfig = scenario === "james" ? jamesEncounter : placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, placementStore.applied);
-let girlsConfig = girlsScenario(girlsPosition);
+let girlsConfig = buildGirlsConfig(girlsPosition);
 const TUNING_STORAGE_KEY = "kisses-movement-tuning-v3";
 const tuning = { woodFriction: 3.35, lornaEnabled: false, jamesToleranceSeconds: 30 };
 try {
@@ -134,9 +136,10 @@ const CAMERA_WORLD_WIDTH = 855;
 const CAMERA_WORLD_HEIGHT = 630;
 const CAMERA_BASE_EDGE_MARGIN = 92;
 const CAMERA_DEAD_ZONE_SCALE = 0.6;
+const SWEEP_BACKWARD_SPEED = 100;
 
 const SHAPES = {
-  wall: "#1a222c",
+  wall: "#ffffff",
   fixture: "#7b8791",
   storage: "#9c8059",
   furniture: "#b7bcc0",
@@ -177,6 +180,49 @@ function hasFloorAt(x, y, radius) {
   ));
 }
 
+function couchAcrobaticsFor(entity) {
+  if (!entity?.rect) return null;
+  const rect = entity.rect;
+  const angle = (entity.rotationDegrees ?? 0) * Math.PI / 180;
+  const centre = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  const direction = { x: -Math.sin(angle), y: Math.cos(angle) };
+  const back = { x: -direction.x, y: -direction.y };
+  const clearance = GIRLS_PROTOTYPE.girlRadius + 10;
+  return {
+    furnitureId: entity.id,
+    girlIds: ['julia'],
+    chance: 0.28,
+    approach: {
+      x: centre.x + back.x * (rect.height / 2 + clearance),
+      y: centre.y + back.y * (rect.height / 2 + clearance),
+    },
+    seated: {
+      x: centre.x + direction.x * rect.height * 0.08,
+      y: centre.y + direction.y * rect.height * 0.08,
+    },
+    stand: {
+      x: centre.x + direction.x * (rect.height / 2 + clearance),
+      y: centre.y + direction.y * (rect.height / 2 + clearance),
+    },
+    direction,
+  };
+}
+
+function buildGirlsConfig(position) {
+  const base = girlsScenario(position);
+  const target = (id, label) => ({ id, label, position: clonePoint(activeLevel.qaSpawns[id]) });
+  return {
+    ...base,
+    roamTargets: [
+      target('library', 'the library'),
+      target('living', 'the living room'),
+      target('kitchen', 'the kitchen'),
+      target('service', 'the far end of the house'),
+    ],
+    couchAcrobatics: couchAcrobaticsFor(furnitureById.get('living-grey-sofa')),
+  };
+}
+
 function hitsSolid(x, y, radius, ignoredSolidIds = new Set()) {
   return solids.some((solid) => (
     !ignoredSolidIds.has(solid.id) &&
@@ -198,7 +244,7 @@ function distanceToEntry(point, zone) {
   return Math.hypot(point.x - nearestX, point.y - nearestY);
 }
 
-function canStandAt(x, y, radius) {
+function canStandAt(x, y, radius, { ignoredGirlId = null } = {}) {
   const activeCrawlSpace = state?.player?.crawlSpaceId
     ? concealmentById.get(state.player.crawlSpaceId)
     : null;
@@ -213,13 +259,55 @@ function canStandAt(x, y, radius) {
   const james = state?.james;
   const jamesAtFloorLevel = james && !["lounging", "getting-up"].includes(james.mode);
   const blockedByJames = jamesAtFloorLevel && Math.hypot(x - james.x, y - james.y) < radius + james.radius;
-  const blockedByGirl = state?.girls?.girls.some(girl =>
-    girl.mode !== 'left' && Math.hypot(x - girl.x, y - girl.y) < radius + girl.radius);
-  return !blockedByJames && !blockedByGirl && hasFloorAt(x, y, radius) && !hitsSolid(x, y, radius, ignoredSolidIds);
+  const blockedByGirl = state?.girls?.girls.some(girl => girl.id !== ignoredGirlId
+    && Math.hypot(x - girl.x, y - girl.y) < radius + girl.radius);
+  const cat = state?.girls?.cat;
+  const blockedByCat = cat?.mode === 'obstructing'
+    && Math.hypot(x - cat.x, y - cat.y) < radius + cat.radius;
+  return !blockedByJames && !blockedByGirl && !blockedByCat
+    && hasFloorAt(x, y, radius) && !hitsSolid(x, y, radius, ignoredSolidIds);
+}
+
+function girlRoutePointClear(girl, x, y) {
+  const player = state?.player;
+  const blockedByPlayer = player
+    && Math.hypot(x - player.x, y - player.y) < girl.radius + (player.radius ?? 14) - 0.001;
+  const cat = state?.girls?.cat;
+  const blockedByCat = girl.mode !== 'going-to-cat' && cat?.mode === 'obstructing'
+    && Math.hypot(x - cat.x, y - cat.y) < girl.radius + cat.radius;
+  return !blockedByPlayer && !blockedByCat
+    && hasFloorAt(x, y, girl.radius) && !hitsSolid(x, y, girl.radius);
+}
+
+function canGirlTraverseStatic(girl, from, to) {
+  const travel = Math.hypot(to.x - from.x, to.y - from.y);
+  const steps = Math.max(1, Math.ceil(travel / 3));
+  for (let step = 1; step <= steps; step += 1) {
+    const fraction = step / steps;
+    const x = from.x + (to.x - from.x) * fraction;
+    const y = from.y + (to.y - from.y) * fraction;
+    if (!girlRoutePointClear(girl, x, y)) return false;
+  }
+  return true;
+}
+
+function planGirlRoute(girl, target) {
+  if (!target || !girlRoutePointClear(girl, target.x, target.y)) return null;
+  if (canGirlTraverseStatic(girl, girl, target)) return [{ ...target }];
+  return findForcedReturnRoute({
+    start: girl,
+    returnData: {
+      safeReturnPoint: target,
+      navigation: { bounds: { x: 0, y: 0, width: world.width, height: world.height }, cellSize: 12 },
+    },
+    isWalkable: point => girlRoutePointClear(girl, point.x, point.y),
+    canTraverse: (from, to) => canGirlTraverseStatic(girl, from, to),
+  });
 }
 
 function playerControlLocked() {
-  return isPlayerControlLocked(state.player) || Boolean(state.girls?.cuddledBy);
+  return isPlayerControlLocked(state.player) || Boolean(state.girls?.cuddledBy)
+    || girlsRestrainingPlayer(state.girls);
 }
 
 function scenarioConfig() {
@@ -236,7 +324,7 @@ function scenarioConfig() {
       label: "Broichan: B bum-tache · T tail sweep. Move to interrupt a pose." };
   }
   if (scenario === 'girls') {
-    return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold,
+    return { time: pressure.pressureHorizonSeconds, threshold: Math.max(30, pressure.tolerancePressureThreshold),
       label: girlsConfig.instruction };
   }
   if (scenario === "impact") {
@@ -295,8 +383,8 @@ function newState() {
     looseItems.find((item) => item.id === "loose-shoe").state = "carried";
     looseItems.find((item) => item.id === "loose-shoe").ownerId = "player";
   }
-  const originalItemCount = girls ? girls.lego.length : looseItems.filter((item) => item.required).length;
-  const remainingItemCount = girls ? legoRemaining(girls) : looseItems.filter((item) => item.required && item.state !== "stored").length;
+  const originalItemCount = girls ? girls.lego.length + roomItemsRemaining(girls) : looseItems.filter((item) => item.required).length;
+  const remainingItemCount = girls ? legoRemaining(girls) + roomItemsRemaining(girls) : looseItems.filter((item) => item.required && item.state !== "stored").length;
   const initialTolerance = toleranceForState({
     remainingItems: remainingItemCount,
     originalItems: originalItemCount,
@@ -361,6 +449,11 @@ function clearMovementKeys() {
   movementPresses.clear();
 }
 
+function clearDirectionalMovementKeys() {
+  for (const key of ['w', 'a', 's', 'd']) heldKeys.delete(key);
+  movementPresses.clear();
+}
+
 function requiredItems() {
   return state.looseItems.filter((item) => item.required);
 }
@@ -369,14 +462,55 @@ function completedItems() {
   return requiredItems().filter((item) => item.state === "stored");
 }
 
+function girlsRemainingItems() {
+  return legoRemaining(state.girls) + roomItemsRemaining(state.girls)
+    + requiredItems().length - completedItems().length;
+}
+
 function setMessage(message) {
   state.message = message;
   statusText.textContent = message;
 }
 
+function addGirlMess(girl, serial) {
+  const messByGirl = {
+    elizabeth: { label: 'book', type: 'book', storageId: 'library-bookcase-storage' },
+    julia: { label: 'mug', type: 'mug', storageId: 'kitchen-island-storage' },
+    lucy: { label: 'shoe', type: 'shoe', storageId: 'boot-lobby-shoe-shelf-storage' },
+  };
+  const mess = messByGirl[girl.id] ?? messByGirl.elizabeth;
+  const direction = girl.facing ?? { x: 1, y: 0 };
+  const side = { x: -direction.y, y: direction.x };
+  const distance = girl.radius + 15;
+  const candidates = [
+    { x: girl.x - direction.x * distance, y: girl.y - direction.y * distance },
+    { x: girl.x + side.x * distance, y: girl.y + side.y * distance },
+    { x: girl.x - side.x * distance, y: girl.y - side.y * distance },
+    { x: girl.x, y: girl.y },
+  ];
+  const position = candidates.find(point => hasFloorAt(point.x, point.y, 11) && !hitsSolid(point.x, point.y, 11))
+    ?? { x: girl.x, y: girl.y };
+  const item = {
+    id: `girls-dropped-${mess.type}-${serial}`,
+    label: `${girl.label}’s dropped ${mess.label}`,
+    type: mess.type,
+    color: girl.colour,
+    correctStorageId: mess.storageId,
+    radius: 11,
+    required: true,
+    state: 'loose',
+    ownerId: null,
+    position,
+  };
+  state.looseItems.push(item);
+  state.originalItemCount += 1;
+  setMessage(`${girl.label} has dropped a ${mess.label} while wandering around.`);
+}
+
 function setFurnitureEditing(active) {
   editingFurniture = active;
   choir.stop();
+  broichanCall.stop();
   clearMovementKeys();
   if (active) { cancelTapSteps(); setControlsOpen(false); }
 }
@@ -408,12 +542,13 @@ function applyFurnitureLayout(placements) {
   solids = makeSolids();
   jamesEncounter = placeJamesEncounter(jamesScenario(jamesPosition), LEVEL_DATA, placements);
   jamesConfig = scenario === 'james' ? jamesEncounter : placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, placements);
-  girlsConfig = girlsScenario(girlsPosition);
+  girlsConfig = buildGirlsConfig(girlsPosition);
   resetGame();
 }
 
 function resetGame() {
   choir.stop();
+  broichanCall.stop();
   clearMovementKeys();
   state = newState();
   ensurePlaytestSpawn();
@@ -428,8 +563,13 @@ function contactNormalAt(x, y, radius, movement) {
     if (normal) contacts.push(normal);
   }
   for (const girl of state.girls?.girls ?? []) {
-    if (girl.mode === 'left' || Math.hypot(x - girl.x, y - girl.y) >= radius + girl.radius) continue;
+    if (Math.hypot(x - girl.x, y - girl.y) >= radius + girl.radius) continue;
     const normal = contactNormal(x, y, { type: 'circle', x: girl.x, y: girl.y, radius: girl.radius });
+    if (normal) contacts.push(normal);
+  }
+  const cat = state.girls?.cat;
+  if (cat?.mode === 'obstructing' && Math.hypot(x - cat.x, y - cat.y) < radius + cat.radius) {
+    const normal = contactNormal(x, y, { type: 'circle', x: cat.x, y: cat.y, radius: cat.radius });
     if (normal) contacts.push(normal);
   }
   for (const solid of solids) {
@@ -482,7 +622,7 @@ function beginMovementPress(key) {
   movementPresses.set(key, {
     startedAt: performance.now() / 1000,
     travelled: 0,
-    eligible: singleDirection && !heldKeys.has("shift") && state.status === "playing"
+    eligible: singleDirection && !heldKeys.has("shift") && !state.player.action?.held && state.status === "playing"
       && controlsPanel.hidden && !playerControlLocked(),
   });
   heldKeys.add(key);
@@ -502,7 +642,7 @@ function endMovementPress(key, allowTap = true) {
 
 function nudgePlayer(key, distance) {
   if (state.status !== "playing" || !controlsPanel.hidden || playerControlLocked()) return;
-  if (state.player.action?.kind !== "sniff") cancelCharacterAction();
+  if (state.player.action?.kind !== "sniff" && !state.player.action?.held) cancelCharacterAction();
   const direction = {
     w: { x: 0, y: -1 },
     a: { x: -1, y: 0 },
@@ -555,7 +695,9 @@ function updatePlayer(dt) {
     choir.stop();
   }
   const moving = ["w", "a", "s", "d"].some((key) => heldKeys.has(key));
-  if (moving && state.player.action?.kind !== "sniff") cancelCharacterAction();
+  const heldSweep = state.player.action?.kind === "sweep" && state.player.action.held
+    && state.player.action.release === null;
+  if (moving && state.player.action?.kind !== "sniff" && !heldSweep) cancelCharacterAction();
   // Sniffing overlays walking. A running dog first brakes using the usual
   // floor physics; the head animation's clock starts at walking speed.
   const waitingToSniff = state.player.action?.kind === "sniff"
@@ -588,13 +730,7 @@ function updatePlayer(dt) {
         : "James is already helping."
       : sounded ? "Aaaah! The magnificent bum-tache." : "The magnificent bum-tache!"));
   }
-  if (state.girls?.cuddledBy) {
-    cancelTapSteps();
-    clearMovementKeys();
-    state.player.velocity = { x: 0, y: 0 };
-    return;
-  }
-  if (state.player.action && state.player.action.kind !== "sniff" && state.player.action.release === null) return;
+  if (state.player.action && state.player.action.kind !== "sniff" && state.player.action.release === null && !heldSweep) return;
   if (state.player.forcedReturn) {
     updateForcedReturn(dt);
     return;
@@ -614,6 +750,12 @@ function updatePlayer(dt) {
       state.player.velocity = { x: 0, y: 0 };
     }
     if (state.player.impactRecovery === 0) setMessage("Broichan is back on his paws.");
+    return;
+  }
+  if (state.girls?.cuddledBy || girlsRestrainingPlayer(state.girls)) {
+    cancelTapSteps();
+    clearMovementKeys();
+    state.player.velocity = { x: 0, y: 0 };
     return;
   }
 
@@ -642,7 +784,7 @@ function updatePlayer(dt) {
   } else {
     const hasInput = horizontal !== 0 || vertical !== 0;
     const sniffing = state.player.action?.kind === "sniff";
-    const sprinting = heldKeys.has("shift") && hasInput && !sniffing;
+    const sprinting = heldKeys.has("shift") && hasInput && !sniffing && !heldSweep;
     state.player.sprinting = sprinting;
     const skidding = !hasInput && state.player.wasSprinting;
     const slowingFromSprint = hasInput && !sprinting && state.player.wasSprinting;
@@ -650,14 +792,17 @@ function updatePlayer(dt) {
       const length = Math.hypot(horizontal, vertical);
       horizontal /= length;
       vertical /= length;
-      state.player.facing = nextMovementFacing({
+      state.player.facing = heldSweep ? { x: -horizontal, y: -vertical } : nextMovementFacing({
         facing: state.player.facing,
         input: { x: horizontal, y: vertical },
         hasMomentum: state.player.wasSprinting,
         dt,
       });
     }
-    state.player.velocity = nextVelocity({
+    state.player.velocity = heldSweep ? {
+      x: horizontal * SWEEP_BACKWARD_SPEED,
+      y: vertical * SWEEP_BACKWARD_SPEED,
+    } : nextVelocity({
       velocity: state.player.velocity,
       input: { x: horizontal, y: vertical },
       sprinting,
@@ -670,7 +815,7 @@ function updatePlayer(dt) {
       woodFriction: tuning.woodFriction,
     });
     const speed = Math.hypot(state.player.velocity.x, state.player.velocity.y);
-    const walkingSpeed = sniffing ? SNIFF_SPEED : WALK_SPEED;
+    const walkingSpeed = heldSweep ? SWEEP_BACKWARD_SPEED : sniffing ? SNIFF_SPEED : WALK_SPEED;
     const walkingVelocityError = Math.hypot(state.player.velocity.x-horizontal*walkingSpeed, state.player.velocity.y-vertical*walkingSpeed);
     state.player.wasSprinting = sprinting || (skidding && speed > 0.001)
       || (slowingFromSprint && walkingVelocityError > 0.001);
@@ -894,6 +1039,13 @@ function useDogAction() {
     return;
   }
 
+  if (beginLucyCall(state.girls, state.player)) {
+    startSniffAnimation();
+    void broichanCall.unlock();
+    setMessage('Hold Space — Broichan’s sniff is building into a loud snort and whine for Lucy.');
+    return;
+  }
+
   const nearbyZones = layers.concealmentZones
     .map((zone) => ({
       zone,
@@ -1072,12 +1224,13 @@ function maybeStore() {
 
 function checkCompletion() {
   if (state.girls) {
-    if (!state.girls.complete) return false;
+    if (!state.girls.complete || completedItems().length !== requiredItems().length) return false;
     state.status = "success";
     cancelTapSteps();
     state.player.action = null;
     choir.stop();
-    setMessage("The girls have gone and every Lego block is in the provisional tub. Press R to replay.");
+    broichanCall.stop();
+    setMessage("The girls are tidying their rooms, the cat is with Lucy, and every Lego block is in the provisional tub. Press R to replay.");
     return true;
   }
   if (completedItems().length === requiredItems().length) {
@@ -1085,6 +1238,7 @@ function checkCompletion() {
     cancelTapSteps();
     state.player.action = null;
     choir.stop();
+    broichanCall.stop();
     setMessage(scenario === "james" ? "Everything put away! Press R to replay James’s encounter."
       : "House ready! Every required item is put away before the guests arrive.");
     return true;
@@ -1098,6 +1252,7 @@ function fail(reason) {
   cancelTapSteps();
   state.player.action = null;
   choir.stop();
+  broichanCall.stop();
   clearMovementKeys();
   setMessage(reason);
 }
@@ -1109,10 +1264,35 @@ function update(dt) {
   updateWatchers(dt);
   const animationStart = { x:state.player.x, y:state.player.y };
   updatePlayer(dt);
+  if (state.girls) {
+    const protest = beginPlayCirclePush(state.girls, state.player, {
+      canStand: (point, radius, ignoredGirlId) => canStandAt(point.x, point.y, radius, { ignoredGirlId }),
+      onMessage: setMessage,
+    });
+    const catDefense = repelPlayerFromCat(state.girls, state.player, {
+      canStand: (point, radius) => canStandAt(point.x, point.y, radius),
+      onMessage: setMessage,
+    });
+    if (protest.started || catDefense.pushed) {
+      cancelTapSteps();
+      clearDirectionalMovementKeys();
+    }
+    const physicalPush = updatePlayCirclePush(state.girls, dt, {
+      player: state.player,
+      solids,
+      isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
+      canPlayerStand: (point, radius, ignoredGirlId) => canStandAt(point.x, point.y, radius, { ignoredGirlId }),
+      onMessage: setMessage,
+    });
+    if (physicalPush.active) {
+      cancelTapSteps();
+      clearDirectionalMovementKeys();
+    }
+  }
   state.player.locomotion = advanceLocomotion(state.player.locomotion, state.player, actionPose(state.player.action), dt,
     Math.hypot(state.player.x - animationStart.x, state.player.y - animationStart.y));
   checkRestrictedDetection();
-  if (!state.player.forcedReturn) {
+  if (!state.player.forcedReturn && !girlsRestrainingPlayer(state.girls)) {
     maybePickUp();
     maybeStore();
   }
@@ -1120,9 +1300,18 @@ function update(dt) {
     updateGirls(state.girls, dt, {
       player: state.player,
       solids,
+      callHeld: heldKeys.has('space'),
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
+      planRoute: planGirlRoute,
+      onLucySummoned: () => {
+        broichanCall.play();
+        setMessage('Broichan snorts and whines loudly. Lucy is coming to move the cat.');
+      },
+      onLucyRouteBlocked: () => setMessage('Lucy heard Broichan, but cannot find a clear route to the cat yet.'),
+      onLucyCallCancelled: () => setMessage('Broichan stops before Lucy hears him. Hold Space near the cat to call her.'),
+      onGirlDropsMess: addGirlMess,
     });
-    if (state.girls.cuddledBy) {
+    if (state.girls.cuddledBy || girlsRestrainingPlayer(state.girls)) {
       clearMovementKeys();
       cancelTapSteps();
       state.player.velocity = { x: 0, y: 0 };
@@ -1130,6 +1319,7 @@ function update(dt) {
     const movedLego = sweepLego(state.girls, {
       player: state.player,
       pose: actionPose(state.player.action),
+      tail: sweepTailGeometry(state.player, actionPose(state.player.action), state.animationTime),
       dt,
       solids,
     });
@@ -1152,7 +1342,7 @@ function update(dt) {
 
   const timerRunning = tuning.lornaEnabled && !state.debugTimerFrozen;
   if (timerRunning) state.timeLeft = Math.max(0, state.timeLeft - dt);
-  const remainingItems = state.girls ? legoRemaining(state.girls) : requiredItems().length - completedItems().length;
+  const remainingItems = state.girls ? girlsRemainingItems() : requiredItems().length - completedItems().length;
   const toleranceState = toleranceForState({
     remainingItems,
     originalItems: state.originalItemCount,
@@ -1174,7 +1364,8 @@ function updateHud() {
   const actionBlocked = editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player);
   for (const button of actionButtons) {
     const fartUnavailable = button.dataset.dogAction === "fart" && (!state.girls || state.girls.fartSupply <= 0);
-    const cuddleBlocked = Boolean(state.girls?.cuddledBy) && button.dataset.dogAction !== "fart";
+    const heldByCharacter = Boolean(state.girls?.cuddledBy) || girlsRestrainingPlayer(state.girls);
+    const cuddleBlocked = heldByCharacter && button.dataset.dogAction !== "fart";
     button.hidden = button.dataset.dogAction === "fart" && !state.girls;
     button.disabled = actionBlocked || fartUnavailable || cuddleBlocked;
     button.setAttribute("aria-pressed", String(state.player.action?.kind === button.dataset.dogAction));
@@ -1186,8 +1377,8 @@ function updateHud() {
   }
   updateJamesHud();
   updateGirlsHud();
-  const complete = state.girls ? state.girls.lego.length - legoRemaining(state.girls) : completedItems().length;
-  const total = state.girls ? state.girls.lego.length : requiredItems().length;
+  const total = state.girls ? state.originalItemCount : requiredItems().length;
+  const complete = state.girls ? total - girlsRemainingItems() : completedItems().length;
   toleranceValue.textContent = tuning.lornaEnabled ? `${Math.ceil(state.tolerance)}%` : "OFF";
   toleranceTitle.textContent = tuning.lornaEnabled ? "Lorna’s window of tolerance" : `Practice · wood friction ${tuning.woodFriction.toFixed(2)}×`;
   woodFrictionValue.textContent = `${tuning.woodFriction.toFixed(2)}×`;
@@ -1230,14 +1421,29 @@ function updateGirlsHud() {
   const cuddle = encounter.cuddledBy
     ? ` · ${encounter.girls.find(girl => girl.id === encounter.cuddledBy)?.label ?? encounter.cuddledBy} is cuddling Broichan`
     : "";
-  girlsReadout.textContent = `THE GIRLS · FARTS ${encounter.fartSupply}\n${encounter.girls.map(girl => `${girl.label}: ${girl.waitingForRoute ? "waiting for a clear route" : girl.mode}`).join(" · ")}\n${girlsInPlayArea(encounter)} in the play area · ${legoRemaining(encounter)} Lego remaining${cuddle}`;
+  const restraint = encounter.playCirclePush
+    ? ` · ${encounter.girls.find(girl => girl.id === encounter.playCirclePush.girlId)?.label ?? 'A girl'} is pushing Broichan out`
+    : '';
+  const cat = encounter.cat ? ` · cat: ${encounter.cat.mode}` : '';
+  const activityLabel = girl => ({
+    'roaming-to-destination': `roaming to ${girl.roamTargetLabel ?? 'another room'}`,
+    'approaching-couch': 'heading for the couch',
+    'couch-flipping': 'forward-flipping over the couch',
+    'couch-sitting': 'sitting on the couch',
+    'couch-standing-up': 'getting up from the couch',
+  })[girl.mode] ?? girl.mode;
+  girlsReadout.textContent = `THE GIRLS\n${encounter.girls.map(girl => `${girl.label}: ${girl.waitingForRoute ? "waiting for a clear route" : activityLabel(girl)}${girl.roomItemsRemaining ? ` (${girl.roomItemsRemaining} room items)` : ''}`).join(" · ")}\n${girlsInPlayArea(encounter)} in the Lego area · ${legoRemaining(encounter)} Lego · ${roomItemsRemaining(encounter)} room items · ${requiredItems().length - completedItems().length} dropped items${cat}${cuddle}${restraint}`;
   girlsReadout.dataset.girlIds = encounter.girls.map(girl => girl.id).join(",");
   girlsReadout.dataset.modes = JSON.stringify(modes);
-  girlsReadout.dataset.fartSupply = String(encounter.fartSupply);
   girlsReadout.dataset.cuddledBy = encounter.cuddledBy ?? "";
+  girlsReadout.dataset.restrainedBy = encounter.playCirclePush?.girlId ?? '';
   girlsReadout.dataset.girlsRemaining = String(girlsInPlayArea(encounter));
   girlsReadout.dataset.legoRemaining = String(legoRemaining(encounter));
+  girlsReadout.dataset.roomItemsRemaining = String(roomItemsRemaining(encounter));
+  girlsReadout.dataset.droppedItemsRemaining = String(requiredItems().length - completedItems().length);
   girlsReadout.dataset.complete = String(encounter.complete);
+  girlsReadout.dataset.catMode = encounter.cat?.mode ?? '';
+  girlsReadout.dataset.lucyCall = encounter.lucyCall ? String(encounter.lucyCall.elapsed) : '';
 }
 
 function updateJamesHud() {
@@ -1883,7 +2089,7 @@ function normaliseKey(key) {
 }
 
 function setControlsOpen(open) {
-  if (open) choir.stop();
+  if (open) { choir.stop(); broichanCall.stop(); }
   clearMovementKeys();
   controlsPanel.hidden = !open;
   if (!open) canvas.focus?.({ preventScroll: true });
@@ -1950,10 +2156,14 @@ function cancelCharacterAction() {
   setMessage("Broichan is back on the job.");
 }
 
-function performCharacterAction(kind) {
+function performCharacterAction(kind, { held = false } = {}) {
   if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden) return;
   if (state.girls?.cuddledBy && kind !== "fart") {
     setMessage("Broichan is held in the cuddle. Fart to wriggle free.");
+    return;
+  }
+  if (girlsRestrainingPlayer(state.girls) && kind !== 'fart') {
+    setMessage('A girl has hold of Broichan and will release him at the edge of the play circle.');
     return;
   }
   if (!canPerformAction(state.player)) {
@@ -1968,15 +2178,25 @@ function performCharacterAction(kind) {
     setMessage("Broichan has no farts left. Press R to retry the prototype.");
     return;
   }
-  if (state.player.action?.kind === kind && state.player.action.release === null) return;
+  if (state.player.action?.kind === kind && state.player.action.release === null) {
+    if (held && kind === "sweep" && !state.player.action.held) {
+      state.player.action = { ...state.player.action, held: true };
+      for (const press of movementPresses.values()) press.eligible = false;
+    }
+    return;
+  }
   choir.stop();
   cancelTapSteps();
   // Audio is unlocked by the input gesture; it sounds only at the visual reveal.
   void choir.unlock();
-  clearMovementKeys();
+  if (held) {
+    for (const press of movementPresses.values()) press.eligible = false;
+  } else {
+    clearMovementKeys();
+  }
   state.player.velocity = { x: 0, y: 0 };
   state.player.wasSprinting = false;
-  state.player.action = startAction(kind, state.player);
+  state.player.action = startAction(kind, state.player, { held });
   const actionMessage = {
     bumtache: "Behold the bum-tache…",
     sweep: "Broichan looks back and sweeps with his tail.",
@@ -1990,6 +2210,7 @@ function performCharacterAction(kind) {
 
 function toggleCharacterSound() {
   choir.setMuted(!choir.muted);
+  broichanCall.setMuted(choir.muted);
   soundToggle.textContent = choir.muted ? "Sound off" : "Sound on";
   soundToggle.setAttribute("aria-pressed", String(!choir.muted));
 }
@@ -2000,6 +2221,7 @@ window.addEventListener("keydown", (event) => {
   // button still has keyboard focus. Suppress the browser's button click.
   if (event.code === "Space" && controlsPanel.hidden) {
     event.preventDefault();
+    heldKeys.add('space');
     if (!event.repeat) useDogAction();
     return;
   }
@@ -2011,7 +2233,7 @@ window.addEventListener("keydown", (event) => {
   const actionKind = { b: "bumtache", t: "sweep", f: "fart" }[event.key.toLowerCase()];
   if (actionKind) {
     event.preventDefault();
-    if (!event.repeat) performCharacterAction(actionKind);
+    if (!event.repeat) performCharacterAction(actionKind, { held: actionKind === "sweep" });
     return;
   }
   const key = normaliseKey(event.key);
@@ -2045,7 +2267,14 @@ window.addEventListener("keydown", (event) => {
 
 window.addEventListener("keyup", (event) => {
   if (editingFurniture) return;
-  if (event.code === "Space" && controlsPanel.hidden) event.preventDefault();
+  if (event.code === "Space" && controlsPanel.hidden) {
+    event.preventDefault();
+    heldKeys.delete('space');
+  }
+  if (event.key.toLowerCase() === "t" && state.player.action?.kind === "sweep" && state.player.action.held) {
+    event.preventDefault();
+    cancelCharacterAction();
+  }
   const key = normaliseKey(event.key);
   if (event.key === "Shift") heldKeys.delete("shift");
   if (key) {
@@ -2065,6 +2294,7 @@ window.addEventListener("blur", () => {
   cancelTapSteps();
   cancelCharacterAction();
   choir.stop();
+  broichanCall.stop();
 });
 for (const button of actionButtons) {
   button.addEventListener("click", () => {

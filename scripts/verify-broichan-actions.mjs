@@ -51,6 +51,14 @@ assert.equal(actionPose(advanceAction(startAction("bumtache", player), REVEAL_TI
   "Broichan must hold the pointed pose for the complete spoken-word timer.");
 
 assert.equal(canPerformAction(player), true, "An unrestricted dog should be able to pose while carrying.");
+let heldSweep = startAction("sweep", player, { held: true });
+assert.equal(heldSweep.held, true, "A keyboard-held sweep must be distinguishable from the finite button action.");
+heldSweep = advanceAction(heldSweep, ACTION_DURATIONS.sweep * 3).action;
+assert.ok(heldSweep, "A held sweep must continue beyond the one-shot animation duration.");
+assert.equal(actionPose(heldSweep).held, true);
+heldSweep = releaseAction(heldSweep);
+assert.equal(heldSweep.held, false, "Releasing T must begin the normal smooth return.");
+assert.equal(advanceAction(heldSweep, 0.2).action, null, "The released held sweep must promptly return control.");
 for (const invalid of ["look", "recruit", "toString", "__proto__", "", undefined]) {
   assert.equal(startAction(invalid, player), null, `Unknown action ${String(invalid)} must not lock the dog.`);
 }

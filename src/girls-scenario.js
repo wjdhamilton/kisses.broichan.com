@@ -1,6 +1,44 @@
 import { planPoint } from './house-plan.js?v=109-library-walls';
 
 const p = planPoint;
+const legoPlayCentre = p(214, 1127);
+const facePoint = (from, target = legoPlayCentre) => {
+  const dx = target.x - from.x;
+  const dy = target.y - from.y;
+  const length = Math.hypot(dx, dy) || 1;
+  return Object.freeze({ x: dx / length, y: dy / length });
+};
+
+const roomRoutes = Object.freeze({
+  elizabeth: Object.freeze([p(190, 1100), p(190, 1010), p(202, 960), p(202, 920), p(202, 478), p(242, 478), p(250, 520)]),
+  julia: Object.freeze([p(190, 1100), p(190, 1010), p(202, 960), p(202, 920), p(202, 642), p(242, 642), p(250, 680)]),
+  lucy: Object.freeze([p(230, 1100), p(190, 1100), p(190, 1010), p(202, 960), p(202, 920), p(202, 847), p(242, 847), p(250, 890)]),
+});
+
+const returnTargets = Object.freeze({
+  elizabeth: p(214, 1088),
+  julia: p(260, 1120),
+  lucy: p(222, 1144),
+});
+
+const returnRoutes = Object.freeze(Object.fromEntries(Object.entries(roomRoutes).map(([id, route]) => [
+  id, Object.freeze([...route].reverse().concat(returnTargets[id])),
+])));
+
+const catEncounter = Object.freeze({
+  id: 'reading-room-cat',
+  label: 'OBSTRUCTING CAT',
+  position: p(388, 1120),
+  lucyApproachRoute: Object.freeze([
+    p(242, 847), p(202, 847), p(202, 920), p(202, 960), p(190, 1010), p(190, 1100), p(345, 1120), p(368, 1120),
+  ]),
+  lucyPlayApproachRoute: Object.freeze([
+    p(345, 1120), p(368, 1120),
+  ]),
+  lucyReturnRoute: Object.freeze([
+    p(345, 1120), p(190, 1100), p(190, 1010), p(202, 960), p(202, 920), p(202, 847), p(242, 847), p(250, 890),
+  ]),
+});
 
 // These props and placements belong only to the focused character encounter.
 // They are deliberately not part of the accepted house or furniture data.
@@ -8,24 +46,39 @@ export const GIRLS_SCENARIOS = Object.freeze({
   reading: Object.freeze({
     id: 'reading',
     label: 'Reading-room Lego prototype',
-    instruction: 'The girls are playing with Lego. Face away from them and press F, then use T to sweep the blocks into the provisional tub.',
-    playerSpawn: p(340, 1140),
+    instruction: 'Fart to send the girls to tidy 3–4 room items; they return with more mess and cuddles. Sweep Lego and call Lucy near the cat.',
+    playerSpawn: p(300, 1130),
     playerFacing: { x: 1, y: 0 },
-    fartSupply: 3,
-    cuddleEnabled: false,
+    unlimitedFarts: true,
+    cuddleEnabled: true,
+    cuddleOnlyAfterRoomTidy: true,
+    playCircle: Object.freeze({ centre: legoPlayCentre, radius: 58 }),
     girls: Object.freeze([
-      Object.freeze({ id: 'elizabeth', label: 'Elizabeth', colour: '#6f8fd8', spawn: p(260, 1115), exitDelay: 0 }),
-      Object.freeze({ id: 'julia', label: 'Julia', colour: '#d86f9b', spawn: p(285, 1125), exitDelay: 0.18 }),
-      Object.freeze({ id: 'lucy', label: 'Lucy', colour: '#78b67f', spawn: p(315, 1115), exitDelay: 0.36 }),
+      Object.freeze({ id: 'elizabeth', label: 'Elizabeth', colour: '#6f8fd8', spawn: returnTargets.elizabeth,
+        facing: facePoint(returnTargets.elizabeth), exitDelay: 0, roomItems: 3 }),
+      Object.freeze({ id: 'julia', label: 'Julia', colour: '#d86f9b', spawn: returnTargets.julia,
+        facing: facePoint(returnTargets.julia), exitDelay: 0.18, roomItems: 4 }),
+      Object.freeze({ id: 'lucy', label: 'Lucy', colour: '#78b67f', spawn: returnTargets.lucy,
+        facing: facePoint(returnTargets.lucy), exitDelay: 0.36, roomItems: 3 }),
     ]),
-    exitRoute: Object.freeze([p(350, 1120), p(375, 1120)]),
-    legoTub: Object.freeze({ id: 'girls-lego-tub', label: 'PROVISIONAL LEGO TUB', position: p(220, 1115), radius: 31 }),
+    roomRoutes,
+    returnRoutes,
+    cat: catEncounter,
+    requireCatRemoval: true,
+    legoTub: Object.freeze({ id: 'girls-lego-tub', label: 'PROVISIONAL LEGO TUB', position: p(246, 1075), radius: 31 }),
     lego: Object.freeze([
-      Object.freeze({ id: 'lego-red', colour: '#e45454', position: p(250, 1138) }),
-      Object.freeze({ id: 'lego-blue', colour: '#4f86dc', position: p(270, 1142) }),
-      Object.freeze({ id: 'lego-yellow', colour: '#e8c84d', position: p(292, 1138) }),
-      Object.freeze({ id: 'lego-green', colour: '#55a66c', position: p(312, 1142) }),
-      Object.freeze({ id: 'lego-white', colour: '#e7e8e1', position: p(330, 1135) }),
+      Object.freeze({ id: 'lego-red', colour: '#e45454', position: p(214, 1127) }),
+      Object.freeze({ id: 'lego-blue', colour: '#4f86dc', position: p(225, 1115) }),
+      Object.freeze({ id: 'lego-yellow', colour: '#e8c84d', position: p(232, 1130) }),
+      Object.freeze({ id: 'lego-green', colour: '#55a66c', position: p(238, 1141) }),
+      Object.freeze({ id: 'lego-white', colour: '#e7e8e1', position: p(206, 1112) }),
+      Object.freeze({ id: 'lego-orange', colour: '#e99a45', position: p(198, 1104) }),
+      Object.freeze({ id: 'lego-purple', colour: '#9567cf', position: p(238, 1098) }),
+      Object.freeze({ id: 'lego-pink', colour: '#e580b6', position: p(246, 1110) }),
+      Object.freeze({ id: 'lego-teal', colour: '#45b8ad', position: p(249, 1137) }),
+      Object.freeze({ id: 'lego-lime', colour: '#94c84a', position: p(190, 1095) }),
+      Object.freeze({ id: 'lego-cyan', colour: '#52bfe3', position: p(226, 1098) }),
+      Object.freeze({ id: 'lego-navy', colour: '#5066a8', position: p(218, 1120) }),
     ]),
   }),
   cuddle: Object.freeze({
@@ -34,7 +87,7 @@ export const GIRLS_SCENARIOS = Object.freeze({
     instruction: 'Approach Lucy for a cuddle, then press F to make her release Broichan.',
     playerSpawn: p(330, 1125),
     playerFacing: { x: 1, y: 0 },
-    fartSupply: 3,
+    unlimitedFarts: true,
     cuddleEnabled: true,
     cuddleGirlId: 'lucy',
     girls: Object.freeze([
@@ -42,7 +95,8 @@ export const GIRLS_SCENARIOS = Object.freeze({
       Object.freeze({ id: 'julia', label: 'Julia', colour: '#d86f9b', spawn: p(275, 1140), exitDelay: 0.18 }),
       Object.freeze({ id: 'lucy', label: 'Lucy', colour: '#78b67f', spawn: p(305, 1125), exitDelay: 0.36 }),
     ]),
-    exitRoute: Object.freeze([p(350, 1120), p(375, 1120)]),
+    roomRoutes,
+    returnRoutes,
     legoTub: Object.freeze({ id: 'girls-lego-tub', label: 'PROVISIONAL LEGO TUB', position: p(220, 1115), radius: 31 }),
     lego: Object.freeze([
       Object.freeze({ id: 'lego-red', colour: '#e45454', position: p(255, 1135) }),

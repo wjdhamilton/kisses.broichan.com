@@ -238,6 +238,22 @@ console.log('James visibility PASS: rendered head cone, standing/sofa gaze, thin
 console.log('James sofa exit PASS: an occupied landing keeps him on the sofa until Broichan moves.');
 
 {
+  const { james, player, items, step, until, flash } = fixture({ randomValues: [0.9, 0.9] });
+  Object.assign(player, { x: 130, y: 100, radius: 10 });
+  assert.ok(flash());
+  let leftDirectLine = false;
+  for (let frame = 0; frame < 20 * 60 && items[0].state === 'loose'; frame += 1) {
+    step();
+    if (Math.abs(james.y - 100) > 1) leftDirectLine = true;
+  }
+  until(() => items[0].state !== 'loose');
+  assert.equal(leftDirectLine, true, 'James must route around Broichan rather than waiting on the direct line.');
+  assert.ok(Math.hypot(james.x - player.x, james.y - player.y) >= james.radius + player.radius,
+    'James must keep his full collision clearance while going around Broichan.');
+}
+console.log('James live-obstacle route PASS: he detours around Broichan.');
+
+{
   const { layers } = LEVEL_DATA;
   const entities = [...layers.fixedFixtures, ...layers.furniture];
   const greySofa = entityCollider(entities.find(entity => entity.id === 'living-grey-sofa'));

@@ -10,6 +10,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Controls and display
 
+- [x] Make the house walls white — completed 17 September 2026.
+
 - [ ] Add an in-game fullscreen mode and control — recorded 6 September 2026.
 
 - [ ] PlayStation controller support — recorded 4 September 2026.
@@ -34,6 +36,10 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 - [ ] Replace James's simple greybox appearance with a recognisable likeness in a later character-art pass — recorded 5 September 2026.
 
+## The girls
+
+- [x] Elizabeth, Julia and Lucy's room-tidying changes the item count: they clear 3, 4 and 3 room items respectively before returning to the shared house — completed 14 September 2026. Each then drops a cleanable book and can resume obstructing or cuddling Broichan.
+
 ## Broichan's bum-tache animation
 
 - [ ] The bum-tache should point down — recorded 4 September 2026.
@@ -42,6 +48,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Broichan's tail-sweep animation
 
-- [ ] Broichan should move backwards as he tail-sweeps — recorded 5 September 2026.
+- [x] Broichan moves backwards tail-first while T is held with WASD and keeps sweeping until T is released; visible-tail contact now activates Lego homing into the tub — updated 17 September 2026.
+
+- [x] Reduce Broichan's tail-sweep effect area so Lego moves only when it touches the sampled visible tail curve — completed 17 September 2026.
 
 These are pending tasks, not implemented changes. The broader character and progression specification remains in [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md).

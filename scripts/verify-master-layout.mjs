@@ -70,6 +70,16 @@ for(const [girl,x,frontY,backId] of [
 }
 assert.deepEqual(a.wallSegments.find(w=>w.id==='julia-ensuite-north').rect,planRect(267,703,42.3,7),'The bathroom wall still meets the interlocking divider.');
 const wallById=id=>a.wallSegments.find(w=>w.id===id).rect;
+const f03EastFlank=wallById('library-f03-east-flank');
+const f03WestFlank=wallById('library-f03-west-flank');
+const f03EastInfill=a.floorTransitions.find(({id})=>id==='library-f03-east-floor-infill');
+assert.deepEqual(f03EastFlank,planRect(357.635,1154.4,7,18.6),
+  'F03 east return keeps one wall thickness and aligns with the middle divider.');
+assert.deepEqual(f03EastInfill,{id:'library-f03-east-floor-infill',material:'brick',rect:planRect(364.635,1154.4,6.365,18.6)},
+  'The released space east of F03 is living-room floor rather than a projecting wall.');
+const librarySouthWindow=a.windows.find(({id})=>id==='W.G.008-library-south').rect;
+close(librarySouthWindow.x+librarySouthWindow.width,f03WestFlank.x,
+  'The south library window must end at the F03 bookcase wall.');
 for(const id of ['lucy-corridor-south','wing-east']) {
  const side=wallById(id),south=wallById('wing-south');
  close(side.y+side.height,south.y,`${id}: close the corner gap at Lucy's south wall.`);

@@ -150,7 +150,8 @@ export const HOUSE_ARCHITECTURE = {
     window('W.G.022-lucy-east',389,825,10,65),
     ...[[15,309,337],[14,417,447],[13,526,556],[12,635,665],[11,744,774],[10,853,880],[9,961,992]].map(([id,a,b])=>window(`W.G.${String(id).padStart(3,'0')}-west`,152,a,9,b-a)),
     window('W.G.008-library-west',152,1095,9,78),
-    window('W.G.008-library-south',155,1176,117,9),
+    // Stop at F03's west return rather than continuing behind the bookcase wall.
+    window('W.G.008-library-south',155,1176,91.235,9),
     window('W.G.007-living-south',410,1176,livingWestWindowEnd-410,9),
     window('W.G.006-living-south',livingEastWindowX,1176,livingEastWindowWidth,9),
     window('W.G.005-dining-south',662,1176,97,9),
@@ -211,6 +212,10 @@ const floorMaterialNear = rect => {
 };
 HOUSE_ARCHITECTURE.floorTransitions = [
   ...[...wallFloorFills,...doorFloorFills].map(f=>({...f,material:floorMaterialNear(f.rect)})),
+  // F03's east return keeps the common wall thickness and remains aligned
+  // with the reading/living divider. The remainder of the old thick trace is
+  // living-room floor, not a projecting second wall.
+  {id:'library-f03-east-floor-infill',material:'brick',rect:r(364.635,1154.4,6.365,18.6)},
   {id:'elizabeth-julia-floor-infill',material:'carpet',rect:r(225,566,163,14)},
   {id:'wing-south-floor-infill',material:'carpet',rect:r(218,937,177,3)},
   {id:'kitchen-east-floor',material:'brick',rect:r(944,947,35,197)},

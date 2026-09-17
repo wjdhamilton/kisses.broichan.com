@@ -1,4 +1,4 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=1-girls';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=20-house-roaming';
 import { circleTouchesSolid } from './collision-geometry.js?v=1';
 import { isSightBlocked } from './restricted-wing.js?v=4-layout-refresh-1';
 
@@ -24,7 +24,8 @@ function drawSpeech(context, girl) {
 
 export function drawGirl(context, { girl, time = 0 } = {}) {
   const palette = GIRL_PALETTES[girl.id] ?? { clothing: girl.colour, accent: '#fff', hair: '#765' };
-  const walking = girl.mode === 'leaving';
+  const walking = ['going-to-room', 'returning-to-play', 'mischief', 'going-to-cat', 'carrying-cat', 'restraining',
+    'returning-from-push', 'roaming-to-destination', 'approaching-couch'].includes(girl.mode);
   const reacting = girl.mode === 'reacting';
   const bounce = walking ? Math.sin(time * 12 + girl.x * 0.02) * 1.5 : reacting ? Math.sin(time * 18) * 2 : 0;
   const angle = Math.atan2(girl.facing.y, girl.facing.x);
@@ -32,6 +33,13 @@ export function drawGirl(context, { girl, time = 0 } = {}) {
   context.translate(girl.x, girl.y + bounce);
   context.rotate(angle);
   if (girl.mode === 'cuddling') context.scale(1.08, 1.08);
+  if (girl.mode === 'couch-flipping') {
+    const progress = girl.acrobatics?.progress ?? 0;
+    context.rotate(Math.sin(progress * Math.PI * 2) * 0.16);
+    context.scale(0.48 + Math.abs(Math.cos(progress * Math.PI * 2)) * 0.52, 1);
+  } else if (girl.mode === 'couch-sitting') {
+    context.scale(0.82, 0.88);
+  }
   context.fillStyle = palette.clothing;
   context.strokeStyle = '#263544';
   context.lineWidth = 2;
@@ -56,6 +64,40 @@ export function drawGirl(context, { girl, time = 0 } = {}) {
     context.lineWidth = 3;
     context.beginPath();
     context.arc(-3, 0, 18, -0.9, 0.9);
+    context.stroke();
+  } else if (girl.mode === 'tidying') {
+    const reach = 11 + Math.sin(time * 5 + girl.x * 0.01) * 3;
+    context.strokeStyle = palette.accent;
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(-3, -5);
+    context.lineTo(reach, -11);
+    context.moveTo(-3, 5);
+    context.lineTo(reach, 11);
+    context.stroke();
+  } else if (girl.mode === 'restraining') {
+    context.strokeStyle = palette.accent;
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(-2, -6);
+    context.lineTo(18, -10);
+    context.moveTo(-2, 6);
+    context.lineTo(18, 10);
+    context.stroke();
+  } else if (girl.mode === 'couch-flipping') {
+    context.strokeStyle = palette.accent;
+    context.lineWidth = 2.5;
+    context.beginPath();
+    context.arc(0, 0, 20, -2.5, 2.5);
+    context.stroke();
+  } else if (girl.mode === 'couch-sitting') {
+    context.strokeStyle = palette.accent;
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(-2, -6);
+    context.lineTo(12, -10);
+    context.moveTo(-2, 6);
+    context.lineTo(12, 10);
     context.stroke();
   }
   context.rotate(-angle);
@@ -119,8 +161,47 @@ export function drawGirlsEncounter(context, { encounter, time = 0, solids = [] }
     }
     context.restore();
   }
+  if (encounter.cat) {
+    const cat = encounter.cat;
+    const angle = cat.carriedBy
+      ? Math.atan2(encounter.girls.find(girl => girl.id === cat.carriedBy)?.facing.y ?? 0,
+        encounter.girls.find(girl => girl.id === cat.carriedBy)?.facing.x ?? 1)
+      : 0;
+    context.save();
+    context.translate(cat.x, cat.y);
+    context.rotate(angle);
+    context.fillStyle = '#6e7380';
+    context.strokeStyle = '#252b34';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.ellipse(0, 0, 12, 8, 0, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.beginPath();
+    context.arc(10, -2, 6, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.beginPath();
+    context.moveTo(8, -7); context.lineTo(10, -13); context.lineTo(13, -7);
+    context.moveTo(13, -6); context.lineTo(16, -12); context.lineTo(18, -5);
+    context.fill();
+    context.stroke();
+    context.beginPath();
+    context.moveTo(-11, -2);
+    context.quadraticCurveTo(-23, -15, -17, -22);
+    context.stroke();
+    context.rotate(-angle);
+    context.font = '800 8px system-ui, sans-serif';
+    context.fillStyle = '#f0f2f6';
+    context.textAlign = 'center';
+    const catLabel = cat.mode === 'obstructing'
+      ? cat.warningRemaining > 0 ? 'HISS! · CALL LUCY' : 'CAT · HOLD SPACE NEARBY'
+      : cat.mode.toUpperCase();
+    context.fillText(catLabel, 0, -17);
+    context.restore();
+  }
   for (const girl of encounter.girls) {
-    if (!girl.leftPlayArea) drawGirl(context, { girl, time });
+    drawGirl(context, { girl, time });
   }
   context.restore();
 }
