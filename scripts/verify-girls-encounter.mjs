@@ -258,6 +258,7 @@ assert.equal(immediatelySummonedLucy.mode, 'going-to-cat');
 assert.equal(immediatelySummonedLucy.leftPlayArea, true);
 assert.deepEqual(immediatelySummonedLucy.route, immediateLucyCat.lucyPlayApproachRoute,
   'A Lucy summoned from the Lego game must use the direct clear shared-area route.');
+
 const roamingLucyEncounter = createGirlsEncounter(GIRLS_SCENARIOS.reading);
 const roamingLucyCats = createGirlsCats();
 const roamingLucyCat = girlsCat(roamingLucyCats);
@@ -822,6 +823,58 @@ async function gameHarness(search = '?scenario=girls') {
   return { run, key, keyUp, element };
 }
 
+const cuddleRaceGame = await gameHarness('?scenario=girls');
+const cuddleRaceSetup = JSON.parse(cuddleRaceGame.run(`(() => {
+  const cat=state.cats.cats[0],lucy=state.girls.girls.find(girl=>girl.id==='lucy');
+  const playerDistance=${CAT_PROTOTYPE.lucyCallRange - 4},cuddleDistance=${GIRLS_PROTOTYPE.cuddleRange - 3};
+  let choice=null;
+  for(let playerIndex=0;playerIndex<64&&!choice;playerIndex+=1){
+    const playerAngle=playerIndex*Math.PI*2/64;
+    const playerPoint={x:cat.x+Math.cos(playerAngle)*playerDistance,y:cat.y+Math.sin(playerAngle)*playerDistance};
+    if(!canStandAt(playerPoint.x,playerPoint.y,state.player.radius,{ignoredActorIds:[cat.id,lucy.id]}))continue;
+    for(let lucyIndex=0;lucyIndex<64;lucyIndex+=1){
+      const lucyAngle=lucyIndex*Math.PI*2/64;
+      const lucyPoint={x:playerPoint.x+Math.cos(lucyAngle)*cuddleDistance,
+        y:playerPoint.y+Math.sin(lucyAngle)*cuddleDistance};
+      if(Math.hypot(lucyPoint.x-cat.x,lucyPoint.y-cat.y)<lucy.radius+cat.radius)continue;
+      if(canAutonomousStand(lucy,lucyPoint,{ignoreActorIds:['player',cat.id]})){
+        choice={playerPoint,lucyPoint}; break;
+      }
+    }
+  }
+  if(!choice)return JSON.stringify({found:false});
+  Object.assign(state.player,choice.playerPoint,{velocity:{x:0,y:0},impactRecovery:0});
+  Object.assign(lucy,choice.lucyPoint,{mode:'mischief',leftPlayArea:false,
+    roamActivityRemaining:99,wanderPause:99});
+  return JSON.stringify({
+    found:true,
+    playerClear:canStandAt(state.player.x,state.player.y,state.player.radius,{ignoredActorIds:[cat.id,lucy.id]}),
+    lucyClear:canAutonomousStand(lucy,lucy,{ignoreActorIds:['player',cat.id]}),
+    playerCatDistance:Math.hypot(state.player.x-cat.x,state.player.y-cat.y),
+    playerLucyDistance:Math.hypot(state.player.x-lucy.x,state.player.y-lucy.y),
+  });
+})()`));
+assert.equal(cuddleRaceSetup.found, true,
+  'The accepted layout needs a clear calling point where Lucy can also begin a cuddle.');
+assert.equal(cuddleRaceSetup.playerClear, true);
+assert.equal(cuddleRaceSetup.lucyClear, true);
+assert.ok(cuddleRaceSetup.playerCatDistance <= CAT_PROTOTYPE.lucyCallRange);
+assert.ok(cuddleRaceSetup.playerLucyDistance <= GIRLS_PROTOTYPE.cuddleRange);
+cuddleRaceGame.key(' ');
+cuddleRaceGame.run('update(0.1)');
+assert.equal(cuddleRaceGame.run('state.girls.cuddledBy'), 'lucy',
+  'The real regression setup must let Lucy begin a collision-valid cuddle during the held call.');
+assert.equal(cuddleRaceGame.run("state.girls.girls.find(girl=>girl.id==='lucy').mode"), 'cuddling');
+cuddleRaceGame.run(`update(${CAT_PROTOTYPE.lucyCallHold})`);
+cuddleRaceGame.keyUp(' ');
+assert.equal(cuddleRaceGame.run('state.girls.lucyCall'), null,
+  'A pending cat call must cancel if Lucy becomes busy before hearing Broichan.');
+assert.equal(cuddleRaceGame.run("state.girls.girls.find(girl=>girl.id==='lucy').mode"), 'cuddling',
+  'Cancelling the call must not reassign a cuddling Lucy to the cat while Broichan remains locked.');
+assert.equal(cuddleRaceGame.run('state.girls.cuddledBy'), 'lucy');
+assert.equal(cuddleRaceGame.run('state.cats.cats[0].callAttention'), false,
+  'Cancelling the interrupted call must release the selected cat.');
+
 const game = await gameHarness();
 assert.deepEqual(JSON.parse(game.run('JSON.stringify(state.girls.girls.map(g=>g.id))')), ids);
 const catsGame = await gameHarness('?scenario=cats');
@@ -835,7 +888,7 @@ catsGame.run('updateHud()');
 assert.equal(catsGame.element('#progress-value').textContent, '0 / 3');
 assert.equal(catsGame.element('#cats-readout').dataset.catIds,
   'reading-room-cat,ginger-cat,tuxedo-cat');
-assert.match(catsGame.element('#status-text').textContent, /Ash, Marmalade and Domino/);
+assert.match(catsGame.element('#status-text').textContent, /Dusky, Columbo and Momo/);
 assert.match(catsGame.element('#girls-readout').textContent, /0 \/ 3 cats settled/);
 assert.doesNotMatch(catsGame.element('#girls-readout').textContent, /Lego|room items|dropped items/i,
   'The focused cats HUD must omit unrelated girls-encounter objectives.');
@@ -850,6 +903,119 @@ const firstCatsScenarioTrace = catsScenarioTrace();
 catsGame.run('resetGame()');
 assert.deepEqual(catsScenarioTrace(), firstCatsScenarioTrace,
   'Restarting the focused cats scenario must reproduce both cat and Lucy behaviour.');
+
+const normalGame = await gameHarness('');
+normalGame.run('updateHud()');
+assert.equal(normalGame.run('state.girls.config.id'), 'house-cats',
+  'Ordinary play must instantiate Lucy as the cat helper.');
+assert.equal(normalGame.run('state.girls.girls.length'), 1);
+assert.equal(normalGame.run('state.girls.girls[0].id'), 'lucy');
+assert.equal(normalGame.run('state.cats.cats.length'), 3);
+assert.equal(normalGame.run('state.cats.requiredCatIds.length'), 3,
+  'All three normal-game cats must be callable.');
+assert.equal(normalGame.run('requiredItems().length'), 4,
+  'Adding Lucy must not replace the ordinary loose-item objective.');
+assert.equal(normalGame.run('state.originalItemCount'), 4);
+assert.equal(normalGame.element('#progress-value').textContent, '0 / 4');
+assert.equal(normalGame.element('#girls-readout').hidden, true,
+  'Normal Lucy status belongs in the cat panel rather than overlapping the James panel.');
+assert.match(normalGame.element('#cats-readout').textContent, /Dusky.*Columbo.*Momo/s);
+assert.match(normalGame.element('#cats-readout').textContent, /Hold Space near a cat.*Lucy/i);
+
+const normalPlayerHome = JSON.parse(normalGame.run('JSON.stringify({x:state.player.x,y:state.player.y})'));
+const normalCatIds = JSON.parse(normalGame.run('JSON.stringify(state.cats.requiredCatIds)'));
+const placeNormalCaller = catId => normalGame.run(`(() => {
+  const cat=state.cats.cats.find(candidate=>candidate.id===${JSON.stringify(catId)});
+  cat.mode='resting'; cat.activityTimer=Infinity; cat.route=[]; cat.routeIndex=0; cat.routeTarget=null;
+  const radius=${CAT_PROTOTYPE.lucyCallRange - 4};
+  for(let index=0;index<32;index+=1){
+    const angle=index*Math.PI*2/32;
+    const point={x:cat.x+Math.cos(angle)*radius,y:cat.y+Math.sin(angle)*radius};
+    if(canStandAt(point.x,point.y,state.player.radius,{ignoredActorIds:[cat.id]})){
+      state.player.x=point.x; state.player.y=point.y; state.player.velocity={x:0,y:0};
+      return true;
+    }
+  }
+  return false;
+})()`);
+const moveNormalPlayerHome = () => normalGame.run(`state.player.x=${normalPlayerHome.x};
+  state.player.y=${normalPlayerHome.y}; state.player.velocity={x:0,y:0}`);
+
+assert.equal(placeNormalCaller(normalCatIds[0]), true, 'Dusky needs a clear normal-game calling point.');
+normalGame.key(' ');
+assert.match(normalGame.element('#status-text').textContent, /Hold Space.*Lucy/i,
+  'Real Space input must begin Broichan’s call in ordinary play.');
+normalGame.run(`update(${CAT_PROTOTYPE.lucyCallHold / 2})`);
+normalGame.keyUp(' ');
+normalGame.run('update(1/60)');
+assert.equal(normalGame.run('state.girls.lucyCall'), null,
+  'Releasing Space before the hold completes must cancel the normal-game call.');
+assert.equal(normalGame.run(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(normalCatIds[0])}).callAttention`), false);
+
+assert.equal(placeNormalCaller(normalCatIds[0]), true);
+normalGame.key(' ');
+normalGame.run(`update(${CAT_PROTOTYPE.lucyCallHold + 0.01})`);
+assert.equal(normalGame.run('state.girls.girls[0].mode'), 'going-to-cat');
+assert.equal(normalGame.run('state.girls.girls[0].catTask.targetCatId'), normalCatIds[0],
+  'The normal-game held call must lock the selected cat by ID.');
+normalGame.keyUp(' ');
+
+normalGame.key(' ');
+assert.match(normalGame.element('#status-text').textContent, /already helping with a cat/i,
+  'Retrying beside Lucy’s reserved target must report that she is busy instead of falling through to a sniff.');
+normalGame.keyUp(' ');
+
+assert.equal(placeNormalCaller(normalCatIds[1]), true);
+normalGame.key(' ');
+assert.match(normalGame.element('#status-text').textContent, /already helping with a cat/i,
+  'Calling while Lucy is occupied must report that she is busy instead of falling through to an ordinary sniff.');
+normalGame.keyUp(' ');
+moveNormalPlayerHome();
+normalGame.run(`for(let frame=0;frame<3600&&state.cats.cats.find(cat=>cat.id===${JSON.stringify(normalCatIds[0])}).mode!=='cuddling-in-room';frame+=1)update(1/60)`);
+assert.equal(normalGame.run(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(normalCatIds[0])}).mode`), 'cuddling-in-room',
+  'Lucy must finish carrying Dusky to her room through the ordinary real-house route.');
+
+for (const catId of normalCatIds.slice(1)) {
+  assert.equal(placeNormalCaller(catId), true, `${catId} needs a clear normal-game calling point.`);
+  normalGame.key(' ');
+  normalGame.run(`update(${CAT_PROTOTYPE.lucyCallHold + 0.01})`);
+  normalGame.run('for(let frame=0;frame<180&&!state.girls.girls[0].catTask;frame+=1)update(1/60)');
+  const normalCallState = JSON.parse(normalGame.run(`JSON.stringify({
+    status:state.status, message:state.message, lucyMode:state.girls.girls[0].mode,
+    target:state.girls.girls[0].catTask?.targetCatId??null,
+    call:state.girls.lucyCall, cat:state.cats.cats.find(candidate=>candidate.id===${JSON.stringify(catId)}),
+    approaches:(()=>{
+      const lucy=state.girls.girls[0];
+      const cat=state.cats.cats.find(candidate=>candidate.id===${JSON.stringify(catId)});
+      const dx=cat.x-state.player.x,dy=cat.y-state.player.y,length=Math.hypot(dx,dy)||1;
+      const away={x:dx/length,y:dy/length},clearance=lucy.radius+cat.radius+4;
+      return [0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI].map(offset=>{
+        const direction={x:away.x*Math.cos(offset)-away.y*Math.sin(offset),y:away.x*Math.sin(offset)+away.y*Math.cos(offset)};
+        const point={x:cat.x+direction.x*clearance,y:cat.y+direction.y*clearance};
+        return {point,clear:canAutonomousStand(lucy,point),blocker:dynamicBlockerAt(lucy,point)?.id??null,
+          floor:hasFloorAt(point.x,point.y,lucy.radius),solid:hitsSolid(point.x,point.y,lucy.radius),
+          route:planGirlRoute(lucy,point)?.length??null};
+      });
+    })(),
+  })`));
+  assert.equal(normalCallState.target, catId,
+    `Normal Lucy call did not lock ${catId}: ${JSON.stringify(normalCallState)}`);
+  normalGame.keyUp(' ');
+  moveNormalPlayerHome();
+  normalGame.run(`for(let frame=0;frame<3600&&state.cats.cats.find(cat=>cat.id===${JSON.stringify(catId)}).mode!=='cuddling-in-room';frame+=1)update(1/60)`);
+  assert.equal(normalGame.run(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(catId)}).mode`), 'cuddling-in-room',
+    'Lucy must be reusable for every normal-game cat.');
+}
+assert.equal(normalGame.run('state.status'), 'playing');
+assert.equal(normalGame.run('completedItems().length'), 0,
+  'Cat collection must not silently complete ordinary loose items.');
+
+const normalCompletionGame = await gameHarness('');
+normalCompletionGame.run(`state.looseItems.filter(item=>item.required).forEach(item=>{item.state='stored'}); checkCompletion()`);
+assert.equal(normalCompletionGame.run('state.status'), 'success',
+  'Ordinary completion must remain item-based rather than requiring every cat to be moved.');
+assert.equal(normalCompletionGame.run("state.cats.cats.every(cat=>cat.mode!=='cuddling-in-room')"), true);
+
 const authoredRouteFailures = JSON.parse(game.run(`(() => {
   const encounter = state.girls;
   const cats = state.cats;
@@ -968,7 +1134,7 @@ assert.ok(catGuardGame.run('Math.hypot(state.player.x-state.cats.cats[0].x,state
   'The real house collision path must eject Broichan from the cat boundary.');
 assert.match(catGuardGame.run('state.cats.cats[0].speech'), /hiss/i,
   'The original reading-room cat must retain its hissing reaction.');
-assert.match(catGuardGame.element('#status-text').textContent, /Ash.*call Lucy/i);
+assert.match(catGuardGame.element('#status-text').textContent, /Dusky.*call Lucy/i);
 assert.equal(catGuardGame.run('state.cats.catIntrusions'), 1);
 assert.ok(catGuardGame.run('Math.hypot(state.player.x-state.cats.cats[0].x,state.player.y-state.cats.cats[0].y)')
   <= CAT_PROTOTYPE.lucyCallRange,

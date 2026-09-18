@@ -42,7 +42,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Cats
 
-- [x] Implement Ash, Marmalade and Domino as three distinct greybox characters through one shared cat system — completed 17 September 2026. All three physically block Broichan, use collision-safe locations and live-actor route recovery, and can be individually selected, reached and carried to Lucy's room through the generalised Lucy interaction. Final art, animation and supernatural story mechanics remain later work.
+- [x] Implement Dusky, Columbo and Momo as three distinct greybox characters through one shared cat system — completed 17 September 2026; normal-game Lucy calling completed 18 September 2026. All three physically block Broichan, use collision-safe locations and live-actor route recovery, and can be individually selected by Broichan's held-Space snort-and-whine call, reached by Lucy and carried to her room. Final art, animation and supernatural story mechanics remain later work.
 
 ## Broichan's bum-tache animation
 

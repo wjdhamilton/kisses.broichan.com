@@ -94,13 +94,13 @@ assert.deepEqual(
   'The shared renderer must draw every configured cat once.',
 );
 
-assert.equal(CAT_CHARACTERS.ash.id, 'reading-room-cat',
-  'Ash must retain the existing reading-room cat identity.');
-assert.ok(CAT_SCENARIOS.girls.cats.some(cat => cat.id === CAT_CHARACTERS.ash.id),
-  'The girls scenario must retain Ash rather than replacing the original cat.');
-assert.ok(GIRLS_SCENARIOS.reading.requiredCatIds.includes(CAT_CHARACTERS.ash.id),
-  'The reading-room Lucy interaction must still require Ash.');
-assert.equal(createCatSystem(catsScenario('girls')).cats[0].label, 'Ash');
+assert.equal(CAT_CHARACTERS.dusky.id, 'reading-room-cat',
+  'Dusky must retain the existing reading-room cat identity.');
+assert.ok(CAT_SCENARIOS.girls.cats.some(cat => cat.id === CAT_CHARACTERS.dusky.id),
+  'The girls scenario must retain Dusky rather than replacing the original cat.');
+assert.ok(GIRLS_SCENARIOS.reading.requiredCatIds.includes(CAT_CHARACTERS.dusky.id),
+  'The reading-room Lucy interaction must still require Dusky.');
+assert.equal(createCatSystem(catsScenario('girls')).cats[0].label, 'Dusky');
 
 const { layers, world } = DEFAULT_LEVEL_DATA;
 const entityById = new Map(
@@ -297,15 +297,15 @@ const randomB = seededCatRandom(catsConfig.seed);
 assert.deepEqual(Array.from({ length: 12 }, randomA), Array.from({ length: 12 }, randomB),
   'The scenario seed must reproduce its behavioural choices after reset.');
 
-const dominoConfig = catsConfig.cats.find(cat => cat.id === CAT_CHARACTERS.domino.id);
+const momoConfig = catsConfig.cats.find(cat => cat.id === CAT_CHARACTERS.momo.id);
 const retreatSystem = createCatSystem({
-  id: 'domino-retreat-test', deterministic: true, seed: 4, cats: [dominoConfig],
+  id: 'momo-retreat-test', deterministic: true, seed: 4, cats: [momoConfig],
 });
-const retreatingDomino = retreatSystem.cats[0];
+const retreatingMomo = retreatSystem.cats[0];
 const nearbyPlayer = {
-  id: 'player', x: retreatingDomino.x - 30, y: retreatingDomino.y, radius: 14,
+  id: 'player', x: retreatingMomo.x - 30, y: retreatingMomo.y, radius: 14,
 };
-const retreatStart = { x: retreatingDomino.x, y: retreatingDomino.y };
+const retreatStart = { x: retreatingMomo.x, y: retreatingMomo.y };
 const retreatContext = {
   player: nearbyPlayer,
   canStand: () => true,
@@ -313,22 +313,22 @@ const retreatContext = {
   planRoute: (_cat, target) => [{ ...target }],
 };
 updateCats(retreatSystem, 1 / 60, retreatContext);
-assert.equal(retreatingDomino.routeTarget?.kind, 'retreat',
-  'Domino’s retreat reaction must create a real reaction route, not merely reset ordinary wandering.');
+assert.equal(retreatingMomo.routeTarget?.kind, 'retreat',
+  'Momo’s retreat reaction must create a real reaction route, not merely reset ordinary wandering.');
 const awayFromPlayer = { x: retreatStart.x - nearbyPlayer.x, y: retreatStart.y - nearbyPlayer.y };
 const retreatTargetDelta = {
-  x: retreatingDomino.routeTarget.x - retreatStart.x,
-  y: retreatingDomino.routeTarget.y - retreatStart.y,
+  x: retreatingMomo.routeTarget.x - retreatStart.x,
+  y: retreatingMomo.routeTarget.y - retreatStart.y,
 };
 assert.ok(retreatTargetDelta.x * awayFromPlayer.x + retreatTargetDelta.y * awayFromPlayer.y > 0,
-  'Domino’s reaction destination must be away from the nearby player.');
+  'Momo’s reaction destination must be away from the nearby player.');
 for (let frame = 0; frame < 30; frame += 1) updateCats(retreatSystem, 1 / 60, retreatContext);
 const retreatDisplacement = {
-  x: retreatingDomino.x - retreatStart.x,
-  y: retreatingDomino.y - retreatStart.y,
+  x: retreatingMomo.x - retreatStart.x,
+  y: retreatingMomo.y - retreatStart.y,
 };
 assert.ok(retreatDisplacement.x * awayFromPlayer.x + retreatDisplacement.y * awayFromPlayer.y > 0,
-  'Domino must physically begin retreating away from Broichan.');
+  'Momo must physically begin retreating away from Broichan.');
 
 assert.equal(blockingCats(placedSystem).length, 3, 'All three grounded cats must physically block Broichan.');
 assert.ok(placedSystem.cats.every(isCatBlocking), 'Every grounded cat must share obstruction behaviour.');
@@ -395,7 +395,7 @@ assert.equal(new Set(pushSpeeds).size, 1, 'Every cat must use the same physical 
 const blockedConfig = {
   id: 'blocked-route-test', deterministic: true, seed: 9,
   cats: [{
-    ...CAT_CHARACTERS.ash,
+    ...CAT_CHARACTERS.dusky,
     id: 'yield-cat', label: 'Yield Cat', spawn: { x: 0, y: 0 }, facing: { x: 1, y: 0 },
     preferredLocations: [{ x: 30, y: 0, kind: 'preferred' }], restSpots: [], spawnFallbacks: [],
     cuddleSpot: { x: 0, y: 30 }, initialMode: 'wandering', initialTimer: 0,

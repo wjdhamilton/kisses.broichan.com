@@ -276,7 +276,9 @@ function clearPushTarget(cat, player, canStand, canTraverse) {
   return null;
 }
 
-export function repelPlayerFromCats(system, player, { canStand, canTraverse, canSummonLucy, onMessage } = {}) {
+export function repelPlayerFromCats(system, player, {
+  canStand, canTraverse, canSummonLucy, lucyCallStatus, onMessage,
+} = {}) {
   if (!system || !player) return { pushed: false };
   const cat = system.cats
     .filter(candidate => !['being-collected', 'carried', 'cuddling-in-room'].includes(candidate.mode))
@@ -295,10 +297,15 @@ export function repelPlayerFromCats(system, player, { canStand, canTraverse, can
   cat.speechRemaining = 1.4;
   system.catIntrusions += 1;
   const reaction = `${cat.label} ${cat.reactionStyle === 'greet' ? 'chirps but stands firm' : 'stands firm'} and drives Broichan back.`;
-  const lucyAvailable = canSummonLucy ? canSummonLucy(cat) : true;
-  onMessage?.(lucyAvailable
-    ? `${reaction} Hold Space nearby to call Lucy.`
-    : `${reaction} Broichan must find another way around.`);
+  const callStatus = lucyCallStatus
+    ? lucyCallStatus(cat)
+    : (canSummonLucy ? (canSummonLucy(cat) ? 'available' : 'unavailable') : 'available');
+  const instruction = callStatus === 'available'
+    ? 'Hold Space nearby to call Lucy.'
+    : callStatus === 'busy'
+      ? 'Lucy is already helping with a cat.'
+      : 'Broichan must find another way around.';
+  onMessage?.(`${reaction} ${instruction}`);
   return { pushed: true, cat, target, direction };
 }
 

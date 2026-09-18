@@ -13,7 +13,7 @@ import {
   reserveCatForLucy,
   settleCatWithLucy,
   syncCarriedCat,
-} from './cat-system.js?v=1-three-cats';
+} from './cat-system.js?v=2-lucy-call';
 
 export const GIRLS_PROTOTYPE = Object.freeze({
   girlRadius: 14,
@@ -329,21 +329,45 @@ function refreshCompletion(encounter, cats) {
     && requiredCatsSettled(cats, encounter.config.requiredCatIds ?? []);
 }
 
-export function canCallLucy(encounter, cats, player, targetCatId = encounter?.lucyCall?.targetCatId ?? null) {
+const LUCY_CAT_TASK_MODES = Object.freeze([
+  'going-to-cat', 'collecting-cat', 'carrying-cat', 'cuddling', 'restraining',
+]);
+
+export function lucyCallAvailability(encounter, cats, player,
+  targetCatId = encounter?.lucyCall?.targetCatId ?? null) {
   const lucy = girlById(encounter, 'lucy');
-  const unavailable = ['going-to-cat', 'collecting-cat', 'carrying-cat', 'cuddling', 'restraining'];
-  const cat = nearestCallableCat(cats, player, {
-    allowedIds: encounter?.config.requiredCatIds ?? null,
+  const allowedIds = encounter?.config.requiredCatIds ?? null;
+  let cat = nearestCallableCat(cats, player, {
+    allowedIds,
     targetCatId,
   });
-  return Boolean(cat && (!targetCatId || cat.id === targetCatId)
-    && lucy && !unavailable.includes(lucy.mode) && player);
+  if (!cat && !targetCatId && lucy?.catTask?.targetCatId
+    && LUCY_CAT_TASK_MODES.includes(lucy.mode)) {
+    const busyCat = catById(cats, lucy.catTask.targetCatId);
+    const allowed = !allowedIds || allowedIds.includes(busyCat?.id);
+    if (busyCat && allowed && player
+      && distance(busyCat, player) <= CAT_PROTOTYPE.lucyCallRange) cat = busyCat;
+  }
+  if (!cat || (targetCatId && cat.id !== targetCatId) || !lucy || !player) {
+    return { status: 'unavailable', cat, lucy };
+  }
+  const activeTargetId = encounter?.lucyCall?.targetCatId ?? null;
+  if ((activeTargetId && activeTargetId !== cat.id)
+    || LUCY_CAT_TASK_MODES.includes(lucy.mode)) {
+    return { status: 'busy', cat, lucy };
+  }
+  return { status: 'available', cat, lucy };
+}
+
+export function canCallLucy(encounter, cats, player, targetCatId = encounter?.lucyCall?.targetCatId ?? null) {
+  return lucyCallAvailability(encounter, cats, player, targetCatId).status === 'available';
 }
 
 export function beginLucyCall(encounter, cats, player) {
   if (!encounter || encounter.lucyCall) return false;
-  const cat = nearestCallableCat(cats, player, { allowedIds: encounter.config.requiredCatIds ?? null });
-  if (!cat || !canCallLucy(encounter, cats, player, cat.id)) return false;
+  const availability = lucyCallAvailability(encounter, cats, player);
+  const cat = availability.cat;
+  if (!cat || availability.status !== 'available') return false;
   encounter.lucyCall = { elapsed: 0, targetCatId: cat.id, routeRetryRemaining: 0 };
   holdCatForLucyCall(cats, cat.id);
   return true;

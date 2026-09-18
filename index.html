@@ -11,7 +11,7 @@
     <main class="app-shell">
       <section class="play-area" aria-label="Playable overhead house map">
         <div class="canvas-frame">
-          <canvas id="game-canvas" tabindex="-1" aria-label="Overhead greybox house. WASD to move Broichan, Shift to sprint, Space to sniff or crawl, Q to drop, B for bum-tache, hold T plus WASD to back up while tail sweeping, slide two fingers vertically to zoom, H for controls."></canvas>
+          <canvas id="game-canvas" tabindex="-1" aria-label="Overhead greybox house. WASD to move Broichan, Shift to sprint, Space to sniff or crawl, hold Space near a cat to call Lucy, Q to drop, B for bum-tache, hold T plus WASD to back up while tail sweeping, slide two fingers vertically to zoom, H for controls."></canvas>
         </div>
 
         <nav class="furniture-mode" aria-label="Map mode">
@@ -122,10 +122,10 @@
             <label class="lorna-switch"><input id="lorna-enabled" type="checkbox" role="switch" /> Lorna enabled</label>
             <p>Switch off for free practice: no patrol, forced returns or tolerance countdown.</p>
           </section>
-          <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to sniff or crawl at a revealed opening, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. Slide two fingers up or down over the map to zoom in or out, centred on Broichan. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
+          <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to sniff or crawl at a revealed opening, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. Near a cat, hold <kbd>Space</kbd> for 0.6 seconds: Broichan snorts and whines for Lucy, who comes to carry that cat to her room. Releasing early cancels the call. Slide two fingers up or down over the map to zoom in or out, centred on Broichan. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
           <p>Face your audience, then press <kbd>B</kbd>: Broichan turns side-on, points nose and bum towards them, and shines with an angelic “aaaah!”. Hold <kbd>T</kbd> to keep sweeping; add <kbd>WASD</kbd> and he backs tail-first in the chosen direction until <kbd>T</kbd> is released. He automatically looks back as part of both actions. Come out from under furniture before posing.</p>
           <p>The focused <a href="?scenario=girls">girls’ Lego encounter</a> provisionally introduces unlimited birthday-day farting with <kbd>F</kbd>. Each bounded green cloud clears reached girls or releases a cuddle; once they leave, steer Broichan backwards with <kbd>T</kbd> + <kbd>WASD</kbd>. Only Lego inside the visible tail’s path moves, in the direction the tail points. Try the separate <a href="?scenario=girls&amp;position=cuddle">cuddle start</a>.</p>
-          <p>Meet all three greybox cats in the deterministic <a href="?scenario=cats">cats character scenario</a>. Ash, Marmalade and Domino all block Broichan; hold <kbd>Space</kbd> near any one to call Lucy for that cat.</p>
+          <p>Dusky, Columbo and Momo all block Broichan in ordinary play. Stay just outside the cat’s boundary and hold <kbd>Space</kbd> to call Lucy for that specific cat. The deterministic <a href="?scenario=cats">cats character scenario</a> places all three nearby for inspection.</p>
           <p>James notices the bum-tache when he is close, looking, and in front of its light. He usually gets on with tidying by himself, but may become stuck pondering an item or stop to look at his phone. Flash again to get his attention and recover useful help. Try: <a href="?scenario=james&amp;position=passage">sofa start</a>, <a href="?scenario=james&amp;position=passage&amp;pressure=1">sofa start under time pressure</a>, <a href="?scenario=james&amp;position=open">open room</a>, or <a href="?scenario=james&amp;position=wall">around a wall</a>. Each scatters eight items around the shared house; practice starts frozen and the pressure link starts Lorna and the clock.</p>
           <div class="d-pad" aria-label="Direction controls">
             <button class="move-button up" type="button" data-key="w" aria-label="Move up">▲</button>
@@ -144,6 +144,6 @@
         </aside>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=144-three-cats"></script>
+    <script type="module" src="src/game.js?v=145-normal-lucy"></script>
   </body>
 </html>

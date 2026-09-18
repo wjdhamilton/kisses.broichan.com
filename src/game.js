@@ -10,11 +10,11 @@ import { createJames, updateJames, reactJamesToReveal } from "./james-recruitmen
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=7-fair-consistent-palette";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=23-three-cats";
-import { girlsScenario } from "./girls-scenario.js?v=10-three-cats";
-import { drawGirlsEncounter } from "./girls-renderer.js?v=14-three-cats";
-import { blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, repelPlayerFromCats, updateCats } from "./cat-system.js?v=1-three-cats";
-import { catsScenario } from "./cats-scenario.js?v=1-three-cats";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=24-normal-lucy";
+import { girlsScenario } from "./girls-scenario.js?v=11-normal-lucy";
+import { drawGirlsEncounter } from "./girls-renderer.js?v=15-normal-lucy";
+import { blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, repelPlayerFromCats, updateCats } from "./cat-system.js?v=2-lucy-call";
+import { catsScenario } from "./cats-scenario.js?v=2-cat-names";
 import { drawCats } from "./cat-renderer.js?v=1-three-cats";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
@@ -95,12 +95,14 @@ const restrictedRegions = layers.restrictedRegions ?? [];
 const watchers = layers.detectionGeometry?.watchers ?? [];
 const query = new URLSearchParams(window.location.search);
 const scenario = query.get("scenario");
+const hasFocusedGirlsObjectives = scenario === 'girls' || scenario === 'cats';
+const hasNormalLucy = !scenario;
 const jamesPosition = query.get("position") ?? "passage";
 const girlsPosition = query.get("position") ?? "reading";
 const jamesPressureMode = scenario === "james" && query.get("pressure") === "1";
 let jamesEncounter = placeJamesEncounter(jamesScenario(jamesPosition), LEVEL_DATA, placementStore.applied);
 let jamesConfig = scenario === "james" ? jamesEncounter : placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, placementStore.applied);
-let girlsConfig = buildGirlsConfig(scenario === 'cats' ? 'cats' : girlsPosition);
+let girlsConfig = buildGirlsConfig(hasNormalLucy ? 'houseCats' : scenario === 'cats' ? 'cats' : girlsPosition);
 let activeCatsConfig = buildCatsConfig();
 const TUNING_STORAGE_KEY = "kisses-movement-tuning-v3";
 const tuning = { woodFriction: 3.35, lornaEnabled: false, jamesToleranceSeconds: 30 };
@@ -428,20 +430,20 @@ function scenarioConfig() {
 
 function newState() {
   const config = scenarioConfig();
-  const girls = scenario === 'girls' || scenario === 'cats' ? createGirlsEncounter(girlsConfig) : null;
+  const girls = hasFocusedGirlsObjectives || hasNormalLucy ? createGirlsEncounter(girlsConfig) : null;
   const impactQa = scenario === "impact";
   const restrictedQa = scenario === "restricted";
   const hideQa = scenario === "hide";
   const hideCarryQa = scenario === "hide-carry";
   const carryQa = scenario === "carry";
   const playerSpawn = clonePoint(scenario === "james" ? jamesEncounter.playerSpawn
-    : girls ? girlsConfig.playerSpawn
+    : hasFocusedGirlsObjectives ? girlsConfig.playerSpawn
     : impactQa ? activeLevel.qaSpawns.impact
       : restrictedQa ? activeLevel.qaSpawns.restricted
         : hideQa || hideCarryQa ? activeLevel.qaSpawns.hide
           : activeLevel.qaSpawns[scenario] ?? activeLevel.startingLocation.spawn);
   const looseItems = scenario === "james" ? createJamesScenarioItems(jamesEncounter)
-    : girls ? [] : layers.looseObjects.map((item) => ({
+    : hasFocusedGirlsObjectives ? [] : layers.looseObjects.map((item) => ({
     ...item,
     position: clonePoint(item.position),
     state: item.initialState ?? "loose",
@@ -461,9 +463,10 @@ function newState() {
   const catObjectiveCount = scenario === 'cats'
     ? (activeCatsConfig?.requiredCatIds?.length ?? activeCatsConfig?.cats?.length ?? 0) : 0;
   const originalItemCount = girls
+    && hasFocusedGirlsObjectives
     ? (scenario === 'cats' ? catObjectiveCount : girls.lego.length + roomItemsRemaining(girls))
     : looseItems.filter((item) => item.required).length;
-  const remainingItemCount = girls
+  const remainingItemCount = girls && hasFocusedGirlsObjectives
     ? (scenario === 'cats' ? catObjectiveCount : legoRemaining(girls) + roomItemsRemaining(girls))
     : looseItems.filter((item) => item.required && item.state !== "stored").length;
   const initialTolerance = toleranceForState({
@@ -478,7 +481,7 @@ function newState() {
     ...playerSpawn,
     radius: layers.collisionGeometry.playerRadius,
     facing: scenario === "james" ? { ...jamesEncounter.playerFacing }
-      : girls ? { ...girlsConfig.playerFacing } : impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
+      : hasFocusedGirlsObjectives ? { ...girlsConfig.playerFacing } : impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
     velocity: impactQa ? { x: 330, y: 0 } : { x: 0, y: 0 },
     massKg: PLAYER_MASS_KG,
     carryingId: impactQa || carryQa || hideCarryQa ? "loose-shoe" : null,
@@ -570,7 +573,8 @@ function catsRemainingForLucy() {
 
 function remainingObjectives() {
   if (scenario === 'cats') return catsRemainingForLucy();
-  return state.girls ? girlsRemainingItems() : requiredItems().length - completedItems().length;
+  if (scenario === 'girls') return girlsRemainingItems();
+  return requiredItems().length - completedItems().length;
 }
 
 function setMessage(message) {
@@ -648,7 +652,7 @@ function applyFurnitureLayout(placements) {
   solids = makeSolids();
   jamesEncounter = placeJamesEncounter(jamesScenario(jamesPosition), LEVEL_DATA, placements);
   jamesConfig = scenario === 'james' ? jamesEncounter : placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, placements);
-  girlsConfig = buildGirlsConfig(scenario === 'cats' ? 'cats' : girlsPosition);
+  girlsConfig = buildGirlsConfig(hasNormalLucy ? 'houseCats' : scenario === 'cats' ? 'cats' : girlsPosition);
   activeCatsConfig = buildCatsConfig();
   resetGame();
 }
@@ -1146,10 +1150,16 @@ function useDogAction() {
     return;
   }
 
-  if (beginLucyCall(state.girls, state.cats, state.player)) {
+  const lucyAvailability = lucyCallAvailability(state.girls, state.cats, state.player);
+  if (lucyAvailability.status === 'available' && beginLucyCall(state.girls, state.cats, state.player)) {
     startSniffAnimation();
     void broichanCall.unlock();
     setMessage('Hold Space — Broichan’s sniff is building into a loud snort and whine for Lucy.');
+    return;
+  }
+  if (lucyAvailability.status === 'busy') {
+    startSniffAnimation();
+    setMessage('Lucy is already helping with a cat. Broichan will have to wait before calling her again.');
     return;
   }
 
@@ -1330,7 +1340,7 @@ function maybeStore() {
 }
 
 function checkCompletion() {
-  if (state.girls) {
+  if (hasFocusedGirlsObjectives && state.girls) {
     if (!state.girls.complete || completedItems().length !== requiredItems().length) return false;
     state.status = "success";
     cancelTapSteps();
@@ -1339,7 +1349,7 @@ function checkCompletion() {
     broichanCall.stop();
     setMessage(scenario === 'cats'
       ? 'All three cats are with Lucy in her room. Press R to replay the deterministic cat scenario.'
-      : "The girls are tidying their rooms, Ash is with Lucy, and every Lego block is in the provisional tub. Press R to replay.");
+      : "The girls are tidying their rooms, Dusky is with Lucy, and every Lego block is in the provisional tub. Press R to replay.");
     return true;
   }
   if (completedItems().length === requiredItems().length) {
@@ -1384,8 +1394,7 @@ function update(dt) {
     canStand: (point, radius, ignoredCatId) => canStandAt(point.x, point.y, radius,
       { ignoredActorIds: ignoredCatId ? [ignoredCatId] : [] }),
     canTraverse: canPlayerTraverse,
-    canSummonLucy: cat => Boolean(state.girls?.girls.some(girl => girl.id === 'lucy')
-      && state.girls.config.requiredCatIds?.includes(cat.id)),
+    lucyCallStatus: cat => lucyCallAvailability(state.girls, state.cats, state.player, cat.id).status,
     onMessage: setMessage,
   });
   if (protest.started || catDefense.pushed) {
@@ -1409,7 +1418,7 @@ function update(dt) {
   if (state.cats) {
     updateCats(state.cats, dt, {
       player: state.player,
-      socialTargets: state.girls?.girls ?? (state.james ? [state.james] : []),
+      socialTargets: [...(state.girls?.girls ?? []), ...(state.james ? [state.james] : [])],
       canStand: canAutonomousStand,
       blockerAt: dynamicBlockerAt,
       planRoute: planCatRoute,
@@ -1512,9 +1521,9 @@ function updateHud() {
   updateCatsHud();
   const catQa = scenario === 'cats';
   const total = catQa ? (state.cats?.requiredCatIds.length ?? 0)
-    : state.girls ? state.originalItemCount : requiredItems().length;
+    : scenario === 'girls' ? state.originalItemCount : requiredItems().length;
   const complete = catQa ? (state.cats?.cats.filter(cat => cat.mode === 'cuddling-in-room').length ?? 0)
-    : state.girls ? total - girlsRemainingItems() : completedItems().length;
+    : scenario === 'girls' ? total - girlsRemainingItems() : completedItems().length;
   toleranceValue.textContent = tuning.lornaEnabled ? `${Math.ceil(state.tolerance)}%` : "OFF";
   toleranceTitle.textContent = tuning.lornaEnabled ? "Lorna’s window of tolerance" : `Practice · wood friction ${tuning.woodFriction.toFixed(2)}×`;
   woodFrictionValue.textContent = `${tuning.woodFriction.toFixed(2)}×`;
@@ -1551,8 +1560,9 @@ function updateHud() {
 
 function updateGirlsHud() {
   const encounter = state.girls;
-  girlsReadout.hidden = !encounter;
-  if (!encounter) return;
+  const houseCatHelper = encounter?.config.id === 'house-cats';
+  girlsReadout.hidden = !encounter || houseCatHelper;
+  if (!encounter || houseCatHelper) return;
   const modes = Object.fromEntries(encounter.girls.map(girl => [girl.id, girl.mode]));
   const cuddle = encounter.cuddledBy
     ? ` · ${encounter.girls.find(girl => girl.id === encounter.cuddledBy)?.label ?? encounter.cuddledBy} is cuddling Broichan`
@@ -1562,6 +1572,7 @@ function updateGirlsHud() {
     : '';
   const lucy = encounter.girls.find(girl => girl.id === 'lucy');
   const targetCatId = encounter.lucyCall?.targetCatId ?? lucy?.catTask?.targetCatId ?? '';
+  const targetCatLabel = state.cats?.cats.find(cat => cat.id === targetCatId)?.label ?? targetCatId;
   const activityLabel = girl => ({
     'roaming-to-destination': `roaming to ${girl.roamTargetLabel ?? 'another room'}`,
     'approaching-couch': 'heading for the couch',
@@ -1573,7 +1584,7 @@ function updateGirlsHud() {
   const summary = encounter.config.id === 'cats'
     ? `${state.cats?.cats.filter(cat => cat.mode === 'cuddling-in-room').length ?? 0} / ${state.cats?.requiredCatIds.length ?? 0} cats settled`
     : `${girlsInPlayArea(encounter)} in the Lego area · ${legoRemaining(encounter)} Lego · ${roomItemsRemaining(encounter)} room items · ${requiredItems().length - completedItems().length} dropped items`;
-  girlsReadout.textContent = `${title}\n${encounter.girls.map(girl => `${girl.label}: ${girl.waitingForRoute ? "waiting for a clear route" : activityLabel(girl)}${girl.roomItemsRemaining ? ` (${girl.roomItemsRemaining} room items)` : ''}`).join(" · ")}\n${summary}${targetCatId ? ` · Lucy target: ${targetCatId}` : ''}${cuddle}${restraint}`;
+  girlsReadout.textContent = `${title}\n${encounter.girls.map(girl => `${girl.label}: ${girl.waitingForRoute ? "waiting for a clear route" : activityLabel(girl)}${girl.roomItemsRemaining ? ` (${girl.roomItemsRemaining} room items)` : ''}`).join(" · ")}\n${summary}${targetCatId ? ` · Lucy target: ${targetCatLabel}` : ''}${cuddle}${restraint}`;
   girlsReadout.dataset.girlIds = encounter.girls.map(girl => girl.id).join(",");
   girlsReadout.dataset.modes = JSON.stringify(modes);
   girlsReadout.dataset.cuddledBy = encounter.cuddledBy ?? "";
@@ -1593,12 +1604,27 @@ function updateCatsHud() {
   if (!system) return;
   const lucy = state.girls?.girls.find(girl => girl.id === 'lucy');
   const targetCatId = state.girls?.lucyCall?.targetCatId ?? lucy?.catTask?.targetCatId ?? '';
+  const targetCatLabel = system.cats.find(cat => cat.id === targetCatId)?.label ?? targetCatId;
+  const houseCatHelper = state.girls?.config.id === 'house-cats';
+  const unsettledCats = system.cats.some(cat => cat.mode !== 'cuddling-in-room');
   const modes = Object.fromEntries(system.cats.map(cat => [cat.id, cat.mode]));
   const positions = Object.fromEntries(system.cats.map(cat => [cat.id, {
     x: Math.round(cat.x), y: Math.round(cat.y), waiting: cat.waitingForRoute,
     blockedBy: cat.blockedById ?? '',
   }]));
-  catsReadout.textContent = `CATS\n${system.cats.map(cat => `${cat.label}: ${cat.waitingForRoute ? 'waiting for a clear route' : cat.mode}`).join(' · ')}${targetCatId ? `\nLucy target: ${targetCatId}` : ''}`;
+  const lucyActivity = state.girls?.lucyCall
+    ? 'listening for Broichan'
+    : ({
+      'going-to-cat': 'coming to the cat',
+      'collecting-cat': 'picking up the cat',
+      'carrying-cat': 'carrying the cat to her room',
+    })[lucy?.mode] ?? lucy?.mode;
+  const helperLine = houseCatHelper
+    ? `\nLucy: ${lucyActivity}${targetCatLabel ? ` · helping ${targetCatLabel}` : ''}${targetCatId ? '' : unsettledCats
+      ? ' · Hold Space near a cat to snort and whine for Lucy.'
+      : ' · All three cats are resting in her room.'}`
+    : targetCatId ? `\nLucy target: ${targetCatLabel}` : '';
+  catsReadout.textContent = `CATS\n${system.cats.map(cat => `${cat.label}: ${cat.waitingForRoute ? 'waiting for a clear route' : cat.mode}`).join(' · ')}${helperLine}`;
   catsReadout.dataset.catIds = system.cats.map(cat => cat.id).join(',');
   catsReadout.dataset.modes = JSON.stringify(modes);
   catsReadout.dataset.positions = JSON.stringify(positions);
@@ -2365,7 +2391,7 @@ function performCharacterAction(kind, { held = false } = {}) {
     sweep: "Broichan looks back and sweeps with his tail.",
     fart: "Broichan braces himself…",
   }[kind];
-  setMessage(kind === "sweep" && state.girls && girlsInPlayArea(state.girls) > 0
+  setMessage(kind === "sweep" && state.girls?.playCircle && girlsInPlayArea(state.girls) > 0
     ? "The girls are still playing here. Broichan needs to clear the space before sweeping."
     : actionMessage);
   updateHud();

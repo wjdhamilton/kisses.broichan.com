@@ -7,9 +7,9 @@ const clonePoints = points => points.map(value => ({ ...value }));
 // Working greybox identities. The names, coats and broad markings make the
 // actors readable at game scale without treating this as final character art.
 export const CAT_CHARACTERS = Object.freeze({
-  ash: Object.freeze({
+  dusky: Object.freeze({
     id: 'reading-room-cat',
-    label: 'Ash',
+    label: 'Dusky',
     temperament: 'watchful',
     reactionStyle: 'hold-ground',
     reactionText: 'Hiss!',
@@ -22,9 +22,9 @@ export const CAT_CHARACTERS = Object.freeze({
     locationPattern: 'cycle',
     sociality: 0.2,
   }),
-  marmalade: Object.freeze({
+  columbo: Object.freeze({
     id: 'ginger-cat',
-    label: 'Marmalade',
+    label: 'Columbo',
     temperament: 'sociable',
     reactionStyle: 'greet',
     reactionText: 'Mrrp?',
@@ -37,9 +37,9 @@ export const CAT_CHARACTERS = Object.freeze({
     locationPattern: 'random',
     sociality: 0.85,
   }),
-  domino: Object.freeze({
+  momo: Object.freeze({
     id: 'tuxedo-cat',
-    label: 'Domino',
+    label: 'Momo',
     temperament: 'restless',
     reactionStyle: 'retreat',
     reactionText: 'Mrow!',
@@ -54,11 +54,11 @@ export const CAT_CHARACTERS = Object.freeze({
   }),
 });
 
-const ashReadingRoute = Object.freeze([
+const duskyReadingRoute = Object.freeze([
   p(242, 847), p(202, 847), p(202, 920), p(202, 960), p(190, 1010), p(190, 1100), p(345, 1120), p(368, 1120),
 ]);
-const ashPlayRoute = Object.freeze([p(345, 1120), p(368, 1120)]);
-const ashRoomRoute = Object.freeze([
+const duskyPlayRoute = Object.freeze([p(345, 1120), p(368, 1120)]);
+const duskyRoomRoute = Object.freeze([
   p(345, 1120), p(190, 1100), p(190, 1010), p(202, 960), p(202, 920), p(202, 847), p(242, 847), p(250, 890),
 ]);
 
@@ -81,37 +81,37 @@ function configure(identity, overrides) {
 }
 
 const normalCats = Object.freeze([
-  configure(CAT_CHARACTERS.ash, {
+  configure(CAT_CHARACTERS.dusky, {
     spawn: p(390, 1120),
     preferredLocations: [point(330, 1100), point(430, 970), point(390, 1090)],
     restSpots: [point(340, 1135, 'rest'), point(390, 1120, 'rest')],
     spawnFallbacks: [p(340, 1135), p(430, 970)],
-    cuddleSpot: p(240, 850),
+    cuddleSpot: p(270, 870),
     initialMode: 'resting',
     initialTimer: 5.2,
   }),
-  configure(CAT_CHARACTERS.marmalade, {
+  configure(CAT_CHARACTERS.columbo, {
     spawn: p(430, 1030),
     preferredLocations: [point(400, 1000), point(430, 1090), point(470, 1090)],
     restSpots: [point(410, 1030, 'rest'), point(440, 1090, 'rest')],
     spawnFallbacks: [p(400, 1000), p(470, 1090)],
-    cuddleSpot: p(260, 850),
+    cuddleSpot: p(310, 870),
     initialMode: 'wandering',
     initialTargetIndex: 0,
     initialTimer: 0,
   }),
-  configure(CAT_CHARACTERS.domino, {
+  configure(CAT_CHARACTERS.momo, {
     spawn: p(650, 1090),
     preferredLocations: [point(750, 1090), point(750, 970), point(650, 1120)],
     restSpots: [point(750, 1120, 'rest'), point(630, 970, 'rest')],
     spawnFallbacks: [p(750, 1090), p(630, 970)],
-    cuddleSpot: p(280, 850),
+    cuddleSpot: p(330, 870),
     initialMode: 'resting',
     initialTimer: 1.1,
   }),
 ]);
 
-const girlsCat = configure(CAT_CHARACTERS.ash, {
+const girlsCat = configure(CAT_CHARACTERS.dusky, {
   spawn: p(388, 1120),
   preferredLocations: [point(388, 1120, 'rest')],
   restSpots: [point(388, 1120, 'rest')],
@@ -120,35 +120,40 @@ const girlsCat = configure(CAT_CHARACTERS.ash, {
   initialMode: 'resting',
   initialTimer: Infinity,
   roamEnabled: false,
-  lucyApproachRoute: ashReadingRoute,
-  lucyPlayApproachRoute: ashPlayRoute,
-  lucyReturnRoute: ashRoomRoute,
+  lucyApproachRoute: duskyReadingRoute,
+  lucyPlayApproachRoute: duskyPlayRoute,
+  lucyReturnRoute: duskyRoomRoute,
 });
+
+const requiredCatIds = Object.freeze(Object.values(CAT_CHARACTERS).map(cat => cat.id));
+const lucyRoomDestination = p(320, 850);
 
 export const CAT_SCENARIOS = Object.freeze({
   normal: Object.freeze({
     id: 'normal',
     deterministic: false,
     cats: normalCats,
+    requiredCatIds,
+    lucyRoomDestination,
   }),
   girls: Object.freeze({
     id: 'girls',
     deterministic: true,
     seed: 0x3ca75,
     cats: Object.freeze([girlsCat]),
-    requiredCatIds: Object.freeze([CAT_CHARACTERS.ash.id]),
+    requiredCatIds: Object.freeze([CAT_CHARACTERS.dusky.id]),
   }),
   cats: Object.freeze({
     id: 'cats',
     label: 'Three-cat character prototype',
-    instruction: 'Meet Ash, Marmalade and Domino. Each blocks Broichan; hold Space near any cat to ask Lucy to carry that cat to her room.',
+    instruction: 'Meet Dusky, Columbo and Momo. Each blocks Broichan; hold Space near any cat to ask Lucy to carry that cat to her room.',
     deterministic: true,
     seed: 0xc47c47,
     playerSpawn: p(470, 970),
     playerFacing: Object.freeze({ x: 0, y: 1 }),
-    lucyRoomDestination: p(320, 850),
+    lucyRoomDestination,
     cats: normalCats,
-    requiredCatIds: Object.freeze(Object.values(CAT_CHARACTERS).map(cat => cat.id)),
+    requiredCatIds,
   }),
 });
 
