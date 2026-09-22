@@ -237,11 +237,11 @@ assert.equal(gasTouchesGirl({ x: 0, y: 0 }, { x: -1, y: 0 }, open.girls[0], []),
 assert.equal(gasTouchesGirl({ x: 0, y: 0 }, direction, open.girls[0], [{ type: 'rect', x: 24, y: -20, width: 2, height: 40 }]), false);
 assert.ok(gasVisibleDistance({ x: 0, y: 0 }, direction, [{ type: 'rect', x: 48, y: -20, width: 4, height: 40 }]) < 48,
   'The visible cloud must stop before a solid wall or furniture obstacle.');
-const birthdayFarts = createGirlsEncounter(GIRLS_SCENARIOS.reading);
+const unlimitedFarts = createGirlsEncounter(GIRLS_SCENARIOS.reading);
 for (let use = 0; use < 20; use += 1) {
-  assert.equal(emitFart(birthdayFarts, { origin: { x: 0, y: 0 }, direction, solids: [] }).emitted, true);
+  assert.equal(emitFart(unlimitedFarts, { origin: { x: 0, y: 0 }, direction, solids: [] }).emitted, true);
 }
-assert.equal(birthdayFarts.fartSupply, Infinity, 'Birthday-day farting must be unlimited.');
+assert.equal(unlimitedFarts.fartSupply, Infinity, 'Prototype farting must be unlimited.');
 const immediateLucy = createGirlsEncounter(GIRLS_SCENARIOS.reading);
 const immediateLucyCats = createGirlsCats();
 const immediateLucyCat = girlsCat(immediateLucyCats);
@@ -663,6 +663,20 @@ for (const fps of [30, 60, 120]) {
   const approach = beforeDistance - distance(sweep.lego[0], sweep.tub.position);
   const expected = GIRLS_PROTOTYPE.sweepSpeed * frameCount / fps;
   assert.ok(Math.abs(approach - expected) < 1e-8, `${fps} fps must produce the same tub-ward displacement.`);
+
+  // Tail-first input moves Broichan at 100 units/s axially and faster on a
+  // diagonal. Keep the tail on this block for one frame and check that its
+  // tub-ward speed does not lag behind either physical movement speed.
+  for (const velocity of [{ x: 100, y: 0 }, { x: 100, y: 100 }]) {
+    Object.assign(sweep.lego[0], contactPoint, { scoot: null, tidy: false });
+    player.velocity = velocity;
+    const before = distance(sweep.lego[0], sweep.tub.position);
+    sweepLego(sweep, { player, pose: fixedPose, tail: fixedTail, dt: 1 / fps, solids: [] });
+    const moved = before - distance(sweep.lego[0], sweep.tub.position);
+    assert.ok(Math.abs(moved - Math.hypot(velocity.x, velocity.y) / fps) < 1e-8,
+      `${fps} fps Lego must match Broichan's ${Math.hypot(velocity.x, velocity.y)} units/s sweep speed.`);
+  }
+  player.velocity = { x: 0, y: 0 };
 }
 
 const sweepPlayer = { x: 0, y: 0, radius: 14, facing: { x: 1, y: 0 }, velocity: { x: 0, y: 0 }, impactRecovery: 0 };
@@ -960,7 +974,7 @@ assert.equal(catsGame.element('#progress-value').textContent, '0 / 3');
 assert.equal(catsGame.element('#cats-readout').dataset.catIds,
   'reading-room-cat,ginger-cat,tuxedo-cat');
 assert.match(catsGame.element('#status-text').textContent, /Dusky, Columbo and Momo/);
-assert.match(catsGame.element('#girls-readout').textContent, /0 \/ 3 cats settled/);
+assert.match(catsGame.element('#girls-readout').textContent, /0 \/ 3 cats helped/);
 assert.doesNotMatch(catsGame.element('#girls-readout').textContent, /Lego|room items|dropped items/i,
   'The focused cats HUD must omit unrelated girls-encounter objectives.');
 const catsScenarioTrace = () => JSON.parse(catsGame.run(`(() => {
@@ -986,14 +1000,14 @@ assert.equal(normalGame.run('state.girls.girls[0].id'), 'lucy');
 assert.equal(normalGame.run('state.cats.cats.length'), 3);
 assert.equal(normalGame.run('state.cats.requiredCatIds.length'), 3,
   'All three normal-game cats must be callable.');
-assert.equal(normalGame.run('requiredItems().length'), 4,
-  'Adding Lucy must not replace the ordinary loose-item objective.');
-assert.equal(normalGame.run('state.originalItemCount'), 16,
-  'Ordinary play must count the twelve library Lego blocks and four loose items.');
+assert.equal(normalGame.run('requiredItems().length'), 8,
+  'Four extra household items must join the original four loose items.');
+assert.equal(normalGame.run('state.originalItemCount'), 20,
+  'Ordinary play must count the twelve library Lego blocks and eight loose items.');
 assert.equal(normalGame.run('state.girls.girls.every(girl=>girl.mode==="playing" && girl.x===girlsConfig.girls.find(config=>config.id===girl.id).spawn.x && girl.y===girlsConfig.girls.find(config=>config.id===girl.id).spawn.y)'), true,
   'The girls begin seated around the library Lego in ordinary play.');
 assert.equal(normalGame.run('legoRemaining(state.girls)'), 12);
-assert.equal(normalGame.element('#progress-value').textContent, '0 / 16');
+assert.equal(normalGame.element('#progress-value').textContent, '0 / 20');
 assert.equal(normalGame.element('#girls-readout').hidden, false,
   'Detailed girl status stays available when the player opens character details.');
 assert.equal(normalGame.element('#info-toggle').attributes['aria-pressed'], undefined);
@@ -1056,10 +1070,24 @@ normalGame.keyUp(' ');
 moveNormalPlayerHome();
 normalGame.run(`for(let frame=0;frame<3600&&state.cats.cats.find(cat=>cat.id===${JSON.stringify(normalCatIds[0])}).mode!=='cuddling-in-room';frame+=1)update(1/60)`);
 assert.equal(normalGame.run(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(normalCatIds[0])}).mode`), 'cuddling-in-room',
-  'Lucy must finish carrying Dusky to her room through the ordinary real-house route.');
+  'Lucy must finish carrying Dusky back to the Lego when called from play.');
+assert.equal(normalGame.run('state.girls.girls[0].mode'), 'playing',
+  'Lucy must resume Lego play after returning with the cat.');
+assert.ok(normalGame.run(`Math.hypot(state.cats.cats[0].x-state.girls.config.playCircle.centre.x,
+  state.cats.cats[0].y-state.girls.config.playCircle.centre.y) < state.girls.config.playCircle.radius+30`),
+  'The cat must visibly end up beside the Lego, not in Lucy’s bedroom.');
 
-for (const catId of normalCatIds.slice(1)) {
+for (const [index, catId] of normalCatIds.slice(1).entries()) {
   assert.equal(placeNormalCaller(catId), true, `${catId} needs a clear normal-game calling point.`);
+  normalGame.key(' ');
+  assert.match(normalGame.element('#status-text').textContent, /let .* go/i,
+    'A new call must first release Lucy’s current cat.');
+  normalGame.run(`update(${CAT_PROTOTYPE.lucyCallHold + 0.01})`);
+  normalGame.keyUp(' ');
+  assert.equal(normalGame.run(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(normalCatIds[index])}).cuddledByLucy`), false,
+    'The previous cat must be free before Lucy can collect another.');
+  assert.equal(normalGame.run('state.cats.cats.filter(cat=>cat.cuddledByLucy||cat.carriedBy==="lucy").length'), 0);
+  assert.equal(placeNormalCaller(catId), true);
   normalGame.key(' ');
   normalGame.run(`update(${CAT_PROTOTYPE.lucyCallHold + 0.01})`);
   normalGame.run('for(let frame=0;frame<180&&!state.girls.girls[0].catTask;frame+=1)update(1/60)');
@@ -1101,8 +1129,11 @@ normalCompletionGame.run("state.family.hoover.mode = 'finished'; checkCompletion
 assert.equal(normalCompletionGame.run('state.status'), 'playing',
   'The dirty library Lego must still keep the ordinary objective open.');
 normalCompletionGame.run("state.girls.lego.forEach(piece=>{piece.tidy=true}); checkCompletion()");
+assert.equal(normalCompletionGame.run('state.status'), 'playing',
+  'A tidy house must wait for the taxi before the ending plays.');
+normalCompletionGame.run("state.family.config.granny.arrivalSeconds=0; state.family.config.grandpa.arrivalSeconds=0; update(1/60)");
 assert.equal(normalCompletionGame.run('state.status'), 'success',
-  'Ordinary completion needs the loose items, library Lego and hoovered rug, without requiring every cat to be moved.');
+  'A tidy house must win as both taxi guests appear, without requiring every cat to be moved.');
 assert.equal(normalCompletionGame.run("state.cats.cats.every(cat=>cat.mode!=='cuddling-in-room')"), true);
 
 const authoredRouteFailures = JSON.parse(game.run(`(() => {
@@ -1178,7 +1209,7 @@ game.run('updateHud()');
 assert.equal(game.element('#girls-readout').dataset.girlIds, 'elizabeth,julia,lucy');
 game.key('f');
 game.run(`update(${FART_EMIT_TIME + 0.01})`);
-assert.equal(game.run('state.girls.fartSupply'), Infinity, 'The real birthday encounter must not spend fart supply.');
+assert.equal(game.run('state.girls.fartSupply'), Infinity, 'The real prototype encounter must not spend fart supply.');
 game.run('updateHud()');
 assert.doesNotMatch(game.element('#girls-readout').textContent, /FARTS|∞|unlimited/i,
   'Unlimited farting must not be displayed as a HUD resource.');
@@ -1187,7 +1218,7 @@ game.run('controlsPanel.hidden=false; update(1)');
 assert.equal(game.run('state.animationTime'), pausedAt, 'Controls must pause the real encounter update.');
 game.run('controlsPanel.hidden=true');
 game.key('r');
-assert.equal(game.run('state.girls.fartSupply'), Infinity, 'R must restore unlimited birthday-day farting.');
+assert.equal(game.run('state.girls.fartSupply'), Infinity, 'R must restore unlimited prototype farting.');
 assert.equal(game.run('state.girls.girls.every(g=>g.mode==="playing")'), true);
 
 const routedGame = await gameHarness();
@@ -1345,6 +1376,30 @@ assert.equal(heldSweepGame.run('state.player.action'), null,
   'Releasing T must finish the sweep even if a movement key remains held.');
 heldSweepGame.keyUp('w');
 
+const movingLegoGame = await gameHarness('?scenario=girls');
+movingLegoGame.run(`state.girls.girls.forEach(girl=>{girl.mode='mischief';girl.leftPlayArea=true})`);
+movingLegoGame.key('t');
+movingLegoGame.run('update(0.35)');
+movingLegoGame.key('w');
+movingLegoGame.run('update(1/60)');
+const realContact = movingLegoGame.run(`(() => {
+  const pose=actionPose(state.player.action);
+  const tail=sweepTailGeometry(state.player,pose,state.animationTime);
+  if(!tail.active)return false;
+  Object.assign(state.girls.lego[0],tail.arc[3],{scoot:null,tidy:false});
+  return true;
+})()`);
+assert.equal(realContact, true, 'The real held T pose must expose an active tail contact.');
+const movingBlockBefore = JSON.parse(movingLegoGame.run('JSON.stringify({player:{x:state.player.x,y:state.player.y},block:{x:state.girls.lego[0].x,y:state.girls.lego[0].y},tub:state.girls.tub.position})'));
+movingLegoGame.run('update(1/60)');
+movingLegoGame.keyUp('w'); movingLegoGame.keyUp('t');
+const movingBlockAfter = JSON.parse(movingLegoGame.run('JSON.stringify({player:{x:state.player.x,y:state.player.y},block:{x:state.girls.lego[0].x,y:state.girls.lego[0].y},tub:state.girls.tub.position})'));
+const actualBacking = distance(movingBlockBefore.player, movingBlockAfter.player);
+const actualBlock = distance(movingBlockBefore.block, movingBlockBefore.tub)
+  - distance(movingBlockAfter.block, movingBlockAfter.tub);
+assert.ok(actualBacking > 0 && actualBlock + 1e-8 >= actualBacking,
+  `A genuinely contacted Lego block must keep up with Broichan's real tail-first step: ${actualBlock} versus ${actualBacking}.`);
+
 const movingIntoSweepGame = await gameHarness();
 movingIntoSweepGame.key('w');
 movingIntoSweepGame.run('update(0.05)');
@@ -1366,4 +1421,4 @@ cancelledGame.keyUp('w');
 assert.equal(cancelledGame.run('state.girls.fartSupply'), Infinity,
   'Movement before the emission moment must cancel F without spending supply.');
 
-console.log('Girls encounter PASS: physical play-circle restraint/release, ordinary all-girls fart reaction, unlimited birthday-day farting, collision-aware whole-house roaming, Julia couch flips, persistent room routes, contextual held-Space Lucy call, cat carrying, physical gas/cuddle rules, directional Lego sweeping, DOM telemetry, pause and restart.');
+console.log('Girls encounter PASS: physical play-circle restraint/release, ordinary all-girls fart reaction, unlimited prototype farting, collision-aware whole-house roaming, Julia couch flips, persistent room routes, contextual held-Space Lucy call, cat carrying, physical gas/cuddle rules, directional Lego sweeping, DOM telemetry, pause and restart.');

@@ -10,17 +10,18 @@ import { createJames, updateJames, reactJamesToReveal } from "./james-recruitmen
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=7-fair-consistent-palette";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=27-family-lock";
-import { girlsScenario } from "./girls-scenario.js?v=16-directional-fart";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=29-sweep-speed";
+import { girlsScenario } from "./girls-scenario.js?v=17-lego-cat";
 import { drawGirlsEncounter } from "./girls-renderer.js?v=18-library-sitting";
-import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, repelPlayerFromCats, updateCats } from "./cat-system.js?v=4-shared-furniture";
+import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, repelPlayerFromCats, updateCats } from "./cat-system.js?v=5-lucy-release";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=5-cat-preferences";
 import { drawCats } from "./cat-renderer.js?v=3-shared-furniture";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=2-kitchen-call";
-import { familyScenario, createFamilyScenarioItems, prepareFamilyItems } from "./family-scenario.js?v=2-lobby-start";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=4-entrance-delay";
+import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=4-entrance-delay";
 import { drawFamily } from "./family-renderer.js?v=2-kitchen-help";
 import { createLornaHousehold, drawLornaHousehold } from "./lorna-household.js?v=1";
-import { seededCatRandom } from "./cat-system.js?v=4-shared-furniture";
+import { drawKissesEnding } from "./kisses-ending.js?v=1";
+import { seededCatRandom } from "./cat-system.js?v=5-lucy-release";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
@@ -524,6 +525,7 @@ function newState() {
     if (scenario === 'grandma-pa') looseItems.push(...createFamilyScenarioItems(familyConfig));
     // Only encounter state moves these props; accepted source data stays intact.
     else prepareFamilyItems(looseItems, familyConfig);
+    looseItems.push(...createHouseholdClutter(familyConfig));
   }
   if (scenario === "completion") {
     for (const item of looseItems.filter((candidate) => candidate.id !== "loose-shoe")) {
@@ -657,7 +659,8 @@ function girlsRemainingItems() {
 
 function catsRemainingForLucy() {
   const required = new Set(state.cats?.requiredCatIds ?? []);
-  return state.cats?.cats.filter(cat => required.has(cat.id) && cat.mode !== 'cuddling-in-room').length ?? 0;
+  const handled = new Set(state.cats?.handledCatIds ?? []);
+  return [...required].filter(id => !handled.has(id)).length;
 }
 
 function remainingObjectives() {
@@ -1261,10 +1264,13 @@ function useDogAction() {
   }
 
   const lucyAvailability = lucyCallAvailability(state.girls, state.cats, state.player);
-  if (lucyAvailability.status === 'available' && beginLucyCall(state.girls, state.cats, state.player)) {
+  if (['available', 'release'].includes(lucyAvailability.status)
+      && beginLucyCall(state.girls, state.cats, state.player)) {
     startSniffAnimation();
     void broichanCall.unlock();
-    setMessage('Hold Space — Broichan’s sniff is building into a loud snort and whine for Lucy.');
+    setMessage(lucyAvailability.status === 'release'
+      ? `Hold Space — call Lucy again to let ${lucyAvailability.cat.label} go.`
+      : 'Hold Space — Broichan’s sniff is building into a loud snort and whine for Lucy.');
     return;
   }
   if (lucyAvailability.status === 'busy') {
@@ -1458,13 +1464,11 @@ function checkCompletion() {
     choir.stop();
     broichanCall.stop();
     setMessage(scenario === 'cats'
-      ? 'All three cats are with Lucy in her room. Press R to replay the deterministic cat scenario.'
+      ? 'Lucy has helped all three cats, one at a time. Press R to replay the deterministic cat scenario.'
       : "The girls are tidying their rooms, Dusky is with Lucy, and every Lego block is in the provisional tub. Press R to replay.");
     return true;
   }
-  if (completedItems().length === requiredItems().length
-      && legoRemaining(state.girls) === 0 && roomItemsRemaining(state.girls) === 0
-      && (!state.family || state.family.hoover.mode === 'finished')) {
+  if (houseIsTidy() && !state.family) {
     state.status = "success";
     cancelTapSteps();
     state.player.action = null;
@@ -1475,6 +1479,23 @@ function checkCompletion() {
     return true;
   }
   return false;
+}
+
+function houseIsTidy() {
+  return completedItems().length === requiredItems().length
+    && legoRemaining(state.girls) === 0 && roomItemsRemaining(state.girls) === 0
+    && (!state.family || state.family.hoover.mode === 'finished');
+}
+
+function startKissesEnding() {
+  state.status = 'success';
+  state.ending = { kind: 'kisses', elapsed: 0 };
+  cancelTapSteps();
+  clearMovementKeys();
+  state.player.action = null;
+  choir.stop();
+  broichanCall.stop();
+  setMessage('The house is tidy as Granny and Grandpa arrive! Lorna and Broichan exchange a wild flurry of kisses.');
 }
 
 function fail(reason) {
@@ -1561,6 +1582,10 @@ function update(dt) {
         broichanCall.play();
         setMessage(`Broichan snorts and whines loudly. Lucy is coming to move ${cat.label}.`);
       },
+      onLucyReleased: (cat) => {
+        broichanCall.play();
+        setMessage(`Lucy lets ${cat.label} go with a final cuddle.`);
+      },
       onLucyRouteBlocked: () => setMessage('Lucy heard Broichan, but cannot find a clear route to the selected cat yet.'),
       onLucyCallCancelled: () => setMessage('Broichan stops before Lucy hears him. Hold Space near the cat to call her.'),
       onGirlDropsMess: addGirlMess,
@@ -1602,6 +1627,7 @@ function update(dt) {
     canStand: canAutonomousStand, canTraverse: canAutonomousTraverse,
     planRoute: planActorRoute, blockerAt: dynamicBlockerAt,
     pressureRunning: timerRunning,
+    isHouseTidy: houseIsTidy,
     playerBusy: Boolean(state.player.forcedReturn || state.girls?.cuddledBy || girlsRestrainingPlayer(state.girls)),
     onMessage: setMessage,
   }) : null;
@@ -1611,6 +1637,11 @@ function update(dt) {
     state.player.action = null;
     state.player.velocity = { x: 0, y: 0 };
     choir.stop();
+  }
+  if (familyStep?.guestsArrivedNow && state.family.config.endsOnGuestArrival !== false) {
+    if (familyStep.houseTidyAtArrival) startKissesEnding();
+    else fail('Granny and Grandpa have arrived by taxi before the house was tidy. Game over.');
+    return;
   }
   if (checkCompletion()) return;
   if (timerRunning) state.timeLeft = Math.max(0, state.timeLeft - dt);
@@ -1655,7 +1686,7 @@ function updateHud() {
   updateFamilyHud();
   const catQa = scenario === 'cats';
   const total = catQa ? (state.cats?.requiredCatIds.length ?? 0) : state.originalItemCount;
-  const complete = catQa ? (state.cats?.cats.filter(cat => cat.mode === 'cuddling-in-room').length ?? 0)
+  const complete = catQa ? (state.cats?.handledCatIds.length ?? 0)
     : total - girlsRemainingItems();
   toleranceValue.textContent = tuning.lornaEnabled ? `${Math.ceil(state.tolerance)}%` : "OFF";
   toleranceTitle.textContent = tuning.lornaEnabled ? "Lorna’s window of tolerance" : `Practice · wood friction ${tuning.woodFriction.toFixed(2)}×`;
@@ -1737,7 +1768,7 @@ function updateGirlsHud() {
   })[girl.mode] ?? girl.mode;
   const title = encounter.config.hudTitle ?? 'THE GIRLS';
   const summary = encounter.config.id === 'cats'
-    ? `${state.cats?.cats.filter(cat => cat.mode === 'cuddling-in-room').length ?? 0} / ${state.cats?.requiredCatIds.length ?? 0} cats settled`
+    ? `${state.cats?.handledCatIds.length ?? 0} / ${state.cats?.requiredCatIds.length ?? 0} cats helped`
     : `${girlsInPlayArea(encounter)} in the Lego area · ${legoRemaining(encounter)} Lego · ${roomItemsRemaining(encounter)} room items · ${requiredItems().length - completedItems().length} dropped items`;
   girlsReadout.textContent = `${title}\n${encounter.girls.map(girl => `${girl.label}: ${girl.waitingForRoute ? "waiting for a clear route" : activityLabel(girl)}${girl.roomItemsRemaining ? ` (${girl.roomItemsRemaining} room items)` : ''}`).join(" · ")}\n${summary}${targetCatId ? ` · Lucy target: ${targetCatLabel}` : ''}${cuddle}${restraint}`;
   girlsReadout.dataset.girlIds = encounter.girls.map(girl => girl.id).join(",");
@@ -1782,7 +1813,7 @@ function updateCatsHud() {
   const helperLine = houseCatHelper
     ? `\nLucy: ${lucyActivity}${targetCatLabel ? ` · helping ${targetCatLabel}` : ''}${targetCatId ? '' : unsettledCats
       ? ' · Hold Space near a cat to snort and whine for Lucy.'
-      : ' · All three cats are resting in her room.'}`
+      : ' · All three cats have been helped.'}`
     : targetCatId ? `\nLucy target: ${targetCatLabel}` : '';
   catsReadout.textContent = `CATS\n${system.cats.map(cat => `${cat.label}: ${cat.waitingForRoute
     ? 'waiting for a clear route' : cat.mode === 'cuddling-in-room' ? 'cuddling with Lucy'
@@ -2386,6 +2417,10 @@ function drawBroichan() {
 function drawOverlay(metrics) {
   context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
   if (state.status === "playing") return;
+  if (state.ending?.kind === 'kisses') {
+    drawKissesEnding(context, metrics.width, metrics.height, state.ending.elapsed);
+    return;
+  }
   context.fillStyle = "rgba(8, 13, 19, 0.64)";
   context.fillRect(0, 0, metrics.width, metrics.height);
   context.textAlign = "center";
@@ -2393,7 +2428,7 @@ function drawOverlay(metrics) {
   context.font = "800 26px system-ui, sans-serif";
   context.fillText(state.status === "success"
     ? scenario === "james" ? "EVERYTHING PUT AWAY" : scenario === "girls" ? "LEGO TIDIED"
-      : scenario === 'cats' ? 'CATS WITH LUCY' : "HOUSE READY"
+      : scenario === 'cats' ? 'ALL CATS HELPED' : "HOUSE READY"
     : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
   context.fillStyle = "#f0f5f9";
   context.font = "500 15px system-ui, sans-serif";
@@ -2442,6 +2477,10 @@ function frame(timestamp) {
   if (state.lastTimestamp === null) state.lastTimestamp = timestamp;
   const dt = Math.min((timestamp - state.lastTimestamp) / 1000, 0.05);
   state.lastTimestamp = timestamp;
+  if (state.ending?.kind === 'kisses' && state.status === 'success') {
+    state.animationTime += dt;
+    state.ending.elapsed += dt;
+  }
   update(dt);
   updateHud();
   draw();

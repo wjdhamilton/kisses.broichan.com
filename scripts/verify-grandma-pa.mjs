@@ -3,7 +3,7 @@ import {
   createFamily, familyActors, updateFamily, canPaSeeReveal, reactPaToReveal, reactGrandmaToReveal,
   hooverPosition, rugItemsRemaining,
 } from '../src/family-system.js';
-import { familyScenario, createFamilyScenarioItems } from '../src/family-scenario.js';
+import { familyScenario, createFamilyScenarioItems, createHouseholdClutter } from '../src/family-scenario.js';
 import { FAMILY_VISUAL_SIGNATURES, familyVisualSignature, drawFamily } from '../src/family-renderer.js';
 import { LORNA_HOUSEHOLD_TASK, createLornaHousehold, drawLornaHousehold } from '../src/lorna-household.js';
 import { claimItem, ownsItem, releaseItem, storeItem } from '../src/item-ownership.js';
@@ -15,6 +15,7 @@ import { findForcedReturnRoute } from '../src/restricted-wing.js';
 import { REVEAL_TIME, FART_EMIT_TIME } from '../src/broichan-actions.js';
 import { toleranceForState } from '../src/pressure-model.js';
 import { gameHarness } from './lib/game-harness.mjs';
+import { drawKissesEnding } from '../src/kisses-ending.js';
 
 const point = (x, y) => ({ x, y });
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -42,7 +43,11 @@ function drawingContext() {
   assert.match(normal.granny.relation, /James/);
   assert.match(normal.grandpa.relation, /James/);
   assert.equal(qa.pa.arrivalSeconds, 0);
-  assert.equal(normal.pa.arrivalSeconds, 0);
+  assert.equal(normal.pa.arrivalSeconds, 40);
+  assert.equal(normal.grandma.arrivalSeconds, 40);
+  assert.equal(normal.granny.arrivalSeconds, 180);
+  assert.equal(qa.granny.arrivalSeconds, 85);
+  assert.equal(createHouseholdClutter(normal).length, 4);
   for (const setup of [normal, qa]) {
     for (const actor of [setup.pa, setup.grandma]) {
       assert.ok(actor.spawn.x > planPoint(979, 947).x && actor.spawn.x < planPoint(1190, 1030).x
@@ -414,6 +419,25 @@ for (const fps of [30, 60, 120]) {
   near(test.family.reprieveUsed, used, 'Recruitment and continued proximity cannot renew Grandma’s delay');
   assert.equal(test.step(30).reprieveSeconds, 0, 'A late long frame cannot recreate spent reprieve time.');
 }
+for (const fps of [30, 60, 120]) {
+  const test = fixture({ config: { endsOnGuestArrival: true } });
+  test.advance(1, fps);
+  test.family.pa.recruited = true;
+  test.family.grandma.mode = 'helping-lorna';
+  test.family.grandma.facing = point(-1, 0);
+  const call = { origin: point(test.family.grandma.x - 50, test.family.grandma.y),
+    direction: point(1, 0), player: test.player, solids: [] };
+  assert.ok(reactGrandmaToReveal(test.family, call));
+  assert.equal(test.family.arrivalDelayArmed, true);
+  test.until(() => test.family.reprieveStarted, 5, fps);
+  assert.equal(test.family.granny.arrived, false, 'Grandma must keep the taxi guests outside during the delay.');
+  test.advance(14, fps);
+  assert.equal(test.family.granny.arrived, false);
+  test.until(() => test.family.granny.arrived && test.family.grandpa.arrived, 3, fps);
+  near(test.family.reprieveUsed, 15, 'Pre-entry conversation protects exactly the bounded tolerance period', 1e-6);
+  assert.ok(test.family.elapsed >= 19, 'An early call postpones entry by fifteen seconds.');
+  assert.equal(reactGrandmaToReveal(test.family, call), null, 'A later call cannot repeat the delay.');
+}
 {
   const test = fixture({ config: { reprieveSeconds: 300 } });
   test.family.grandma.calledForGuests = true;
@@ -471,25 +495,33 @@ function advanceChecked(game, seconds, fps = 30) {
 
 const normal = await gameHarness('');
 assertActiveCast(normal);
-assert.equal(normal.run('requiredItems().length'), 4,
-  'Ordinary play must preserve its existing four loose-item identities.');
-assert.equal(normal.run('state.originalItemCount'), 16,
-  'Ordinary play includes the twelve library Lego blocks with its four loose items.');
-assert.equal(normal.run('remainingObjectives()'), 17,
+assert.equal(normal.run('requiredItems().length'), 8,
+  'Ordinary play must preserve the original four items and add four cleanable household props.');
+assert.equal(normal.run('state.originalItemCount'), 20,
+  'Ordinary play includes twelve library Lego blocks and eight loose items.');
+assert.equal(normal.run('remainingObjectives()'), 21,
   'The library Lego and visible rug task enter the same pressure system.');
 assert.equal(normal.run('state.girls.girls.every(girl=>girl.mode==="playing" && girl.x===girlsConfig.girls.find(config=>config.id===girl.id).spawn.x && girl.y===girlsConfig.girls.find(config=>config.id===girl.id).spawn.y)'), true,
   'All three girls begin seated around Lego in the library.');
 assert.equal(normal.run('state.girls.lego.length'), 12);
-assert.equal(normal.run('rugItemsRemaining(state.family,state.looseItems).length'), 2,
+assert.equal(normal.run('rugItemsRemaining(state.family,state.looseItems).length'), 4,
   'Ordinary Pa must have useful real rug work, not only a scenario-specific implementation.');
 normal.run('tuning.lornaEnabled=true');
 advanceChecked(normal, 1);
+assert.equal(normal.run('state.family.pa.arrived'), false,
+  'Grandma and Pa must not appear at the start of ordinary play.');
 assert.ok(normal.run('state.tolerance<100'), 'Ordinary configured family play must use live pressure.');
 normal.run('state.timeLeft=0');
 advanceChecked(normal, 0.1);
 assert.equal(normal.run('state.status'), 'playing', 'An elapsed arrival horizon must not become a second failure clock.');
+normal.advance(38.5, 30);
+assert.equal(normal.run('state.family.pa.arrived'), false, 'Ordinary Pa waits for the forty-second entrance cue.');
+normal.advance(1, 30);
+assert.equal(normal.run('state.family.pa.arrived&&state.family.grandma.arrived'), true,
+  'Both parents physically appear at the later ordinary-play cue.');
 
 const qa = await gameHarness('?scenario=grandma-pa');
+qa.run('state.family.config.endsOnGuestArrival=false');
 assertActiveCast(qa);
 assert.equal(qa.run('tuning.lornaEnabled'), true, 'The inspection must expose pressure without changing Controls.');
 assert.equal(qa.run('state.family.config.id'), 'grandma-pa');
@@ -532,6 +564,7 @@ assert.ok(qa.run('state.cats.cats.some(cat=>cat.activityCount>0)'),
 const runtimeSnapshot = game => game.json('({family:state.family,cats:state.cats,girls:state.girls,james:state.james,lorna:state.lorna,items:state.looseItems,tolerance:state.tolerance})');
 const firstTrace = runtimeSnapshot(qa);
 qa.key('r');
+qa.run('state.family.config.endsOnGuestArrival=false');
 advanceChecked(qa, 8);
 qa.key('b'); qa.advance(REVEAL_TIME / 2); qa.advance(REVEAL_TIME / 2 + 0.02); qa.keyUp('b');
 advanceChecked(qa, 37);
@@ -541,13 +574,12 @@ qa.key('b'); qa.advance(REVEAL_TIME + 0.04); qa.keyUp('b');
 assert.deepEqual(runtimeSnapshot(qa), firstTrace,
   'Restarting QA must reproduce family, James, all girls, all cats, items and pressure after real autonomous work.');
 
-for (let batch = 0; batch < 18 && qa.run('state.family.hoover.mode') !== 'operating'; batch += 1) advanceChecked(qa, 1);
+for (let batch = 0; batch < 60 && qa.run('state.family.hoover.mode') !== 'operating'; batch += 1) advanceChecked(qa, 1);
 assert.equal(qa.run('state.family.hoover.mode'), 'operating');
 assert.equal(qa.run('rugItemsRemaining(state.family,state.looseItems).length'), 0);
-assert.equal(qa.run('state.family.pa.completedCount'), 2);
+assert.equal(qa.run('state.family.pa.completedCount'), 4);
 assert.equal(qa.run('state.family.pa.carryingId'), null);
 assert.equal(qa.run('state.family.milestones.warned'), true);
-
 const attackPlacement = qa.run(`(() => {
   const nozzle=state.family.hoover.position;
   for(let i=0;i<32;i+=1){
@@ -567,8 +599,10 @@ qa.keyUp('d'); qa.keyUp('b');
 near(qa.run('state.player.x'), attackStart.x, 'Attacking the hoover consumes actual movement time');
 near(qa.run('state.player.y'), attackStart.y, 'Hoover attack keeps Broichan occupied');
 assert.equal(qa.run('state.player.action'), null, 'An occupied Broichan cannot use B to command the hoover.');
-assert.ok(qa.run('state.tolerance') < attackStart.tolerance, 'Useful time lost to the hoover still charges the one pressure model.');
+assert.ok(qa.run('state.tolerance') < attackStart.tolerance,
+  `Useful time lost to the hoover still charges the one pressure model: ${JSON.stringify({start:attackStart.tolerance,end:qa.run('state.tolerance'),reprieve:qa.run('state.family.reprieveUsed'),elapsed:qa.run('state.family.elapsed')})}`);
 qa.run('Object.assign(state.player,state.family.config.playerSpawn,{velocity:{x:0,y:0}})');
+while (qa.run('state.family.reprieveUsed') < 15 - 1e-8) advanceChecked(qa, 0.5);
 for (let batch = 0; batch < 35 && !qa.run('state.family.conversationComplete&&state.family.hoover.mode==="finished"'); batch += 1) advanceChecked(qa, 1);
 assert.equal(qa.run('state.family.hoover.mode'), 'finished');
 assert.equal(qa.run('state.family.conversationComplete'), true);
@@ -581,11 +615,12 @@ assert.equal(qa.element('#family-readout').dataset.hoover, 'finished');
 assert.match(qa.element('#family-readout').textContent, /Lorna’s parents/);
 assert.match(qa.element('#family-readout').textContent, /Granny and Grandpa.*airport taxi/);
 
-console.log('Grandma/Pa runtime PASS: ordinary four-item objective and live all-cast pressure; real B timing; collision/ownership audit; deterministic reset after work; warning and time-costing attack; one-use entrance conversation; pause and HUD.');
+console.log('Grandma/Pa runtime PASS: later ordinary arrival, eight-item objective and live all-cast pressure; real B timing; collision/ownership audit; deterministic reset after work; warning and time-costing attack; bounded inspection conversation; pause and HUD.');
 
 // Compose the existing reading encounter with the ordinary family systems by
 // configuration. This is deliberately a test assembly, not a new level/route.
 const combined = await gameHarness('?scenario=grandma-pa');
+combined.run('state.family.config.endsOnGuestArrival=false');
 combined.run(`(() => {
   const config={...buildGirlsConfig('reading'),random:seededCatRandom(481)};
   state.girls=createGirlsEncounter(config);
@@ -596,7 +631,7 @@ combined.run(`(() => {
 assertActiveCast(combined);
 assert.equal(combined.run('legoRemaining(state.girls)'), 12);
 assert.equal(combined.run('roomItemsRemaining(state.girls)'), 10);
-assert.equal(combined.run('remainingObjectives()'), 29,
+assert.equal(combined.run('remainingObjectives()'), 33,
   'The shared objective must count ordinary items, rug, Lego and room work when assembled together.');
 combined.key('f');
 combined.advance(FART_EMIT_TIME + 0.04);
@@ -707,15 +742,16 @@ console.log('Grandma/Pa combined-config PASS: real F, bedroom progress, T with p
 // one item would meet the old pressure threshold (28 loose/Lego/room tasks,
 // one pending rug task, threshold 30). Exercise the production drop callback.
 const growing = await gameHarness('?scenario=grandma-pa');
+growing.run('state.family.config.endsOnGuestArrival=false');
 growing.run(`(() => {
   const previousGirlsWork=legoRemaining(state.girls)+roomItemsRemaining(state.girls);
   state.girls=createGirlsEncounter({...buildGirlsConfig('reading'),random:seededCatRandom(715)});
   state.originalItemCount+=legoRemaining(state.girls)+roomItemsRemaining(state.girls)-previousGirlsWork;
-  state.toleranceThreshold=30;
+  state.toleranceThreshold=34;
   state.tolerance=67;
 })()`);
-assert.equal(growing.run('state.originalItemCount'), 28);
-assert.equal(growing.run('remainingObjectives()'), 29);
+assert.equal(growing.run('state.originalItemCount'), 32);
+assert.equal(growing.run('remainingObjectives()'), 33);
 const originalHorizon = growing.run('state.toleranceFullLoadSeconds');
 for (const [index, id] of ['elizabeth', 'julia', 'lucy'].entries()) {
   const before = growing.json('({tolerance:state.tolerance,required:requiredItems().length,remaining:remainingObjectives()})');
@@ -724,7 +760,7 @@ for (const [index, id] of ['elizabeth', 'julia', 'lucy'].entries()) {
     `${id}'s later dropped item must enter the shared inventory exactly once.`);
   assert.equal(growing.run('remainingObjectives()'), before.remaining + 1,
     `${id}'s dropped item must add exactly one unfinished work unit.`);
-  assert.equal(growing.run('state.originalItemCount'), 29 + index);
+  assert.equal(growing.run('state.originalItemCount'), 33 + index);
   assert.ok(growing.run('state.toleranceThreshold>state.originalItemCount+1'),
     'The pressure threshold must remain valid including the pending rug task.');
   near(growing.run('state.tolerance'), before.tolerance,
@@ -733,7 +769,7 @@ for (const [index, id] of ['elizabeth', 'julia', 'lucy'].entries()) {
     'Growing work must preserve the established full-load pressure horizon');
   assert.doesNotThrow(() => advanceChecked(growing, 1 / 30),
     'The live pressure update must not throw when new work reaches the old threshold.');
-  assert.equal(growing.run('remainingObjectives()'), 30 + index);
+  assert.equal(growing.run('remainingObjectives()'), 34 + index);
   assert.ok(growing.run('state.tolerance') < before.tolerance,
     'Live pressure must continue draining after the later drop.');
 }
@@ -769,3 +805,66 @@ assert.equal(appliedWalkability.actualSolid, true, 'The test must genuinely move
 assert.equal(appliedWalkability.after, false, 'Navigation must reject the newly occupied sample after furniture Apply.');
 assert.equal(appliedWalkability.familyReset, true);
 console.log('Grandma/Pa furniture PASS: applied-rug dependent routes and static navigation cache invalidation after a real sofa move.');
+
+// The actual game ends at the taxi arrival, and tidying early is only a
+// prerequisite: it must not finish play before the visitors appear.
+const unfinishedArrival = await gameHarness('?scenario=grandma-pa');
+unfinishedArrival.run(`(() => {
+  state.family.config.pa.arrivalSeconds=1000;
+  state.family.config.grandma.arrivalSeconds=1000;
+  state.family.config.granny.arrivalSeconds=0;
+  state.family.config.grandpa.arrivalSeconds=0;
+  update(1/60);
+})()`);
+assert.equal(unfinishedArrival.run('state.status'), 'failure');
+assert.match(unfinishedArrival.run('state.message'), /Granny and Grandpa.*Game over/);
+
+const tidyArrival = await gameHarness('?scenario=grandma-pa');
+tidyArrival.run(`(() => {
+  state.family.config.pa.arrivalSeconds=1000;
+  state.family.config.grandma.arrivalSeconds=1000;
+  for(const item of state.looseItems.filter(item=>item.required)) item.state='stored';
+  for(const block of state.girls.lego) block.tidy=true;
+  state.family.hoover.mode='finished';
+  update(1/60);
+})()`);
+assert.equal(tidyArrival.run('state.status'), 'playing', 'A tidy house still waits for the guests.');
+tidyArrival.run(`(() => {
+  state.family.config.granny.arrivalSeconds=0;
+  state.family.config.grandpa.arrivalSeconds=0;
+  update(1/60);
+})()`);
+assert.equal(tidyArrival.run('state.status'), 'success');
+assert.equal(tidyArrival.run('state.ending.kind'), 'kisses');
+const kissCanvas = drawingContext();
+drawKissesEnding(kissCanvas, 1000, 800, 1);
+assert.ok(kissCanvas.operations.some(operation => operation.kind === 'text'
+  && String(operation.value).includes('KISSES')));
+assert.ok(kissCanvas.operations.filter(operation => operation.kind === 'stroke').length >= 4,
+  'The frantic ending needs several visible tongue strokes.');
+console.log('Grandma/Pa ending PASS: untidy taxi arrival fails, early tidying waits, tidy taxi arrival starts the visible kissing ending.');
+
+const entranceDelay = await gameHarness('?scenario=grandma-pa');
+entranceDelay.key('b'); entranceDelay.advance(REVEAL_TIME + 0.05); entranceDelay.keyUp('b');
+entranceDelay.until('state.family.grandma.mode==="helping-lorna"', 35, 30);
+assert.equal(entranceDelay.run(`(() => {
+  const grandma=state.family.grandma;
+  const candidate={x:grandma.x+15,y:grandma.y+56};
+  if(!canStandAt(candidate.x,candidate.y,state.player.radius))return false;
+  Object.assign(state.player,candidate,{facing:{x:-0.26,y:-0.96},velocity:{x:0,y:0},action:null});
+  return true;
+})()`), true);
+entranceDelay.key('b'); entranceDelay.advance(REVEAL_TIME + 0.05); entranceDelay.keyUp('b');
+assert.equal(entranceDelay.run('state.family.arrivalDelayArmed'), true,
+  'The actual early kitchen call must arm the one-use entrance delay.');
+entranceDelay.until('state.family.reprieveStarted', 90, 30);
+assert.equal(entranceDelay.run('state.family.granny.arrived'), false);
+const toleranceBeforeDelay = entranceDelay.run('state.tolerance');
+entranceDelay.advance(1, 30);
+near(entranceDelay.run('state.tolerance'), toleranceBeforeDelay,
+  'The real entrance conversation protects the existing pressure meter.');
+entranceDelay.until('state.family.granny.arrived&&state.family.grandpa.arrived', 20, 30);
+assert.equal(entranceDelay.run('state.status'), 'failure', 'Untidy guests enter after the single delay.');
+near(entranceDelay.run('state.family.reprieveUsed'), 15,
+  'The actual game charges at most one fifteen-second tolerance reprieve.', 1e-6);
+console.log('Grandma/Pa arrival PASS: forty-second ordinary parent cue and real kitchen call delay the QA taxi once without pressure drain.');

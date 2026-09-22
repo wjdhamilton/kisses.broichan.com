@@ -121,6 +121,7 @@ function createCat(config, index) {
     blockedById: null,
     lastClearPoint: { x: initialPoint.x, y: initialPoint.y },
     carriedBy: null,
+    cuddledByLucy: false,
     reservedByLucy: false,
     callAttention: false,
     resumeAfterLucy: null,
@@ -139,6 +140,7 @@ export function createCatSystem(config = {}, options = {}) {
     id: config.id ?? 'cats',
     cats: (config.cats ?? []).map(createCat),
     requiredCatIds: [...(config.requiredCatIds ?? [])],
+    handledCatIds: [],
     random,
     catIntrusions: 0,
   };
@@ -292,6 +294,7 @@ export function settleCatWithLucy(system, id, position = null, { isClear } = {})
   cat.furnitureContext = furnitureSpot ? 'cuddle' : null;
   if (furnitureSpot) cat.facing = normalise(furnitureSpot.facing);
   cat.carriedBy = null;
+  cat.cuddledByLucy = true;
   cat.reservedByLucy = false;
   cat.resumeAfterLucy = null;
   cat.route = [];
@@ -300,7 +303,47 @@ export function settleCatWithLucy(system, id, position = null, { isClear } = {})
   cat.activityTimer = Infinity;
   cat.speech = 'Purr…';
   cat.speechRemaining = 1.8;
+  if (!system.handledCatIds.includes(id)) system.handledCatIds.push(id);
   return true;
+}
+
+export function catWithLucy(system) {
+  return system?.cats.find(cat => cat.carriedBy === 'lucy' || cat.cuddledByLucy) ?? null;
+}
+
+export function releaseCatFromLucy(system, id, { isClear } = {}) {
+  const cat = catById(system, id);
+  if (!cat || (cat.carriedBy !== 'lucy' && !cat.cuddledByLucy)) return false;
+  const origin = { x: cat.x, y: cat.y };
+  const candidates = [origin];
+  for (const radius of [30, 44, 60]) {
+    for (let index = 0; index < 16; index += 1) {
+      const angle = index * Math.PI * 2 / 16;
+      candidates.push({ x: origin.x + Math.cos(angle) * radius,
+        y: origin.y + Math.sin(angle) * radius });
+    }
+  }
+  const clear = candidates.find(point => !isClear || isClear(cat, point));
+  if (!clear) return false;
+  Object.assign(cat, clear);
+  cat.mode = 'returning-to-furniture';
+  cat.surface = 'floor';
+  cat.furnitureContext = null;
+  cat.carriedBy = null;
+  cat.cuddledByLucy = false;
+  cat.reservedByLucy = false;
+  cat.callAttention = false;
+  cat.route = [];
+  cat.routeIndex = 0;
+  cat.routeTarget = null;
+  cat.activityTimer = 0;
+  cat.speech = 'Mrrp!';
+  cat.speechRemaining = 1.2;
+  return true;
+}
+
+export function requiredCatsHandled(system, ids = system?.requiredCatIds ?? []) {
+  return ids.every(id => system?.handledCatIds.includes(id));
 }
 
 export function requiredCatsSettled(system, ids = system?.requiredCatIds ?? []) {

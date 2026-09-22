@@ -74,6 +74,7 @@ export const GIRLS_SCENARIOS = Object.freeze({
     roomRoutes,
     returnRoutes,
     requiredCatIds: Object.freeze([CAT_CHARACTERS.dusky.id]),
+    lucyLegoDestination: p(235, 1160),
     legoTub: Object.freeze({ id: 'girls-lego-tub', label: 'PROVISIONAL LEGO TUB', position: p(246, 1075), radius: 31 }),
     lego: Object.freeze([
       Object.freeze({ id: 'lego-red', colour: '#e45454', position: p(214, 1127) }),

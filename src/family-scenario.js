@@ -12,18 +12,19 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
   return {
     id: qa ? 'grandma-pa' : 'ordinary',
     fullLoadSeconds: qa ? 150 : 180,
+    endsOnGuestArrival: true,
     label: qa ? 'Grandma and Pa inspection' : 'Family visiting',
-    instruction: 'Call Pa with B in the east lobby. He clears the rug and hoovers; keep Broichan clear. Grandma goes to Lorna in the kitchen. Call her there with B to greet the airport guests for a brief tolerance reprieve.',
+    instruction: 'Call Pa with B in the east lobby. He clears the rug and hoovers; keep Broichan clear. Grandma goes to Lorna in the kitchen: call her there with B before the taxi arrives to delay the guests briefly. Tidy before Granny and Grandpa enter.',
     rug: { ...rug.rect, rotationDegrees: rug.rotationDegrees ?? 0 },
     pa: {
-      id: 'pa', label: 'Pa', relation: "Lorna’s father", arrivalSeconds: 0,
+      id: 'pa', label: 'Pa', relation: "Lorna’s father", arrivalSeconds: qa ? 0 : 40,
       spawn: p(1171, 971),
       spawnFallbacks: [p(1150, 972), p(1130, 989)],
       // He holds at the east entrance until a real bum-tache reveal calls him.
       waitPoint: p(1171, 971), facing: { x: -1, y: 0 },
     },
     grandma: {
-      id: 'grandma', label: 'Grandma', relation: "Lorna’s mother", arrivalSeconds: 0,
+      id: 'grandma', label: 'Grandma', relation: "Lorna’s mother", arrivalSeconds: qa ? 0 : 40,
       spawn: p(1152, 992), spawnFallbacks: [p(1127, 990), p(1147, 966)],
       // The west side of the lobby stays reachable after the taxi guests
       // occupy the east entrance; she can chat without blocking their doorway.
@@ -31,12 +32,12 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
       kitchenPoint: p(850, 1100),
     },
     granny: {
-      id: 'granny', label: 'Granny', relation: "James’s mother", arrivalSeconds: qa ? 34 : 86,
+      id: 'granny', label: 'Granny', relation: "James’s mother", arrivalSeconds: qa ? 85 : 180,
       spawn: p(1174, 969), spawnFallbacks: [p(1155, 967), p(1138, 967)],
       waitPoint: p(1142, 970.8), facing: { x: 1, y: 0 },
     },
     grandpa: {
-      id: 'grandpa', label: 'Grandpa', relation: "James’s father", arrivalSeconds: qa ? 34.8 : 86.8,
+      id: 'grandpa', label: 'Grandpa', relation: "James’s father", arrivalSeconds: qa ? 85.8 : 180.8,
       spawn: p(1174, 996), spawnFallbacks: [p(1156, 995), p(1141, 995)],
       waitPoint: p(1157, 990), facing: { x: 0, y: -1 },
     },
@@ -54,6 +55,8 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
     hooverPath: [onRug(0.20, 0.40), onRug(0.67, 0.40), onRug(0.67, 0.61),
       onRug(0.20, 0.61), onRug(0.20, 0.80), onRug(0.67, 0.80)],
     itemPlacements: [onRug(0.29, 0.53), onRug(0.57, 0.73)],
+    // Extra loose household mess is scenario configuration, not furniture.
+    clutterPlacements: [onRug(0.18, 0.72), p(450, 1100), p(650, 1050), p(750, 1130)],
     playerSpawn: qa ? p(1170, 1010) : onRug(0.28, 1.10),
     playerFacing: { x: 0, y: -1 },
   };
@@ -75,5 +78,17 @@ export function createFamilyScenarioItems(config = familyScenario('grandma-pa'))
   ].map((item, index) => ({
     ...item, radius: 11, required: true, state: 'loose', ownerId: null,
     correctStorageId: 'library-bookcase-storage', position: { ...config.itemPlacements[index] },
+  }));
+}
+
+export function createHouseholdClutter(config = familyScenario()) {
+  return [
+    { id: 'house-atlas', label: 'Dog-eared atlas', type: 'book', color: '#d99051', correctStorageId: 'library-bookcase-storage' },
+    { id: 'house-storybook', label: 'Storybook', type: 'book', color: '#84b5d7', correctStorageId: 'library-bookcase-storage' },
+    { id: 'house-teacup', label: 'Teacup', type: 'mug', color: '#eed382', correctStorageId: 'kitchen-island-storage' },
+    { id: 'house-slipper', label: 'Slipper', type: 'shoe', color: '#bba877', correctStorageId: 'boot-lobby-shoe-shelf-storage' },
+  ].map((item, index) => ({
+    ...item, radius: 11, required: true, state: 'loose', ownerId: null,
+    position: { ...config.clutterPlacements[index] },
   }));
 }

@@ -4,16 +4,18 @@ import {
   CAT_PROTOTYPE,
   beginCatCollection,
   carryCat,
+  catWithLucy,
   catById,
   holdCatForLucyCall,
   nearestCallableCat,
   releaseCatFromLucyCall,
   releaseCatReservation,
-  requiredCatsSettled,
+  releaseCatFromLucy,
+  requiredCatsHandled,
   reserveCatForLucy,
   settleCatWithLucy,
   syncCarriedCat,
-} from './cat-system.js?v=4-shared-furniture';
+} from './cat-system.js?v=5-lucy-release';
 
 export const GIRLS_PROTOTYPE = Object.freeze({
   girlRadius: 14,
@@ -328,7 +330,7 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
 function refreshCompletion(encounter, cats) {
   encounter.complete = legoRemaining(encounter) === 0 && roomItemsRemaining(encounter) === 0
     && encounter.messCreatedCount >= encounter.messTarget
-    && requiredCatsSettled(cats, encounter.config.requiredCatIds ?? []);
+    && requiredCatsHandled(cats, encounter.config.requiredCatIds ?? []);
 }
 
 const LUCY_CAT_TASK_MODES = Object.freeze([
@@ -339,6 +341,15 @@ export function lucyCallAvailability(encounter, cats, player,
   targetCatId = encounter?.lucyCall?.targetCatId ?? null) {
   const lucy = girlById(encounter, 'lucy');
   const allowedIds = encounter?.config.requiredCatIds ?? null;
+  const heldCat = catWithLucy(cats);
+  if (heldCat && lucy && player) {
+    const nearbyCat = nearestCallableCat(cats, player, { allowedIds });
+    if ((!targetCatId || targetCatId === heldCat.id)
+      && (distance(lucy, player) <= CAT_PROTOTYPE.lucyCallRange
+        || distance(heldCat, player) <= CAT_PROTOTYPE.lucyCallRange || nearbyCat)) {
+      return { status: 'release', cat: heldCat, lucy };
+    }
+  }
   let cat = nearestCallableCat(cats, player, {
     allowedIds,
     targetCatId,
@@ -362,16 +373,17 @@ export function lucyCallAvailability(encounter, cats, player,
 }
 
 export function canCallLucy(encounter, cats, player, targetCatId = encounter?.lucyCall?.targetCatId ?? null) {
-  return lucyCallAvailability(encounter, cats, player, targetCatId).status === 'available';
+  return ['available', 'release'].includes(lucyCallAvailability(encounter, cats, player, targetCatId).status);
 }
 
 export function beginLucyCall(encounter, cats, player) {
   if (!encounter || encounter.lucyCall) return false;
   const availability = lucyCallAvailability(encounter, cats, player);
   const cat = availability.cat;
-  if (!cat || availability.status !== 'available') return false;
-  encounter.lucyCall = { elapsed: 0, targetCatId: cat.id, routeRetryRemaining: 0 };
-  holdCatForLucyCall(cats, cat.id);
+  if (!cat || !['available', 'release'].includes(availability.status)) return false;
+  encounter.lucyCall = { elapsed: 0, targetCatId: cat.id,
+    kind: availability.status, routeRetryRemaining: 0 };
+  if (availability.status === 'available') holdCatForLucyCall(cats, cat.id);
   return true;
 }
 
@@ -539,7 +551,8 @@ function finishGirlRoute(girl, encounter, context) {
     girl.speechRemaining = 2;
   } else if (girl.mode === 'carrying-cat') {
     const targetCatId = girl.catTask?.targetCatId;
-    const settled = settleCatWithLucy(context.cats, targetCatId, null, {
+    const settled = settleCatWithLucy(context.cats, targetCatId,
+      girl.catTask?.returnToLego ? encounter.config.lucyLegoDestination : null, {
       isClear: (cat, point) => !context.canActorStand
         || context.canActorStand(cat, point, { ignoreActorIds: [girl.id, cat.id] }),
     });
@@ -552,7 +565,7 @@ function finishGirlRoute(girl, encounter, context) {
     girl.speech = 'You can cuddle here.';
     girl.speechRemaining = 2;
     girl.mode = girl.catTask?.resumeMode ?? 'tidying';
-    girl.leftPlayArea = girl.mode === 'tidying' ? true : girl.leftPlayArea;
+    girl.leftPlayArea = girl.mode === 'playing' ? false : girl.mode === 'tidying' ? true : girl.leftPlayArea;
     girl.catTask = null;
   } else if (girl.mode === 'returning-to-play') {
     girl.mode = 'mischief';
@@ -569,6 +582,11 @@ function finishGirlRoute(girl, encounter, context) {
     girl.roamActivityRemaining = 0;
     beginRoamActivity(girl, encounter, context);
     return;
+  } else if (girl.mode === 'returning-to-lego') {
+    girl.mode = 'playing';
+    girl.leftPlayArea = false;
+    girl.speech = 'Back to the Lego.';
+    girl.speechRemaining = 1.5;
   } else if (girl.mode === 'roaming-to-destination') {
     girl.mode = 'mischief';
     girl.leftPlayArea = false;
@@ -973,7 +991,8 @@ export function updateGirls(encounter, dt, context = {}) {
       if (girl.actionRemaining === 0) {
         const targetCat = catById(context.cats, girl.catTask?.targetCatId);
         const fallbackRoute = targetCat?.lucyReturnRoute ?? [];
-        const destination = encounter.config.lucyRoomDestination
+        const destination = (girl.catTask?.returnToLego
+          ? encounter.config.lucyLegoDestination : encounter.config.lucyRoomDestination)
           ?? fallbackRoute[fallbackRoute.length - 1]
           ?? targetCat?.cuddleSpot;
         const route = context.planRoute && destination
@@ -994,7 +1013,7 @@ export function updateGirls(encounter, dt, context = {}) {
   if (encounter.lucyCall) {
     const call = encounter.lucyCall;
     if (!context.callHeld || !canCallLucy(encounter, context.cats, context.player, call.targetCatId)) {
-      if (!releaseCatFromLucyCall(context.cats, call.targetCatId)) {
+      if (call.kind !== 'release' && !releaseCatFromLucyCall(context.cats, call.targetCatId)) {
         releaseCatReservation(context.cats, call.targetCatId);
       }
       encounter.lucyCall = null;
@@ -1005,28 +1024,54 @@ export function updateGirls(encounter, dt, context = {}) {
       if (call.elapsed >= CAT_PROTOTYPE.lucyCallHold && call.routeRetryRemaining === 0) {
         const lucy = girlById(encounter, 'lucy');
         const targetCat = catById(context.cats, call.targetCatId);
-        reserveCatForLucy(context.cats, call.targetCatId);
-        const fallbackRoute = lucyRouteToCat(lucy, targetCat);
-        const route = plannedLucyRouteToCat(lucy, targetCat, context, fallbackRoute);
-        if (!route) {
-          lucy.speech = 'I can’t get through!';
-          lucy.speechRemaining = 2;
-          call.routeRetryRemaining = CAT_PROTOTYPE.routeReplanDelay;
-          if (!call.routeBlockedNotified) {
-            call.routeBlockedNotified = true;
+        if (call.kind === 'release') {
+          if (releaseCatFromLucy(context.cats, call.targetCatId, {
+            isClear: (cat, point) => !context.canActorStand
+              || context.canActorStand(cat, point, { ignoreActorIds: [cat.id] }),
+          })) {
+            encounter.lucyCall = null;
+            if (lucy.catTask?.targetCatId === call.targetCatId) {
+              const resumeMode = lucy.catTask.resumeMode;
+              lucy.catTask = null;
+              const lego = encounter.config.lucyLegoDestination;
+              const route = resumeMode === 'playing' && lego
+                ? plannedRoute(context, lucy, lego) : [];
+              startRoute(lucy, resumeMode === 'playing' && route ? 'returning-to-lego' : resumeMode,
+                route ?? []);
+            }
+            lucy.speech = 'Off you go, lovely.';
+            lucy.speechRemaining = 2;
+            context.onLucyReleased?.(targetCat);
+          } else {
+            call.routeRetryRemaining = CAT_PROTOTYPE.routeReplanDelay;
             context.onLucyRouteBlocked?.();
           }
         } else {
-          encounter.lucyCall = null;
-          lucy.catTask = {
-            targetCatId: targetCat.id,
-            resumeMode: encounter.config.catTaskResumeMode ?? 'tidying',
-          };
-          lucy.speech = 'I heard you!';
-          lucy.speechRemaining = 2;
-          lucy.leftPlayArea = true;
-          startRoute(lucy, 'going-to-cat', route);
-          context.onLucySummoned?.(targetCat);
+          reserveCatForLucy(context.cats, call.targetCatId);
+          const fallbackRoute = lucyRouteToCat(lucy, targetCat);
+          const route = plannedLucyRouteToCat(lucy, targetCat, context, fallbackRoute);
+          if (!route) {
+            lucy.speech = 'I can’t get through!';
+            lucy.speechRemaining = 2;
+            call.routeRetryRemaining = CAT_PROTOTYPE.routeReplanDelay;
+            if (!call.routeBlockedNotified) {
+              call.routeBlockedNotified = true;
+              context.onLucyRouteBlocked?.();
+            }
+          } else {
+            encounter.lucyCall = null;
+            lucy.catTask = {
+              targetCatId: targetCat.id,
+              resumeMode: lucy.mode === 'playing' ? 'playing'
+                : encounter.config.catTaskResumeMode ?? 'tidying',
+              returnToLego: lucy.mode === 'playing' && Boolean(encounter.config.lucyLegoDestination),
+            };
+            lucy.speech = 'I heard you!';
+            lucy.speechRemaining = 2;
+            lucy.leftPlayArea = true;
+            startRoute(lucy, 'going-to-cat', route);
+            context.onLucySummoned?.(targetCat);
+          }
         }
       }
     }
@@ -1074,7 +1119,12 @@ export function sweepLego(encounter, { player, pose, tail, dt, solids = [], cats
     };
     const tubDistance = Math.hypot(toTub.x, toTub.y);
     const direction = normalise(toTub);
-    const step = Math.min(tubDistance, GIRLS_PROTOTYPE.sweepSpeed * dt);
+    // A moving tail must not leave a contacted block behind. Diagonal
+    // tail-first movement is faster than axial movement in the greybox, so
+    // use Broichan's actual speed rather than a fixed nominal walk speed.
+    const sweepSpeed = Math.max(GIRLS_PROTOTYPE.sweepSpeed,
+      Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0));
+    const step = Math.min(tubDistance, sweepSpeed * dt);
     const next = {
       x: piece.x + direction.x * step,
       y: piece.y + direction.y * step,

@@ -11,6 +11,7 @@ import {
   nearestCallableCat,
   repelPlayerFromCats,
   requiredCatsSettled,
+  requiredCatsHandled,
   seededCatRandom,
   updateCats,
 } from '../src/cat-system.js';
@@ -1039,9 +1040,24 @@ const lucyEncounter = createGirlsEncounter(GIRLS_SCENARIOS.cats);
 const lucy = lucyEncounter.girls.find(girl => girl.id === 'lucy');
 assert.ok(lucy, 'The focused cats scenario must include Lucy.');
 
-for (const targetId of catsConfig.requiredCatIds) {
+for (const [index, targetId] of catsConfig.requiredCatIds.entries()) {
   const target = catById(lucyCats, targetId);
   const caller = { id: 'player', x: target.x, y: target.y, radius: 14 };
+  if (index > 0) {
+    assert.equal(beginLucyCall(lucyEncounter, lucyCats, caller), true);
+    assert.equal(lucyEncounter.lucyCall.kind, 'release',
+      'Lucy must release her current cat before accepting another.');
+    const heldId = catsConfig.requiredCatIds[index - 1];
+    const releaseEnvironment = actorEnvironment(lucyCats);
+    updateGirls(lucyEncounter, CAT_PROTOTYPE.lucyCallHold + 0.01, {
+      cats: lucyCats, player: caller, callHeld: true, solids: [], isWalkable: () => true,
+      canActorStand: releaseEnvironment.canStand, blockerAt: releaseEnvironment.blockerAt,
+      planRoute: releaseEnvironment.planRoute,
+    });
+    assert.equal(catById(lucyCats, heldId).cuddledByLucy, false,
+      'The previous cat must be collision-safely freed by the completed call.');
+    assert.equal(lucyCats.cats.filter(cat => cat.cuddledByLucy || cat.carriedBy === 'lucy').length, 0);
+  }
   assert.equal(canCallLucy(lucyEncounter, lucyCats, caller), true,
     `${target.label} must be callable before collection.`);
   assert.equal(beginLucyCall(lucyEncounter, lucyCats, caller), true);
@@ -1118,10 +1134,11 @@ for (const targetId of catsConfig.requiredCatIds) {
     'A settled cat must not be selected again.');
 }
 
-assert.equal(requiredCatsSettled(lucyCats), true, 'Lucy must settle all three required cats independently.');
-assert.equal(lucyEncounter.complete, true, 'The deterministic cats encounter must complete after all three cats settle.');
-assert.equal(new Set(lucyCats.cats.map(cat => pointKey(catRenderPoint(cat)))).size, 3,
-  'The three settled cats need separate visible daybed perches rather than one overlapping destination.');
+assert.equal(requiredCatsHandled(lucyCats), true, 'Lucy must help all three required cats, one at a time.');
+assert.equal(requiredCatsSettled(lucyCats), false, 'She cannot cuddle three cats at once.');
+assert.equal(lucyEncounter.complete, true, 'The deterministic cats encounter must complete after all three cats are helped.');
+assert.equal(lucyCats.cats.filter(cat => cat.cuddledByLucy).length, 1,
+  'Only the most recent cat may still be cuddling with Lucy.');
 
 console.log(
   'Cats PASS: three distinct shared-pool characters, collision-safe anchors and access, majority furniture rest, ' +
