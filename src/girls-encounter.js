@@ -13,7 +13,7 @@ import {
   reserveCatForLucy,
   settleCatWithLucy,
   syncCarriedCat,
-} from './cat-system.js?v=2-lucy-call';
+} from './cat-system.js?v=3-furniture-home';
 
 export const GIRLS_PROTOTYPE = Object.freeze({
   girlRadius: 14,
@@ -399,7 +399,8 @@ function plannedLucyRouteToCat(lucy, cat, context, fallbackRoute) {
     : preferred
       ? normalise({ x: preferred.x - cat.x, y: preferred.y - cat.y })
       : { x: -1, y: 0 };
-  const candidates = preferred ? [{ ...preferred }] : [];
+  const candidates = cat.surface === 'furniture' ? [{ x: cat.x, y: cat.y }] : [];
+  if (preferred) candidates.push({ ...preferred });
   for (const offset of [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2,
     3 * Math.PI / 4, -3 * Math.PI / 4, Math.PI]) {
     const cosine = Math.cos(offset);

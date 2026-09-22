@@ -81,6 +81,32 @@ export function containsFurniturePoint(item, point) {
   return x >= 0 && y >= 0 && x <= r.width && y <= r.height;
 }
 
+// Resolve a normalised point in a furniture item's unrotated local frame.
+// Values outside 0..1 deliberately describe clear approach points beside the
+// furniture. Offsets remain world-sized so a cat keeps usable clearance when
+// the furniture is resized, and the whole result follows furniture rotation.
+export function furnitureLocalPoint(item, { u = 0.5, v = 0.5, offsetX = 0, offsetY = 0 } = {}) {
+  if (!item) throw new Error('Cannot resolve a point for missing furniture.');
+  const shape = item.rect ?? item.circle ?? item.ellipse;
+  if (!shape) throw new Error(`Furniture ${item.id ?? '(unknown)'} has no supported shape.`);
+  const localBounds = item.rect
+    ? item.rect
+    : item.circle
+      ? { x: item.circle.x - item.circle.radius, y: item.circle.y - item.circle.radius,
+        width: item.circle.radius * 2, height: item.circle.radius * 2 }
+      : { x: item.ellipse.x - item.ellipse.radiusX, y: item.ellipse.y - item.ellipse.radiusY,
+        width: item.ellipse.radiusX * 2, height: item.ellipse.radiusY * 2 };
+  const point = {
+    x: localBounds.x + localBounds.width * u + offsetX,
+    y: localBounds.y + localBounds.height * v + offsetY,
+  };
+  return rotatePoint(point, localBounds, item.rotationDegrees ?? 0);
+}
+
+export function furnitureLocalVector(item, vector = { x: 1, y: 0 }) {
+  return rotateVector(vector, item?.rotationDegrees ?? 0);
+}
+
 export function constrainFurnitureOrigin(item, origin, world) {
   const bounds = furnitureBounds(positionedFurniture(item, origin));
   return { x: origin.x + Math.max(0, -bounds.x) - Math.max(0, bounds.x + bounds.width - world.width),

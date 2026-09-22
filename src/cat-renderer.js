@@ -1,3 +1,5 @@
+import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=3-furniture-home';
+
 export function catVisualSignature(cat) {
   return `${cat.coat}|${cat.secondaryCoat}|${cat.marking}|${cat.markingStyle}`;
 }
@@ -57,14 +59,16 @@ function drawMarkings(context, cat) {
 
 export function drawCat(context, { cat, time = 0 } = {}) {
   if (!cat) return;
+  const renderPoint = catRenderPoint(cat);
   const angle = Math.atan2(cat.facing?.y ?? 0, cat.facing?.x ?? 1);
-  const moving = ['wandering', 'socialising'].includes(cat.mode) && !cat.waitingForRoute;
+  const moving = cat.surface === 'floor'
+    && ['wandering', 'socialising', 'returning-to-furniture'].includes(cat.mode) && !cat.waitingForRoute;
   const bounce = moving ? Math.sin(time * 13 + cat.x * 0.03) * 1.2 : 0;
-  const restingScale = cat.mode === 'resting' || cat.mode === 'cuddling-in-room' ? 0.9 : 1;
+  const restingScale = cat.surface === 'furniture' || cat.mode === 'resting' || cat.mode === 'cuddling-in-room' ? 0.9 : 1;
   const warningScale = cat.warningRemaining > 0 || cat.reactionRemaining > 0
     ? 1 + Math.sin(time * 20) * 0.05 : 1;
   context.save();
-  context.translate(cat.x, cat.y + bounce);
+  context.translate(renderPoint.x, renderPoint.y + bounce);
   context.rotate(angle);
   context.scale(warningScale, restingScale);
 
@@ -73,7 +77,7 @@ export function drawCat(context, { cat, time = 0 } = {}) {
   context.lineCap = 'round';
   context.beginPath();
   context.moveTo(-11, 0);
-  if (cat.mode === 'resting' || cat.mode === 'cuddling-in-room') {
+  if (cat.surface === 'furniture' || cat.mode === 'resting' || cat.mode === 'cuddling-in-room') {
     context.quadraticCurveTo(-19, -11, -9, -15);
   } else if (cat.reactionStyle === 'greet' && cat.reactionRemaining > 0) {
     context.quadraticCurveTo(-17, -13, -14, -23);
@@ -129,9 +133,13 @@ export function drawCat(context, { cat, time = 0 } = {}) {
   context.textBaseline = 'bottom';
   context.fillText(cat.label.toUpperCase(), 0, -21);
   context.font = '700 7px system-ui, sans-serif';
+  const furnitureSpot = activeCatFurnitureSpot(cat);
   const activity = cat.warningRemaining > 0
     ? 'CALL LUCY'
-    : cat.waitingForRoute ? `WAITING · ${cat.blockedById ?? 'ROUTE'}` : cat.mode.toUpperCase();
+    : cat.waitingForRoute ? `WAITING · ${cat.blockedById ?? 'ROUTE'}`
+      : cat.mode === 'cuddling-in-room' ? 'CUDDLING'
+        : cat.surface === 'furniture' ? `ON ${furnitureSpot?.label?.toUpperCase() ?? 'FURNITURE'}`
+          : cat.mode === 'returning-to-furniture' ? 'RETURNING HOME' : cat.mode.toUpperCase();
   context.fillText(activity, 0, -13);
   drawCatSpeech(context, cat);
   context.restore();

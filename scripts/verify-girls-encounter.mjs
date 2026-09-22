@@ -26,14 +26,15 @@ import {
 import { GIRLS_SCENARIOS, girlsScenario } from '../src/girls-scenario.js';
 import { GIRL_PALETTES, drawGirl } from '../src/girls-renderer.js';
 import { CAT_PROTOTYPE, catById, createCatSystem, repelPlayerFromCats } from '../src/cat-system.js';
-import { catsScenario } from '../src/cats-scenario.js';
+import { catsScenario, placeCatsScenario } from '../src/cats-scenario.js';
 import { sweepTailGeometry } from '../src/broichan-renderer.js';
 import { planPoint } from '../src/house-plan.js';
 import { BROICHAN_CALL_DURATION, broichanCallSchedule } from '../src/broichan-call-audio.js';
 import { DIRECT_IMPACT_RECOVERY_SECONDS } from '../src/collision-response.js';
+import { DEFAULT_LEVEL_DATA } from '../src/furniture-defaults.js';
 
 const ids = GIRLS_SCENARIOS.reading.girls.map(girl => girl.id);
-const girlsCatConfig = catsScenario('girls');
+const girlsCatConfig = placeCatsScenario(catsScenario('girls'), DEFAULT_LEVEL_DATA.layers.furniture);
 const girlsCatId = girlsCatConfig.requiredCatIds[0];
 const createGirlsCats = () => createCatSystem(girlsCatConfig);
 const girlsCat = system => catById(system, girlsCatId);
@@ -290,8 +291,8 @@ blockedApproachLucy.mode = 'roaming-to-destination';
 blockedApproachLucy.x = 900;
 blockedApproachLucy.y = 900;
 const blockedApproachPlayer = {
-  x: blockedApproachCat.lucyPlayApproachRoute.at(-1).x,
-  y: blockedApproachCat.lucyPlayApproachRoute.at(-1).y,
+  x: blockedApproachCat.x,
+  y: blockedApproachCat.y,
   radius: 14,
 };
 assert.equal(beginLucyCall(blockedApproachEncounter, blockedApproachCats, blockedApproachPlayer), true);
@@ -306,7 +307,7 @@ updateGirls(blockedApproachEncounter, CAT_PROTOTYPE.lucyCallHold + 0.01, {
 });
 assert.equal(blockedApproachLucy.mode, 'going-to-cat');
 assert.ok(attemptedCatTargets.length > 1,
-  'Lucy must try another side of the cat when Broichan occupies the authored approach point.');
+  'Lucy must try another approach when Broichan occupies the cat’s furniture access point.');
 assert.notDeepEqual(blockedApproachLucy.route, blockedApproachCat.lucyApproachRoute,
   'A roaming Lucy must not fall back to a bedroom-authored route from elsewhere in the house.');
 assert.ok(distance(blockedApproachLucy.route.at(-1), blockedApproachPlayer)
@@ -714,9 +715,17 @@ const compactCats = createCatSystem({
   id: 'compact-cats', deterministic: true, seed: 7, requiredCatIds: [compactCatId],
   cats: [{
     id: compactCatId, label: 'cat', spawn: { x: 0, y: 0 }, cuddleSpot: { x: 110, y: 0 },
-    preferredLocations: [{ x: 0, y: 0 }], restSpots: [{ x: 0, y: 0 }],
+    preferredLocations: [{ x: 40, y: 0 }],
+    furnitureRestSpots: [{
+      id: 'test-chair', furnitureId: 'test-chair', label: 'chair', perch: { x: 0, y: -12 },
+      accessPoints: [{ x: 0, y: 0 }], facing: { x: 1, y: 0 },
+    }],
+    cuddleFurnitureSpot: {
+      id: 'test-daybed', furnitureId: 'test-daybed', label: 'daybed', perch: { x: 110, y: -12 },
+      accessPoints: [{ x: 110, y: 0 }], facing: { x: 1, y: 0 },
+    },
     reactionStyle: 'hold-ground', reactionText: 'Hiss!', roamEnabled: false,
-    initialMode: 'resting', initialTimer: Infinity,
+    initialSurface: 'furniture', initialMode: 'resting', initialTimer: Infinity,
     lucyApproachRoute: [{ x: 20, y: 0 }], lucyReturnRoute: [{ x: 110, y: 0 }],
   }],
 });
@@ -735,7 +744,7 @@ const catDefense = repelPlayerFromCats(compactCats, catIntruder, {
   canStand: () => true,
   onMessage: message => { catWarning = message; },
 });
-assert.equal(catDefense.pushed, true, 'The obstructing cat must drive Broichan out of its guarded area.');
+assert.equal(catDefense.pushed, true, 'Broichan must back out of a perched cat’s guarded area.');
 assert.ok(distance(catIntruder, compactCat)
   >= CAT_PROTOTYPE.guardRadius + catIntruder.radius,
   'The cat must leave Broichan beyond its guarded edge.');
@@ -776,6 +785,7 @@ for (let frame = 0; frame < 300 && compactCat.mode !== 'cuddling-in-room'; frame
 }
 assert.equal(catNeedsLucy(compactCats), false, 'Lucy must remove the cat from the obstruction.');
 assert.equal(compactCat.mode, 'cuddling-in-room');
+assert.equal(compactCat.surface, 'furniture', 'Lucy must settle the collected cat on its room furniture.');
 const afterCollection = { x: compactCat.x, y: compactCat.y, radius: 14, velocity: { x: 0, y: 0 } };
 assert.equal(repelPlayerFromCats(compactCats, afterCollection, { canStand: () => true }).pushed, false,
   'The guarded boundary must disappear after Lucy has collected the cat.');
@@ -809,7 +819,7 @@ async function gameHarness(search = '?scenario=girls') {
     }
   }
   const sandbox = vm.createContext({
-    ...bindings, Math, URLSearchParams, performance: { now: () => 0 }, requestAnimationFrame() {},
+    ...bindings, Math, Map, URLSearchParams, performance: { now: () => 0 }, requestAnimationFrame() {},
     window: { location: { search }, addEventListener: (type, callback) => listeners.set(type, callback),
       localStorage: { getItem: () => null, setItem() {} } },
     document: { querySelector: element, querySelectorAll: () => [] },
@@ -1027,9 +1037,10 @@ const authoredRouteFailures = JSON.parse(game.run(`(() => {
     ...girlsConfig.lego.map(piece => ({ point: piece.position, radius: encounter.lego[0].radius })),
     ...Object.values(girlsConfig.roomRoutes).flat().map(point => ({ point, radius: encounter.girls[0].radius })),
     ...Object.values(girlsConfig.returnRoutes).flat().map(point => ({ point, radius: encounter.girls[0].radius })),
-    ...activeCatsConfig.cats.flatMap(cat => [cat.spawn, ...(cat.preferredLocations ?? []), ...(cat.restSpots ?? []),
-      ...(cat.spawnFallbacks ?? []), cat.cuddleSpot, ...(cat.lucyApproachRoute ?? []),
-      ...(cat.lucyPlayApproachRoute ?? []), ...(cat.lucyReturnRoute ?? [])]
+    ...activeCatsConfig.cats.flatMap(cat => [cat.spawn, ...(cat.preferredLocations ?? []),
+      ...(cat.furnitureRestSpots ?? []).flatMap(spot => spot.accessPoints ?? []),
+      ...(cat.cuddleFurnitureSpot?.accessPoints ?? []), ...(cat.spawnFallbacks ?? []), cat.cuddleSpot,
+      ...(cat.lucyApproachRoute ?? []), ...(cat.lucyPlayApproachRoute ?? []), ...(cat.lucyReturnRoute ?? [])]
       .filter(Boolean).map(point => ({ point, radius: cats.cats[0].radius }))),
     ...girlsConfig.roamTargets.map(target => ({ point: target.position, radius: encounter.girls[0].radius })),
     ...[girlsConfig.couchAcrobatics.approach, girlsConfig.couchAcrobatics.stand]
@@ -1107,8 +1118,8 @@ routedGame.run('for(let frame=0;frame<2400&&state.girls.girls.some(g=>g.mode!=="
 const routedModes = JSON.parse(routedGame.run('JSON.stringify(state.girls.girls.map(g=>({id:g.id,mode:g.mode,x:g.x,y:g.y,routeIndex:g.routeIndex,waiting:g.waitingForRoute})))'));
 assert.equal(routedGame.run('state.girls.girls.every(g=>g.mode==="tidying")'), true,
   `All three girls must traverse the real accepted layout and remain in their own rooms: ${JSON.stringify(routedModes)}`);
-assert.equal(routedGame.run('canStandAt(state.cats.cats[0].x,state.cats.cats[0].y,state.player.radius)'), false,
-  'The obstructing cat must use the real player collision path.');
+assert.equal(routedGame.run('canStandAt(state.cats.cats[0].x,state.cats.cats[0].y,state.player.radius)'), true,
+  'A perched cat must guard its clear furniture access point without becoming a floor actor.');
 assert.equal(routedGame.run(`(() => {
   state.player.x = state.cats.cats[0].x - 62;
   state.player.y = state.cats.cats[0].y;

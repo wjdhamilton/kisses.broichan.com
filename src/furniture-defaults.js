@@ -1,7 +1,7 @@
 // James's accepted editor export, 12 September 2026.
 // Keep layouts/accepted-furniture.json as the exact portable handoff.
 import { LEVEL_DATA } from './level-data.js?v=109-library-walls';
-import { parsePlacementDocument, applyFurniturePlacements } from './furniture-placements.js?v=111-accepted-layout';
+import { parsePlacementDocument, applyFurniturePlacements } from './furniture-placements.js?v=112-cat-anchors';
 
 export const DEFAULT_PLACEMENT_DOCUMENT = {
   "format": "kisses-furniture-placements",
