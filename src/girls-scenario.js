@@ -116,6 +116,17 @@ export const GIRLS_SCENARIOS = Object.freeze({
   }),
   houseCats: Object.freeze({
     ...catHelperBase,
+    // Shared-house cast, independent of the focused Lego inspection setup.
+    // Lucy stays first for callers; the other girls use the same roaming system.
+    girls: Object.freeze([
+      catHelperLucy,
+      Object.freeze({ id: 'elizabeth', label: 'Elizabeth', colour: '#6f8fd8',
+        spawn: p(250, 520), initialMode: 'mischief', roomItems: 0, messDropCount: 0 }),
+      Object.freeze({ id: 'julia', label: 'Julia', colour: '#d86f9b',
+        spawn: p(250, 680), initialMode: 'mischief', roomItems: 0, messDropCount: 0 }),
+    ]),
+    roomRoutes,
+    returnRoutes,
     id: 'house-cats',
     label: 'Normal-game Lucy cat helper',
     instruction: 'Hold Space near Dusky, Columbo or Momo to snort and whine for Lucy.',

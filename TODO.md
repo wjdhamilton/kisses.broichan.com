@@ -6,7 +6,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 - [ ] List the categories of things that can be left lying around, and separately list the things that could be misplaced in the bedroom wing — recorded 5 September 2026.
 
-- [ ] Decide how Lorna should interact with the window of tolerance beyond the implemented mess-driven drain: which events change it, how her behaviour responds as it narrows, and how the player reads that connection — recorded 5 September 2026.
+- [ ] Develop Lorna’s responses as her window of tolerance narrows beyond the implemented mess-driven drain, Pa’s rug work and Grandma’s one-use conversation reprieve — recorded 5 September 2026.
 
 ## Controls and display
 
@@ -37,6 +37,14 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 ## James
 
 - [ ] Replace James's simple greybox appearance with a recognisable likeness in a later character-art pass — recorded 5 September 2026.
+
+## Grandma, Pa and the shared household
+
+- [x] Implement distinct greybox Grandma and Pa through shared ordinary-play systems and deterministic `?scenario=grandma-pa` inspection — completed 22 September 2026. Pa’s existing bum-tache recruitment leads to autonomous rug clearing, correct shared storage and warned hoovering; proximity provokes Broichan’s time-losing attack. Grandma chats once to arriving Granny and Grandpa, pausing existing tolerance drain for at most 15 seconds. Collision-safe arrivals, physical navigation/recovery, ownership races and coexistence with James, all girls, Lucy, cats and the tidy objective are checked. Accepted furniture and house geometry are unchanged.
+- [x] Give Lorna a visible provisional household task — soup stirring at the applied kitchen hob, grounded in her cooking/preparing-for-visitors design note. This occupies her during shared play; it is not the introduction comic.
+- [ ] Playtest/tune family arrivals, Pa’s speed/work rate, the rug’s pressure contribution, hoover warning/radius/attack time and the approximately 15-second Grandma reprieve. Current values and consequences are provisional in `CHARACTER_DESIGN.md`.
+- [ ] Assemble the final story sequence and decide level structure. QA routes are inspection configurations, not finished levels. Grandma/Pa are Lorna’s parents; Granny/Grandpa are James’s parents arriving by airport taxi; the yako fight caused the living-room mess. Lorna’s birthday is the presentation occasion outside the story.
+- [ ] Develop visitors’ movement after Grandma’s conversation, Lorna’s later household reactions and the Kisses ending. Complete final likenesses, textures, voices, production animation and introduction comic separately.
 
 ## The girls
 

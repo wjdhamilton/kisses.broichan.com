@@ -580,6 +580,15 @@ body { overflow: hidden; background: #101720; }
   border-color: #d2a26f;
   color: #fff0d8;
 }
+.family-readout {
+  top: 118px;
+  left: 12px;
+  right: auto;
+  max-width: min(360px, calc(50% - 24px));
+  border-color: #c8a9d8;
+  color: #f1e4fa;
+  font-size: 0.68rem;
+}
 .camera-zoom {
   position: absolute;
   z-index: 3;

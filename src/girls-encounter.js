@@ -43,6 +43,8 @@ export const GIRLS_PROTOTYPE = Object.freeze({
   couchStandDuration: 0.65,
   couchBlockedAbortDelay: 1.8,
   routeReplanDelay: 0.2,
+  roamStallSeconds: 6,
+  roamRetryPause: 0.65,
 });
 
 export const GIRL_FUTURE_TRAITS = Object.freeze({
@@ -647,12 +649,14 @@ function beginRoamActivity(girl, encounter, context) {
     return false;
   }
   const target = targets[Math.floor(randomUnit(encounter) * targets.length)];
+  // Even a destination rejected before departure should not be selected
+  // repeatedly while another actor keeps occupying it.
+  girl.roamTargetId = target.id;
   const route = plannedRoute(context, girl, target.position);
   if (!route) {
     resetRoamTimer(girl, encounter);
     return false;
   }
-  girl.roamTargetId = target.id;
   girl.roamTargetLabel = target.label;
   girl.speech = `Off to ${target.label}.`;
   girl.speechRemaining = 1.5;
@@ -855,6 +859,37 @@ function tryGirlYield(girl, direction, blocker, encounter, dt, context) {
 }
 
 function advanceGirlRoute(girl, encounter, dt, context) {
+  if (girl.mode === 'roaming-to-destination') {
+    if (!girl.roamProgressPoint || girl.roamProgressTargetId !== girl.roamTargetId
+      || distance(girl, girl.roamProgressPoint) >= girl.radius * 2) {
+      girl.roamProgressPoint = { x: girl.x, y: girl.y };
+      girl.roamProgressTargetId = girl.roamTargetId;
+      girl.roamStalledFor = 0;
+    }
+    girl.roamStalledFor += dt;
+    if (girl.roamStalledFor >= GIRLS_PROTOTYPE.roamStallSeconds) {
+      // A background visit is optional. Abandon its blocked goal without
+      // discarding bedroom work, a carried cat or any other mandatory route.
+      // Net movement, rather than blockedFor, prevents tiny yielding steps
+      // from disguising a permanent crowd blockage.
+      girl.mode = 'mischief';
+      girl.route = null;
+      girl.routeTarget = null;
+      girl.waitingForRoute = false;
+      girl.blockedFor = 0;
+      girl.blockedById = null;
+      girl.roamProgressPoint = null;
+      girl.roamActivityRemaining = GIRLS_PROTOTYPE.roamRetryPause;
+      girl.wanderPause = GIRLS_PROTOTYPE.roamRetryPause;
+      girl.wanderRemaining = 0;
+      girl.speech = 'I’ll go somewhere else.';
+      girl.speechRemaining = 1.5;
+      return;
+    }
+  } else {
+    girl.roamProgressPoint = null;
+    girl.roamStalledFor = 0;
+  }
   const target = girl.route?.[girl.routeIndex];
   if (!target) {
     finishGirlRoute(girl, encounter, context);
@@ -996,7 +1031,7 @@ export function updateGirls(encounter, dt, context = {}) {
       }
     }
   }
-  if (encounter.config.cuddleEnabled && !encounter.cuddledBy) {
+  if (encounter.config.cuddleEnabled && !encounter.cuddledBy && !context.playerBusy) {
     tryStartCuddle(encounter, context.player, encounter.config.cuddleGirlId);
   }
   refreshCompletion(encounter, context.cats);

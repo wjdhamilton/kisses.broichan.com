@@ -40,3 +40,17 @@ if (Math.abs(secondsControl.drainRate - 100 / 120) > 1e-12 || Math.abs(secondsCo
 }
 
 console.log("Pressure model PASS: immediate frame-independent drain, progress slowdown without recharge, numeric full-load seconds and completed-tidy stop verified.");
+
+const reprieved = state(4, 60, 1, { reprieveSeconds: 1 });
+if (reprieved.tolerance !== 60 || reprieved.drainRate !== 0 || reprieved.chargedSeconds !== 0) {
+  throw new Error('Grandma must pause drain without restoring tolerance.');
+}
+const endingConversation = state(4, 60, 1, { reprieveSeconds: 0.25 });
+if (Math.abs(endingConversation.tolerance - (60 - start.drainRate * 0.75)) > 1e-12) {
+  throw new Error('The partial frame at conversation end must charge exactly the unprotected time.');
+}
+const pausedClock = state(4, 60, 0, { reprieveSeconds: 1 });
+if (pausedClock.tolerance !== 60 || pausedClock.chargedSeconds !== 0) {
+  throw new Error('A paused clock and reprieve must never refund pressure.');
+}
+console.log('Pressure reprieve PASS: bounded frame accounting, partial expiry and no recharge.');

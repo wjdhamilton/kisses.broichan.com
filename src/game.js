@@ -10,19 +10,24 @@ import { createJames, updateJames, reactJamesToReveal } from "./james-recruitmen
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=7-fair-consistent-palette";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=26-shared-cat-furniture";
-import { girlsScenario } from "./girls-scenario.js?v=13-shared-cat-furniture";
-import { drawGirlsEncounter } from "./girls-renderer.js?v=16-shared-cat-furniture";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=27-family-lock";
+import { girlsScenario } from "./girls-scenario.js?v=14-family-house";
+import { drawGirlsEncounter } from "./girls-renderer.js?v=17-family-house";
 import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, repelPlayerFromCats, updateCats } from "./cat-system.js?v=4-shared-furniture";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=5-cat-preferences";
 import { drawCats } from "./cat-renderer.js?v=3-shared-furniture";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, rugItemsRemaining } from "./family-system.js?v=1";
+import { familyScenario, createFamilyScenarioItems, prepareFamilyItems } from "./family-scenario.js?v=1";
+import { drawFamily } from "./family-renderer.js?v=1";
+import { createLornaHousehold, drawLornaHousehold } from "./lorna-household.js?v=1";
+import { seededCatRandom } from "./cat-system.js?v=4-shared-furniture";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
 import { LEVEL_DATA } from "./level-data.js?v=124-library-window-end";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
-import { toleranceForState } from "./pressure-model.js?v=2-progressive-drain";
+import { toleranceForState } from "./pressure-model.js?v=3-bounded-reprieve";
 import {
   DIRECT_IMPACT_BOUNCE_SECONDS,
   DIRECT_IMPACT_RECOVERY_SECONDS,
@@ -74,6 +79,7 @@ const characterReadout = document.querySelector("#character-readout");
 const jamesReadout = document.querySelector("#james-readout");
 const girlsReadout = document.querySelector("#girls-readout");
 const catsReadout = document.querySelector("#cats-readout");
+const familyReadout = document.querySelector("#family-readout");
 const cameraZoomOutput = document.querySelector("#camera-zoom");
 const choir = createBumtacheAudio();
 const broichanCall = createBroichanCallAudio();
@@ -99,7 +105,8 @@ const watchers = layers.detectionGeometry?.watchers ?? [];
 const query = new URLSearchParams(window.location.search);
 const scenario = query.get("scenario");
 const hasFocusedGirlsObjectives = scenario === 'girls' || scenario === 'cats';
-const hasNormalLucy = !scenario;
+const hasFamily = !scenario || scenario === 'grandma-pa';
+const hasNormalLucy = hasFamily;
 const jamesPosition = query.get("position") ?? "passage";
 const girlsPosition = query.get("position") ?? "reading";
 const jamesPressureMode = scenario === "james" && query.get("pressure") === "1";
@@ -120,7 +127,7 @@ try {
     tuning.jamesToleranceSeconds = Math.max(5, Math.min(600, saved.jamesToleranceSeconds));
   }
 } catch { /* Practice controls still work when browser storage is unavailable. */ }
-if (jamesPressureMode) tuning.lornaEnabled = true;
+if (jamesPressureMode || scenario === 'grandma-pa') tuning.lornaEnabled = true;
 woodFrictionInput.value = String(tuning.woodFriction);
 jamesToleranceSecondsInput.value = String(tuning.jamesToleranceSeconds);
 lornaEnabledInput.checked = tuning.lornaEnabled;
@@ -178,6 +185,9 @@ function makeSolids() {
 }
 
 let solids = makeSolids();
+// Cache only exact navigation-grid samples. Actors remain live obstacles;
+// applying furniture clears the cache before any new routes are planned.
+const navigationStaticCache = new Map();
 const walkableFloorRegions = [
   ...layers.collisionGeometry.walkableRegions,
   ...layers.collisionGeometry.doorwayBridges.map(bridge => bridge.rect),
@@ -235,7 +245,7 @@ function buildGirlsConfig(position) {
 }
 
 function buildCatsConfig() {
-  const base = !scenario ? catsScenario('normal')
+  const base = hasFamily ? catsScenario('normal')
     : scenario === 'girls' && girlsPosition === 'reading' ? catsScenario('girls')
       : scenario === 'cats' ? catsScenario('cats') : null;
   const catFurnitureById = new Map([...furniture, ...fixedFixtures].map(item => [item.id, item]));
@@ -267,6 +277,8 @@ function floorActors() {
   if (state?.james && state.james.mode !== 'lounging') actors.push(state.james);
   actors.push(...(state?.girls?.girls ?? []));
   actors.push(...blockingCats(state?.cats));
+  actors.push(...familyActors(state?.family));
+  if (state?.lorna) actors.push(state.lorna);
   return actors;
 }
 
@@ -277,11 +289,19 @@ function dynamicBlockerAt(actor, point, { ignoreActorIds = [] } = {}) {
       < (actor.radius ?? 14) + (candidate.radius ?? 14) - 0.001) ?? null;
 }
 
-function canAutonomousStand(actor, point, { ignoreActorIds = [] } = {}) {
+function staticActorStand(actor, point) {
   const radius = actor.radius ?? 14;
-  return hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius))
-    && !hitsSolid(point.x, point.y, radius)
-    && !dynamicBlockerAt(actor, point, { ignoreActorIds });
+  const onGrid = point.x % 3 === 0 && point.y % 3 === 0;
+  const key = onGrid ? `${radius}:${point.x}:${point.y}` : null;
+  if (key && navigationStaticCache.has(key)) return navigationStaticCache.get(key);
+  const clear = hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius))
+    && !hitsSolid(point.x, point.y, radius);
+  if (key) navigationStaticCache.set(key, clear);
+  return clear;
+}
+
+function canAutonomousStand(actor, point, { ignoreActorIds = [] } = {}) {
+  return staticActorStand(actor, point) && !dynamicBlockerAt(actor, point, { ignoreActorIds });
 }
 
 function canAutonomousTraverse(actor, from, to, options = {}) {
@@ -298,16 +318,31 @@ function canAutonomousTraverse(actor, from, to, options = {}) {
 }
 
 function planActorRoute(actor, target, options = {}) {
-  if (!target || !canAutonomousStand(actor, target, options)) return null;
-  if (canAutonomousTraverse(actor, actor, target, options)) return [{ ...target }];
+  // A search is synchronous, so one snapshot of moving blockers is exact for
+  // the whole search. Movement still rechecks the live actors at every step.
+  const ignored = new Set([actorId(actor), ...(options.ignoreActorIds ?? [])]);
+  const blockers = floorActors().filter(candidate => !ignored.has(candidate.id));
+  const walkable = point => staticActorStand(actor, point) && !blockers.some(candidate =>
+    Math.hypot(point.x - candidate.x, point.y - candidate.y)
+      < (actor.radius ?? 14) + (candidate.radius ?? 14) - 0.001);
+  const traversable = (from, to) => {
+    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 3));
+    for (let step = 1; step <= steps; step += 1) {
+      const t = step / steps;
+      if (!walkable({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t })) return false;
+    }
+    return true;
+  };
+  if (!target || !walkable(target)) return null;
+  if (traversable(actor, target)) return [{ ...target }];
   return findForcedReturnRoute({
     start: actor,
     returnData: {
       safeReturnPoint: target,
       navigation: { bounds: { x: 0, y: 0, width: world.width, height: world.height }, cellSize: 12 },
     },
-    isWalkable: point => canAutonomousStand(actor, point, options),
-    canTraverse: (from, to) => canAutonomousTraverse(actor, from, to, options),
+    isWalkable: walkable,
+    canTraverse: traversable,
   });
 }
 
@@ -347,7 +382,9 @@ function canStandAt(x, y, radius, { ignoredGirlId = null, ignoredActorIds = [] }
     && Math.hypot(x - girl.x, y - girl.y) < radius + girl.radius);
   const blockedByCat = blockingCats(state?.cats).some(cat => !ignored.has(cat.id)
     && Math.hypot(x - cat.x, y - cat.y) < radius + cat.radius);
-  return !blockedByJames && !blockedByGirl && !blockedByCat
+  const blockedByHousehold = [...familyActors(state?.family), ...(state?.lorna ? [state.lorna] : [])]
+    .some(actor => !ignored.has(actor.id) && Math.hypot(x - actor.x, y - actor.y) < radius + actor.radius);
+  return !blockedByJames && !blockedByGirl && !blockedByCat && !blockedByHousehold
     && hasFloorAt(x, y, radius) && !hitsSolid(x, y, radius, ignoredSolidIds);
 }
 
@@ -392,11 +429,17 @@ function planCatRoute(cat, target, options = {}) {
 
 function playerControlLocked() {
   return isPlayerControlLocked(state.player) || Boolean(state.girls?.cuddledBy)
-    || girlsRestrainingPlayer(state.girls);
+    || girlsRestrainingPlayer(state.girls) || (state.family?.attackRemaining ?? 0) > 0;
 }
 
 function scenarioConfig() {
   const pressure = activeLevel.pressure;
+  if (hasFamily) {
+    const familyConfig = familyScenario(scenario === 'grandma-pa' ? 'qa' : 'normal', activeLevel);
+    return { time: pressure.pressureHorizonSeconds, threshold: 30,
+      fullLoadSeconds: familyConfig.fullLoadSeconds,
+      label: familyConfig.instruction };
+  }
   if (scenario === "james") {
     const practiceItemCount = createJamesScenarioItems(jamesEncounter).length;
     return { time: pressure.pressureHorizonSeconds,
@@ -440,15 +483,30 @@ function scenarioConfig() {
   return { time: pressure.pressureHorizonSeconds, threshold: pressure.tolerancePressureThreshold, label: activeLevel.qaSpawns[scenario] ? "House layout review." : "Starting at Broichan’s Bed." };
 }
 
+function nearbyClearPoint(preferred, isClear) {
+  if (isClear(preferred)) return { x: preferred.x, y: preferred.y };
+  for (let radius = 8; radius <= 128; radius += 8) {
+    for (let index = 0; index < 24; index += 1) {
+      const angle = index * Math.PI / 12;
+      const point = { x: preferred.x + Math.cos(angle) * radius, y: preferred.y + Math.sin(angle) * radius };
+      if (isClear(point)) return point;
+    }
+  }
+  return null;
+}
+
 function newState() {
   const config = scenarioConfig();
+  const familyConfig = hasFamily ? familyScenario(scenario === 'grandma-pa' ? 'qa' : 'normal', activeLevel) : null;
+  const family = familyConfig ? createFamily(familyConfig) : null;
   const girls = hasFocusedGirlsObjectives || hasNormalLucy ? createGirlsEncounter(girlsConfig) : null;
+  if (girls && scenario === 'grandma-pa') girls.random = seededCatRandom(9347);
   const impactQa = scenario === "impact";
   const restrictedQa = scenario === "restricted";
   const hideQa = scenario === "hide";
   const hideCarryQa = scenario === "hide-carry";
   const carryQa = scenario === "carry";
-  const playerSpawn = clonePoint(scenario === "james" ? jamesEncounter.playerSpawn
+  const playerSpawn = clonePoint(scenario === 'grandma-pa' ? familyConfig.playerSpawn : scenario === "james" ? jamesEncounter.playerSpawn
     : hasFocusedGirlsObjectives ? girlsConfig.playerSpawn
     : impactQa ? activeLevel.qaSpawns.impact
       : restrictedQa ? activeLevel.qaSpawns.restricted
@@ -461,6 +519,11 @@ function newState() {
     state: item.initialState ?? "loose",
     ownerId: null,
   }));
+  if (familyConfig) {
+    if (scenario === 'grandma-pa') looseItems.push(...createFamilyScenarioItems(familyConfig));
+    // Only encounter state moves these props; accepted source data stays intact.
+    else prepareFamilyItems(looseItems, familyConfig);
+  }
   if (scenario === "completion") {
     for (const item of looseItems.filter((candidate) => candidate.id !== "loose-shoe")) {
       const destination = layers.storageDestinations.find((candidate) => candidate.id === item.correctStorageId);
@@ -477,13 +540,13 @@ function newState() {
   const originalItemCount = girls
     && hasFocusedGirlsObjectives
     ? (scenario === 'cats' ? catObjectiveCount : girls.lego.length + roomItemsRemaining(girls))
-    : looseItems.filter((item) => item.required).length;
+    : looseItems.filter((item) => item.required).length + legoRemaining(girls) + roomItemsRemaining(girls);
   const remainingItemCount = girls && hasFocusedGirlsObjectives
     ? (scenario === 'cats' ? catObjectiveCount : legoRemaining(girls) + roomItemsRemaining(girls))
-    : looseItems.filter((item) => item.required && item.state !== "stored").length;
+    : looseItems.filter((item) => item.required && item.state !== "stored").length + legoRemaining(girls) + roomItemsRemaining(girls);
   const initialTolerance = toleranceForState({
-    remainingItems: remainingItemCount,
-    originalItems: originalItemCount,
+    remainingItems: remainingItemCount + (family ? 1 : 0),
+    originalItems: originalItemCount + (family ? 1 : 0),
     originalTime: config.time,
     failureThreshold: config.threshold,
     fullLoadSeconds: config.fullLoadSeconds,
@@ -492,7 +555,7 @@ function newState() {
     id: 'player',
     ...playerSpawn,
     radius: layers.collisionGeometry.playerRadius,
-    facing: scenario === "james" ? { ...jamesEncounter.playerFacing }
+    facing: scenario === 'grandma-pa' ? { ...familyConfig.playerFacing } : scenario === "james" ? { ...jamesEncounter.playerFacing }
       : hasFocusedGirlsObjectives ? { ...girlsConfig.playerFacing } : impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
     velocity: impactQa ? { x: 330, y: 0 } : { x: 0, y: 0 },
     massKg: PLAYER_MASS_KG,
@@ -510,13 +573,24 @@ function newState() {
     stepSide: 1,
     locomotion: { state:"sit", phase:0, sit:1, crouch:0, run:0, moving:false },
   };
-  const james = !scenario || scenario === "james" ? createJames({ ...jamesConfig,
+  const james = hasFamily || scenario === "james" ? createJames({ ...jamesConfig,
     preferredItemIds: scenario === "james" ? ["james-atlas", "james-paperback"] : undefined,
-    random: Math.random, positionRandom: Math.random }) : null;
-  const cats = activeCatsConfig ? createCatSystem(activeCatsConfig) : null;
+    random: scenario === 'grandma-pa' ? seededCatRandom(2543) : Math.random,
+    positionRandom: scenario === 'grandma-pa' ? seededCatRandom(5231) : Math.random }) : null;
+  const lorna = hasFamily ? createLornaHousehold({ fixedFixtures }) : null;
+  if (lorna) {
+    const occupied = [player, ...(girls?.girls ?? []), ...(james?.mode === 'lounging' ? [] : [james].filter(Boolean))];
+    const clear = point => hasFloorAt(point.x, point.y, 12) && !hitsSolid(point.x, point.y, lorna.radius)
+      && occupied.every(actor => Math.hypot(point.x - actor.x, point.y - actor.y) >= lorna.radius + actor.radius);
+    const spawn = nearbyClearPoint(lorna, clear);
+    if (!spawn) throw new Error('No clear kitchen position for Lorna.');
+    Object.assign(lorna, spawn);
+  }
+  const cats = activeCatsConfig ? createCatSystem(activeCatsConfig,
+    scenario === 'grandma-pa' ? { random: seededCatRandom(6819) } : {}) : null;
   ensureCollisionSafeCatSpawns(cats, {
     isClear: (cat, point, placed) => {
-      const fixedActors = [player, ...(girls?.girls ?? []),
+      const fixedActors = [player, ...(lorna ? [lorna] : []), ...(girls?.girls ?? []),
         ...(james && !['lounging', 'getting-up'].includes(james.mode) ? [james] : []), ...placed];
       return hasFloorAt(point.x, point.y, cat.radius) && !hitsSolid(point.x, point.y, cat.radius)
         && fixedActors.every(actor => Math.hypot(point.x - actor.x, point.y - actor.y)
@@ -532,6 +606,8 @@ function newState() {
     james,
     girls,
     cats,
+    family,
+    lorna,
     watcherStates: Object.fromEntries(watchers.map((watcher) => [watcher.id, initialWatcherState(watcher)])),
     timeLeft: config.time,
     originalTime: config.time,
@@ -586,7 +662,8 @@ function catsRemainingForLucy() {
 function remainingObjectives() {
   if (scenario === 'cats') return catsRemainingForLucy();
   if (scenario === 'girls') return girlsRemainingItems();
-  return requiredItems().length - completedItems().length;
+  return requiredItems().length - completedItems().length + legoRemaining(state.girls) + roomItemsRemaining(state.girls)
+    + (state.family && state.family.hoover.mode !== 'finished' ? 1 : 0);
 }
 
 function setMessage(message) {
@@ -626,6 +703,10 @@ function addGirlMess(girl, serial) {
   };
   state.looseItems.push(item);
   state.originalItemCount += 1;
+  // New mess expands the shared workload, including the rug work unit. Keep
+  // the legacy threshold valid; the already-fixed drain horizon never resets.
+  state.toleranceThreshold = Math.max(state.toleranceThreshold,
+    state.originalItemCount + (state.family ? 1 : 0) + 1);
   setMessage(`${girl.label} has dropped a ${mess.label} while wandering around.`);
 }
 
@@ -662,6 +743,7 @@ function applyFurnitureLayout(placements) {
   fixturesById = new Map(fixedFixtures.map(item => [item.id, item]));
   concealmentById = new Map(layers.concealmentZones.map(zone => [zone.id, zone]));
   solids = makeSolids();
+  navigationStaticCache.clear();
   jamesEncounter = placeJamesEncounter(jamesScenario(jamesPosition), LEVEL_DATA, placements);
   jamesConfig = scenario === 'james' ? jamesEncounter : placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, placements);
   girlsConfig = buildGirlsConfig(hasNormalLucy ? 'houseCats' : scenario === 'cats' ? 'cats' : girlsPosition);
@@ -690,7 +772,7 @@ function contactNormalAt(x, y, radius, movement) {
     const normal = contactNormal(x, y, { type: 'circle', x: girl.x, y: girl.y, radius: girl.radius });
     if (normal) contacts.push(normal);
   }
-  for (const cat of blockingCats(state.cats)) {
+  for (const cat of [...blockingCats(state.cats), ...familyActors(state.family), ...(state.lorna ? [state.lorna] : [])]) {
     if (Math.hypot(x - cat.x, y - cat.y) >= radius + cat.radius) continue;
     const normal = contactNormal(x, y, { type: 'circle', x: cat.x, y: cat.y, radius: cat.radius });
     if (normal) contacts.push(normal);
@@ -812,6 +894,12 @@ function updateTapStep(dt) {
 
 function updatePlayer(dt) {
   state.player.sprinting = false;
+  if ((state.family?.attackRemaining ?? 0) > 0) {
+    state.player.action = null;
+    state.player.velocity = { x: 0, y: 0 };
+    cancelTapSteps();
+    return;
+  }
   if (state.player.forcedReturn || state.player.impactRecovery > 0) cancelTapSteps();
   if (!canPerformAction(state.player) && state.player.action) {
     state.player.action = null;
@@ -847,7 +935,10 @@ function updatePlayer(dt) {
     const reaction = state.james && reactJamesToReveal(state.james, {
       origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
     });
-    setMessage(reaction || (state.james
+    const paReaction = state.family && reactPaToReveal(state.family, {
+      origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
+    });
+    setMessage(paReaction || reaction || (state.james
       ? ["lounging", "getting-up", "obstruct", "pondering", "distracted"].includes(state.james.mode)
         ? "Face James in clear view, a few steps away. He needs to see the light."
         : "James is already helping."
@@ -1078,7 +1169,7 @@ function updateForcedReturn(dt) {
 }
 
 function checkRestrictedDetection() {
-  if (!tuning.lornaEnabled) return;
+  if (!tuning.lornaEnabled || state.lorna) return;
   const crawlSpace = state.player.crawlSpaceId ? concealmentById.get(state.player.crawlSpaceId) : null;
   if (state.player.forcedReturn || crawlSpace?.hidesFromWatchers) return;
   for (const region of restrictedRegions) {
@@ -1091,7 +1182,7 @@ function checkRestrictedDetection() {
 }
 
 function updateWatchers(dt) {
-  if (!tuning.lornaEnabled) return;
+  if (!tuning.lornaEnabled || state.lorna) return;
   for (const watcher of watchers) {
     state.watcherStates[watcher.id] = nextWatcherPatrolStep({
       watcher,
@@ -1364,14 +1455,16 @@ function checkCompletion() {
       : "The girls are tidying their rooms, Dusky is with Lucy, and every Lego block is in the provisional tub. Press R to replay.");
     return true;
   }
-  if (completedItems().length === requiredItems().length) {
+  if (completedItems().length === requiredItems().length
+      && legoRemaining(state.girls) === 0 && roomItemsRemaining(state.girls) === 0
+      && (!state.family || state.family.hoover.mode === 'finished')) {
     state.status = "success";
     cancelTapSteps();
     state.player.action = null;
     choir.stop();
     broichanCall.stop();
     setMessage(scenario === "james" ? "Everything put away! Press R to replay James’s encounter."
-      : "House ready! Every required item is put away before the guests arrive.");
+      : "House ready! Every required item is put away and the rug is clean.");
     return true;
   }
   return false;
@@ -1396,7 +1489,7 @@ function update(dt) {
   const animationStart = { x:state.player.x, y:state.player.y };
   updatePlayer(dt);
   let protest = { started: false };
-  if (state.girls) {
+  if (state.girls && !(state.family?.attackRemaining > 0)) {
     protest = beginPlayCirclePush(state.girls, state.player, {
       canStand: (point, radius, ignoredGirlId) => canStandAt(point.x, point.y, radius, { ignoredGirlId }),
       onMessage: setMessage,
@@ -1442,7 +1535,7 @@ function update(dt) {
   state.player.locomotion = advanceLocomotion(state.player.locomotion, state.player, actionPose(state.player.action), dt,
     Math.hypot(state.player.x - animationStart.x, state.player.y - animationStart.y));
   checkRestrictedDetection();
-  if (!state.player.forcedReturn && !girlsRestrainingPlayer(state.girls)) {
+  if (!state.player.forcedReturn && !girlsRestrainingPlayer(state.girls) && !(state.family?.attackRemaining > 0)) {
     maybePickUp();
     maybeStore();
   }
@@ -1452,6 +1545,7 @@ function update(dt) {
       cats: state.cats,
       solids,
       callHeld: heldKeys.has('space'),
+      playerBusy: state.family?.attackRemaining > 0,
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       planRoute: planGirlRoute,
       canActorStand: canAutonomousStand,
@@ -1496,16 +1590,33 @@ function update(dt) {
   }
 
   const timerRunning = tuning.lornaEnabled && !state.debugTimerFrozen;
+  const familyStep = state.family ? updateFamily(state.family, dt, {
+    player: state.player, items: state.looseItems, destinations: layers.storageDestinations, solids,
+    canStand: canAutonomousStand, canTraverse: canAutonomousTraverse,
+    planRoute: planActorRoute, blockerAt: dynamicBlockerAt,
+    pressureRunning: timerRunning,
+    playerBusy: Boolean(state.player.forcedReturn || state.girls?.cuddledBy || girlsRestrainingPlayer(state.girls)),
+    onMessage: setMessage,
+  }) : null;
+  if (familyStep?.attackStarted) {
+    clearMovementKeys();
+    cancelTapSteps();
+    state.player.action = null;
+    state.player.velocity = { x: 0, y: 0 };
+    choir.stop();
+  }
+  if (checkCompletion()) return;
   if (timerRunning) state.timeLeft = Math.max(0, state.timeLeft - dt);
   const remainingItems = remainingObjectives();
   const toleranceState = toleranceForState({
     remainingItems,
-    originalItems: state.originalItemCount,
+    originalItems: state.originalItemCount + (state.family ? 1 : 0),
     originalTime: state.originalTime,
     failureThreshold: state.toleranceThreshold,
     fullLoadSeconds: state.toleranceFullLoadSeconds,
     currentTolerance: state.tolerance,
     elapsedSeconds: timerRunning ? dt : 0,
+    reprieveSeconds: timerRunning ? (familyStep?.reprieveSeconds ?? 0) : 0,
   });
   state.toleranceDrainRate = toleranceState.drainRate;
   state.tolerance = toleranceState.tolerance;
@@ -1516,7 +1627,7 @@ function update(dt) {
 }
 
 function updateHud() {
-  const actionBlocked = editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player);
+  const actionBlocked = editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
   const fartEnabled = Boolean(state.girls && state.girls.config.fartEnabled !== false);
   for (const button of actionButtons) {
     const fartUnavailable = button.dataset.dogAction === "fart" && (!fartEnabled || state.girls.fartSupply <= 0);
@@ -1534,6 +1645,7 @@ function updateHud() {
   updateJamesHud();
   updateGirlsHud();
   updateCatsHud();
+  updateFamilyHud();
   const catQa = scenario === 'cats';
   const total = catQa ? (state.cats?.requiredCatIds.length ?? 0)
     : scenario === 'girls' ? state.originalItemCount : requiredItems().length;
@@ -1545,7 +1657,11 @@ function updateHud() {
   woodFrictionInput.setAttribute("aria-valuetext", `${tuning.woodFriction.toFixed(2)} times original wood friction`);
   toleranceFill.style.width = `${Math.max(0, state.tolerance)}%`;
   toleranceNote.textContent = `${state.debugTimerFrozen ? "DEBUG — timer frozen. " : ""}Tolerance drain: ${state.toleranceDrainRate.toFixed(1)}%/s · ${total - complete} ${catQa ? 'cats await Lucy' : 'items remain'}`;
-  if (!tuning.lornaEnabled) toleranceNote.textContent = "Lorna off — free practice. Patrol, forced returns and tolerance countdown are disabled.";
+  if (state.family) toleranceNote.textContent += ` · rug ${state.family.hoover.mode === 'finished' ? 'clean' : 'needs hoovering'}`;
+  if (state.family?.grandma.mode === 'chatting') toleranceNote.textContent += ' · Grandma is keeping the visitors talking';
+  if (!tuning.lornaEnabled) toleranceNote.textContent = state.family
+    ? 'Practice — tolerance drain is off. Lorna is busy cooking; the household keeps moving.'
+    : 'Lorna off — free practice. Patrol, forced returns and tolerance countdown are disabled.';
   debugTimerToggle.disabled = !tuning.lornaEnabled;
   debugTimerToggle.classList.toggle("is-frozen", state.debugTimerFrozen);
   debugTimerToggle.setAttribute("aria-pressed", String(state.debugTimerFrozen));
@@ -1570,7 +1686,25 @@ function updateHud() {
     carriedIconContext.clearRect(0, 0, carriedIcon.width, carriedIcon.height);
     delete carriedIndicator.dataset.itemId;
   }
-  dropButton.disabled = state.status !== "playing" || !controlsPanel.hidden || !state.player.carryingId;
+  dropButton.disabled = state.status !== "playing" || !controlsPanel.hidden || playerControlLocked() || !state.player.carryingId;
+}
+
+function updateFamilyHud() {
+  const family = state.family;
+  familyReadout.hidden = !family;
+  if (!family) return;
+  const { pa, grandma, hoover } = family;
+  const rugCount = rugItemsRemaining(family, state.looseItems).length;
+  familyReadout.textContent = `GRANDMA & PA · Lorna’s parents\n${pa.arrived
+    ? `Pa: ${pa.waitingForRoute ? 'waiting for a clear route' : pa.mode}${pa.recruited ? '' : ' — face him and press B'}`
+    : 'Grandma and Pa are on their way'} · rug: ${rugCount} loose items · hoover: ${hoover.mode}\nGrandma: ${grandma.mode} · ${family.granny.arrived ? 'Granny and Grandpa have arrived by airport taxi' : 'Granny and Grandpa are coming by airport taxi'}\nLorna is stirring a saucepan for the visitors. ${family.attackRemaining > 0 ? 'Broichan is attacking the hoover — useful time is being lost!' : hoover.mode === 'warning' || hoover.mode === 'operating' ? 'Keep Broichan away from the operating hoover!' : ''}`;
+  familyReadout.dataset.paMode = pa.mode;
+  familyReadout.dataset.paRecruited = String(pa.recruited);
+  familyReadout.dataset.grandmaMode = grandma.mode;
+  familyReadout.dataset.hoover = hoover.mode;
+  familyReadout.dataset.reprieveUsed = String(family.reprieveUsed);
+  familyReadout.dataset.attackCount = String(family.attackCount);
+  familyReadout.dataset.actorPositions = JSON.stringify(familyActors(family).map(actor => ({ id: actor.id, x: actor.x, y: actor.y })));
 }
 
 function updateGirlsHud() {
@@ -2003,7 +2137,7 @@ function drawLabels(view, renderedFurnitureById = furnitureById) {
 }
 
 function drawRestrictedWing() {
-  if (!tuning.lornaEnabled) return;
+  if (!tuning.lornaEnabled || state.lorna) return;
   for (const region of restrictedRegions) {
     if (region.shape.type !== "rect") continue;
     context.save();
@@ -2208,6 +2342,11 @@ function drawBroichan() {
   const { player } = state;
   const isCrawling = Boolean(player.crawlSpaceId);
   const pose = actionPose(player.action);
+  context.save();
+  if (state.family?.attackRemaining > 0) {
+    // A small braced, shaking attack pose; the physical body stays collision-safe.
+    context.translate(Math.sin(state.animationTime * 33) * 1.5, Math.cos(state.animationTime * 29));
+  }
   drawBroichanGlory(context, { player, pose, time: state.animationTime });
   const anchors = drawBroichanBody(context, { player, pose, time: state.animationTime });
 
@@ -2221,12 +2360,15 @@ function drawBroichan() {
     context.restore();
   }
 
+  context.restore();
   drawStunStars(player);
 
   context.fillStyle = "#f2f8fb";
   context.font = "700 12px system-ui, sans-serif";
   context.textAlign = "center";
-  const playerLabel = player.impactRecovery > 0
+  const playerLabel = state.family?.attackRemaining > 0
+    ? "BROICHAN • ATTACKING HOOVER"
+    : player.impactRecovery > 0
     ? "BROICHAN • STUNNED"
     : player.forcedReturn ? "BROICHAN • RETURNING" : isCrawling ? "BROICHAN • CRAWLING"
       : pose.kind === "bumtache" ? "BUM-TACHE!" : pose.kind === "sweep" ? "TAIL SWEEP"
@@ -2282,6 +2424,9 @@ function draw() {
   if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
     drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
   if (state.cats) drawCats(context, { system: state.cats, time: state.animationTime });
+  if (state.lorna) drawLornaHousehold(context, { lorna: state.lorna, time: state.animationTime });
+  if (state.family) drawFamily(context, { family: state.family, time: state.animationTime, items: state.looseItems,
+    drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
   drawBroichan();
   drawSniffPulse();
   drawOverlay(metrics);
@@ -2339,7 +2484,9 @@ function setLornaEnabled(enabled) {
   // Switching to practice after a tolerance failure makes the current level usable.
   if (!enabled && state.status === "failure") state.status = "playing";
   saveTuning();
-  setMessage(enabled ? "Lorna enabled. Patrol and tolerance rules restored." : "Lorna off. Free practice — adjust wood friction in Controls.");
+  setMessage(state.family
+    ? enabled ? 'Tolerance pressure enabled. Lorna remains busy cooking.' : 'Practice: tolerance pressure is off. Lorna remains busy cooking.'
+    : enabled ? "Lorna enabled. Patrol and tolerance rules restored." : "Lorna off. Free practice — adjust wood friction in Controls.");
   updateHud();
 }
 
@@ -2352,7 +2499,7 @@ function setJamesToleranceSeconds(seconds) {
     const remainingItems = requiredItems().length - completedItems().length;
     state.toleranceDrainRate = toleranceForState({
       remainingItems,
-      originalItems: state.originalItemCount,
+      originalItems: state.originalItemCount + (state.family ? 1 : 0),
       originalTime: state.originalTime,
       failureThreshold: state.toleranceThreshold,
       fullLoadSeconds: state.toleranceFullLoadSeconds,
@@ -2371,6 +2518,10 @@ function cancelCharacterAction() {
 }
 
 function performCharacterAction(kind, { held = false } = {}) {
+  if (state.family?.attackRemaining > 0) {
+    setMessage('Broichan is occupied attacking the hoover.');
+    return;
+  }
   if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden) return;
   if (state.girls?.cuddledBy && kind !== "fart") {
     setMessage("Broichan is held in the cuddle. Fart to wriggle free.");

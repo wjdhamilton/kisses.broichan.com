@@ -1,0 +1,77 @@
+import { LEVEL_DATA } from './level-data.js';
+import { planPoint as p } from './house-plan.js';
+import { furnitureLocalPoint } from './furniture-placements.js';
+
+// Arrival and work placements are provisional configuration, never changes to
+// the accepted architecture. The inspection route runs the ordinary actors.
+export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
+  const qa = kind === 'grandma-pa' || kind === 'qa';
+  const rug = appliedLevel.layers.furniture.find(item => item.id === 'living-rug');
+  if (!rug) throw new Error('Grandma and Pa need the applied living-room rug.');
+  const onRug = (u, v) => furnitureLocalPoint(rug, { u, v });
+  return {
+    id: qa ? 'grandma-pa' : 'ordinary',
+    fullLoadSeconds: qa ? 150 : 180,
+    label: qa ? 'Grandma and Pa inspection' : 'Family visiting',
+    instruction: 'Show Pa the bum-tache. He clears the rug and hoovers; keep Broichan clear of the running hoover. Grandma chats to Granny and Grandpa once, easing the window of tolerance.',
+    rug: { ...rug.rect, rotationDegrees: rug.rotationDegrees ?? 0 },
+    pa: {
+      id: 'pa', label: 'Pa', relation: "Lorna’s father", arrivalSeconds: qa ? 2 : 24,
+      spawn: qa ? p(393, 1156) : p(1171, 971),
+      spawnFallbacks: qa ? [p(393, 1133), p(421, 1155)] : [p(1150, 972), p(1130, 989)],
+      waitPoint: onRug(0.24, 0.80), facing: { x: 1, y: 0 },
+    },
+    grandma: {
+      id: 'grandma', label: 'Grandma', relation: "Lorna’s mother", arrivalSeconds: qa ? 2 : 24,
+      spawn: p(1152, 992), spawnFallbacks: [p(1127, 990), p(1147, 966)],
+      // Chat beside the north-east entrance, leaving both the bench aisle
+      // and the utility-door approach clear for the other household actors.
+      waitPoint: p(1172, 963), facing: { x: -1, y: 1 },
+    },
+    granny: {
+      id: 'granny', label: 'Granny', relation: "James’s mother", arrivalSeconds: qa ? 34 : 86,
+      spawn: p(1174, 969), spawnFallbacks: [p(1155, 967), p(1138, 967)],
+      waitPoint: p(1142, 970.8), facing: { x: 1, y: 0 },
+    },
+    grandpa: {
+      id: 'grandpa', label: 'Grandpa', relation: "James’s father", arrivalSeconds: qa ? 34.8 : 86.8,
+      spawn: p(1174, 996), spawnFallbacks: [p(1156, 995), p(1141, 995)],
+      waitPoint: p(1157, 990), facing: { x: 0, y: -1 },
+    },
+    paSpeed: 82,
+    visitorSpeed: 70,
+    reprieveSeconds: 15,
+    chatRange: 95,
+    hooverWarningSeconds: 3,
+    hooverSpeed: 43,
+    hooverAttackRadius: 72,
+    hooverAttackSeconds: 2.4,
+    // Four physical passes through the exposed rug; all points follow an
+    // applied translation, resize or rotation. Blocked points are approached
+    // from alternatives without moving furniture or crossing other actors.
+    hooverPath: [onRug(0.20, 0.40), onRug(0.67, 0.40), onRug(0.67, 0.61),
+      onRug(0.20, 0.61), onRug(0.20, 0.80), onRug(0.67, 0.80)],
+    itemPlacements: [onRug(0.29, 0.53), onRug(0.57, 0.73)],
+    playerSpawn: onRug(0.28, 1.10),
+    playerFacing: { x: 0, y: -1 },
+  };
+}
+
+export function prepareFamilyItems(items, config) {
+  const ids = ['loose-paperback', 'loose-mug'];
+  for (let index = 0; index < ids.length; index += 1) {
+    const item = items.find(candidate => candidate.id === ids[index]);
+    if (item && config.itemPlacements[index]) item.position = { ...config.itemPlacements[index] };
+  }
+  return items;
+}
+
+export function createFamilyScenarioItems(config = familyScenario('grandma-pa')) {
+  return [
+    { id: 'family-paperback', label: 'Paperback', type: 'book', color: '#60b7d7' },
+    { id: 'family-atlas', label: 'Atlas', type: 'book', color: '#e7ad68' },
+  ].map((item, index) => ({
+    ...item, radius: 11, required: true, state: 'loose', ownerId: null,
+    correctStorageId: 'library-bookcase-storage', position: { ...config.itemPlacements[index] },
+  }));
+}

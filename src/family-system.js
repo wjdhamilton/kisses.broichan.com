@@ -1,0 +1,454 @@
+import { claimItem, ownsItem, storeItem } from './item-ownership.js?v=2-item-bounds';
+import { canJamesSeeReveal } from './james-recruitment.js';
+import { circleTouchesSolid } from './collision-geometry.js';
+import { isSightBlocked } from './restricted-wing.js';
+
+export const FAMILY_PROTOTYPE = Object.freeze({
+  radius: 17, paSpeed: 82, visitorSpeed: 70, reprieveSeconds: 15,
+  recruitmentReaction: 0.8, postStoreSeconds: 0.45, routeRetrySeconds: 0.45,
+  blockedRetargetSeconds: 3, hooverWarningSeconds: 3, hooverSpeed: 43,
+  hooverAttackRadius: 72, hooverAttackSeconds: 2.4,
+});
+
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const normalise = vector => {
+  const length = Math.hypot(vector.x, vector.y) || 1;
+  return { x: vector.x / length, y: vector.y / length };
+};
+const point = actor => ({ x: actor.x, y: actor.y });
+const ids = ['pa', 'grandma', 'granny', 'grandpa'];
+
+function createActor(id, config = {}) {
+  const spawn = config.spawn ?? { x: 100, y: 100 };
+  return {
+    ...config, id, label: config.label ?? id, x: spawn.x, y: spawn.y,
+    radius: config.radius ?? FAMILY_PROTOTYPE.radius,
+    facing: normalise(config.facing ?? { x: 1, y: 0 }),
+    arrived: false, mode: 'absent', moving: false, route: [], routeTarget: null,
+    waitingForRoute: false, replanRemaining: 0, blockedFor: 0,
+    routeAttempts: 0, approachIndex: 0, travelledDistance: 0,
+    speech: '', speechRemaining: 0,
+  };
+}
+
+export function createFamily(config = {}) {
+  const family = {
+    config, elapsed: 0,
+    ...Object.fromEntries(ids.map(id => [id, createActor(id, config[id])])),
+    hoover: { mode: 'off', warningRemaining: 0, pathIndex: 0, progress: 0,
+      position: null, completedCount: 0, attackCount: 0 },
+    reprieveRemaining: Math.min(15, Math.max(0, config.reprieveSeconds ?? FAMILY_PROTOTYPE.reprieveSeconds)),
+    reprieveUsed: 0, reprieveStarted: false, conversationComplete: false,
+    attackRemaining: 0, attackCount: 0, attackArmed: true, attackPosition: null,
+    milestones: { paArrived: false, grandmaArrived: false, guestsArrived: false,
+      recruited: false, pickedUp: false, stored: false, rugCleared: false,
+      warned: false, hooverStarted: false, hooverFinished: false,
+      attacked: false, grandmaChat: false, reprieveSpent: false },
+  };
+  Object.assign(family.pa, {
+    recruited: false, recruitmentCount: 0, carryingId: null, targetItemId: null,
+    completedCount: 0, reactionRemaining: 0, workPauseRemaining: 0,
+    deferredItems: {},
+  });
+  return family;
+}
+
+export function familyActors(family) {
+  return family ? ids.map(id => family[id]).filter(actor => actor?.arrived) : [];
+}
+
+function standClear(family, actor, target, context) {
+  if (context.canStand && !context.canStand(actor, target)) return false;
+  if (!context.canStand && (context.solids ?? []).some(solid => circleTouchesSolid(target.x, target.y, actor.radius, solid))) return false;
+  const others = [...familyActors(family), ...(context.dynamicActors ?? []), context.player].filter(Boolean);
+  return !others.some(other => other.id !== actor.id && other !== actor
+    && !(other === context.player && other.crawlSpaceId)
+    && distance(other, target) < actor.radius + (other.radius ?? 12) - 0.001);
+}
+
+function traverseClear(family, actor, from, to, context) {
+  if (context.canTraverse && !context.canTraverse(actor, from, to)) return false;
+  const count = Math.max(1, Math.ceil(distance(from, to) / 2));
+  for (let index = 1; index <= count; index += 1) {
+    const t = index / count;
+    if (!standClear(family, actor, { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }, context)) return false;
+  }
+  return true;
+}
+
+function say(actor, message, context, seconds = 4) {
+  actor.speech = message;
+  actor.speechRemaining = seconds;
+  context.onMessage?.(message);
+}
+
+function changeMode(actor, mode) {
+  actor.mode = mode;
+  actor.route = [];
+  actor.routeTarget = null;
+  actor.replanRemaining = 0;
+  actor.approachIndex = 0;
+  actor.blockedFor = 0;
+  actor.waitingForRoute = false;
+}
+
+function arrive(family, actor, context) {
+  const config = family.config[actor.id] ?? {};
+  if (family.elapsed < (config.arrivalSeconds ?? 0)) return;
+  const desired = config.spawn ?? point(actor);
+  // Only author-approved entry points are considered. An occupied doorway
+  // delays arrival; it never creates an overlapping actor or a teleport inland.
+  const spawn = [desired, ...(config.spawnFallbacks ?? [])]
+    .find(candidate => standClear(family, actor, candidate, context));
+  if (!spawn) { actor.waitingForRoute = true; return; }
+  actor.x = spawn.x;
+  actor.y = spawn.y;
+  actor.arrived = true;
+  actor.spawnAdjusted = distance(spawn, desired) > 0.001;
+  changeMode(actor, 'arriving');
+  if (actor.id === 'pa') {
+    family.milestones.paArrived = true;
+    say(actor, 'Hello! We came to see Granny and Grandpa.', context);
+  } else if (actor.id === 'grandma') {
+    family.milestones.grandmaArrived = true;
+    say(actor, 'I’ll meet the airport taxi.', context);
+  } else say(actor, 'The taxi’s here. Lovely to see you!', context);
+}
+
+function tryYield(family, actor, context, dt, speed) {
+  const heading = actor.facing;
+  for (const sign of [1, -1]) {
+    const step = Math.min(12, speed * dt);
+    const next = { x: actor.x - heading.y * sign * step, y: actor.y + heading.x * sign * step };
+    if (!traverseClear(family, actor, actor, next, context)) continue;
+    actor.x = next.x;
+    actor.y = next.y;
+    actor.moving = true;
+    actor.travelledDistance += step;
+    return true;
+  }
+  return false;
+}
+
+function moveTo(family, actor, target, dt, context, speed, reach = 2) {
+  if (distance(actor, target) <= reach) { actor.blockedFor = 0; actor.waitingForRoute = false; return true; }
+  if (!actor.routeTarget || distance(actor.routeTarget, target) > 1) {
+    actor.route = [];
+    actor.routeTarget = { ...target };
+    actor.replanRemaining = 0;
+  }
+  if (!actor.route.length && actor.replanRemaining <= 0) {
+    actor.routeAttempts += 1;
+    const route = standClear(family, actor, target, context)
+      ? (traverseClear(family, actor, actor, target, context)
+        ? [{ ...target }] : context.planRoute?.(actor, target)) : null;
+    actor.route = route?.map(position => ({ ...position })) ?? [];
+    actor.replanRemaining = FAMILY_PROTOTYPE.routeRetrySeconds;
+  }
+  let budget = dt * speed;
+  while (actor.route.length && budget > 0) {
+    // Real segment tests let the shared grid route shed unnecessary corners.
+    while (actor.route.length > 1 && traverseClear(family, actor, actor, actor.route[1], context)) actor.route.shift();
+    const waypoint = actor.route[0];
+    const gap = distance(actor, waypoint);
+    if (gap < 0.001) { actor.route.shift(); continue; }
+    const step = Math.min(gap, budget);
+    const heading = normalise({ x: waypoint.x - actor.x, y: waypoint.y - actor.y });
+    const next = { x: actor.x + heading.x * step, y: actor.y + heading.y * step };
+    if (!traverseClear(family, actor, actor, next, context)) { actor.route = []; break; }
+    actor.x = next.x;
+    actor.y = next.y;
+    actor.facing = heading;
+    actor.moving = true;
+    actor.travelledDistance += step;
+    budget -= step;
+    if (step >= gap - 0.001) actor.route.shift();
+  }
+  actor.waitingForRoute = !actor.moving;
+  actor.blockedFor = actor.moving ? 0 : actor.blockedFor + dt;
+  if (actor.blockedFor > 0.8) tryYield(family, actor, context, dt, speed * 0.5);
+  return distance(actor, target) <= reach;
+}
+
+function approachCandidates(actor, target, reach) {
+  const start = Math.atan2(actor.y - target.y, actor.x - target.x);
+  const points = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map(index => {
+    const angle = start + index * Math.PI / 6;
+    return { x: target.x + Math.cos(angle) * reach, y: target.y + Math.sin(angle) * reach };
+  });
+  points.push({ ...target });
+  return points;
+}
+
+function approach(family, actor, target, reach, dt, context, speed) {
+  if (distance(actor, target) <= reach + 2 && !isSightBlocked(actor, target, context.solids ?? [])) return true;
+  if (!actor.approachTarget || distance(actor.approachTarget, target) > 1 || actor.approachReach !== reach) {
+    actor.approachTarget = { ...target };
+    actor.approachReach = reach;
+    actor.approaches = approachCandidates(actor, target, reach);
+    actor.approachIndex = 0;
+  }
+  let candidate = actor.approaches[actor.approachIndex % actor.approaches.length];
+  if ((!standClear(family, actor, candidate, context) || (actor.waitingForRoute && actor.replanRemaining <= 0))) {
+    actor.approachIndex += 1;
+    candidate = actor.approaches[actor.approachIndex % actor.approaches.length];
+  }
+  moveTo(family, actor, candidate, dt, context, speed);
+  return distance(actor, target) <= reach + 2 && !isSightBlocked(actor, target, context.solids ?? []);
+}
+
+export function canPaSeeReveal(family, context) {
+  return Boolean(family?.pa.arrived && canJamesSeeReveal(family.pa, context));
+}
+
+export function reactPaToReveal(family, context) {
+  if (!family || family.pa.recruited || !canPaSeeReveal(family, context)) return null;
+  const pa = family.pa;
+  pa.recruited = true;
+  pa.recruitmentCount += 1;
+  pa.reactionRemaining = FAMILY_PROTOTYPE.recruitmentReaction;
+  changeMode(pa, 'reaction');
+  pa.facing = normalise({ x: context.origin.x - pa.x, y: context.origin.y - pa.y });
+  family.milestones.recruited = true;
+  const message = 'Right, I’ll clear that rug and give it a hoover.';
+  say(pa, message, context);
+  return message;
+}
+
+export function rugItemsRemaining(family, items = []) {
+  const rug = family?.config.rug;
+  if (!rug) return [];
+  const solid = { ...rug, type: rug.rotationDegrees ? 'rotated-rect' : 'rect' };
+  return items.filter(item => ['loose', 'revealed'].includes(item.state) && item.ownerId == null
+    && circleTouchesSolid(item.position.x, item.position.y, item.radius ?? 1, solid));
+}
+
+function destinationFor(item, context) {
+  return (context.destinations ?? []).find(destination => destination.id === item.correctStorageId
+    && destination.accepts.includes(item.type));
+}
+
+function syncCarriedItem(pa, context) {
+  const item = (context.items ?? []).find(candidate => candidate.id === pa.carryingId);
+  if (ownsItem(pa, item, 'pa')) {
+    item.position = { x: pa.x + pa.facing.x * 18, y: pa.y + pa.facing.y * 18 };
+  } else if (pa.carryingId) { pa.carryingId = null; changeMode(pa, 'seeking'); }
+}
+
+function resetHoover(family) {
+  Object.assign(family.hoover, { mode: 'off', warningRemaining: 0, pathIndex: 0, progress: 0 });
+  family.milestones.rugCleared = false;
+  changeMode(family.pa, 'seeking');
+}
+
+export function hooverPosition(family) {
+  return family?.hoover.position ? { ...family.hoover.position }
+    : family?.pa ? { x: family.pa.x + family.pa.facing.x * 24, y: family.pa.y + family.pa.facing.y * 24 } : null;
+}
+
+function updateHooverPosition(family, context) {
+  const pa = family.pa;
+  const nozzle = { ...pa, radius: 8 };
+  // The tool is kept close when a wall or another actor prevents extending
+  // the head. Its artwork never silently reaches through a wall.
+  for (const offset of [24, 18, 10, 0]) {
+    const target = { x: pa.x + pa.facing.x * offset, y: pa.y + pa.facing.y * offset };
+    if (traverseClear(family, nozzle, pa, target, context)) { family.hoover.position = target; return; }
+  }
+  family.hoover.position = point(pa);
+}
+
+function updatePa(family, dt, context) {
+  const pa = family.pa;
+  if (!pa.arrived) return;
+  const speed = family.config.paSpeed ?? FAMILY_PROTOTYPE.paSpeed;
+  const player = context.player;
+  if (!pa.recruited) {
+    const destination = family.config.pa?.waitPoint ?? family.config.pa?.spawn ?? point(pa);
+    if (pa.mode === 'arriving' && moveTo(family, pa, destination, dt, context, speed)) changeMode(pa, 'waiting');
+    if (player && distance(player, pa) < 200 && !isSightBlocked(pa, player, context.solids ?? [])) {
+      pa.facing = normalise({ x: player.x - pa.x, y: player.y - pa.y });
+    }
+    return;
+  }
+  if (pa.mode === 'reaction') {
+    pa.reactionRemaining = Math.max(0, pa.reactionRemaining - dt);
+    if (pa.reactionRemaining === 0) changeMode(pa, 'seeking');
+    return;
+  }
+  const rugItems = rugItemsRemaining(family, context.items);
+  if (rugItems.length && ['warning', 'hoovering', 'finished'].includes(pa.mode)) {
+    resetHoover(family);
+    say(pa, 'Something’s back on the rug. I’ll clear it first.', context);
+  }
+  if (pa.mode === 'seeking') {
+    let target = rugItems.find(item => item.id === pa.targetItemId);
+    if (!target) {
+      target = rugItems.filter(item => destinationFor(item, context) && (pa.deferredItems[item.id] ?? 0) <= family.elapsed)
+        .sort((a, b) => distance(pa, a.position) - distance(pa, b.position) || a.id.localeCompare(b.id))[0];
+      pa.targetItemId = target?.id ?? null;
+    }
+    if (!target && !rugItems.length && !pa.carryingId) {
+      family.milestones.rugCleared = true;
+      changeMode(pa, 'warning');
+      family.hoover.mode = 'warning';
+      family.hoover.warningRemaining = family.config.hooverWarningSeconds ?? FAMILY_PROTOTYPE.hooverWarningSeconds;
+      family.milestones.warned = true;
+      say(pa, 'Hoover coming on! Keep Broichan away from it.', context, family.hoover.warningRemaining + 2);
+    } else if (target) {
+      const reach = pa.radius + target.radius;
+      if (approach(family, pa, target.position, reach, dt, context, speed) && claimItem(pa, target, 'pa')) {
+        pa.targetItemId = null;
+        family.milestones.pickedUp = true;
+        changeMode(pa, 'storing');
+      } else if (pa.blockedFor > FAMILY_PROTOTYPE.blockedRetargetSeconds) {
+        pa.deferredItems[target.id] = family.elapsed + 4;
+        pa.targetItemId = null;
+        changeMode(pa, 'seeking');
+        say(pa, 'I’ll try another way round.', context);
+      }
+    }
+  } else if (pa.mode === 'storing') {
+    const item = (context.items ?? []).find(candidate => candidate.id === pa.carryingId);
+    if (!ownsItem(pa, item, 'pa')) { pa.carryingId = null; changeMode(pa, 'seeking'); return; }
+    const destination = destinationFor(item, context);
+    if (destination) {
+      const reach = Math.max(0, destination.radius + 18 - item.radius - 3);
+      if (approach(family, pa, destination.position, reach, dt, context, speed)) {
+        pa.facing = normalise({ x: destination.position.x - pa.x, y: destination.position.y - pa.y });
+        syncCarriedItem(pa, context);
+        if (storeItem(pa, item, 'pa', destination, item.position)) {
+          pa.completedCount += 1;
+          family.milestones.stored = true;
+          pa.workPauseRemaining = FAMILY_PROTOTYPE.postStoreSeconds;
+          changeMode(pa, 'after-store');
+          say(pa, `${item.label} put away.`, context);
+        }
+      }
+    }
+  } else if (pa.mode === 'after-store') {
+    pa.workPauseRemaining = Math.max(0, pa.workPauseRemaining - dt);
+    if (pa.workPauseRemaining === 0) changeMode(pa, 'seeking');
+  } else if (pa.mode === 'warning') {
+    family.hoover.warningRemaining = Math.max(0, family.hoover.warningRemaining - dt);
+    const start = family.config.hooverPath?.[0];
+    const atRug = !start || approach(family, pa, start, 12, dt, context, speed);
+    if (family.hoover.warningRemaining === 0 && atRug) {
+      changeMode(pa, 'hoovering');
+      family.hoover.mode = 'operating';
+      family.milestones.hooverStarted = true;
+      say(pa, 'BRRRRR…', context);
+    }
+  } else if (pa.mode === 'hoovering') {
+    const path = family.config.hooverPath ?? [];
+    const target = path[family.hoover.pathIndex];
+    if (target && approach(family, pa, target, 10, dt, context, family.config.hooverSpeed ?? FAMILY_PROTOTYPE.hooverSpeed)) {
+      family.hoover.pathIndex += 1;
+      pa.approachTarget = null;
+      pa.route = [];
+    }
+    family.hoover.progress = path.length ? family.hoover.pathIndex / path.length : 1;
+    if (!target || family.hoover.pathIndex >= path.length) {
+      changeMode(pa, 'finished');
+      family.hoover.mode = 'finished';
+      family.hoover.completedCount += 1;
+      family.milestones.hooverFinished = true;
+      say(pa, 'There. That rug’s done.', context);
+    }
+  }
+  syncCarriedItem(pa, context);
+  updateHooverPosition(family, context);
+}
+
+function updateVisitors(family, dt, context) {
+  for (const id of ['grandma', 'granny', 'grandpa']) {
+    const actor = family[id];
+    if (!actor.arrived || actor.mode !== 'arriving') continue;
+    const target = family.config[id]?.waitPoint ?? point(actor);
+    if (moveTo(family, actor, target, dt, context, family.config.visitorSpeed ?? FAMILY_PROTOTYPE.visitorSpeed)) changeMode(actor, 'waiting');
+  }
+  const { grandma, granny, grandpa } = family;
+  const guestsHere = granny.arrived && grandpa.arrived;
+  family.milestones.guestsArrived = guestsHere;
+  const chatRange = family.config.chatRange ?? 95;
+  if (!family.reprieveStarted && grandma.arrived && guestsHere
+      && [granny, grandpa].every(actor => distance(actor, grandma) <= chatRange
+        && !isSightBlocked(actor, grandma, context.solids ?? []))) {
+    family.reprieveStarted = true;
+    family.milestones.grandmaChat = true;
+    for (const actor of [grandma, granny, grandpa]) changeMode(actor, 'chatting');
+    say(grandma, 'How was your flight? Come and tell me everything!', context, 15);
+  }
+  let reprieveSeconds = 0;
+  if (family.reprieveStarted && !family.conversationComplete) {
+    reprieveSeconds = Math.min(dt, family.reprieveRemaining);
+    family.reprieveRemaining = Math.max(0, family.reprieveRemaining - reprieveSeconds);
+    family.reprieveUsed += reprieveSeconds;
+    if (family.reprieveRemaining === 0) {
+      family.conversationComplete = true;
+      family.milestones.reprieveSpent = true;
+      changeMode(grandma, 'finished');
+      changeMode(granny, 'visiting');
+      changeMode(grandpa, 'visiting');
+      say(grandma, 'We’ve caught up. Let’s see everyone.', context);
+    }
+  }
+  return reprieveSeconds;
+}
+
+function updateFamilyStep(family, dt, context) {
+  const result = { reprieveSeconds: 0, attackStarted: false, attackSeconds: 0, hooverActive: false, hooverCompleted: false };
+  if (!family || !Number.isFinite(dt) || dt <= 0) return result;
+  family.elapsed += dt;
+  family.attackRemaining = Math.max(0, family.attackRemaining - dt);
+  const previousCompletions = family.hoover.completedCount;
+  for (const id of ids) {
+    const actor = family[id];
+    actor.moving = false;
+    actor.speechRemaining = Math.max(0, actor.speechRemaining - dt);
+    actor.replanRemaining = Math.max(0, actor.replanRemaining - dt);
+    if (!actor.arrived) arrive(family, actor, context);
+  }
+  updatePa(family, dt, context);
+  result.reprieveSeconds = updateVisitors(family, dt, context);
+  result.hooverActive = family.hoover.mode === 'operating';
+  result.hooverCompleted = family.hoover.completedCount > previousCompletions;
+  const player = context.player;
+  const nozzle = hooverPosition(family);
+  const radius = family.config.hooverAttackRadius ?? FAMILY_PROTOTYPE.hooverAttackRadius;
+  const near = player && nozzle && !player.crawlSpaceId && distance(player, nozzle) <= radius
+    && !isSightBlocked(player, nozzle, context.solids ?? []);
+  if (!near || !result.hooverActive) family.attackArmed = true;
+  if (result.hooverActive && near && !context.playerBusy && family.attackArmed && family.attackRemaining === 0) {
+    family.attackArmed = false;
+    family.attackRemaining = family.config.hooverAttackSeconds ?? FAMILY_PROTOTYPE.hooverAttackSeconds;
+    family.attackPosition = point(player);
+    family.attackCount += 1;
+    family.hoover.attackCount += 1;
+    family.milestones.attacked = true;
+    result.attackStarted = true;
+    result.attackSeconds = family.attackRemaining;
+    context.onMessage?.('Broichan attacks the hoover! Useful tidying time is lost.');
+  }
+  return result;
+}
+
+// Keep arrival, the single conversation and the reaction lock on the same
+// simulation clock even when a test or a recovered browser frame supplies a
+// large delta. Pa still uses exactly the same shared physical route checks.
+export function updateFamily(family, dt, context = {}) {
+  const result = { reprieveSeconds: 0, attackStarted: false, attackSeconds: 0, hooverActive: false, hooverCompleted: false };
+  if (!family || !Number.isFinite(dt) || dt <= 0) return result;
+  let remaining = dt;
+  while (remaining > 0.0000001) {
+    const step = Math.min(remaining, 1 / 60);
+    const tick = updateFamilyStep(family, step, context);
+    result.reprieveSeconds += tick.reprieveSeconds;
+    result.attackStarted ||= tick.attackStarted;
+    result.attackSeconds += tick.attackSeconds;
+    result.hooverActive = tick.hooverActive;
+    result.hooverCompleted ||= tick.hooverCompleted;
+    remaining -= step;
+  }
+  return result;
+}

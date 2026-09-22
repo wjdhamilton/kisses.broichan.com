@@ -544,6 +544,60 @@ for (const id of ids) {
     `${id} must never overlap Broichan while detouring.`);
 }
 
+// A background visitor must eventually choose somewhere else when another
+// actor permanently occupies her goal. Narrow-corridor yielding deliberately
+// makes small valid steps, so resetting blockedFor alone cannot hide the stall.
+{
+  const blocker = { id: 'aardvark-blocker', x: 180, y: 0, radius: 14 };
+  const config = compactConfig({
+    random: () => 0,
+    girls: [{ id: 'elizabeth', label: 'Elizabeth', colour: '#fff', spawn: { x: 0, y: 0 }, messDropCount: 0 }],
+    roamTargets: [
+      { id: 'occupied', label: 'the occupied room', position: { x: 180, y: 0 } },
+      { id: 'clear', label: 'the clear room', position: { x: -180, y: 0 } },
+    ],
+  });
+  const context = {
+    player: { x: -500, y: -500, radius: 14 }, solids: [],
+    isWalkable: position => Math.abs(position.y) <= 1,
+    canActorStand: (actor, position) => distance(position, blocker) >= actor.radius + blocker.radius,
+    blockerAt: (actor, position) => distance(position, blocker) < actor.radius + blocker.radius ? blocker : null,
+    planRoute: (_actor, target) => target.x === blocker.x ? null : [{ ...target }],
+  };
+  const encounter = createGirlsEncounter(config);
+  const girl = encounter.girls[0];
+  Object.assign(girl, { mode: 'roaming-to-destination', roamTargetId: 'occupied',
+    route: [{ x: 180, y: 0 }], routeTarget: { x: 180, y: 0 }, routeIndex: 0 });
+  let turnedAway = false;
+  for (let frame = 0; frame < 12 * 60; frame += 1) {
+    updateGirls(encounter, 1 / 60, context);
+    assert.ok(distance(girl, blocker) >= girl.radius + blocker.radius - 1e-6,
+      'Abandoning an occupied background goal must retain physical actor collision.');
+    if (girl.roamTargetId === 'clear' && girl.x < 100) { turnedAway = true; break; }
+  }
+  assert.ok(turnedAway, 'Yielding jitter must not prevent a blocked background visitor choosing and walking to another room.');
+
+  for (const mode of ['going-to-room', 'going-to-cat', 'carrying-cat', 'returning-to-play', 'returning-from-push']) {
+    const mandatory = createGirlsEncounter(config);
+    const actor = mandatory.girls[0];
+    Object.assign(actor, { mode, x: 150, route: [{ x: 180, y: 0 }],
+      routeTarget: { x: 180, y: 0 }, routeIndex: 0 });
+    for (let frame = 0; frame < 8 * 60; frame += 1) updateGirls(mandatory, 1 / 60, context);
+    assert.equal(actor.mode, mode, `${mode} must keep its task while waiting for an occupied route.`);
+    assert.deepEqual(actor.routeTarget, { x: 180, y: 0 });
+  }
+
+  const rejected = createGirlsEncounter(config);
+  Object.assign(rejected.girls[0], { mode: 'mischief', roamActivityRemaining: 0 });
+  updateGirls(rejected, 1 / 60, context);
+  assert.equal(rejected.girls[0].roamTargetId, 'occupied');
+  for (let frame = 0; frame < 4 * 60 && rejected.girls[0].roamTargetId !== 'clear'; frame += 1) {
+    updateGirls(rejected, 1 / 60, context);
+  }
+  assert.equal(rejected.girls[0].roamTargetId, 'clear',
+    'A destination rejected before departure must also be excluded from the next choice.');
+}
+
 const solidBlocked = createGirlsEncounter(compactConfig({
   girls: [{ id: 'elizabeth', label: 'Elizabeth', colour: '#fff', spawn: { x: 50, y: 0 }, exitDelay: 0 }],
 }));
@@ -921,7 +975,9 @@ const normalGame = await gameHarness('');
 normalGame.run('updateHud()');
 assert.equal(normalGame.run('state.girls.config.id'), 'house-cats',
   'Ordinary play must instantiate Lucy as the cat helper.');
-assert.equal(normalGame.run('state.girls.girls.length'), 1);
+assert.equal(normalGame.run('state.girls.girls.length'), 3,
+  'Ordinary shared play keeps Lucy, Elizabeth and Julia active together.');
+assert.equal(normalGame.run('state.girls.girls.map(girl => girl.id).sort().join()'), 'elizabeth,julia,lucy');
 assert.equal(normalGame.run('state.girls.girls[0].id'), 'lucy');
 assert.equal(normalGame.run('state.cats.cats.length'), 3);
 assert.equal(normalGame.run('state.cats.requiredCatIds.length'), 3,
@@ -1025,8 +1081,11 @@ assert.equal(normalGame.run('completedItems().length'), 0,
 
 const normalCompletionGame = await gameHarness('');
 normalCompletionGame.run(`state.looseItems.filter(item=>item.required).forEach(item=>{item.state='stored'}); checkCompletion()`);
+assert.equal(normalCompletionGame.run('state.status'), 'playing',
+  'Putting away the loose items must still leave the dirty rug for Pa.');
+normalCompletionGame.run("state.family.hoover.mode = 'finished'; checkCompletion()");
 assert.equal(normalCompletionGame.run('state.status'), 'success',
-  'Ordinary completion must remain item-based rather than requiring every cat to be moved.');
+  'Ordinary completion needs the tidy items and hoovered rug, without requiring every cat to be moved.');
 assert.equal(normalCompletionGame.run("state.cats.cats.every(cat=>cat.mode!=='cuddling-in-room')"), true);
 
 const authoredRouteFailures = JSON.parse(game.run(`(() => {

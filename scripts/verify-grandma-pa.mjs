@@ -1,0 +1,715 @@
+import assert from 'node:assert/strict';
+import {
+  createFamily, familyActors, updateFamily, canPaSeeReveal, reactPaToReveal,
+  hooverPosition, rugItemsRemaining,
+} from '../src/family-system.js';
+import { familyScenario, createFamilyScenarioItems } from '../src/family-scenario.js';
+import { FAMILY_VISUAL_SIGNATURES, familyVisualSignature, drawFamily } from '../src/family-renderer.js';
+import { LORNA_HOUSEHOLD_TASK, createLornaHousehold, drawLornaHousehold } from '../src/lorna-household.js';
+import { claimItem, ownsItem, releaseItem, storeItem } from '../src/item-ownership.js';
+import { JAMES_RECRUITMENT } from '../src/james-recruitment.js';
+import { DEFAULT_LEVEL_DATA } from '../src/furniture-defaults.js';
+import { circleTouchesSolid } from '../src/collision-geometry.js';
+import { findForcedReturnRoute } from '../src/restricted-wing.js';
+import { REVEAL_TIME, FART_EMIT_TIME } from '../src/broichan-actions.js';
+import { toleranceForState } from '../src/pressure-model.js';
+import { gameHarness } from './lib/game-harness.mjs';
+
+const point = (x, y) => ({ x, y });
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const near = (actual, expected, message, epsilon = 1e-7) =>
+  assert.ok(Math.abs(actual - expected) <= epsilon, `${message}: ${actual} versus ${expected}`);
+
+function drawingContext() {
+  const operations = [];
+  const context = {
+    operations, fillStyle: '', strokeStyle: '',
+    fill() { operations.push({ kind: 'fill', value: this.fillStyle }); },
+    stroke() { operations.push({ kind: 'stroke', value: this.strokeStyle }); },
+    fillRect() { operations.push({ kind: 'fill', value: this.fillStyle }); },
+    fillText(text) { operations.push({ kind: 'text', value: text }); },
+    measureText(text) { return { width: String(text).length * 6 }; },
+  };
+  return new Proxy(context, { get: (target, key) => key in target ? target[key] : () => {} });
+}
+
+{
+  const normal = familyScenario('normal', DEFAULT_LEVEL_DATA);
+  const qa = familyScenario('qa', DEFAULT_LEVEL_DATA);
+  assert.match(normal.pa.relation, /Lorna/);
+  assert.match(normal.grandma.relation, /Lorna/);
+  assert.match(normal.granny.relation, /James/);
+  assert.match(normal.grandpa.relation, /James/);
+  assert.ok(qa.pa.arrivalSeconds < normal.pa.arrivalSeconds);
+  assert.equal(qa.paSpeed, normal.paSpeed);
+  assert.equal(qa.reprieveSeconds, normal.reprieveSeconds);
+  assert.equal(qa.hooverAttackSeconds, normal.hooverAttackSeconds);
+  const qaItems = createFamilyScenarioItems(qa);
+  assert.equal(qaItems.length, 2);
+  assert.equal(rugItemsRemaining(createFamily(qa), qaItems).length, qaItems.length,
+    'Focused work props must be genuinely on the current rug.');
+  const rug = DEFAULT_LEVEL_DATA.layers.furniture.find(item => item.id === 'living-rug');
+  const moved = {
+    ...DEFAULT_LEVEL_DATA,
+    layers: { ...DEFAULT_LEVEL_DATA.layers, furniture: DEFAULT_LEVEL_DATA.layers.furniture.map(item =>
+      item.id === rug.id ? { ...item, rect: { ...item.rect, x: item.rect.x + 24, y: item.rect.y + 18 } } : item) },
+  };
+  const movedConfig = familyScenario('qa', moved);
+  for (let i = 0; i < qa.hooverPath.length; i += 1) {
+    near(movedConfig.hooverPath[i].x - qa.hooverPath[i].x, 24, 'Hoover path follows the applied rug');
+    near(movedConfig.hooverPath[i].y - qa.hooverPath[i].y, 18, 'Hoover path follows the applied rug');
+  }
+  near(movedConfig.pa.waitPoint.x - qa.pa.waitPoint.x, 24, 'Pa follows the applied rug');
+}
+
+// Ownership uses the same one-owner transitions for Pa, James and Broichan.
+// Exercise every order, including the winner trying to store twice and a loser
+// attempting to release another actor's item.
+for (const otherId of ['player', 'james']) {
+  for (const firstId of ['pa', otherId]) {
+    const secondId = firstId === 'pa' ? otherId : 'pa';
+    const first = { id: firstId, carryingId: null };
+    const second = { id: secondId, carryingId: null };
+    const item = { id: 'race-book', type: 'book', state: 'loose', radius: 8,
+      position: point(100, 100), ownerId: null, correctStorageId: 'shelf' };
+    const shelf = { id: 'shelf', accepts: ['book'], position: point(400, 100), radius: 28 };
+    assert.equal(claimItem(first, item, firstId), true);
+    assert.equal(claimItem(second, item, secondId), false,
+      `${secondId} must not steal an item already carried by ${firstId}.`);
+    assert.equal(ownsItem(first, item, firstId), true);
+    assert.equal(releaseItem(second, item, secondId, point(0, 0)), false);
+    assert.equal(storeItem(first, item, firstId, { ...shelf, id: 'wrong-shelf' }, shelf.position), false);
+    assert.equal(storeItem(first, item, firstId, shelf, point(370, 100)), false,
+      'The entire carried item must reach its actual storage zone.');
+    assert.equal(storeItem(first, item, firstId, shelf, shelf.position), true);
+    assert.equal(storeItem(first, item, firstId, shelf, shelf.position), false,
+      'A delivery can count only once.');
+    assert.equal(item.ownerId, null);
+    assert.equal(first.carryingId, null);
+    assert.equal(second.carryingId, null);
+  }
+}
+
+assert.equal(LORNA_HOUSEHOLD_TASK.provisional, true,
+  'The visible household activity is an explicitly provisional design choice.');
+assert.match(LORNA_HOUSEHOLD_TASK.description, /soup|saucepan/i);
+const lorna = createLornaHousehold();
+assert.equal(lorna.mode, 'cooking');
+const lornaContext = drawingContext();
+drawLornaHousehold(lornaContext, { lorna, time: 1 });
+assert.ok(lornaContext.operations.some(operation => operation.kind === 'text'
+  && /LORNA.*COOKING/.test(operation.value)), 'Lorna must have a visible activity label.');
+assert.ok(lornaContext.operations.some(operation => operation.kind === 'text'
+  && /Soup for the visitors/.test(operation.value)), 'The household task must explain her activity at play scale.');
+const movedHob = { id: 'kitchen-west-hob-run', rect: { x: 100, y: 200, width: 40, height: 120 },
+  rotationDegrees: 90 };
+const movedLorna = createLornaHousehold({ fixedFixtures: [movedHob] });
+near(movedLorna.preferredPosition.x, 120, 'Lorna follows the rotated applied hob');
+near(movedLorna.preferredPosition.y, 302, 'Lorna stands clear of the rotated hob edge');
+near(movedLorna.saucepan.x, 120, 'The saucepan remains on the rotated worktop');
+near(movedLorna.saucepan.y, 268, 'The saucepan follows the applied worktop');
+
+{
+  const ids = ['pa', 'grandma', 'granny', 'grandpa'];
+  assert.equal(new Set(ids.map(familyVisualSignature)).size, 4,
+    'The four grandparents need distinguishable greybox identities.');
+  assert.notEqual(FAMILY_VISUAL_SIGNATURES.pa.silhouette, FAMILY_VISUAL_SIGNATURES.grandma.silhouette);
+  assert.notEqual(FAMILY_VISUAL_SIGNATURES.pa.clothing, FAMILY_VISUAL_SIGNATURES.grandma.clothing);
+  const family = { config: { hooverAttackRadius: 72 }, hoover: { mode: 'off' },
+    ...Object.fromEntries(ids.map((id, index) => [id, { id,
+      label: id[0].toUpperCase() + id.slice(1), x: 100 + index * 60, y: 100,
+      facing: point(1, 0), arrived: true, mode: id === 'grandma' ? 'chatting' : 'waiting' }])) };
+  for (const mode of ['off', 'warning', 'operating']) {
+    family.hoover.mode = mode;
+    const context = drawingContext();
+    drawFamily(context, { family, time: 0.5 });
+    for (const id of ids) {
+      assert.ok(context.operations.some(operation => operation.kind === 'fill'
+        && operation.value === FAMILY_VISUAL_SIGNATURES[id].clothing), `${id}'s own palette must be drawn.`);
+      assert.ok(context.operations.some(operation => operation.kind === 'text'
+        && operation.value.startsWith(id.toUpperCase())), `${id} must have a readable label.`);
+    }
+    assert.ok(context.operations.some(operation => operation.kind === 'text'
+      && operation.value === 'GRANDMA · BUYING TIME'));
+    if (mode !== 'off') assert.ok(context.operations.some(operation => operation.kind === 'text'
+      && operation.value === (mode === 'warning' ? 'HOOVER STARTING · KEEP CLEAR' : 'HOOVER ON · KEEP CLEAR')),
+    'Warning and operation must expose distinct, truthful cues.');
+  }
+  family.attackRemaining = 1;
+  family.attackPosition = point(90, 90);
+  const attacking = drawingContext();
+  drawFamily(attacking, { family });
+  assert.ok(attacking.operations.some(operation => operation.kind === 'text'
+    && operation.value === 'HOOVER ATTACK · TIME LOST'));
+  family.pa.arrived = false;
+  const absent = drawingContext();
+  drawFamily(absent, { family });
+  assert.ok(!absent.operations.some(operation => operation.kind === 'text'
+    && operation.value.startsWith('PA ·')), 'Characters must not render before collision-safe arrival.');
+}
+
+// Grandma changes the existing mess-weighted accounting, without replenishing
+// tolerance or adding a second loss condition. Partial-frame expiry matters.
+{
+  const input = { remainingItems: 4, originalItems: 4, originalTime: 120,
+    failureThreshold: 8, fullLoadSeconds: 100, currentTolerance: 61, elapsedSeconds: 2 };
+  const ordinary = toleranceForState(input);
+  const fullReprieve = toleranceForState({ ...input, reprieveSeconds: 2 });
+  const partialReprieve = toleranceForState({ ...input, reprieveSeconds: 0.75 });
+  near(ordinary.tolerance, 59, 'Ordinary full-load pressure still drains continuously');
+  near(fullReprieve.tolerance, 61, 'A conversation preserves rather than restores tolerance');
+  near(fullReprieve.drainRate, 0, 'HUD drain is zero during a complete reprieve frame');
+  near(partialReprieve.tolerance, 59.75, 'The final part of a reprieve charges only unprotected time');
+  near(partialReprieve.chargedSeconds, 1.25, 'Only the bounded protected interval is subtracted');
+  assert.equal(toleranceForState({ ...input, currentTolerance: 0.5 }).failed, true);
+  assert.equal(toleranceForState({ ...input, currentTolerance: 0.5, reprieveSeconds: 2 }).failed, false);
+  assert.equal(toleranceForState({ ...input, currentTolerance: 0, remainingItems: 0 }).failed, false);
+  assert.throws(() => toleranceForState({ ...input, reprieveSeconds: -1 }), RangeError);
+  assert.throws(() => toleranceForState({ ...input, reprieveSeconds: Infinity }), RangeError);
+}
+
+function fixture({ clean = false, solids = [], config: overrides = {} } = {}) {
+  const actor = (id, x, y, arrivalSeconds = 0) => ({ id, label: id,
+    spawn: point(x, y), waitPoint: point(x, y), facing: point(-1, 0), arrivalSeconds });
+  const config = {
+    id: 'family-fixture', rug: { x: 160, y: 50, width: 200, height: 150 },
+    pa: actor('pa', 100, 100), grandma: actor('grandma', 500, 300),
+    granny: actor('granny', 555, 280, 4), grandpa: actor('grandpa', 555, 330, 4),
+    paSpeed: 82, visitorSpeed: 70, reprieveSeconds: 15, chatRange: 95,
+    hooverWarningSeconds: 3, hooverSpeed: 43, hooverAttackRadius: 72, hooverAttackSeconds: 2.4,
+    hooverPath: [point(180, 100), point(280, 100), point(280, 165), point(180, 165)],
+    ...overrides,
+  };
+  const family = createFamily(config);
+  const items = [point(180, 100), point(245, 150)].map((position, index) => ({
+    id: `rug-book-${index}`, label: `Book ${index}`, type: 'book', radius: 8,
+    correctStorageId: 'shelf', position, state: clean ? 'stored' : 'loose', ownerId: null, required: true,
+  }));
+  const destinations = [{ id: 'shelf', position: point(440, 100), radius: 30, accepts: ['book'] }];
+  const player = { id: 'player', ...point(650, 450), radius: 12, carryingId: null };
+  const messages = [];
+  const context = { items, destinations, player, solids, dynamicActors: [], pressureRunning: true,
+    onMessage: message => messages.push(message) };
+  const bounds = { x: 0, y: 0, width: 700, height: 500 };
+  context.canStand = (actor, target) => target.x >= actor.radius && target.y >= actor.radius
+    && target.x <= bounds.width - actor.radius && target.y <= bounds.height - actor.radius
+    && !context.solids.some(solid => circleTouchesSolid(target.x, target.y, actor.radius, solid))
+    && [...familyActors(family), ...context.dynamicActors, player].every(other => other.id === actor.id
+      || distance(other, target) >= actor.radius + other.radius - 0.001);
+  context.canTraverse = (actor, from, to) => {
+    const steps = Math.max(1, Math.ceil(distance(from, to) / 2));
+    for (let step = 1; step <= steps; step += 1) {
+      const t = step / steps;
+      if (!context.canStand(actor, point(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t))) return false;
+    }
+    return true;
+  };
+  context.planRoute = (actor, target) => findForcedReturnRoute({ start: actor,
+    returnData: { safeReturnPoint: target, navigation: { bounds, cellSize: 12 } },
+    isWalkable: candidate => context.canStand(actor, candidate),
+    canTraverse: (from, to) => context.canTraverse(actor, from, to),
+  });
+  const modes = new Set();
+  let protectedSeconds = 0;
+  const step = (dt = 1 / 60) => {
+    const result = updateFamily(family, dt, context);
+    modes.add(family.pa.mode);
+    protectedSeconds += result.reprieveSeconds;
+    assert.ok(result.reprieveSeconds >= 0 && result.reprieveSeconds <= dt + 1e-9);
+    assert.ok(protectedSeconds <= 15 + 1e-7, 'The one conversation can protect at most 15 seconds.');
+    for (const member of familyActors(family)) assert.ok(context.canStand(member, member),
+      `${member.id} moved into a solid or another actor at ${member.x},${member.y}.`);
+    for (const item of items.filter(item => item.state === 'carried')) {
+      assert.equal([family.pa, player, ...context.dynamicActors]
+        .filter(owner => owner.id === item.ownerId && owner.carryingId === item.id).length, 1,
+      'Every carried item must have exactly one matching live owner.');
+    }
+    return result;
+  };
+  const advance = (seconds, fps = 60) => {
+    for (let frame = 0; frame < Math.ceil(seconds * fps); frame += 1) step(1 / fps);
+  };
+  const until = (predicate, seconds = 60, fps = 60) => {
+    for (let frame = 0; frame < seconds * fps && !predicate(); frame += 1) step(1 / fps);
+    assert.ok(predicate(), `Family fixture stalled: ${JSON.stringify(family)}`);
+  };
+  const flash = () => {
+    family.pa.facing = point(-1, 0);
+    return reactPaToReveal(family, { origin: point(family.pa.x - 50, family.pa.y),
+      direction: point(1, 0), player, solids: context.solids });
+  };
+  return { family, items, destinations, player, config, context, messages, step, advance, until, flash, modes };
+}
+
+{
+  const test = fixture();
+  const { family, config, context } = test;
+  assert.equal(familyActors(family).length, 0, 'Absent characters must not collide or render.');
+  assert.equal(test.flash(), null, 'An absent Pa cannot be recruited.');
+  test.step();
+  assert.deepEqual(familyActors(family).map(actor => actor.id), ['pa', 'grandma']);
+  assert.ok(config.paSpeed < JAMES_RECRUITMENT.speed && config.paSpeed > 0,
+    'Pa must be practically useful but slower than James.');
+  family.pa.facing = point(-1, 0);
+  const reveal = { origin: point(50, 100), direction: point(1, 0), player: test.player, solids: [] };
+  assert.equal(canPaSeeReveal(family, reveal), true);
+  assert.equal(canPaSeeReveal(family, { ...reveal, direction: point(-1, 0) }), false);
+  assert.equal(canPaSeeReveal(family, { ...reveal, origin: point(-400, 100) }), false);
+  assert.equal(canPaSeeReveal(family, { ...reveal,
+    solids: [{ type: 'rect', x: 75, y: 60, width: 1, height: 80 }] }), false,
+  'A wall must block Pa’s attention just as it blocks James’s.');
+  assert.ok(test.flash());
+  assert.equal(family.pa.mode, 'reaction');
+  assert.equal(test.flash(), null, 'B recruits Pa once; it does not order his next task.');
+  test.until(() => family.hoover.mode === 'operating');
+  assert.equal(test.items.every(item => item.state === 'stored'), true,
+    'Pa must put every rug item in the correct storage before switching the hoover on.');
+  assert.equal(family.pa.completedCount, 2);
+  assert.ok(test.messages.some(message => /Hoover coming on/.test(message)));
+  assert.ok(!test.modes.has('pondering') && !test.modes.has('distracted'),
+    'Pa’s reliable work must never enter James’s authored failures.');
+  const dirtyStart = family.elapsed;
+  test.until(() => family.hoover.mode === 'finished');
+  assert.equal(family.hoover.completedCount, 1);
+  const delivered = family.pa.completedCount;
+  test.advance(4);
+  assert.equal(family.pa.completedCount, delivered, 'Finished work cannot count deliveries twice.');
+  assert.equal(family.hoover.completedCount, 1);
+  const clean = fixture({ clean: true });
+  clean.step(); clean.flash();
+  clean.until(() => clean.family.hoover.mode === 'operating');
+  assert.ok(clean.family.elapsed < dirtyStart - 4,
+    'Clearing the rug before Pa arrives must save meaningful time before hoovering.');
+  assert.equal(clean.family.pa.completedCount, 0);
+  // A later dropped item resets work rather than letting the hoover pass through it.
+  Object.assign(test.items[0], { state: 'loose', ownerId: null, position: point(220, 110) });
+  test.step();
+  assert.equal(family.hoover.mode, 'off');
+  assert.equal(family.pa.mode, 'seeking');
+  assert.equal(rugItemsRemaining(family, context.items).length, 1);
+}
+
+// Claim races through Pa's actual autonomous selection, rather than only the
+// inventory helper: the losing actor must abandon its stale target safely.
+for (const otherId of ['james', 'player']) {
+  const test = fixture();
+  test.step(); test.flash();
+  test.until(() => test.family.pa.mode === 'seeking');
+  const other = otherId === 'player' ? test.player
+    : { id: 'james', x: 620, y: 350, radius: 17, carryingId: null };
+  if (otherId === 'james') test.context.dynamicActors.push(other);
+  test.family.pa.targetItemId = test.items[0].id;
+  assert.equal(claimItem(other, test.items[0], otherId), true);
+  test.items[0].position = point(other.x, other.y);
+  test.until(() => test.family.pa.completedCount === 1);
+  assert.equal(test.items[0].ownerId, otherId);
+  assert.equal(other.carryingId, test.items[0].id);
+  assert.equal(test.items[1].state, 'stored');
+  assert.equal(test.family.pa.completedCount, 1,
+    'Pa must only count the item he personally claimed and stored.');
+}
+
+{
+  const test = fixture();
+  Object.assign(test.player, test.config.pa.spawn);
+  test.advance(2);
+  assert.equal(test.family.pa.arrived, false, 'An occupied entry must defer Pa’s arrival.');
+  assert.equal(test.family.pa.waitingForRoute, true);
+  Object.assign(test.player, point(650, 450));
+  test.step();
+  assert.equal(test.family.pa.arrived, true, 'Freeing the entry must allow arrival without a reset.');
+  test.flash();
+  test.context.solids.push({ type: 'rect', x: 126, y: 0, width: 20, height: 500 });
+  test.advance(5);
+  assert.equal(test.family.pa.completedCount, 0, 'A fully blocked route must not fake a delivery.');
+  assert.equal(test.family.hoover.mode, 'off', 'A blocked rug must not start hoovering.');
+  assert.ok(test.family.pa.routeAttempts > 1, 'Blocked movement must actually retry its route.');
+  test.context.solids.length = 0;
+  test.until(() => test.family.pa.completedCount === 2);
+  assert.equal(test.family.pa.recruitmentCount, 1,
+    'Removing a route blocker must recover practical work without re-recruiting Pa.');
+}
+
+{
+  const test = fixture({ clean: true });
+  test.step(); test.flash();
+  test.until(() => test.family.hoover.mode === 'warning');
+  const warningStarted = test.family.elapsed;
+  const warningRemaining = test.family.hoover.warningRemaining;
+  test.advance(warningRemaining - 0.1);
+  assert.equal(test.family.hoover.mode, 'warning', 'The visible warning must precede operation for its configured duration.');
+  test.until(() => test.family.hoover.mode === 'operating');
+  assert.ok(test.family.elapsed - warningStarted >= test.config.hooverWarningSeconds - 1e-6);
+  const nozzle = hooverPosition(test.family);
+  const candidate = [point(nozzle.x, nozzle.y + 55), point(nozzle.x, nozzle.y - 55), point(nozzle.x + 55, nozzle.y)]
+    .find(position => test.context.canStand(test.player, position));
+  assert.ok(candidate, 'The test needs a physical attack approach within the operating warning ring.');
+  Object.assign(test.player, candidate);
+  const sightWall = { type: 'rect', x: (nozzle.x + candidate.x) / 2 - 10,
+    y: (nozzle.y + candidate.y) / 2 - 1, width: 20, height: 2 };
+  // The first safe fixture approach is south of the head. A narrow barrier
+  // between the two circles must block the reaction without moving either.
+  test.context.solids.push(sightWall);
+  test.step();
+  assert.equal(test.family.attackCount, 0, 'Broichan must not attack a hoover through a wall.');
+  test.context.solids.pop();
+  test.context.playerBusy = true;
+  test.step();
+  assert.equal(test.family.attackCount, 0, 'An existing forced interaction must not start a conflicting hoover attack.');
+  test.context.playerBusy = false;
+  const attacked = test.step();
+  assert.equal(attacked.attackStarted, true);
+  assert.ok(attacked.attackSeconds > 0);
+  assert.equal(test.family.attackCount, 1);
+  assert.equal(test.family.pa.recruitmentCount, 1);
+  assert.equal(test.flash(), null, 'The hoover cannot be commanded off by a repeated bum-tache.');
+  test.advance(0.5);
+  assert.equal(test.family.attackCount, 1, 'Remaining in the same approach must not retrigger every frame.');
+  Object.assign(test.player, point(650, 450));
+  test.until(() => test.family.attackRemaining === 0);
+  test.until(() => test.family.hoover.mode === 'finished');
+}
+
+for (const fps of [30, 60, 120]) {
+  const test = fixture();
+  test.advance(3.9, fps);
+  assert.equal(test.family.reprieveStarted, false, 'Grandma cannot delay guests who have not arrived.');
+  test.until(() => test.family.reprieveStarted, 2, fps);
+  assert.equal(test.family.grandma.mode, 'chatting');
+  test.advance(16, fps);
+  near(test.family.reprieveUsed, 15, 'The bounded conversation is frame-rate independent', 1e-6);
+  near(test.family.reprieveRemaining, 0, 'The delay runs out once');
+  assert.equal(test.family.conversationComplete, true);
+  const used = test.family.reprieveUsed;
+  test.flash(); test.advance(5, fps);
+  near(test.family.reprieveUsed, used, 'Recruitment and continued proximity cannot renew Grandma’s delay');
+  assert.equal(test.step(30).reprieveSeconds, 0, 'A late long frame cannot recreate spent reprieve time.');
+}
+{
+  const test = fixture({ config: { reprieveSeconds: 300 } });
+  test.until(() => test.family.reprieveStarted);
+  const result = test.step(30);
+  assert.ok(result.reprieveSeconds <= 15);
+  near(test.family.reprieveUsed, 15, 'Even oversized configuration/frames cannot create an unlimited delay');
+}
+
+console.log('Grandma/Pa module PASS: distinct visible characters and Lorna task; shared ownership races; reliable slower rug clearing; warning, hoover, attack; blocked arrival/routes; bounded pressure reprieve at 30/60/120 fps.');
+
+function assertActiveCast(game) {
+  assert.ok(game.run('Boolean(state.family && state.james && state.girls && state.cats && state.lorna)'));
+  assert.deepEqual(game.json('state.girls.girls.map(girl=>girl.id).sort()'), ['elizabeth', 'julia', 'lucy']);
+  assert.equal(game.run('state.cats.cats.length'), 3);
+  assert.equal(game.run('state.lorna.task.provisional'), true);
+}
+
+// Run the real update loop, auditing every family movement against the live
+// accepted-layout solids and every other actor. Independently recompute each
+// frame of tolerance from actual remaining work and the reprieve consumed.
+function advanceChecked(game, seconds, fps = 30) {
+  const result = game.json(`(() => {
+    let failure=null, sawCatOuting=false;
+    const dt=${1 / fps};
+    for(let frame=0;frame<${Math.ceil(seconds * fps)};frame+=1){
+      const beforeTolerance=state.tolerance, beforeUsed=state.family.reprieveUsed;
+      const timerRunning=tuning.lornaEnabled&&!state.debugTimerFrozen;
+      update(dt);
+      sawCatOuting ||= state.cats.cats.some(cat=>cat.surface==='floor');
+      for(const actor of [...familyActors(state.family),state.lorna]){
+        const blocker=dynamicBlockerAt(actor,actor);
+        if(hitsSolid(actor.x,actor.y,actor.radius)||!hasFloorAt(actor.x,actor.y,12)||blocker){
+          failure={kind:'collision',id:actor.id,mode:actor.mode,x:actor.x,y:actor.y,blocker:blocker?.id};break;
+        }
+      }
+      if(failure)break;
+      for(const item of state.looseItems.filter(item=>item.state==='carried')){
+        const owners=[state.player,state.james,state.family.pa].filter(actor=>actor?.id===item.ownerId&&actor.carryingId===item.id);
+        if(owners.length!==1){failure={kind:'ownership',item:item.id,owner:item.ownerId};break;}
+      }
+      if(failure)break;
+      if(state.status!=='playing'){failure={kind:'unexpected-end',status:state.status};break;}
+      const protectedTime=timerRunning?state.family.reprieveUsed-beforeUsed:0;
+      const charged=timerRunning?Math.max(0,dt-protectedTime):0;
+      const fraction=Math.min(1,Math.max(0,remainingObjectives()/(state.originalItemCount+1)));
+      const expected=Math.max(0,beforeTolerance-fraction*100/state.toleranceFullLoadSeconds*charged);
+      if(Math.abs(expected-state.tolerance)>1e-7){failure={kind:'pressure',expected,actual:state.tolerance};break;}
+    }
+    return {failure,sawCatOuting,elapsed:state.family.elapsed,paMode:state.family.pa.mode};
+  })()`);
+  assert.equal(result.failure, null, `Real mixed-cast frame failed: ${JSON.stringify(result.failure)}`);
+  return result;
+}
+
+const normal = await gameHarness('');
+assertActiveCast(normal);
+assert.equal(normal.run('state.originalItemCount'), 4,
+  'Ordinary play must preserve its existing four-item objective.');
+assert.equal(normal.run('remainingObjectives()'), 5,
+  'The visible rug task adds exactly one work unit to the same pressure system.');
+assert.equal(normal.run('rugItemsRemaining(state.family,state.looseItems).length'), 2,
+  'Ordinary Pa must have useful real rug work, not only a scenario-specific implementation.');
+normal.run('tuning.lornaEnabled=true');
+advanceChecked(normal, 1);
+assert.ok(normal.run('state.tolerance<100'), 'Ordinary configured family play must use live pressure.');
+normal.run('state.timeLeft=0');
+advanceChecked(normal, 0.1);
+assert.equal(normal.run('state.status'), 'playing', 'An elapsed arrival horizon must not become a second failure clock.');
+
+const qa = await gameHarness('?scenario=grandma-pa');
+assertActiveCast(qa);
+assert.equal(qa.run('tuning.lornaEnabled'), true, 'The inspection must expose pressure without changing Controls.');
+assert.equal(qa.run('state.family.config.id'), 'grandma-pa');
+assert.equal(qa.run('state.debugTimerFrozen'), false);
+assert.ok(qa.run('state.looseItems.some(item=>item.id.startsWith("family-"))'));
+advanceChecked(qa, 8);
+assert.equal(qa.run('state.family.pa.arrived'), true);
+assert.equal(qa.run('state.family.grandma.arrived'), true);
+assert.equal(qa.run('state.family.granny.arrived'), false);
+const pausedSnapshot = qa.json('({family:state.family,cats:state.cats,girls:state.girls,james:state.james,tolerance:state.tolerance})');
+qa.run('controlsPanel.hidden=false');
+qa.advance(2);
+assert.deepEqual(qa.json('({family:state.family,cats:state.cats,girls:state.girls,james:state.james,tolerance:state.tolerance})'), pausedSnapshot,
+  'Controls must freeze actors, arrival, work, attack, conversation and pressure together.');
+qa.run('controlsPanel.hidden=true');
+qa.key('b');
+qa.advance(REVEAL_TIME / 2);
+assert.equal(qa.run('state.family.pa.recruited'), false, 'B cannot recruit before its visible reveal.');
+qa.advance(REVEAL_TIME / 2 + 0.02);
+assert.equal(qa.run('state.family.pa.recruited'), true, 'The real correctly aimed B input must recruit Pa.');
+qa.keyUp('b');
+advanceChecked(qa, 15);
+assert.ok(qa.run('state.family.pa.completedCount>=1'), 'Pa must genuinely deliver rug items through the real shared inventory.');
+assert.ok(qa.run('state.cats.cats.some(cat=>cat.activityCount>0)'),
+  'The deterministic snapshot must include real cat activity, not only initial placements.');
+const runtimeSnapshot = game => game.json('({family:state.family,cats:state.cats,girls:state.girls,james:state.james,lorna:state.lorna,items:state.looseItems,tolerance:state.tolerance})');
+const firstTrace = runtimeSnapshot(qa);
+qa.key('r');
+advanceChecked(qa, 8);
+qa.key('b'); qa.advance(REVEAL_TIME / 2); qa.advance(REVEAL_TIME / 2 + 0.02); qa.keyUp('b');
+advanceChecked(qa, 15);
+assert.deepEqual(runtimeSnapshot(qa), firstTrace,
+  'Restarting QA must reproduce family, James, all girls, all cats, items and pressure after real autonomous work.');
+
+for (let batch = 0; batch < 18 && qa.run('state.family.hoover.mode') !== 'operating'; batch += 1) advanceChecked(qa, 1);
+assert.equal(qa.run('state.family.hoover.mode'), 'operating');
+assert.equal(qa.run('rugItemsRemaining(state.family,state.looseItems).length'), 0);
+assert.equal(qa.run('state.family.pa.completedCount'), 2);
+assert.equal(qa.run('state.family.pa.carryingId'), null);
+assert.equal(qa.run('state.family.milestones.warned'), true);
+
+const attackPlacement = qa.run(`(() => {
+  const nozzle=state.family.hoover.position;
+  for(let i=0;i<32;i+=1){
+    const angle=i*Math.PI*2/32, candidate={x:nozzle.x+Math.cos(angle)*55,y:nozzle.y+Math.sin(angle)*55};
+    if(canStandAt(candidate.x,candidate.y,state.player.radius)){
+      Object.assign(state.player,candidate,{velocity:{x:0,y:0},action:null,impactRecovery:0});return true;
+    }
+  }return false;
+})()`);
+assert.equal(attackPlacement, true, 'The real hoover needs a physically clear approach to inspect Broichan’s reaction.');
+advanceChecked(qa, 1 / 30);
+assert.equal(qa.run('state.family.attackCount'), 1);
+const attackStart = qa.json('({x:state.player.x,y:state.player.y,tolerance:state.tolerance})');
+qa.key('d'); qa.key('b');
+advanceChecked(qa, 0.5);
+qa.keyUp('d'); qa.keyUp('b');
+near(qa.run('state.player.x'), attackStart.x, 'Attacking the hoover consumes actual movement time');
+near(qa.run('state.player.y'), attackStart.y, 'Hoover attack keeps Broichan occupied');
+assert.equal(qa.run('state.player.action'), null, 'An occupied Broichan cannot use B to command the hoover.');
+assert.ok(qa.run('state.tolerance') < attackStart.tolerance, 'Useful time lost to the hoover still charges the one pressure model.');
+qa.run('Object.assign(state.player,state.family.config.playerSpawn,{velocity:{x:0,y:0}})');
+for (let batch = 0; batch < 35 && !qa.run('state.family.conversationComplete&&state.family.hoover.mode==="finished"'); batch += 1) advanceChecked(qa, 1);
+assert.equal(qa.run('state.family.hoover.mode'), 'finished');
+assert.equal(qa.run('state.family.conversationComplete'), true);
+near(qa.run('state.family.reprieveUsed'), 15, 'The real entrance chat buys the promised bounded reprieve', 1e-6);
+const afterChat = qa.run('state.tolerance');
+advanceChecked(qa, 0.2);
+assert.ok(qa.run('state.tolerance') < afterChat, 'Mess-driven pressure resumes when Grandma finishes chatting.');
+qa.run('updateHud()');
+assert.equal(qa.element('#family-readout').dataset.hoover, 'finished');
+assert.match(qa.element('#family-readout').textContent, /Lorna’s parents/);
+assert.match(qa.element('#family-readout').textContent, /Granny and Grandpa.*airport taxi/);
+
+console.log('Grandma/Pa runtime PASS: ordinary four-item objective and live all-cast pressure; real B timing; collision/ownership audit; deterministic reset after work; warning and time-costing attack; one-use entrance conversation; pause and HUD.');
+
+// Compose the existing reading encounter with the ordinary family systems by
+// configuration. This is deliberately a test assembly, not a new level/route.
+const combined = await gameHarness('?scenario=grandma-pa');
+combined.run(`(() => {
+  const config={...buildGirlsConfig('reading'),random:seededCatRandom(481)};
+  state.girls=createGirlsEncounter(config);
+  state.originalItemCount+=legoRemaining(state.girls)+roomItemsRemaining(state.girls);
+  state.toleranceThreshold=Math.max(state.toleranceThreshold,state.originalItemCount+2);
+  Object.assign(state.player,config.playerSpawn,{facing:{...config.playerFacing},velocity:{x:0,y:0}});
+})()`);
+assertActiveCast(combined);
+assert.equal(combined.run('legoRemaining(state.girls)'), 12);
+assert.equal(combined.run('roomItemsRemaining(state.girls)'), 10);
+assert.equal(combined.run('remainingObjectives()'), 29,
+  'The shared objective must count ordinary items, rug, Lego and room work when assembled together.');
+combined.key('f');
+combined.advance(FART_EMIT_TIME + 0.04);
+combined.keyUp('f');
+assert.equal(combined.run('state.girls.girls.every(girl=>girl.mode==="reacting")'), true,
+  'The real F interaction must still reach all three girls with family, James and all cats active.');
+advanceChecked(combined, 14);
+assert.equal(combined.run('state.girls.girls.every(girl=>girl.leftPlayArea)'), true,
+  'All three girls must actually leave the play area after their visible reaction.');
+assert.ok(combined.run('roomItemsRemaining(state.girls)<10'),
+  'The full mixed cast must still let the girls reach bedrooms and reduce the tidy objective.');
+assert.equal(combined.run('state.family.pa.arrived'), true);
+
+// Reposition only test inputs; Pa still reacts through the same actual B path.
+combined.run('Object.assign(state.player,state.family.config.playerSpawn,{facing:{...state.family.config.playerFacing},velocity:{x:0,y:0},action:null})');
+advanceChecked(combined, 0.1);
+combined.key('b'); combined.advance(REVEAL_TIME + 0.04); combined.keyUp('b');
+assert.equal(combined.run('state.family.pa.recruited'), true);
+combined.run(`state.james.recruited=true;state.james.mode='seeking';
+  state.james.config.random=()=>0.9;state.james.config.positionRandom=()=>0.9`);
+advanceChecked(combined, 2);
+
+// Real held T and real visible-tail contact must work while both helpers work.
+const tailSetup = combined.run(`(() => {
+  const piece=state.girls.lego[0];
+  for(let i=0;i<32;i+=1){
+    const angle=i*Math.PI*2/32;
+    const candidate={x:piece.x+Math.cos(angle)*34,y:piece.y+Math.sin(angle)*34};
+    if(canStandAt(candidate.x,candidate.y,state.player.radius)){
+      Object.assign(state.player,candidate,{facing:{x:Math.cos(angle),y:Math.sin(angle)},velocity:{x:0,y:0},action:null});
+      return true;
+    }
+  }return false;
+})()`);
+assert.equal(tailSetup, true);
+combined.key('t');
+advanceChecked(combined, 0.5);
+const tailContact = combined.run(`(() => {
+  const tail=sweepTailGeometry(state.player,actionPose(state.player.action),state.animationTime);
+  const contact=tail.arc.find(point=>!hitsSolid(point.x,point.y,state.girls.lego[0].radius));
+  if(!contact)return false;
+  Object.assign(state.girls.lego[0],contact,{scoot:null});return true;
+})()`);
+assert.equal(tailContact, true);
+const beforeSweep = combined.json('({x:state.girls.lego[0].x,y:state.girls.lego[0].y})');
+advanceChecked(combined, 0.2);
+combined.keyUp('t');
+const afterSweep = combined.json('({x:state.girls.lego[0].x,y:state.girls.lego[0].y})');
+assert.ok(distance(beforeSweep, afterSweep) > 0,
+  'Physical Lego sweeping must stay active while Pa and James independently tidy.');
+
+const selectedCat = combined.run(`(() => {
+  const cat=state.cats.cats.find(cat=>cat.id==='reading-room-cat');
+  for(let i=0;i<48;i+=1){
+    const angle=i*Math.PI*2/48;
+    const candidate={x:cat.x+Math.cos(angle)*62,y:cat.y+Math.sin(angle)*62};
+    if(canStandAt(candidate.x,candidate.y,state.player.radius)
+        &&lucyCallAvailability(state.girls,state.cats,candidate).status==='available'){
+      Object.assign(state.player,candidate,{velocity:{x:0,y:0},action:null});return cat.id;
+    }
+  }return null;
+})()`);
+assert.equal(selectedCat, 'reading-room-cat');
+combined.key(' ');
+advanceChecked(combined, 0.7);
+combined.keyUp(' ');
+assert.equal(combined.run('state.girls.girls.find(girl=>girl.id==="lucy").catTask?.targetCatId'), selectedCat,
+  'The real held-Space call must lock Dusky while family, James, Lego and bedroom work coexist.');
+combined.run('Object.assign(state.player,state.family.config.playerSpawn,{velocity:{x:0,y:0},action:null})');
+for (let batch = 0; batch < 25 && !combined.run('state.cats.cats.find(cat=>cat.id==="reading-room-cat").carriedBy'); batch += 1) {
+  advanceChecked(combined, 1);
+}
+assert.ok(combined.run('state.cats.cats.find(cat=>cat.id==="reading-room-cat").carriedBy'
+  + '||state.cats.cats.find(cat=>cat.id==="reading-room-cat").mode==="cuddling-in-room"'),
+  'Lucy must physically reach and pick up the locked cat in the full mixed cast.');
+assert.ok(combined.run('state.family.pa.completedCount+state.james.completedCount>0'));
+assert.ok(combined.run('roomItemsRemaining(state.girls)<10'));
+assert.equal(combined.run('state.status'), 'playing', 'Unfinished Lego must keep the shared tidy objective open.');
+
+// A nearby girl would ordinarily cuddle Broichan. The same configuration must
+// defer that start while his hoover reaction already owns the movement lock.
+const cuddlePlacement = combined.run(`(() => {
+  const girl=state.girls.girls.find(candidate=>candidate.id==='elizabeth');
+  for(let i=0;i<48;i+=1){
+    const angle=i*Math.PI*2/48;
+    const candidate={x:state.player.x+Math.cos(angle)*30,y:state.player.y+Math.sin(angle)*30};
+    if(canAutonomousStand(girl,candidate)){
+      Object.assign(girl,candidate,{mode:'mischief',leftPlayArea:false,roamActivityRemaining:99,wanderPause:99});
+      state.family.attackRemaining=1;state.girls.cuddledBy=null;return true;
+    }
+  }return false;
+})()`);
+assert.equal(cuddlePlacement, true);
+advanceChecked(combined, 0.1);
+assert.equal(combined.run('state.girls.cuddledBy'), null,
+  'Girls must not begin a cuddle during Broichan’s existing hoover attack.');
+combined.run('state.family.attackRemaining=0');
+advanceChecked(combined, 0.1);
+assert.equal(combined.run('state.girls.cuddledBy'), 'elizabeth',
+  'The exact same close approach must remain eligible once the attack lock ends.');
+
+console.log('Grandma/Pa combined-config PASS: real F, bedroom progress, T with physical Lego, held-Space Lucy pickup, James/Pa item work, live pressure and reciprocal cuddle/hoover locking in one shared update loop.');
+
+// Later roaming mess must grow the existing objective safely even when adding
+// one item would meet the old pressure threshold (28 loose/Lego/room tasks,
+// one pending rug task, threshold 30). Exercise the production drop callback.
+const growing = await gameHarness('?scenario=grandma-pa');
+growing.run(`(() => {
+  state.girls=createGirlsEncounter({...buildGirlsConfig('reading'),random:seededCatRandom(715)});
+  state.originalItemCount+=legoRemaining(state.girls)+roomItemsRemaining(state.girls);
+  state.toleranceThreshold=30;
+  state.tolerance=67;
+})()`);
+assert.equal(growing.run('state.originalItemCount'), 28);
+assert.equal(growing.run('remainingObjectives()'), 29);
+const originalHorizon = growing.run('state.toleranceFullLoadSeconds');
+for (const [index, id] of ['elizabeth', 'julia', 'lucy'].entries()) {
+  const before = growing.json('({tolerance:state.tolerance,required:requiredItems().length,remaining:remainingObjectives()})');
+  growing.run(`addGirlMess(state.girls.girls.find(girl=>girl.id===${JSON.stringify(id)}),${index + 1})`);
+  assert.equal(growing.run('requiredItems().length'), before.required + 1,
+    `${id}'s later dropped item must enter the shared inventory exactly once.`);
+  assert.equal(growing.run('remainingObjectives()'), before.remaining + 1,
+    `${id}'s dropped item must add exactly one unfinished work unit.`);
+  assert.equal(growing.run('state.originalItemCount'), 29 + index);
+  assert.ok(growing.run('state.toleranceThreshold>state.originalItemCount+1'),
+    'The pressure threshold must remain valid including the pending rug task.');
+  near(growing.run('state.tolerance'), before.tolerance,
+    'Adding mess must not replenish already-spent tolerance');
+  near(growing.run('state.toleranceFullLoadSeconds'), originalHorizon,
+    'Growing work must preserve the established full-load pressure horizon');
+  assert.doesNotThrow(() => advanceChecked(growing, 1 / 30),
+    'The live pressure update must not throw when new work reaches the old threshold.');
+  assert.equal(growing.run('remainingObjectives()'), 30 + index);
+  assert.ok(growing.run('state.tolerance') < before.tolerance,
+    'Live pressure must continue draining after the later drop.');
+}
+console.log('Grandma/Pa later-mess PASS: all three real drop callbacks grow mixed-cast work past the old threshold without a crash, pressure recharge or horizon change.');
+
+// Static navigation samples may be cached for the crowded house, but Apply
+// must invalidate them. An actually moved solid must change walkability.
+const edited = await gameHarness('');
+const appliedWalkability = edited.json(`(() => {
+  const actor={id:'cache-probe',radius:17};
+  const rug=state.family.config.rug;
+  let candidate=null;
+  for(let x=Math.ceil((rug.x+30)/3)*3;x<rug.x+rug.width-30&&!candidate;x+=12){
+    for(let y=Math.ceil((rug.y+30)/3)*3;y<rug.y+rug.height-30;y+=12){
+      if(staticActorStand(actor,{x,y})){candidate={x,y};break;}
+    }
+  }
+  if(!candidate)return {found:false};
+  const sofa=furnitureById.get('living-grey-sofa');
+  const before=staticActorStand(actor,candidate);
+  const placements={...placementStore.applied,'living-grey-sofa':{
+    ...(placementStore.applied['living-grey-sofa']??{}),
+    x:candidate.x-sofa.rect.width/2,y:candidate.y-sofa.rect.height/2,
+    width:sofa.rect.width,height:sofa.rect.height,rotationDegrees:0,
+  }};
+  applyFurnitureLayout(placements);
+  return {found:true,before,after:staticActorStand(actor,candidate),
+    actualSolid:hitsSolid(candidate.x,candidate.y,actor.radius),familyReset:state.family.elapsed===0};
+})()`);
+assert.equal(appliedWalkability.found, true);
+assert.equal(appliedWalkability.before, true);
+assert.equal(appliedWalkability.actualSolid, true, 'The test must genuinely move a solid onto the former clear sample.');
+assert.equal(appliedWalkability.after, false, 'Navigation must reject the newly occupied sample after furniture Apply.');
+assert.equal(appliedWalkability.familyReset, true);
+console.log('Grandma/Pa furniture PASS: applied-rug dependent routes and static navigation cache invalidation after a real sofa move.');

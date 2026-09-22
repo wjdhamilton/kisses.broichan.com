@@ -24,6 +24,10 @@ import * as girlsRenderer from '../src/girls-renderer.js';
 import * as catSystem from '../src/cat-system.js';
 import * as catsScenario from '../src/cats-scenario.js';
 import * as catRenderer from '../src/cat-renderer.js';
+import * as familySystem from '../src/family-system.js';
+import * as familyScenario from '../src/family-scenario.js';
+import * as familyRenderer from '../src/family-renderer.js';
+import * as lornaHousehold from '../src/lorna-household.js';
 import * as cameraZoom from '../src/camera-zoom.js';
 import * as playabilityOverrides from '../src/playability-overrides.js';
 import * as furniturePlacements from '../src/furniture-placements.js';
@@ -49,7 +53,7 @@ const sandbox = vm.createContext({
   ...actions, ...locomotion, ...renderer, ...input, createBumtacheAudio, createBroichanCallAudio,
   ...jamesRecruitment, ...itemOwnership, ...jamesScenario, ...jamesRenderer,
   ...girlsEncounter, ...girlsScenario, ...girlsRenderer, ...catSystem, ...catsScenario, ...catRenderer,
-  ...cameraZoom,
+  ...cameraZoom, ...familySystem, ...familyScenario, ...familyRenderer, ...lornaHousehold,
   ...playabilityOverrides, ...furniturePlacements, ...furnitureEditor,
   URLSearchParams, performance:{now:()=>0}, requestAnimationFrame(){},
   window:{location:{search:''},addEventListener:(type, callback)=>windowListeners.set(type, callback), localStorage:{getItem:key=>savedSettings.get(key),setItem:(key,value)=>savedSettings.set(key,value)}},
@@ -182,7 +186,11 @@ assert.equal(run('state.timeLeft'),timeBefore,'Lorna-off practice clock advances
 assert.equal(run('JSON.stringify(state.watcherStates)'),watcherBefore,'disabled patrol moves');
 run('setLornaEnabled(true); update(1)');
 assert.ok(run('state.timeLeft') < timeBefore,'enabled tolerance clock does not resume');
-assert.notEqual(run('JSON.stringify(state.watcherStates)'),watcherBefore,'enabled patrol does not resume');
+assert.equal(run('state.lorna.mode'), 'cooking', 'Ordinary Lorna must remain occupied with her visible household task.');
+assert.equal(run('JSON.stringify(state.watcherStates)'),watcherBefore,'Cooking Lorna must not also patrol the bedroom corridor.');
+// The focused restricted-wing setups still use the original patrol system.
+run('state.lorna=null; update(1)');
+assert.notEqual(run('JSON.stringify(state.watcherStates)'),watcherBefore,'The legacy patrol must resume when the household task is absent.');
 run('state.debugTimerFrozen=true; setControlsOpen(true); toggleDebugTimer()');
 assert.equal(run('state.debugTimerFrozen'),false,'debug timer resume button must unfreeze the clock');
 assert.equal(run('controlsPanel.hidden'),true,'debug timer resume button must return to play');
