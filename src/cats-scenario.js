@@ -1,5 +1,5 @@
 import { planPoint } from './house-plan.js?v=109-library-walls';
-import { furnitureLocalPoint, furnitureLocalVector } from './furniture-placements.js?v=112-cat-anchors';
+import { furnitureLocalPoint, furnitureLocalVector } from './furniture-placements.js?v=113-cat-preferences';
 
 const p = planPoint;
 const point = (x, y, kind = 'preferred') => Object.freeze({ ...p(x, y), kind });
@@ -50,6 +50,13 @@ export const SHARED_CAT_FURNITURE_IDS = Object.freeze([
   'elizabeth-bunk',
   'julia-bunk',
   'lucy-daybed',
+]);
+
+// The sideboard is intentionally available for editing but is not part of the
+// cats' repository-default tastes. Other fixtures are not plausible perches.
+export const CAT_FURNITURE_ELIGIBLE_IDS = Object.freeze([
+  ...SHARED_CAT_FURNITURE_IDS,
+  'living-media-sideboard',
 ]);
 
 const CAT_FURNITURE_ANCHORS = Object.freeze({
@@ -120,7 +127,14 @@ const CAT_FURNITURE_ANCHORS = Object.freeze({
   }),
 });
 
-export const SHARED_CAT_FURNITURE_SPOTS = Object.freeze(SHARED_CAT_FURNITURE_IDS.map(furnitureId => {
+export function catFurnitureRestSpots(furnitureIds = SHARED_CAT_FURNITURE_IDS) {
+  const eligible = new Set(CAT_FURNITURE_ELIGIBLE_IDS);
+  if (!Array.isArray(furnitureIds) || !furnitureIds.length
+      || new Set(furnitureIds).size !== furnitureIds.length
+      || furnitureIds.some(id => !eligible.has(id))) {
+    throw new Error('Cat furniture preferences contain an ineligible item.');
+  }
+  return Object.freeze(furnitureIds.map(furnitureId => {
   const anchor = CAT_FURNITURE_ANCHORS[furnitureId] ?? {};
   return furnitureRestSpot(
     `cat-rest-${furnitureId}`,
@@ -130,7 +144,10 @@ export const SHARED_CAT_FURNITURE_SPOTS = Object.freeze(SHARED_CAT_FURNITURE_IDS
     anchor.accesses ?? allSideAccesses,
     anchor.facing ?? { x: 1, y: 0 },
   );
-}));
+  }));
+}
+
+export const SHARED_CAT_FURNITURE_SPOTS = catFurnitureRestSpots();
 
 // Working greybox identities. The names, coats and broad markings make the
 // actors readable at game scale without treating this as final character art.
@@ -352,14 +369,18 @@ function resolveFurnitureSpot(spot, furnitureById, isAccessClear = null) {
   };
 }
 
-export function placeCatsScenario(config, furnitureItems, { isAccessClear = null } = {}) {
+export function placeCatsScenario(config, furnitureItems, {
+  isAccessClear = null, preferredFurnitureIds = null,
+} = {}) {
   if (!config) return null;
   const furnitureById = typeof furnitureItems?.get === 'function'
     ? furnitureItems : new Map((furnitureItems ?? []).map(item => [item.id, item]));
+  const preferredFurnitureSpots = preferredFurnitureIds == null
+    ? null : catFurnitureRestSpots(preferredFurnitureIds);
   return {
     ...config,
     cats: config.cats.map(cat => {
-      const furnitureRestSpots = cat.furnitureRestSpots
+      const furnitureRestSpots = (preferredFurnitureSpots ?? cat.furnitureRestSpots)
         .map(spot => resolveFurnitureSpot(spot, furnitureById, isAccessClear))
         .filter(spot => spot.accessPoints.length);
       if (!furnitureRestSpots.length) throw new Error(`No collision-safe furniture is available for ${cat.label}.`);

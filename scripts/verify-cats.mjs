@@ -16,6 +16,7 @@ import {
 } from '../src/cat-system.js';
 import {
   CAT_CHARACTERS,
+  CAT_FURNITURE_ELIGIBLE_IDS,
   CAT_SCENARIOS,
   SHARED_CAT_FURNITURE_IDS,
   SHARED_CAT_FURNITURE_SPOTS,
@@ -145,6 +146,8 @@ assert.deepEqual(SHARED_CAT_FURNITURE_IDS, expectedSharedFurnitureIds,
   + 'library chair, dining chairs, kitchen stools, Broichan bed and all human beds.');
 assert.deepEqual(SHARED_CAT_FURNITURE_SPOTS.map(spot => spot.furnitureId), expectedSharedFurnitureIds,
   'Every shared furniture ID needs one authored perch/access configuration.');
+assert.deepEqual(CAT_FURNITURE_ELIGIBLE_IDS, [...expectedSharedFurnitureIds, 'living-media-sideboard'],
+  'The editor may add the living-room sideboard, but it must remain unchecked by default.');
 for (const [scenarioLabel, config] of [
   ['normal', normalCatsConfig],
   ['cats', catsConfig],
@@ -153,6 +156,16 @@ for (const [scenarioLabel, config] of [
   for (const cat of config.cats) {
     assert.deepEqual(cat.furnitureRestSpots.map(spot => spot.furnitureId), expectedSharedFurnitureIds,
       `${cat.label} must receive the same complete shared pool in the ${scenarioLabel} scenario.`);
+  }
+}
+const editedPreferenceIds = ['living-grey-sofa', 'living-media-sideboard'];
+for (const scenarioLabel of ['normal', 'cats', 'girls']) {
+  const editedConfig = placeCatsScenario(catsScenario(scenarioLabel), defaultFurniture, {
+    ...placementOptions, preferredFurnitureIds: editedPreferenceIds,
+  });
+  for (const cat of editedConfig.cats) {
+    assert.deepEqual(cat.furnitureRestSpots.map(spot => spot.furnitureId), editedPreferenceIds,
+      `${cat.label} must use the editor-selected shared pool in the ${scenarioLabel} scenario.`);
   }
 }
 

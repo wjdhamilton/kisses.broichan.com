@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=107-three-cats" />
+    <link rel="stylesheet" href="styles.css?v=108-cat-preferences" />
   </head>
   <body>
     <main class="app-shell">
@@ -29,6 +29,11 @@
             <h2 id="furniture-name">Select furniture on the map</h2>
             <p id="furniture-dimensions"></p>
             <p id="furniture-position"></p>
+            <label id="furniture-cat-rest-control" class="furniture-cat-rest" hidden>
+              <input id="furniture-cat-rest" type="checkbox" aria-describedby="furniture-cat-rest-help" />
+              Cats may rest here
+            </label>
+            <p id="furniture-cat-rest-help" class="furniture-hint" hidden></p>
           </section>
           <div id="furniture-rotation-controls" hidden>
             <label for="furniture-rotation">Rotation (degrees)</label>
@@ -144,6 +149,6 @@
         </aside>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=147-shared-cat-furniture"></script>
+    <script type="module" src="src/game.js?v=148-cat-preferences"></script>
   </body>
 </html>

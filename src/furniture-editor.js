@@ -1,6 +1,6 @@
 import { moveFurnitureAgainstWalls, resizeFurnitureAgainstWalls, furnitureResizeHandles, resizeFurnitureFromHandle, furniturePlacement, canRotateFurnitureAgainstWalls } from './furniture-wall-collision.js';
 import { furnitureBounds, furnitureOrigin, furnitureDimensions, containsFurniturePoint,
-  placementLocked, canRotateFurniture, furnitureCatalogue, constrainFurnitureOrigin, snapFurnitureToWalls } from './furniture-placements.js';
+  placementLocked, canRotateFurniture, furnitureCatalogue, constrainFurnitureOrigin, snapFurnitureToWalls } from './furniture-placements.js?v=113-cat-preferences';
 
 // The map and hit testing both use CSS pixels. Device-pixel ratio is applied only
 // by the renderer; it must never enter a pointer-to-world conversion.
@@ -15,6 +15,8 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
   const panel = $('#furniture-editor'), play = $('#furniture-play'), edit = $('#furniture-edit');
   const picker = $('#furniture-picker'), roomPicker = $('#furniture-room');
   const name = $('#furniture-name'), dimensions = $('#furniture-dimensions'), position = $('#furniture-position');
+  const catRestControl = $('#furniture-cat-rest-control'), catRest = $('#furniture-cat-rest');
+  const catRestHelp = $('#furniture-cat-rest-help');
   const undo = $('#furniture-undo'), redo = $('#furniture-redo'), apply = $('#furniture-apply'), discard = $('#furniture-discard');
   const rotationControls = $('#furniture-rotation-controls'), rotationInput = $('#furniture-rotation');
   const status = $('#furniture-save-status'), notice = $('#furniture-notice'), pending = $('#furniture-pending');
@@ -28,9 +30,13 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
     offsetY: rect().height / 2 - camera.y * camera.scale });
   const worldPoint = event => editorWorldPoint({ x: event.clientX, y: event.clientY }, rect(), view());
   const option = (value, label) => { const el = document.createElement('option'); el.value = value; el.textContent = label; return el; };
+  const pickerOptions = new Map();
   picker.append(option('', 'Select a piece…'));
   for (const item of items().sort((a, b) => (a.planId ?? `ZZ${a.label}`).localeCompare(b.planId ?? `ZZ${b.label}`))) {
-    picker.append(option(item.id, `${item.planId ? `${item.planId} · ` : ''}${item.label}${placementLocked(item) ? ' (locked)' : ''}`));
+    const baseLabel = `${item.planId ? `${item.planId} · ` : ''}${item.label}${placementLocked(item) ? ' (locked)' : ''}`;
+    const itemOption = option(item.id, baseLabel);
+    pickerOptions.set(item.id, { element: itemOption, baseLabel });
+    picker.append(itemOption);
   }
   roomPicker.append(option('', 'Jump to a room…'));
   const originalItems = new Map(furnitureCatalogue(baseline).map(item => [item.id, item]));
@@ -47,6 +53,10 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
 
   function refresh() {
     const item = selected();
+    const preferredCatFurniture = new Set(store.draftCatFurnitureIds);
+    for (const [id, entry] of pickerOptions) {
+      entry.element.textContent = `${entry.baseLabel}${preferredCatFurniture.has(id) ? ' · cat rest' : ''}`;
+    }
     picker.value = selectedId ?? '';
     name.textContent = item ? `${item.planId ? `${item.planId} · ` : ''}${item.label}` : 'Select furniture on the map';
     if (item) {
@@ -59,12 +69,23 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
       dimensions.textContent = 'Click a piece or choose its F-number above.';
       position.textContent = '';
     }
+    const eligibleCatRest = !!item && store.eligibleCatFurnitureIds.includes(item.id);
+    catRestControl.hidden = !item;
+    catRestHelp.hidden = !item;
+    catRest.disabled = !eligibleCatRest;
+    catRest.checked = eligibleCatRest && preferredCatFurniture.has(item.id);
+    catRestHelp.textContent = eligibleCatRest
+      ? 'Shared by Dusky, Columbo and Momo. Apply to playtest.'
+      : item ? 'This item is not a configured cat resting surface.' : '';
     rotationControls.hidden = !item || !canRotateFurniture(item) || placementLocked(item);
     if (item) rotationInput.value = String(item.rotationDegrees ?? 0);
     undo.disabled = !store.canUndo; redo.disabled = !store.canRedo;
     apply.disabled = !store.pending; discard.disabled = !store.pending;
     const count = Object.keys(store.draft).length;
-    status.textContent = store.storageError || `${store.isDefault ? 'Repository default' : count ? `${count} edited piece${count === 1 ? '' : 's'}` : 'Original starting layout'} · ${store.pending ? 'pending Apply' : 'in play'}${store.restored ? ' · saved locally' : ''}`;
+    const catCount = store.draftCatFurnitureIds.length;
+    const layoutStatus = store.isDefaultLayout ? 'Repository default layout'
+      : count ? `${count} edited piece${count === 1 ? '' : 's'}` : 'Original starting layout';
+    status.textContent = store.storageError || `${store.isDefault ? 'Repository default' : layoutStatus}${store.eligibleCatFurnitureIds.length ? ` · ${catCount} cat resting spot${catCount === 1 ? '' : 's'}` : ''} · ${store.pending ? 'pending Apply' : 'in play'}${store.restored ? ' · saved locally' : ''}`;
     status.classList.toggle('save-error', !!store.storageError);
     pending.textContent = store.pending ? 'Draft pending' : Object.keys(store.applied).length ? 'Applied layout' : '';
   }
@@ -144,6 +165,12 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
   play.addEventListener('click', () => setMode(false));
   edit.addEventListener('click', () => setMode(true));
   picker.addEventListener('change', () => select(picker.value, true));
+  catRest.addEventListener('change', () => {
+    finishGesture(); notice.textContent = '';
+    try { store.setCatFurniturePreferred(selectedId, catRest.checked); }
+    catch (error) { notice.textContent = error.message; }
+    refresh();
+  });
   roomPicker.addEventListener('change', () => {
     const room = rooms.find(r => r.id === roomPicker.value);
     if (room) fit(room.rect);
@@ -156,7 +183,7 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
   redo.addEventListener('click', command(() => store.redo()));
   discard.addEventListener('click', command(() => store.discard()));
   $('#furniture-baseline').addEventListener('click', command(() => store.replace({})));
-  $('#furniture-default').addEventListener('click', command(() => store.replace(store.defaults)));
+  $('#furniture-default').addEventListener('click', command(() => store.restoreDefaults()));
   apply.addEventListener('click', command(() => { const placements = store.apply(); onApply(placements); setMode(false); }));
   $('#furniture-export').addEventListener('click', command(() => {
     const json = store.export();

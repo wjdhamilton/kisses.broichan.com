@@ -169,36 +169,81 @@ export function validatePlacements(level, value) {
   return result;
 }
 
-export function placementDocument(level, placements) {
-  return { format: FORMAT, version: 2, baseline: PLACEMENT_BASELINE, units: 'world',
-    placements: validatePlacements(level, placements) };
+export function validateCatFurnitureIds(level, value, eligibleIds = null) {
+  if (!Array.isArray(value) || !value.length || value.some(id => typeof id !== 'string')) {
+    throw new Error('Cat furniture must be a non-empty list of stable item IDs.');
+  }
+  if (new Set(value).size !== value.length) throw new Error('Cat furniture IDs must not be duplicated.');
+  const catalogue = new Map(furnitureCatalogue(level).map(item => [item.id, item]));
+  const allowed = eligibleIds == null ? null : new Set(eligibleIds);
+  for (const id of value) {
+    const item = catalogue.get(id);
+    if (!item || placementLocked(item) || (allowed && !allowed.has(id))) {
+      throw new Error(`Unknown, locked or ineligible cat furniture: ${id}.`);
+    }
+  }
+  const order = eligibleIds ?? furnitureCatalogue(level).map(item => item.id);
+  const selected = new Set(value);
+  return order.filter(id => selected.has(id));
 }
 
-export function parsePlacementDocument(level, input) {
-  const doc = typeof input === 'string' ? JSON.parse(input) : input;
-  if (!record(doc) || doc.format !== FORMAT || ![1, 2].includes(doc.version) || doc.baseline !== PLACEMENT_BASELINE || doc.units !== 'world') {
-    throw new Error('Use a Kisses placements v1 or v2 file exported from this starting layout.');
+export function placementDocument(level, placements, catFurnitureIds, eligibleCatFurnitureIds = catFurnitureIds) {
+  const document = { format: FORMAT, version: catFurnitureIds === undefined ? 2 : 3,
+    baseline: PLACEMENT_BASELINE, units: 'world', placements: validatePlacements(level, placements) };
+  if (catFurnitureIds !== undefined) {
+    document.catFurnitureIds = validateCatFurnitureIds(level, catFurnitureIds, eligibleCatFurnitureIds);
   }
-  if (Object.keys(doc).some(key => !['format', 'version', 'baseline', 'units', 'placements'].includes(key))) {
-    throw new Error('The file contains unsupported fields. Only placements can be imported.');
+  return document;
+}
+
+function parseEditorDocument(level, input, { fallbackCatFurnitureIds = [], eligibleCatFurnitureIds = null } = {}) {
+  const doc = typeof input === 'string' ? JSON.parse(input) : input;
+  if (!record(doc) || doc.format !== FORMAT || ![1, 2, 3].includes(doc.version) || doc.baseline !== PLACEMENT_BASELINE || doc.units !== 'world') {
+    throw new Error('Use a Kisses placements v1, v2 or v3 file exported from this starting layout.');
+  }
+  const fields = ['format', 'version', 'baseline', 'units', 'placements', ...(doc.version === 3 ? ['catFurnitureIds'] : [])];
+  if (Object.keys(doc).some(key => !fields.includes(key)) || (doc.version === 3 && !('catFurnitureIds' in doc))) {
+    throw new Error('The file contains unsupported or missing editor fields.');
   }
   if (doc.version === 1 && record(doc.placements) && Object.values(doc.placements).some(p => record(p) && ('width' in p || 'height' in p || 'rotationDegrees' in p))) {
     throw new Error('Size and rotation changes require placement format version 2.');
   }
-  return validatePlacements(level, doc.placements);
+  const catFurnitureIds = doc.version === 3
+    ? validateCatFurnitureIds(level, doc.catFurnitureIds, eligibleCatFurnitureIds)
+    : [...fallbackCatFurnitureIds];
+  return { placements: validatePlacements(level, doc.placements), catFurnitureIds, hasCatFurnitureIds: doc.version === 3 };
 }
 
-export function createPlacementStore(level, storage, defaults = {}) {
+export function parsePlacementDocument(level, input) {
+  return parseEditorDocument(level, input).placements;
+}
+
+export function createPlacementStore(level, storage, defaults = {}, {
+  defaultCatFurnitureIds = [], eligibleCatFurnitureIds = defaultCatFurnitureIds,
+} = {}) {
   const initial = validatePlacements(level, defaults);
-  let draft = copy(initial), applied = copy(initial), past = [], future = [], transaction = null;
+  const catPreferencesEnabled = defaultCatFurnitureIds.length > 0;
+  const eligibleCats = catPreferencesEnabled
+    ? validateCatFurnitureIds(level, eligibleCatFurnitureIds, eligibleCatFurnitureIds) : [];
+  const initialCats = catPreferencesEnabled
+    ? validateCatFurnitureIds(level, defaultCatFurnitureIds, eligibleCats) : [];
+  let draft = copy(initial), applied = copy(initial);
+  let draftCats = [...initialCats], appliedCats = [...initialCats];
+  let past = [], future = [], transaction = null;
   let storageError = '', restored = false;
+  const state = () => ({ placements: copy(draft), catFurnitureIds: [...draftCats] });
+  const restore = next => { draft = copy(next.placements); draftCats = [...next.catFurnitureIds]; };
+  const matches = (leftPlacements, leftCats, rightPlacements, rightCats) =>
+    same(leftPlacements, rightPlacements) && same(leftCats, rightCats);
   try {
     const saved = storage?.getItem(PLACEMENT_STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      const loadedDraft = parsePlacementDocument(level, parsed.draft);
-      const loadedApplied = parsePlacementDocument(level, parsed.applied);
-      draft = loadedDraft; applied = loadedApplied; restored = true;
+      const options = { fallbackCatFurnitureIds: initialCats, eligibleCatFurnitureIds: eligibleCats };
+      const loadedDraft = parseEditorDocument(level, parsed.draft, options);
+      const loadedApplied = parseEditorDocument(level, parsed.applied, options);
+      draft = loadedDraft.placements; draftCats = loadedDraft.catFurnitureIds;
+      applied = loadedApplied.placements; appliedCats = loadedApplied.catFurnitureIds; restored = true;
     }
   } catch { storageError = 'Saved layout could not be read. Default layout loaded; export your draft before reloading.'; }
   const listeners = new Set();
@@ -206,7 +251,11 @@ export function createPlacementStore(level, storage, defaults = {}) {
   function save() {
     try {
       if (!storage) throw new Error('Storage unavailable');
-      storage.setItem(PLACEMENT_STORAGE_KEY, JSON.stringify({ draft: placementDocument(level, draft), applied: placementDocument(level, applied) }));
+      const draftDocument = catPreferencesEnabled
+        ? placementDocument(level, draft, draftCats, eligibleCats) : placementDocument(level, draft);
+      const appliedDocument = catPreferencesEnabled
+        ? placementDocument(level, applied, appliedCats, eligibleCats) : placementDocument(level, applied);
+      storage.setItem(PLACEMENT_STORAGE_KEY, JSON.stringify({ draft: draftDocument, applied: appliedDocument }));
       storageError = '';
     } catch { storageError = 'Local save unavailable. Export your draft to keep it before reloading.'; }
     notify();
@@ -214,34 +263,75 @@ export function createPlacementStore(level, storage, defaults = {}) {
   function replace(value) {
     const next = validatePlacements(level, value);
     if (same(next, draft)) return false;
-    past.push(copy(draft)); past = past.slice(-200); future = []; draft = next; save(); return true;
+    past.push(state()); past = past.slice(-200); future = []; draft = next; save(); return true;
+  }
+  function setCatFurniturePreferred(id, preferred) {
+    if (!catPreferencesEnabled || !eligibleCats.includes(id)) {
+      throw new Error(`${id} is not an eligible cat resting surface.`);
+    }
+    const selected = new Set(draftCats);
+    if (preferred) selected.add(id); else selected.delete(id);
+    const next = validateCatFurnitureIds(level, [...selected], eligibleCats);
+    if (same(next, draftCats)) return false;
+    past.push(state()); past = past.slice(-200); future = []; draftCats = next; save(); return true;
   }
   return {
     get draft() { return copy(draft); }, get applied() { return copy(applied); },
-    get pending() { return !same(draft, applied); },
+    get draftCatFurnitureIds() { return [...draftCats]; },
+    get appliedCatFurnitureIds() { return [...appliedCats]; },
+    get defaultCatFurnitureIds() { return [...initialCats]; },
+    get eligibleCatFurnitureIds() { return [...eligibleCats]; },
+    get pending() { return !matches(draft, draftCats, applied, appliedCats); },
     get canUndo() { return past.length > 0; }, get canRedo() { return future.length > 0; },
     get storageError() { return storageError; }, get restored() { return restored; },
-    get isDefault() { return same(draft, initial); },
+    get isDefaultLayout() { return same(draft, initial); },
+    get isDefault() { return matches(draft, draftCats, initial, initialCats); },
     get defaults() { return copy(initial); },
     subscribe(fn) { listeners.add(fn); },
     items() { return furnitureCatalogue(level).map(item => positionedFurniture(item, draft[item.id])); },
-    replace,
-    begin() { if (!transaction) transaction = copy(draft); },
+    replace, setCatFurniturePreferred,
+    restoreDefaults() {
+      this.cancel();
+      const next = { placements: copy(initial), catFurnitureIds: [...initialCats] };
+      if (matches(draft, draftCats, next.placements, next.catFurnitureIds)) return false;
+      past.push(state()); past = past.slice(-200); future = []; restore(next); save(); return true;
+    },
+    begin() { if (!transaction) transaction = state(); },
     preview(id, origin) {
       draft = validatePlacements(level, { ...draft, [id]: { ...draft[id], ...origin } }); notify();
     },
     commit() {
       if (!transaction) return;
       const before = transaction; transaction = null;
-      if (!same(before, draft)) { past.push(before); past = past.slice(-200); future = []; save(); }
+      if (!matches(before.placements, before.catFurnitureIds, draft, draftCats)) {
+        past.push(before); past = past.slice(-200); future = []; save();
+      }
     },
-    cancel() { if (transaction) { draft = transaction; transaction = null; notify(); } },
-    undo() { this.cancel(); if (!past.length) return; future.push(draft); draft = past.pop(); save(); },
-    redo() { this.cancel(); if (!future.length) return; past.push(draft); draft = future.pop(); save(); },
-    discard() { this.cancel(); replace(applied); },
-    apply() { this.commit(); applied = copy(draft); save(); return copy(applied); },
-    export() { return JSON.stringify(placementDocument(level, draft), null, 2) + '\n'; },
-    import(text) { const next = parsePlacementDocument(level, text); this.cancel(); return replace(next); },
+    cancel() { if (transaction) { restore(transaction); transaction = null; notify(); } },
+    undo() { this.cancel(); if (!past.length) return; future.push(state()); restore(past.pop()); save(); },
+    redo() { this.cancel(); if (!future.length) return; past.push(state()); restore(future.pop()); save(); },
+    discard() {
+      this.cancel();
+      const next = { placements: copy(applied), catFurnitureIds: [...appliedCats] };
+      if (matches(draft, draftCats, next.placements, next.catFurnitureIds)) return false;
+      past.push(state()); past = past.slice(-200); future = []; restore(next); save(); return true;
+    },
+    apply() {
+      this.commit(); applied = copy(draft); appliedCats = [...draftCats]; save(); return copy(applied);
+    },
+    export() {
+      const doc = catPreferencesEnabled
+        ? placementDocument(level, draft, draftCats, eligibleCats) : placementDocument(level, draft);
+      return JSON.stringify(doc, null, 2) + '\n';
+    },
+    import(text) {
+      const next = parseEditorDocument(level, text, {
+        fallbackCatFurnitureIds: draftCats, eligibleCatFurnitureIds: eligibleCats,
+      });
+      this.cancel();
+      if (matches(draft, draftCats, next.placements, next.catFurnitureIds)) return false;
+      past.push(state()); past = past.slice(-200); future = []; restore(next); save(); return true;
+    },
   };
 }
 

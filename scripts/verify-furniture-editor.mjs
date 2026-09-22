@@ -9,10 +9,15 @@ import * as placements from '../src/furniture-placements.js';
 import { editorWorldPoint, mountFurnitureEditor } from '../src/furniture-editor.js';
 import { furniturePlacement, furnitureResizeHandles } from '../src/furniture-wall-collision.js';
 import { furnitureDepthRange } from '../src/crawl-physics.js';
+import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS } from '../src/cats-scenario.js';
 
 const { createPlacementStore, furnitureCatalogue, furnitureOrigin, furnitureBounds, furnitureDimensions,
   applyFurniturePlacements, placementDocument, placeJamesEncounter, containsFurniturePoint, PLACEMENT_STORAGE_KEY } = placements;
 const baselineJSON = JSON.stringify(LEVEL_DATA);
+const catPreferenceOptions = {
+  defaultCatFurnitureIds: SHARED_CAT_FURNITURE_IDS,
+  eligibleCatFurnitureIds: CAT_FURNITURE_ELIGIBLE_IDS,
+};
 assert.deepEqual(DEFAULT_PLACEMENT_DOCUMENT, JSON.parse(readFileSync(new URL('../layouts/accepted-furniture.json', import.meta.url))), 'Runtime defaults must match the exact accepted export.');
 const defaultStore = createPlacementStore(LEVEL_DATA, undefined, DEFAULT_PLACEMENTS);
 assert.deepEqual(defaultStore.applied, DEFAULT_PLACEMENTS, 'Fresh browsers load the accepted arrangement without local storage.');
@@ -61,6 +66,60 @@ imported.begin(); imported.preview('reading-stool', moved('reading-stool', 3, 4)
 assert.deepEqual(imported.draft, imported.applied, 'Cancelled gesture must not persist');
 imported.undo(); imported.replace({ 'reading-stool': moved('reading-stool', 6, 0) });
 assert.equal(imported.canRedo, false, 'A new edit invalidates redo');
+
+const preferenceMemory = new Map();
+const preferenceStorage = { getItem: key => preferenceMemory.get(key), setItem: (key, value) => preferenceMemory.set(key, value) };
+const preferenceStore = createPlacementStore(LEVEL_DATA, preferenceStorage, DEFAULT_PLACEMENTS, catPreferenceOptions);
+assert.deepEqual(preferenceStore.draftCatFurnitureIds, SHARED_CAT_FURNITURE_IDS);
+assert.deepEqual(preferenceStore.appliedCatFurnitureIds, SHARED_CAT_FURNITURE_IDS);
+assert.equal(preferenceStore.draftCatFurnitureIds.length, 31);
+assert.ok(preferenceStore.eligibleCatFurnitureIds.includes('living-media-sideboard'));
+assert.ok(!preferenceStore.draftCatFurnitureIds.includes('living-media-sideboard'));
+preferenceStore.setCatFurniturePreferred('living-nesting-table-small', false);
+assert.ok(preferenceStore.pending);
+assert.deepEqual(preferenceStore.draft, DEFAULT_PLACEMENTS, 'A preference edit must not alter furniture geometry.');
+preferenceStore.undo(); assert.deepEqual(preferenceStore.draftCatFurnitureIds, SHARED_CAT_FURNITURE_IDS);
+preferenceStore.redo(); assert.ok(!preferenceStore.draftCatFurnitureIds.includes('living-nesting-table-small'));
+preferenceStore.setCatFurniturePreferred('living-media-sideboard', true);
+const preferenceExport = JSON.parse(preferenceStore.export());
+assert.equal(preferenceExport.version, 3);
+assert.deepEqual(preferenceExport.catFurnitureIds, preferenceStore.draftCatFurnitureIds);
+preferenceStore.apply();
+const reloadedPreferences = createPlacementStore(LEVEL_DATA, preferenceStorage, DEFAULT_PLACEMENTS, catPreferenceOptions);
+assert.deepEqual(reloadedPreferences.appliedCatFurnitureIds, preferenceStore.appliedCatFurnitureIds,
+  'Applied cat preferences must survive reload.');
+reloadedPreferences.setCatFurniturePreferred('living-ottoman', false);
+reloadedPreferences.discard();
+assert.deepEqual(reloadedPreferences.draftCatFurnitureIds, reloadedPreferences.appliedCatFurnitureIds,
+  'Discard must restore the applied preference pool as well as geometry.');
+reloadedPreferences.restoreDefaults();
+assert.deepEqual(reloadedPreferences.draftCatFurnitureIds, SHARED_CAT_FURNITURE_IDS,
+  'Restore repository default must reset the preference pool too.');
+reloadedPreferences.undo();
+assert.deepEqual(reloadedPreferences.draftCatFurnitureIds, reloadedPreferences.appliedCatFurnitureIds,
+  'Restoring the repository default must be one undoable combined edit.');
+const beforeLegacyImport = reloadedPreferences.draftCatFurnitureIds;
+reloadedPreferences.import(placementDocument(LEVEL_DATA, {}));
+assert.deepEqual(reloadedPreferences.draftCatFurnitureIds, beforeLegacyImport,
+  'Importing a legacy v2 layout must preserve the current preference pool.');
+const v3Base = JSON.parse(reloadedPreferences.export());
+for (const catFurnitureIds of [
+  [], 'living-grey-sofa', ['living-grey-sofa', 'living-grey-sofa'], ['unknown-cat-perch'],
+  ['master-cupboard-band'], ['bathroom-sink'], [7],
+]) {
+  const before = { placements: reloadedPreferences.draft, cats: reloadedPreferences.draftCatFurnitureIds };
+  assert.throws(() => reloadedPreferences.import({ ...v3Base, catFurnitureIds }));
+  assert.deepEqual({ placements: reloadedPreferences.draft, cats: reloadedPreferences.draftCatFurnitureIds }, before,
+    'An invalid cat preference import must be atomic.');
+}
+const oldPreferenceStorage = {
+  getItem: () => JSON.stringify({ draft: placementDocument(LEVEL_DATA, {}), applied: placementDocument(LEVEL_DATA, {}) }),
+  setItem() {},
+};
+const migratedPreferences = createPlacementStore(LEVEL_DATA, oldPreferenceStorage, {}, catPreferenceOptions);
+assert.deepEqual(migratedPreferences.draftCatFurnitureIds, SHARED_CAT_FURNITURE_IDS,
+  'Saved v1/v2 layouts must migrate to the repository-default preference pool.');
+console.log('Cat preference draft PASS: explicit eligible pool, v3 round trip, undo/redo, Apply/Discard, reload, legacy migration and atomic validation.');
 
 for (const bad of [
   { 'boot-lobby-coat-hooks': { x: 2, y: 2 } },
@@ -204,7 +263,7 @@ function element(id) {
   return elements.get(id);
 }
 const drawing = new Proxy({}, { get: (_, key) => key === 'measureText' ? text => ({ width: text.length * 7 }) : () => {} });
-const uiStore = createPlacementStore(LEVEL_DATA, { getItem: () => null, setItem() {} });
+const uiStore = createPlacementStore(LEVEL_DATA, { getItem: () => null, setItem() {} }, {}, catPreferenceOptions);
 const fakeWindow = { addEventListener(type, fn) { (windowListeners.get(type) ?? windowListeners.set(type, []).get(type)).push(fn); } };
 const ui = mountFurnitureEditor({ document: { querySelector: element, createElement: () => element('option'), body: element('body') },
   window: fakeWindow, canvas: element('#game-canvas'), baseline: LEVEL_DATA, store: uiStore,
@@ -216,6 +275,19 @@ function event(id, type, props = {}) {
 }
 ui.setMode(true);
 const select = id => { element('#furniture-picker').value = id; event('#furniture-picker', 'change'); };
+select('living-grey-sofa');
+assert.equal(element('#furniture-cat-rest').checked, true, 'A default resting surface must show as selected.');
+element('#furniture-cat-rest').checked = false; event('#furniture-cat-rest', 'change');
+assert.ok(!uiStore.draftCatFurnitureIds.includes('living-grey-sofa'));
+uiStore.undo(); assert.ok(uiStore.draftCatFurnitureIds.includes('living-grey-sofa'));
+select('living-media-sideboard');
+assert.equal(element('#furniture-cat-rest').disabled, false);
+assert.equal(element('#furniture-cat-rest').checked, false, 'The sideboard must be eligible but unchecked by default.');
+element('#furniture-cat-rest').checked = true; event('#furniture-cat-rest', 'change');
+assert.ok(uiStore.draftCatFurnitureIds.includes('living-media-sideboard'));
+uiStore.discard();
+select('bathroom-sink');
+assert.equal(element('#furniture-cat-rest').disabled, true, 'An ineligible fixture must not become a cat perch.');
 for (const id of ['living-grey-sofa', 'master-bed', 'reading-chair', 'boot-lobby-milk-churn']) {
   select(id);
   for (const zoomButton of ['#furniture-zoom-in', '#furniture-zoom-out']) {
@@ -312,6 +384,20 @@ const defaultAccess = JSON.parse(run(`JSON.stringify((() => {
 })())`));
 assert.deepEqual(defaultAccess, {rooms:[],storage:[],hiding:[],items:[]}, 'The accepted layout must keep every room, storage destination, hiding entrance and required item reachable.');
 console.log('Accepted layout PASS: exact export, fresh-browser defaults, saved-draft preservation, actual runtime geometry, clear start and whole-house gameplay access.');
+assert.ok(run('activeCatsConfig.cats.every(cat => cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-nesting-table-small"))'));
+assert.ok(run('activeCatsConfig.cats.every(cat => !cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-media-sideboard"))'));
+run(`placementStore.setCatFurniturePreferred('living-nesting-table-small', false);
+  placementStore.setCatFurniturePreferred('living-media-sideboard', true);`);
+assert.ok(run('activeCatsConfig.cats.every(cat => cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-nesting-table-small"))'),
+  'A pending preference edit must not enter play.');
+run('applyFurnitureLayout(placementStore.apply());');
+assert.ok(run('activeCatsConfig.cats.every(cat => !cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-nesting-table-small"))'));
+assert.ok(run('activeCatsConfig.cats.every(cat => cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-media-sideboard"))'));
+assert.ok(run('state.cats.cats.every(cat => cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-media-sideboard"))'),
+  'Apply must rebuild live cats with the chosen shared preference pool.');
+run('resetGame();');
+assert.ok(run('state.cats.cats.every(cat => cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-media-sideboard"))'),
+  'Restart must retain the applied preference pool.');
 run('setFurnitureEditing(true)');
 const frozen = run('JSON.stringify(state)');
 for (const key of ['w', 'r', 'b', 'q', ' ']) engineEvents.get('keydown')({ key, code: key === ' ' ? 'Space' : '', preventDefault() {} });

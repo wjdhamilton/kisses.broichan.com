@@ -1,6 +1,6 @@
-import { createPlacementStore, applyFurniturePlacements, placeJamesEncounter } from "./furniture-placements.js?v=112-cat-anchors";
-import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=112-cat-anchors";
-import { mountFurnitureEditor } from "./furniture-editor.js?v=111-accepted-layout";
+import { createPlacementStore, applyFurniturePlacements, placeJamesEncounter } from "./furniture-placements.js?v=113-cat-preferences";
+import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=113-cat-preferences";
+import { mountFurnitureEditor } from "./furniture-editor.js?v=113-cat-preferences";
 import { entityCollider, circleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=1";
 import { advanceLocomotion } from "./broichan-locomotion.js?v=7-held-sweep";
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
@@ -14,7 +14,7 @@ import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncount
 import { girlsScenario } from "./girls-scenario.js?v=13-shared-cat-furniture";
 import { drawGirlsEncounter } from "./girls-renderer.js?v=16-shared-cat-furniture";
 import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, repelPlayerFromCats, updateCats } from "./cat-system.js?v=4-shared-furniture";
-import { catsScenario, placeCatsScenario } from "./cats-scenario.js?v=4-shared-furniture";
+import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=5-cat-preferences";
 import { drawCats } from "./cat-renderer.js?v=3-shared-furniture";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
@@ -80,7 +80,10 @@ const broichanCall = createBroichanCallAudio();
 
 let placementStorage;
 try { placementStorage = window.localStorage; } catch { /* Export remains available. */ }
-const placementStore = createPlacementStore(LEVEL_DATA, placementStorage, DEFAULT_PLACEMENTS);
+const placementStore = createPlacementStore(LEVEL_DATA, placementStorage, DEFAULT_PLACEMENTS, {
+  defaultCatFurnitureIds: SHARED_CAT_FURNITURE_IDS,
+  eligibleCatFurnitureIds: CAT_FURNITURE_ELIGIBLE_IDS,
+});
 let activeLevel = applyFurniturePlacements(LEVEL_DATA, placementStore.applied);
 let { layers } = activeLevel;
 const { world } = LEVEL_DATA;
@@ -237,6 +240,7 @@ function buildCatsConfig() {
       : scenario === 'cats' ? catsScenario('cats') : null;
   const catFurnitureById = new Map([...furniture, ...fixedFixtures].map(item => [item.id, item]));
   return base ? placeCatsScenario(base, catFurnitureById, {
+    preferredFurnitureIds: placementStore.appliedCatFurnitureIds,
     isAccessClear: point => hasFloorAt(
       point.x,
       point.y,
