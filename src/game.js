@@ -2,16 +2,16 @@ import { createPlacementStore, applyFurniturePlacements, placeJamesEncounter } f
 import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=113-cat-preferences";
 import { mountFurnitureEditor } from "./furniture-editor.js?v=113-cat-preferences";
 import { entityCollider, circleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=1";
-import { advanceLocomotion } from "./broichan-locomotion.js?v=7-held-sweep";
+import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-actions";
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
-import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=10-held-sweep";
-import { drawBroichanBody, drawBroichanGlory, broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=26-tail-arc";
+import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
+import { drawBroichanBody, drawBroichanGlory, broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=27-directional-actions";
 import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=11-dynamic-actors";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=7-fair-consistent-palette";
 import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=27-family-lock";
-import { girlsScenario } from "./girls-scenario.js?v=15-library-start";
+import { girlsScenario } from "./girls-scenario.js?v=16-directional-fart";
 import { drawGirlsEncounter } from "./girls-renderer.js?v=18-library-sitting";
 import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, repelPlayerFromCats, updateCats } from "./cat-system.js?v=4-shared-furniture";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=5-cat-preferences";
@@ -1010,6 +1010,9 @@ function updatePlayer(dt) {
       const length = Math.hypot(horizontal, vertical);
       horizontal /= length;
       vertical /= length;
+      if (heldSweep) state.player.action = {
+        ...state.player.action, targetFacing: { x: horizontal, y: vertical },
+      };
       state.player.facing = heldSweep ? { x: -horizontal, y: -vertical } : nextMovementFacing({
         facing: state.player.facing,
         input: { x: horizontal, y: vertical },
@@ -2515,6 +2518,11 @@ function setJamesToleranceSeconds(seconds) {
 
 function cancelCharacterAction() {
   if (!state.player.action || state.player.action.release !== null) return;
+  if (state.player.action.kind === "sweep" && state.player.action.held) {
+    // T owns the tailward heading while held. Return the nose to that same
+    // heading when the player lets go, even after backing with WASD.
+    state.player.facing = { ...state.player.action.targetFacing };
+  }
   state.player.action = releaseAction(state.player.action);
   choir.stop();
   setMessage("Broichan is back on the job.");

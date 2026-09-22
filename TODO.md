@@ -65,6 +65,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 ## Broichan's tail-sweep animation
 
 - [x] Broichan moves backwards tail-first while T is held with WASD and keeps sweeping until T is released; visible-tail contact now activates Lego homing into the tub — updated 17 September 2026.
+- [x] Aim F's rear and gas along Broichan's facing at key-down using the bum-tache turn; turn T's tail towards its starting heading, follow the tail-first WASD direction and turn back on release — completed 22 September 2026.
 
 - [x] Reduce Broichan's tail-sweep effect area so Lego moves only when it touches the sampled visible tail curve — completed 17 September 2026.
 

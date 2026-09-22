@@ -1334,7 +1334,13 @@ assert.ok(heldSweepGame.run('state.player.facing.y') > 0.99,
 assert.equal(heldSweepGame.run('state.player.action?.held'), true,
   'Movement must not interrupt a held tail sweep.');
 heldSweepGame.keyUp('t');
-heldSweepGame.run('update(0.2)');
+assert.ok(heldSweepGame.run('state.player.facing.y') < -0.99,
+  'Releasing T must turn Broichan forward along the latest tail-first direction.');
+heldSweepGame.run('update(0.08)');
+assert.ok(heldSweepGame.run('actionPose(state.player.action).amount') > 0
+  && heldSweepGame.run('actionPose(state.player.action).amount') < 1,
+  'A long-held T must unwind visibly rather than snap back when released.');
+heldSweepGame.run('update(0.12)');
 assert.equal(heldSweepGame.run('state.player.action'), null,
   'Releasing T must finish the sweep even if a movement key remains held.');
 heldSweepGame.keyUp('w');

@@ -36,7 +36,8 @@ export function actionPose(action) {
     : action.kind === "bumtache" ? BUMTACHE_SETTLE_TIME
       : POSE_SETTLE_TIME;
   const returnTime = action.kind === "bumtache" ? BUMTACHE_RETURN_TIME : 0.4;
-  const endEnvelope = action.kind === "sweep" && action.held ? 1 : smooth((end - action.elapsed) / returnTime);
+  const endEnvelope = action.kind === "sweep" && (action.held || action.wasHeld)
+    ? 1 : smooth((end - action.elapsed) / returnTime);
   const amount = smooth(action.elapsed / settleTime) * endEnvelope;
   const release = action.release === null ? 1 : 1 - smooth(action.release / RELEASE_TIME);
   return {
@@ -52,7 +53,8 @@ export function actionPose(action) {
 }
 
 export function releaseAction(action) {
-  return action && action.release === null ? { ...action, held: false, release: 0 } : action;
+  return action && action.release === null
+    ? { ...action, wasHeld: action.held, held: false, release: 0 } : action;
 }
 
 export function advanceAction(action, dt) {

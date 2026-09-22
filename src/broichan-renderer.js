@@ -1,4 +1,4 @@
-import { locomotionPose, legChain, torsoMotion } from "./broichan-locomotion.js?v=7-held-sweep";
+import { locomotionPose, legChain, torsoMotion } from "./broichan-locomotion.js?v=8-directional-actions";
 import { TAIL_SEGMENT_WEIGHTS } from "./canine-tail-data.js?v=1";
 
 // Canvas character rig. Coordinates are visual only: the player's collision
@@ -76,15 +76,19 @@ function rig(player, pose = {}, time = 0) {
   const movementFacing = Math.atan2(player.facing?.y ?? 0, player.facing?.x ?? 1);
   const speed = Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0);
   const amount = crawling || player.impactRecovery > 0 ? 0 : clamp(pose.amount ?? 0);
-  const presentation = pose.kind === "bumtache" ? amount : 0;
+  const presentingRear = pose.kind === "bumtache" || pose.kind === "fart";
+  const presentation = presentingRear ? amount : 0;
   const targetFacing = pose.targetFacing ?? player.facing ?? { x: 1, y: 0 };
   const targetAngle = Math.atan2(targetFacing.y, targetFacing.x);
-  // Broadside to the audience, with the U-shaped body opening towards them.
-  // Blend from the live facing so cancelling into movement unwinds smoothly.
-  const facing = mixAngle(movementFacing, targetAngle + Math.PI / 2, presentation);
+  // B and F present the rear broadside towards the heading at key-down. T
+  // instead turns the whole dog so his sweeping tail reaches that heading.
+  // All three unwind towards the movement facing as their action ends.
+  const facing = mixAngle(movementFacing,
+    targetAngle + (pose.kind === "sweep" ? Math.PI : Math.PI / 2),
+    presentingRear || pose.kind === "sweep" ? amount : 0);
   // Mirror ordinary left-facing poses instead of turning the top of the
-  // drawing upside down. B/T keep their existing audience-relative geometry.
-  const handedness = !["bumtache", "sweep"].includes(pose.kind) && Math.cos(facing) < -0.000001 ? -1 : 1;
+  // drawing upside down. The directional actions keep their target-relative geometry.
+  const handedness = !["bumtache", "fart", "sweep"].includes(pose.kind) && Math.cos(facing) < -0.000001 ? -1 : 1;
   const torso = torsoMotion(motion);
   // Height projects vertically on screen; sway remains across the dog's back.
   const bodyOffset = {x:-Math.sin(facing)*torso.bob, y:torso.sway-handedness*Math.cos(facing)*torso.bob};
@@ -319,7 +323,7 @@ function drawLeg(ctx, hipX, hipY, chain, side) {
 }
 
 function tailShape(r, pose) {
-  const lift = pose.kind === "bumtache" ? r.amount : 0;
+  const lift = pose.kind === "bumtache" || pose.kind === "fart" ? r.amount : 0;
   const sweeping = pose.kind === "sweep" ? r.amount : 0;
   const sweep = clamp(pose.sweep ?? 0, -1, 1);
   const wag = r.motion.moving ? Math.sin(r.motion.phase * TAU) * mix(3, 1, r.motion.run) : 0;
@@ -563,7 +567,7 @@ export function drawBroichanBody(ctx, { player, pose = {}, time = 0 }) {
   ctx.save();
   ctx.translate(r.bodyOffset.x,r.bodyOffset.y);
   ctx.rotate(r.torso.yaw);
-  if (pose.kind !== "bumtache") drawTail(ctx, r, pose, time);
+  if (pose.kind !== "bumtache" && pose.kind !== "fart") drawTail(ctx, r, pose, time);
   ctx.save();
   ctx.scale(1, r.breadth);
   const p = r.presentation;
@@ -631,7 +635,7 @@ export function drawBroichanBody(ctx, { player, pose = {}, time = 0 }) {
   ctx.restore();
   ctx.restore();
 
-  if (pose.kind === "bumtache") drawRaisedTail(ctx, player, pose, time);
+  if (pose.kind === "bumtache" || pose.kind === "fart") drawRaisedTail(ctx, player, pose, time);
 
   return anchorsForRig(player, r);
 }
