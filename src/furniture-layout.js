@@ -762,19 +762,6 @@ export const MOVABLE_FURNITURE = [
     "planId": "F38"
   },
   {
-    "id": "dining-table",
-    "label": "Dining table",
-    "kind": "table",
-    "rect": {
-      "x": 936.0324074074074,
-      "y": 1646.8851351351352,
-      "width": 81.75,
-      "height": 172.5
-    },
-    "collides": true,
-    "planId": "F41"
-  },
-  {
     "id": "dining-chair-west-north",
     "label": "Dining chair west north",
     "kind": "chair",
@@ -884,6 +871,19 @@ export const MOVABLE_FURNITURE = [
       "width": 36,
       "height": 34.5
     }
+  },
+  {
+    "id": "dining-table",
+    "label": "Dining table",
+    "kind": "table",
+    "rect": {
+      "x": 936.0324074074074,
+      "y": 1646.8851351351352,
+      "width": 81.75,
+      "height": 172.5
+    },
+    "collides": true,
+    "planId": "F41"
   },
   {
     "id": "kitchen-stool-north-west",

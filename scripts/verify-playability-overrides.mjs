@@ -36,6 +36,11 @@ assert.match(get('dining-display-cabinet').label,/sideboard/i);
 assert.equal(get('living-nesting-table-small').outline,'triangle');
 assert.equal(get('boot-lobby-milk-churn').neckDiameterCm,22);
 const sideboard=get('dining-display-cabinet').rect,table=get('dining-table').rect;
+const furnitureOrder=d.layers.furniture.map(item=>item.id);
+const diningTableIndex=furnitureOrder.indexOf('dining-table');
+for(const id of furnitureOrder.filter(id=>id.startsWith('dining-chair-'))) {
+ assert.ok(furnitureOrder.indexOf(id)<diningTableIndex,`${id} must draw before the dining table.`);
+}
 for(const e of entities.filter(e=>/^dining-chair-(west|east)-/.test(e.id))) {
  const r=e.rect;
  assert.ok(r.x>=sideboard.x+sideboard.width,'Resized dining chairs must clear the sideboard.');

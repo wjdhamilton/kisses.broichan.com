@@ -1,4 +1,4 @@
-import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=3-furniture-home';
+import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=4-shared-furniture';
 
 export function catVisualSignature(cat) {
   return `${cat.coat}|${cat.secondaryCoat}|${cat.marking}|${cat.markingStyle}`;
@@ -139,7 +139,7 @@ export function drawCat(context, { cat, time = 0 } = {}) {
     : cat.waitingForRoute ? `WAITING · ${cat.blockedById ?? 'ROUTE'}`
       : cat.mode === 'cuddling-in-room' ? 'CUDDLING'
         : cat.surface === 'furniture' ? `ON ${furnitureSpot?.label?.toUpperCase() ?? 'FURNITURE'}`
-          : cat.mode === 'returning-to-furniture' ? 'RETURNING HOME' : cat.mode.toUpperCase();
+          : cat.mode === 'returning-to-furniture' ? 'FINDING A PERCH' : cat.mode.toUpperCase();
   context.fillText(activity, 0, -13);
   drawCatSpeech(context, cat);
   context.restore();

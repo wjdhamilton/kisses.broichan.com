@@ -8,6 +8,7 @@ export const CAT_PROTOTYPE = Object.freeze({
   routeReplanDelay: 0.24,
   blockedYieldDelay: 0.55,
   blockedRetargetDelay: 1.8,
+  returnRouteAttemptLimit: 4,
   reactionRange: 82,
   reactionCooldown: 3.2,
 });
@@ -72,9 +73,12 @@ function catProximityDistance(cat, actor) {
 function createCat(config, index) {
   const facing = normalise(config.facing ?? { x: 1, y: 0 });
   const furnitureRestSpots = cloneFurnitureSpots(config.furnitureRestSpots);
+  const configuredFurnitureSpotIndex = config.initialFurnitureSpotId
+    ? furnitureRestSpots.findIndex(spot => spot.id === config.initialFurnitureSpotId)
+    : config.initialFurnitureSpotIndex;
   const activeFurnitureSpotIndex = Math.max(0, Math.min(
     furnitureRestSpots.length - 1,
-    config.initialFurnitureSpotIndex ?? 0,
+    configuredFurnitureSpotIndex >= 0 ? configuredFurnitureSpotIndex : 0,
   ));
   const initialSurface = config.initialSurface ?? (furnitureRestSpots.length ? 'furniture' : 'floor');
   const initialFurnitureSpot = furnitureRestSpots[activeFurnitureSpotIndex];
@@ -102,7 +106,7 @@ function createCat(config, index) {
     surface: initialSurface,
     activeFurnitureSpotIndex,
     activeAccessIndex: 0,
-    furnitureContext: initialSurface === 'furniture' ? 'home' : null,
+    furnitureContext: initialSurface === 'furniture' ? 'rest' : null,
     mode: config.initialMode ?? 'resting',
     activityTimer: config.initialTimer ?? 0,
     activityCount: 0,
@@ -308,13 +312,22 @@ export function ensureCollisionSafeCatSpawns(system, { isClear } = {}) {
   const placed = [];
   for (const cat of system.cats) {
     const furnitureCandidates = cat.furnitureRestSpots.flatMap((spot, spotIndex) =>
-      spot.accessPoints.map((point, accessIndex) => ({ point, surface: 'furniture', spotIndex, accessIndex })));
+      spot.accessPoints.map((point, accessIndex) => ({
+        point, surface: 'furniture', spotIndex, accessIndex, furnitureId: spot.furnitureId,
+      })))
+      .sort((left, right) => Number(right.spotIndex === cat.activeFurnitureSpotIndex)
+        - Number(left.spotIndex === cat.activeFurnitureSpotIndex)
+        || Number(right.accessIndex === cat.activeAccessIndex) - Number(left.accessIndex === cat.activeAccessIndex)
+        || left.spotIndex - right.spotIndex || left.accessIndex - right.accessIndex);
     const floorCandidates = [cat.spawn, ...cat.spawnFallbacks, ...cat.preferredLocations]
       .map(point => ({ point, surface: 'floor' }));
     const candidates = cat.surface === 'furniture'
       ? [...furnitureCandidates, ...floorCandidates] : [...floorCandidates, ...furnitureCandidates];
     const desired = { x: cat.x, y: cat.y };
-    let selection = candidates.find(candidate => isClear(cat, candidate.point, placed));
+    let selection = candidates.find(candidate => (
+      candidate.surface !== 'furniture'
+        || !placed.some(other => activeCatFurnitureSpot(other)?.furnitureId === candidate.furnitureId)
+    ) && isClear(cat, candidate.point, placed));
     if (!selection) {
       outer: for (let radius = 8; radius <= 240; radius += 8) {
         for (let index = 0; index < 32; index += 1) {
@@ -332,7 +345,7 @@ export function ensureCollisionSafeCatSpawns(system, { isClear } = {}) {
     cat.x = destination.x;
     cat.y = destination.y;
     cat.surface = selection.surface;
-    cat.furnitureContext = selection.surface === 'furniture' ? 'home' : null;
+    cat.furnitureContext = selection.surface === 'furniture' ? 'rest' : null;
     if (selection.surface === 'furniture') {
       cat.activeFurnitureSpotIndex = selection.spotIndex;
       cat.activeAccessIndex = selection.accessIndex;
@@ -481,30 +494,51 @@ function requestRoute(cat, target, context) {
   return true;
 }
 
-function furnitureReturnTarget(cat, accessIndex = cat.activeAccessIndex) {
-  const spot = cat.furnitureRestSpots[cat.activeFurnitureSpotIndex];
-  if (!spot?.accessPoints.length) return null;
-  const resolvedAccessIndex = Math.max(0, Math.min(spot.accessPoints.length - 1, accessIndex ?? 0));
-  return {
-    ...spot.accessPoints[resolvedAccessIndex],
-    kind: 'furniture-return',
-    furnitureSpotIndex: cat.activeFurnitureSpotIndex,
-    accessIndex: resolvedAccessIndex,
-  };
+function furnitureClaimedByAnotherCat(cat, system, furnitureId) {
+  return system?.cats.some(other => {
+    if (other === cat || other.id === cat.id) return false;
+    const occupied = activeCatFurnitureSpot(other)?.furnitureId;
+    const reserved = other.routeTarget?.kind === 'furniture-return'
+      ? other.routeTarget.furnitureId : null;
+    return occupied === furnitureId || reserved === furnitureId;
+  }) ?? false;
 }
 
-function beginFurnitureReturn(cat, context, { cycleAccess = false } = {}) {
-  const spot = cat.furnitureRestSpots[cat.activeFurnitureSpotIndex];
-  if (!spot?.accessPoints.length) {
-    cat.mode = 'resting';
-    cat.activityTimer = Infinity;
-    return false;
+function furnitureReturnCandidates(cat, system) {
+  return cat.furnitureRestSpots
+    .map((spot, furnitureSpotIndex) => ({
+      spot,
+      targets: spot.accessPoints.map((point, accessIndex) => ({
+        ...point,
+        kind: 'furniture-return',
+        furnitureSpotIndex,
+        furnitureSpotId: spot.id,
+        furnitureId: spot.furnitureId,
+        accessIndex,
+      })).sort((left, right) => distance(cat, left) - distance(cat, right)
+        || left.accessIndex - right.accessIndex),
+    }))
+    .filter(group => group.targets.length
+      && !furnitureClaimedByAnotherCat(cat, system, group.spot.furnitureId))
+    .sort((left, right) => distance(cat, left.targets[0]) - distance(cat, right.targets[0])
+      || left.spot.id.localeCompare(right.spot.id))
+    .flatMap(group => group.targets);
+}
+
+function returnCandidateKey(target) {
+  return target ? `${target.furnitureSpotId}:${target.accessIndex}` : '';
+}
+
+function beginFurnitureReturn(cat, system, context, { cycleCandidate = false } = {}) {
+  let candidates = furnitureReturnCandidates(cat, system);
+  const previousKey = returnCandidateKey(cat.routeTarget);
+  if (cycleCandidate && previousKey && candidates.length > 1) {
+    const previousIndex = candidates.findIndex(candidate => returnCandidateKey(candidate) === previousKey);
+    if (previousIndex >= 0) candidates = [
+      ...candidates.slice(previousIndex + 1),
+      ...candidates.slice(0, previousIndex + 1),
+    ];
   }
-  const accessIndex = cycleAccess
-    ? ((cat.routeTarget?.accessIndex ?? cat.activeAccessIndex ?? 0) + 1) % spot.accessPoints.length
-    : (cat.routeTarget?.kind === 'furniture-return'
-      ? cat.routeTarget.accessIndex : cat.activeAccessIndex);
-  const target = furnitureReturnTarget(cat, accessIndex);
   cat.route = [];
   cat.routeIndex = 0;
   cat.routeTarget = null;
@@ -515,13 +549,24 @@ function beginFurnitureReturn(cat, context, { cycleAccess = false } = {}) {
   cat.mode = 'returning-to-furniture';
   cat.surface = 'floor';
   cat.furnitureContext = null;
-  cat.activeAccessIndex = target.accessIndex;
-  return requestRoute(cat, target, context);
+  for (const target of candidates.slice(0, CAT_PROTOTYPE.returnRouteAttemptLimit)) {
+    const planned = context.planRoute?.(cat, target);
+    if (planned === null) continue;
+    cat.routeTarget = { ...target };
+    cat.route = planned?.length ? cloneRoute(planned) : [{ ...target }];
+    cat.waitingForRoute = false;
+    return true;
+  }
+  const pending = candidates[0] ?? null;
+  cat.routeTarget = pending ? { ...pending } : null;
+  cat.waitingForRoute = true;
+  cat.replanRemaining = CAT_PROTOTYPE.routeReplanDelay;
+  return false;
 }
 
 function chooseActivity(system, cat, context, { abandonCurrent = false } = {}) {
   if (cat.reservedByLucy || cat.callAttention) return false;
-  if (cat.surface === 'floor') return beginFurnitureReturn(cat, context);
+  if (cat.surface === 'floor') return beginFurnitureReturn(cat, system, context);
   if (cat.roamEnabled === false || randomUnit(system) >= (cat.outingChance ?? 0)) {
     cat.activityTimer = restDuration(system, cat);
     cat.activityCount += 1;
@@ -589,7 +634,7 @@ function arrive(cat, system) {
     cat.activeFurnitureSpotIndex = target.furnitureSpotIndex;
     cat.activeAccessIndex = target.accessIndex;
     cat.surface = 'furniture';
-    cat.furnitureContext = 'home';
+    cat.furnitureContext = 'rest';
     cat.mode = 'resting';
     cat.activityTimer = restDuration(system, cat);
     const spot = cat.furnitureRestSpots[cat.activeFurnitureSpotIndex];
@@ -609,9 +654,14 @@ function arrive(cat, system) {
 }
 
 function advanceCat(cat, system, dt, context) {
-  const target = cat.routeTarget;
+  let target = cat.routeTarget;
+  if (target?.kind === 'furniture-return'
+    && furnitureClaimedByAnotherCat(cat, system, target.furnitureId)) {
+    beginFurnitureReturn(cat, system, context);
+    return;
+  }
   if (!target) {
-    if (cat.surface === 'floor') beginFurnitureReturn(cat, context);
+    if (cat.surface === 'floor') beginFurnitureReturn(cat, system, context);
     else chooseActivity(system, cat, context);
     return;
   }
@@ -619,8 +669,8 @@ function advanceCat(cat, system, dt, context) {
     cat.waitingForRoute = true;
     cat.blockedFor += dt;
     if (cat.blockedFor >= CAT_PROTOTYPE.blockedRetargetDelay) {
-      if (target.kind === 'furniture-return') beginFurnitureReturn(cat, context, { cycleAccess: true });
-      else beginFurnitureReturn(cat, context);
+      if (target.kind === 'furniture-return') beginFurnitureReturn(cat, system, context, { cycleCandidate: true });
+      else beginFurnitureReturn(cat, system, context);
       return;
     }
     if (cat.replanRemaining > 0 || !requestRoute(cat, target, context)) return;
@@ -653,8 +703,8 @@ function advanceCat(cat, system, dt, context) {
       cat.replanRemaining = CAT_PROTOTYPE.routeReplanDelay;
     }
     if (cat.blockedFor >= CAT_PROTOTYPE.blockedRetargetDelay) {
-      if (target.kind === 'furniture-return') beginFurnitureReturn(cat, context, { cycleAccess: true });
-      else beginFurnitureReturn(cat, context);
+      if (target.kind === 'furniture-return') beginFurnitureReturn(cat, system, context, { cycleCandidate: true });
+      else beginFurnitureReturn(cat, system, context);
     }
     return;
   }
@@ -671,7 +721,7 @@ function advanceCat(cat, system, dt, context) {
   }
 }
 
-function reactToPlayer(cat, context) {
+function reactToPlayer(cat, system, context) {
   const player = context.player;
   if (!player || cat.surface !== 'floor' || cat.mode === 'returning-to-furniture'
     || cat.reservedByLucy || distance(cat, player) > CAT_PROTOTYPE.reactionRange) return false;
@@ -679,10 +729,10 @@ function reactToPlayer(cat, context) {
   cat.reactionCooldownRemaining = CAT_PROTOTYPE.reactionCooldown;
   cat.speech = cat.reactionText;
   cat.speechRemaining = 1.25;
-  const started = beginFurnitureReturn(cat, context);
+  const started = beginFurnitureReturn(cat, system, context);
   if (started || cat.waitingForRoute) {
-    const spot = cat.furnitureRestSpots[cat.activeFurnitureSpotIndex];
-    context.onReturnHome?.(cat, spot);
+    const spot = cat.furnitureRestSpots[cat.routeTarget?.furnitureSpotIndex];
+    context.onFurnitureRetreat?.(cat, spot);
     return true;
   }
   return false;
@@ -698,11 +748,11 @@ export function updateCats(system, dt, context = {}) {
     cat.replanRemaining = Math.max(0, cat.replanRemaining - dt);
     if (['being-collected', 'carried', 'cuddling-in-room', 'waiting-lucy'].includes(cat.mode)
       || cat.callAttention) continue;
-    if (reactToPlayer(cat, context)) continue;
+    if (reactToPlayer(cat, system, context)) continue;
     if (cat.mode === 'resting' || (cat.mode === 'socialising' && !cat.routeTarget)) {
       cat.activityTimer = Math.max(0, cat.activityTimer - dt);
       if (cat.activityTimer === 0) {
-        if (cat.surface === 'floor') beginFurnitureReturn(cat, context);
+        if (cat.surface === 'floor') beginFurnitureReturn(cat, system, context);
         else chooseActivity(system, cat, context);
       }
       continue;

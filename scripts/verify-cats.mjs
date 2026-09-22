@@ -17,6 +17,8 @@ import {
 import {
   CAT_CHARACTERS,
   CAT_SCENARIOS,
+  SHARED_CAT_FURNITURE_IDS,
+  SHARED_CAT_FURNITURE_SPOTS,
   catsScenario,
   placeCatsScenario,
 } from '../src/cats-scenario.js';
@@ -53,9 +55,14 @@ function assertPointClose(actual, expected, message, tolerance = 0.001) {
 const rawCatsConfig = catsScenario('cats');
 const defaultFurniture = furnitureCatalogue(DEFAULT_LEVEL_DATA);
 const defaultFurnitureById = new Map(defaultFurniture.map(item => [item.id, item]));
-const catsConfig = placeCatsScenario(rawCatsConfig, defaultFurniture);
-const normalCatsConfig = placeCatsScenario(catsScenario('normal'), defaultFurniture);
-const girlsCatsConfig = placeCatsScenario(catsScenario('girls'), defaultFurniture);
+const defaultGeometry = levelGeometry(DEFAULT_LEVEL_DATA);
+const isAcceptedCatAccess = point => defaultGeometry.staticallyClear(
+  { radius: CAT_PROTOTYPE.radius }, point,
+);
+const placementOptions = { isAccessClear: isAcceptedCatAccess };
+const catsConfig = placeCatsScenario(rawCatsConfig, defaultFurniture, placementOptions);
+const normalCatsConfig = placeCatsScenario(catsScenario('normal'), defaultFurniture, placementOptions);
+const girlsCatsConfig = placeCatsScenario(catsScenario('girls'), defaultFurniture, placementOptions);
 const identities = Object.values(CAT_CHARACTERS);
 const expectedIds = identities.map(cat => cat.id);
 
@@ -74,7 +81,7 @@ assert.equal(catsConfig.cats.filter(cat => cat.initialSurface === 'furniture').l
 assert.equal(catsConfig.cats.filter(cat => cat.initialSurface === 'floor').length, 1,
   'The inspection scenario must expose exactly one floor-to-furniture return.');
 assert.ok(normalCatsConfig.cats.every(cat => cat.initialSurface === 'furniture'),
-  'The normal game must start all three cats at their furniture homes.');
+  'The normal game must start all three cats at their distinct initial furniture spots.');
 
 const visualSignatures = identities.map(catVisualSignature);
 assert.equal(new Set(visualSignatures).size, 3,
@@ -92,14 +99,62 @@ const behaviourSignatures = catsConfig.cats.map(cat => JSON.stringify({
 assert.equal(new Set(behaviourSignatures).size, 3,
   'Rest, outing, social and reaction profiles must remain individual rather than copied.');
 assert.ok(catsConfig.cats.every(cat => cat.preferredLocations.length >= 2
-  && cat.furnitureRestSpots.length >= 2),
-  'Every cat needs multiple authored outing locations and furniture homes.');
+  && cat.furnitureRestSpots.length === SHARED_CAT_FURNITURE_IDS.length),
+  'Every cat needs multiple authored outing locations and the complete shared furniture pool.');
 assert.ok(catsConfig.cats.every(cat => cat.restSeconds[0] > cat.floorSeconds[1]
   && cat.outingChance < 1),
   'Every profile must structurally favour furniture resting over floor outings.');
-assert.equal(new Set(catsConfig.cats.map(cat =>
-  cat.furnitureRestSpots[cat.initialFurnitureSpotIndex ?? 0].furnitureId)).size, 3,
-  'Each cat needs an individual primary furniture home.');
+assert.equal(new Set(catsConfig.cats.map(cat => cat.initialFurnitureSpotId)).size, 3,
+  'Each cat needs an individual initial furniture spot.');
+
+const expectedSharedFurnitureIds = [
+  'living-rug',
+  'living-grey-sofa',
+  'living-red-recliner',
+  'living-green-loveseat',
+  'living-black-recliner',
+  'living-ottoman',
+  'living-stove',
+  'living-corner-storage',
+  'living-floral-chair-a',
+  'living-floral-chair-b',
+  'living-nesting-table-large',
+  'living-nesting-table-small',
+  'broichan-bed',
+  'reading-chair',
+  'dining-chair-west-north',
+  'dining-chair-west-middle',
+  'dining-chair-west-south',
+  'dining-chair-east-north',
+  'dining-chair-east-middle',
+  'dining-chair-east-south',
+  'dining-chair-north',
+  'dining-chair-south',
+  'kitchen-stool-north-west',
+  'kitchen-stool-north-middle',
+  'kitchen-stool-north-east',
+  'kitchen-stool-east-north',
+  'kitchen-stool-east-south',
+  'master-bed',
+  'elizabeth-bunk',
+  'julia-bunk',
+  'lucy-daybed',
+];
+assert.deepEqual(SHARED_CAT_FURNITURE_IDS, expectedSharedFurnitureIds,
+  'The shared pool must explicitly cover the allowed living-room set (excluding the media sideboard), '
+  + 'library chair, dining chairs, kitchen stools, Broichan bed and all human beds.');
+assert.deepEqual(SHARED_CAT_FURNITURE_SPOTS.map(spot => spot.furnitureId), expectedSharedFurnitureIds,
+  'Every shared furniture ID needs one authored perch/access configuration.');
+for (const [scenarioLabel, config] of [
+  ['normal', normalCatsConfig],
+  ['cats', catsConfig],
+  ['girls', girlsCatsConfig],
+]) {
+  for (const cat of config.cats) {
+    assert.deepEqual(cat.furnitureRestSpots.map(spot => spot.furnitureId), expectedSharedFurnitureIds,
+      `${cat.label} must receive the same complete shared pool in the ${scenarioLabel} scenario.`);
+  }
+}
 
 function drawingContext() {
   const operations = [];
@@ -185,8 +240,6 @@ function levelGeometry(level) {
   return { layers, world, solids, floors, staticallyClear };
 }
 
-const defaultGeometry = levelGeometry(DEFAULT_LEVEL_DATA);
-
 function assertStaticClear(actor, point, label, geometry = defaultGeometry) {
   const radius = actor.radius ?? geometry.layers.collisionGeometry.playerRadius;
   const collisions = geometry.solids
@@ -214,8 +267,13 @@ for (const cat of catsConfig.cats) {
     assert.ok(spot.accessPoints.length > 0,
       `${cat.label}'s ${spot.id} must provide at least one floor access point.`);
     for (const [index, access] of spot.accessPoints.entries()) {
-      assert.equal(containsFurniturePoint(furniture, access), false,
-        `${cat.label}'s ${spot.id} access ${index + 1} must be beside, not inside, the furniture.`);
+      if (furniture.collides !== false) {
+        assert.equal(containsFurniturePoint(furniture, access), false,
+          `${cat.label}'s ${spot.id} access ${index + 1} must be beside solid furniture.`);
+      } else if (spot.furnitureId === 'living-rug') {
+        assert.equal(containsFurniturePoint(furniture, access), true,
+          `${cat.label}'s rug access may sit on the walkable rug beside the visible cat.`);
+      }
       assertStaticClear(catProbe, access, `${cat.label} ${spot.id} access ${index + 1}`);
     }
   }
@@ -242,7 +300,12 @@ const transformedLevel = applyFurniturePlacements(DEFAULT_LEVEL_DATA, {
 });
 const transformedFurniture = furnitureCatalogue(transformedLevel);
 const transformedFurnitureById = new Map(transformedFurniture.map(item => [item.id, item]));
-const transformedConfig = placeCatsScenario(rawCatsConfig, transformedFurniture);
+const transformedGeometry = levelGeometry(transformedLevel);
+const transformedConfig = placeCatsScenario(rawCatsConfig, transformedFurniture, {
+  isAccessClear: point => transformedGeometry.staticallyClear(
+    { radius: CAT_PROTOTYPE.radius }, point,
+  ),
+});
 const transformedColumbo = transformedConfig.cats.find(cat => cat.id === CAT_CHARACTERS.columbo.id);
 const transformedSofaSpot = transformedColumbo.furnitureRestSpots
   .find(spot => spot.id === rawSofaSpot.id);
@@ -265,7 +328,7 @@ assert.notEqual(pointKey(transformedSofaSpot.accessPoints[0]), pointKey(basePlac
 assert.ok(containsFurniturePoint(transformedSofa, transformedSofaSpot.perch),
   'The transformed perch must remain on the transformed sofa.');
 assertStaticClear({ radius: CAT_PROTOTYPE.radius }, transformedSofaSpot.accessPoints[0],
-  'Transformed Columbo sofa access', levelGeometry(transformedLevel));
+  'Transformed Columbo sofa access', transformedGeometry);
 
 function makeFixedActors() {
   return [
@@ -344,24 +407,64 @@ function actorEnvironment(system, fixedActors = []) {
   return { allActors, blockerAt, canStand, canTraverse, planRoute };
 }
 
-// The focused scenario puts Columbo on the floor close enough for Broichan to
-// trigger her return. She must go to the exact access for her configured home,
-// then render on that furniture rather than merely fleeing to an arbitrary point.
-const returnSystem = placeCats(createCatSystem(catsConfig), []);
-const returningCat = returnSystem.cats.find(cat => cat.surface === 'floor');
-assert.equal(returningCat.id, CAT_CHARACTERS.columbo.id,
-  'The deterministic floor-return demonstration must use Columbo.');
+// A floor encounter must choose a nearer reachable member of the shared pool,
+// even when the furniture used before the outing remains reachable. Returning
+// to the exact furniture left behind would silently reintroduce the old rule.
+const returnSource = normalCatsConfig.cats.find(cat => cat.id === CAT_CHARACTERS.columbo.id);
+const returnProbeSystem = createCatSystem({
+  id: 'shared-pool-return-probe',
+  deterministic: true,
+  seed: 72,
+  cats: [{ ...returnSource, initialSurface: 'floor', initialMode: 'resting', initialTimer: 0 }],
+});
+const returnProbe = returnProbeSystem.cats[0];
+const returnProbeEnvironment = actorEnvironment(returnProbeSystem);
+const reachableReturnCandidates = returnProbe.furnitureRestSpots
+  .flatMap((spot, furnitureSpotIndex) => spot.accessPoints.map((access, accessIndex) => ({
+    spot, furnitureSpotIndex, access, accessIndex,
+    distance: distance(returnProbe, access),
+    route: returnProbeEnvironment.planRoute(returnProbe, access),
+  })))
+  .filter(candidate => candidate.route !== null)
+  .sort((left, right) => left.distance - right.distance
+    || left.spot.id.localeCompare(right.spot.id)
+    || left.accessIndex - right.accessIndex);
+assert.ok(reachableReturnCandidates.length > 2,
+  'The accepted layout must provide several reachable choices from Columbo’s floor start.');
+const nearestReturnCandidate = reachableReturnCandidates[0];
+const previousReturnCandidate = [...reachableReturnCandidates].reverse()
+  .find(candidate => candidate.spot.id !== nearestReturnCandidate.spot.id);
+assert.ok(previousReturnCandidate,
+  'The return probe needs a distinct, still-reachable previous furniture spot.');
+assert.ok(nearestReturnCandidate.distance < previousReturnCandidate.distance,
+  'The replacement furniture must be genuinely nearer than the previous furniture.');
+
+const returnSystem = createCatSystem({
+  id: 'shared-pool-return',
+  deterministic: true,
+  seed: 72,
+  cats: [{
+    ...returnSource,
+    initialSurface: 'floor',
+    initialFurnitureSpotId: previousReturnCandidate.spot.id,
+    initialMode: 'resting',
+    initialTimer: 0,
+  }],
+});
+const returningCat = returnSystem.cats[0];
 assert.equal(isCatBlocking(returningCat), true, 'A cat encountered on the floor must physically block Broichan.');
 assert.deepEqual(blockingCats(returnSystem).map(cat => cat.id), [returningCat.id],
-  'Only the floor cat should participate in physical actor collision.');
-const returnSpot = returningCat.furnitureRestSpots[returningCat.activeFurnitureSpotIndex];
-const returnAccess = { ...returnSpot.accessPoints[returningCat.activeAccessIndex] };
-const returnPerch = { ...returnSpot.perch };
+  'The floor cat must participate in physical actor collision.');
+const previousReturnSpot = returningCat.furnitureRestSpots[returningCat.activeFurnitureSpotIndex];
+assert.equal(previousReturnSpot.id, previousReturnCandidate.spot.id,
+  'The probe must remember the deliberately distant previous furniture.');
 const encounterPlayer = {
-  id: 'player', ...catsConfig.playerSpawn,
+  id: 'player', x: returningCat.x, y: returningCat.y,
   radius: defaultGeometry.layers.collisionGeometry.playerRadius,
 };
-const returnEnvironment = actorEnvironment(returnSystem, [encounterPlayer]);
+const returnEnvironment = actorEnvironment(returnSystem);
+assert.notEqual(returnEnvironment.planRoute(returningCat, previousReturnCandidate.access), null,
+  'The previous furniture must remain reachable; replacement must not be caused by route failure.');
 let returnNotices = 0;
 updateCats(returnSystem, 1 / 60, {
   player: encounterPlayer,
@@ -369,17 +472,20 @@ updateCats(returnSystem, 1 / 60, {
   canStand: returnEnvironment.canStand,
   blockerAt: returnEnvironment.blockerAt,
   planRoute: returnEnvironment.planRoute,
-  onReturnHome: (cat, spot) => {
+  onFurnitureRetreat: (cat, spot) => {
     assert.equal(cat.id, returningCat.id);
-    assert.equal(spot.id, returnSpot.id);
+    assert.equal(spot.id, nearestReturnCandidate.spot.id);
     returnNotices += 1;
   },
 });
 assert.equal(returningCat.mode, 'returning-to-furniture',
   'Broichan approaching a floor cat must immediately start its furniture return.');
 assert.equal(returningCat.routeTarget.kind, 'furniture-return');
-assertPointClose(returningCat.routeTarget, returnAccess,
-  'The return route must target the configured furniture access.');
+assert.equal(returningCat.routeTarget.furnitureSpotId, nearestReturnCandidate.spot.id,
+  'The floor cat must select the nearer reachable furniture rather than its previous furniture.');
+assert.equal(returningCat.routeTarget.accessIndex, nearestReturnCandidate.accessIndex);
+assertPointClose(returningCat.routeTarget, nearestReturnCandidate.access,
+  'The return route must target the nearest reachable collision-safe access.');
 for (let frame = 0; frame < 900 && returningCat.surface !== 'furniture'; frame += 1) {
   updateCats(returnSystem, 1 / 60, {
     player: encounterPlayer,
@@ -394,11 +500,13 @@ for (let frame = 0; frame < 900 && returningCat.surface !== 'furniture'; frame +
 }
 assert.equal(returnNotices, 1, 'The floor encounter must announce one furniture return.');
 assert.equal(returningCat.surface, 'furniture', 'The floor cat must finish back on furniture.');
-assert.equal(returningCat.furnitureContext, 'home');
+assert.equal(returningCat.furnitureContext, 'rest');
 assert.equal(returningCat.mode, 'resting');
-assertPointClose(returningCat, returnAccess, 'The returned cat must retain the exact clear furniture access.');
-assertPointClose(catRenderPoint(returningCat), returnPerch,
-  'The returned cat must render on the exact configured furniture perch.');
+assert.equal(activeCatFurnitureSpot(returningCat).id, nearestReturnCandidate.spot.id);
+assertPointClose(returningCat, nearestReturnCandidate.access,
+  'The returned cat must retain the selected clear furniture access.');
+assertPointClose(catRenderPoint(returningCat), nearestReturnCandidate.spot.perch,
+  'The returned cat must render on the selected furniture perch.');
 assert.equal(isCatBlocking(returningCat), false,
   'A returned furniture cat must leave the floor collision set.');
 
@@ -487,7 +595,7 @@ assert.deepEqual(Array.from({ length: 12 }, randomA), Array.from({ length: 12 },
 assert.equal(isCatBlocking({ surface: 'floor', mode: 'resting' }), true,
   'Any ordinary floor cat must use physical obstruction.');
 assert.equal(isCatBlocking({ surface: 'floor', mode: 'returning-to-furniture' }), true,
-  'A cat returning home must keep blocking while it is on the floor.');
+  'A cat heading to furniture must keep blocking while it is on the floor.');
 assert.equal(isCatBlocking({ surface: 'furniture', mode: 'resting' }), false,
   'A furniture cat is handled by Broichan’s wary avoidance rather than floor collision.');
 assert.equal(isCatBlocking({ surface: 'carried', mode: 'carried' }), false,
@@ -556,7 +664,9 @@ for (const targetId of expectedIds) {
     .map(point => distance(successful.player, point)))));
   pushSpeeds.push(rounded(Math.hypot(successful.player.velocity.x, successful.player.velocity.y)));
 }
-assert.equal(new Set(pushDistances).size, 1, 'Every perched cat must enforce the same wary distance.');
+assert.ok(pushDistances.every(value => value >= CAT_PROTOTYPE.guardRadius + CAT_PROTOTYPE.guardPadding
+  && value <= CAT_PROTOTYPE.lucyCallRange),
+'Every perched cat must enforce the same safe guard band while remaining close enough to call Lucy.');
 assert.equal(new Set(pushSpeeds).size, 1, 'Every perched cat must use the same retreat speed for Broichan.');
 
 // Proximity follows the visible furniture cat, not just the active floor-side
@@ -695,10 +805,10 @@ updateCats(blockedOutingSystem, 1 / 60, outingContext);
 assert.deepEqual(outingRouteFrames, [0], 'The perched cat must attempt its due outing once.');
 assert.equal(blockedOutingCat.surface, 'furniture',
   'A failed outing plan must not put a perched cat onto the floor.');
-assert.equal(blockedOutingCat.furnitureContext, 'home');
+assert.equal(blockedOutingCat.furnitureContext, 'rest');
 assert.equal(blockedOutingCat.mode, 'resting');
 assert.equal(activeCatFurnitureSpot(blockedOutingCat).id, originalOutingSpot.id,
-  'A failed outing must keep the same active furniture home.');
+  'A failed outing must keep the same active furniture resting spot.');
 assertPointClose(blockedOutingCat, originalOutingPosition,
   'A failed outing must keep the same clear furniture interaction point.');
 assertPointClose(catRenderPoint(blockedOutingCat), originalOutingPerch,
@@ -731,10 +841,116 @@ assert.equal(blockedOutingCat.surface, 'floor',
 assert.equal(blockedOutingCat.mode, 'wandering');
 assert.ok(blockedOutingCat.routeTarget, 'A successful retry must install the floor outing route.');
 
-// Route planning may temporarily fail because another actor occupies the way.
-// The cat must retry at the configured cadence and still recover to the exact
-// furniture access after blockage lasts beyond one retarget interval.
+// A cat already resting on furniture claims that furniture, and a cat already
+// returning claims its target. A third cat must skip both complete pieces of
+// furniture rather than merely trying another access on either one.
+const claimsSystem = createCatSystem(normalCatsConfig);
+const claimsCat = catById(claimsSystem, CAT_CHARACTERS.columbo.id);
+claimsCat.x = returnSource.spawn.x;
+claimsCat.y = returnSource.spawn.y;
+claimsCat.surface = 'floor';
+claimsCat.furnitureContext = null;
+claimsCat.mode = 'resting';
+claimsCat.activityTimer = 0;
+const rankedClaimCandidates = claimsCat.furnitureRestSpots
+  .flatMap((spot, furnitureSpotIndex) => spot.accessPoints.map((point, accessIndex) => ({
+    ...point, spot, furnitureSpotIndex, accessIndex, distance: distance(claimsCat, point),
+  })))
+  .sort((left, right) => left.distance - right.distance
+    || left.spot.id.localeCompare(right.spot.id)
+    || left.accessIndex - right.accessIndex);
+const rankedClaimFurniture = [];
+for (const candidate of rankedClaimCandidates) {
+  if (!rankedClaimFurniture.some(value => value.spot.furnitureId === candidate.spot.furnitureId)) {
+    rankedClaimFurniture.push(candidate);
+  }
+}
+assert.ok(rankedClaimFurniture.length >= 3, 'The claim probe needs three distinct nearby choices.');
+const occupiedChoice = rankedClaimFurniture[0];
+const reservedChoice = rankedClaimFurniture[1];
+const expectedFreeChoice = rankedClaimCandidates.find(candidate =>
+  candidate.spot.furnitureId !== occupiedChoice.spot.furnitureId
+    && candidate.spot.furnitureId !== reservedChoice.spot.furnitureId);
+const occupiedCat = catById(claimsSystem, CAT_CHARACTERS.dusky.id);
+occupiedCat.activeFurnitureSpotIndex = occupiedChoice.furnitureSpotIndex;
+occupiedCat.activeAccessIndex = occupiedChoice.accessIndex;
+occupiedCat.x = occupiedChoice.x;
+occupiedCat.y = occupiedChoice.y;
+occupiedCat.surface = 'furniture';
+occupiedCat.furnitureContext = 'rest';
+occupiedCat.mode = 'resting';
+occupiedCat.callAttention = true;
+const reservedCat = catById(claimsSystem, CAT_CHARACTERS.momo.id);
+reservedCat.surface = 'floor';
+reservedCat.furnitureContext = null;
+reservedCat.mode = 'returning-to-furniture';
+reservedCat.routeTarget = {
+  ...reservedChoice,
+  kind: 'furniture-return',
+  furnitureSpotId: reservedChoice.spot.id,
+  furnitureId: reservedChoice.spot.furnitureId,
+};
+reservedCat.callAttention = true;
+const claimRouteRequests = [];
+const claimsStart = { x: claimsCat.x, y: claimsCat.y };
+updateCats(claimsSystem, 1 / 60, {
+  canStand: () => true,
+  blockerAt: () => null,
+  planRoute: (_cat, target) => {
+    claimRouteRequests.push({ ...target });
+    return [{ ...target }];
+  },
+});
+assertPointClose(claimsCat, claimsStart,
+  'Selecting free furniture must install a route without teleporting the cat.');
+assert.equal(claimsCat.routeTarget.furnitureId, expectedFreeChoice.spot.furnitureId,
+  'The nearest unclaimed furniture must be selected.');
+assert.ok(claimRouteRequests.every(target => target.furnitureId !== occupiedChoice.spot.furnitureId),
+  'Route planning must skip every access on furniture occupied by another cat.');
+assert.ok(claimRouteRequests.every(target => target.furnitureId !== reservedChoice.spot.furnitureId),
+  'Route planning must skip every access on furniture targeted by another returning cat.');
+
+// If the selected route becomes blocked, the cat must make a bounded retry,
+// consider other accesses and furniture, and complete without a positional
+// teleport or a permanent wait.
 const retrySource = catsConfig.cats.find(cat => cat.id === CAT_CHARACTERS.columbo.id);
+const accessFallbackSystem = createCatSystem({
+  id: 'blocked-furniture-access',
+  deterministic: true,
+  seed: 90,
+  cats: [{
+    ...retrySource,
+    id: 'access-retry-cat',
+    label: 'Access Retry Cat',
+    initialSurface: 'floor',
+    initialMode: 'resting',
+    initialTimer: 0,
+  }],
+});
+const accessFallbackCat = accessFallbackSystem.cats[0];
+let rejectedAccess = null;
+const accessFallbackRequests = [];
+updateCats(accessFallbackSystem, 1 / 60, {
+  canStand: () => true,
+  blockerAt: () => null,
+  planRoute: (_cat, target) => {
+    accessFallbackRequests.push({ ...target });
+    if (!rejectedAccess) {
+      rejectedAccess = { ...target };
+      return null;
+    }
+    return target.furnitureId === rejectedAccess.furnitureId
+      && target.accessIndex !== rejectedAccess.accessIndex ? [{ ...target }] : null;
+  },
+});
+assert.ok(rejectedAccess, 'The access fallback probe must reject an initial furniture access.');
+assert.equal(accessFallbackCat.routeTarget?.furnitureId, rejectedAccess.furnitureId,
+  'If another access on the same preferred furniture is reachable, the cat may retain that furniture.');
+assert.notEqual(accessFallbackCat.routeTarget?.accessIndex, rejectedAccess.accessIndex,
+  'A blocked access must not prevent trying another authored access on the same furniture.');
+assert.ok(accessFallbackRequests.length >= 2,
+  'The access fallback must perform a real second route-planning attempt.');
+
 const retrySystem = createCatSystem({
   id: 'blocked-furniture-return',
   deterministic: true,
@@ -749,47 +965,59 @@ const retrySystem = createCatSystem({
   }],
 });
 const retryCat = retrySystem.cats[0];
-const retryFurnitureSpotIndex = retryCat.activeFurnitureSpotIndex;
-const retryAccessIndex = retryCat.activeAccessIndex;
 let retryFrame = 0;
-const routeRequestFrames = [];
-for (; retryFrame < 480 && retryCat.surface !== 'furniture'; retryFrame += 1) {
+let initiallySelectedFurnitureId = null;
+const routeRequests = [];
+const requestedFurniture = new Set();
+let previousRetryPoint = { x: retryCat.x, y: retryCat.y };
+for (; retryFrame < 900 && retryCat.surface !== 'furniture'; retryFrame += 1) {
   updateCats(retrySystem, 1 / 60, {
-    canStand: () => true,
+    canStand: () => retryCat.routeTarget?.furnitureId !== initiallySelectedFurnitureId,
     blockerAt: () => null,
     planRoute: (_cat, target) => {
-      routeRequestFrames.push(retryFrame);
-      return retryFrame < 140 ? null : [{ ...target }];
+      routeRequests.push({ frame: retryFrame, target: { ...target } });
+      requestedFurniture.add(target.furnitureId);
+      if (target.furnitureId === initiallySelectedFurnitureId) {
+        return null;
+      }
+      return [{ ...target }];
     },
   });
+  if (!initiallySelectedFurnitureId && retryCat.routeTarget) {
+    initiallySelectedFurnitureId = retryCat.routeTarget.furnitureId;
+  }
+  const movement = distance(previousRetryPoint, retryCat);
+  assert.ok(movement <= retryCat.speed / 60 + 0.001,
+    `Blocked-route recovery must not teleport the cat at frame ${retryFrame}; moved ${movement}.`);
+  previousRetryPoint = { x: retryCat.x, y: retryCat.y };
 }
-assert.ok(routeRequestFrames.length >= 3, 'A blocked furniture return must be retried repeatedly.');
-const retryCooldownFrames = Math.floor(CAT_PROTOTYPE.routeReplanDelay * 60) - 1;
-const shortRetryGaps = [];
-for (let index = 1; index < routeRequestFrames.length && routeRequestFrames[index] < 140; index += 1) {
-  const gap = routeRequestFrames[index] - routeRequestFrames[index - 1];
-  if (gap < retryCooldownFrames) shortRetryGaps.push({ frame: routeRequestFrames[index], gap });
+assert.ok(initiallySelectedFurnitureId, 'The blocked-return probe must first select furniture.');
+assert.ok(retryFrame >= Math.floor(CAT_PROTOTYPE.blockedRetargetDelay * 60),
+  'The probe must exercise a persistent blockage through the bounded retarget delay.');
+const preRetargetRequestFrames = [...new Set(routeRequests
+  .filter(request => request.frame < Math.floor(CAT_PROTOTYPE.blockedRetargetDelay * 60))
+  .map(request => request.frame))];
+for (let index = 1; index < preRetargetRequestFrames.length; index += 1) {
+  assert.ok(preRetargetRequestFrames[index] - preRetargetRequestFrames[index - 1]
+    >= Math.floor(CAT_PROTOTYPE.routeReplanDelay * 60) - 1,
+    'A blocked route must respect the replan cooldown rather than retrying every frame.');
 }
-assert.ok(shortRetryGaps.length <= 1
-  && shortRetryGaps.every(({ frame, gap }) => frame >= CAT_PROTOTYPE.blockedRetargetDelay * 60 && gap > 1),
-'Failed route planning must preserve its cooldown except for one explicit bounded retarget, never search every frame.');
-assert.ok(routeRequestFrames.some(frame => frame > CAT_PROTOTYPE.blockedRetargetDelay * 60),
-  'The blockage probe must exercise recovery beyond the retarget delay.');
-const firstClearRouteRequest = routeRequestFrames.find(frame => frame >= 140);
-assert.ok(firstClearRouteRequest <= 140 + Math.ceil(CAT_PROTOTYPE.routeReplanDelay * 60) + 1,
-  'A route that becomes clear must be replanned on the next bounded retry.');
+assert.ok(routeRequests.some(request => request.frame
+  >= Math.floor(CAT_PROTOTYPE.blockedRetargetDelay * 60)
+    && request.target.furnitureId !== initiallySelectedFurnitureId),
+  'The bounded retarget must actually request another furniture choice.');
+assert.ok(requestedFurniture.size >= 2,
+  'Blocked recovery must consider another member of the shared furniture pool.');
 assert.equal(retryCat.surface, 'furniture', 'The cat must recover from a blocked furniture return.');
 assert.equal(retryCat.mode, 'resting');
-assert.equal(retryCat.activeFurnitureSpotIndex, retryFurnitureSpotIndex,
-  'Blocked-route recovery may change access, but must not abandon the cat’s configured furniture home.');
-assert.notEqual(retryCat.activeAccessIndex, retryAccessIndex,
-  'A persistent blockage must cycle to the authored alternate access point.');
+assert.notEqual(activeCatFurnitureSpot(retryCat).furnitureId, initiallySelectedFurnitureId,
+  'A fully blocked furniture choice must be abandoned for another reachable preference.');
+assertStaticClear(retryCat, retryCat, 'Recovered furniture access');
 assertPointClose(retryCat,
-  retryCat.furnitureRestSpots[retryCat.activeFurnitureSpotIndex].accessPoints[retryCat.activeAccessIndex],
-  'Blocked-route recovery must finish at the selected authored furniture access.');
-assertPointClose(catRenderPoint(retryCat),
-  retryCat.furnitureRestSpots[retryCat.activeFurnitureSpotIndex].perch,
-  'Blocked-route recovery must restore the original furniture perch.');
+  activeCatFurnitureSpot(retryCat).accessPoints[retryCat.activeAccessIndex],
+  'Blocked-route recovery must finish at the selected collision-safe furniture access.');
+assertPointClose(catRenderPoint(retryCat), activeCatFurnitureSpot(retryCat).perch,
+  'Blocked-route recovery must render at the newly selected furniture perch.');
 
 // Lucy must target-lock, reach, collect, carry and settle every configured cat,
 // whether that cat begins on furniture or on the floor.
@@ -883,6 +1111,6 @@ assert.equal(new Set(lucyCats.cats.map(cat => pointKey(catRenderPoint(cat)))).si
   'The three settled cats need separate visible daybed perches rather than one overlapping destination.');
 
 console.log(
-  'Cats PASS: three distinct furniture-home characters, collision-safe anchors and access, majority furniture rest, ' +
-  'exact return and bounded recovery, shared Broichan avoidance, deterministic reset, and Lucy collection for every cat.',
+  'Cats PASS: three distinct shared-pool characters, collision-safe anchors and access, majority furniture rest, ' +
+  'nearest suitable return, claims and bounded recovery, shared Broichan avoidance, deterministic reset, and Lucy collection for every cat.',
 );

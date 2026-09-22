@@ -13,7 +13,7 @@ import {
   reserveCatForLucy,
   settleCatWithLucy,
   syncCarriedCat,
-} from './cat-system.js?v=3-furniture-home';
+} from './cat-system.js?v=4-shared-furniture';
 
 export const GIRLS_PROTOTYPE = Object.freeze({
   girlRadius: 14,

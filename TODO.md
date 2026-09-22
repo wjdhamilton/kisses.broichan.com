@@ -12,6 +12,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 - [x] Make the house walls white — completed 17 September 2026.
 
+- [x] Draw the dining table over the dining chairs so their overlapping footprints read correctly from overhead, without changing furniture collision or accepted geometry — completed 22 September 2026.
+
 - [ ] Add an in-game fullscreen mode and control — recorded 6 September 2026.
 
 - [ ] PlayStation controller support — recorded 4 September 2026.
@@ -42,7 +44,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Cats
 
-- [x] Implement Dusky, Columbo and Momo as three distinct greybox characters through one shared cat system — completed 17 September 2026; normal-game Lucy calling completed 18 September 2026; furniture-resting behaviour corrected 22 September 2026. Each usually rests at an individual preferred furniture perch and makes occasional character-specific floor outings. Meeting Broichan on the floor makes the cat route back to the exact perch it left; at the perch Broichan backs away because he remembers previous nose swipes. All three share the same obstruction and collision-safe route-recovery rules, with no separate puzzle powers, and each can still be selected by Broichan's held-Space snort-and-whine call, physically reached by Lucy and carried to her room. Final art, animation and supernatural story mechanics remain later work.
+- [x] Implement Dusky, Columbo and Momo as three distinct greybox characters through one shared cat system — completed 17 September 2026; normal-game Lucy calling completed 18 September 2026; shared furniture-pool behaviour corrected 22 September 2026. All three usually rest at suitable reachable, unoccupied spots from the same preference pool: the chosen living-room rest spots (including the rug, stove and Broichan's bed, but not the media sideboard), the reading-room chair, all dining chairs, all kitchen stools and all human beds. They retain character-specific floor-outing timing and reactions. Meeting Broichan on the floor makes the cat choose a suitable spot from that pool; at the furniture Broichan backs away because he remembers previous nose swipes. All three share the same obstruction and collision-safe route-recovery rules, with no separate puzzle powers, and each can still be selected by Broichan's held-Space snort-and-whine call, physically reached by Lucy and carried to her room. Final art, animation and supernatural story mechanics remain later work.
 
 ## Broichan's bum-tache animation
 

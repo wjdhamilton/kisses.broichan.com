@@ -10,12 +10,12 @@ import { createJames, updateJames, reactJamesToReveal } from "./james-recruitmen
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=7-fair-consistent-palette";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=25-cat-furniture";
-import { girlsScenario } from "./girls-scenario.js?v=12-cat-furniture";
-import { drawGirlsEncounter } from "./girls-renderer.js?v=15-normal-lucy";
-import { blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, repelPlayerFromCats, updateCats } from "./cat-system.js?v=3-furniture-home";
-import { catsScenario, placeCatsScenario } from "./cats-scenario.js?v=3-furniture-home";
-import { drawCats } from "./cat-renderer.js?v=2-furniture-home";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=26-shared-cat-furniture";
+import { girlsScenario } from "./girls-scenario.js?v=13-shared-cat-furniture";
+import { drawGirlsEncounter } from "./girls-renderer.js?v=16-shared-cat-furniture";
+import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, repelPlayerFromCats, updateCats } from "./cat-system.js?v=4-shared-furniture";
+import { catsScenario, placeCatsScenario } from "./cats-scenario.js?v=4-shared-furniture";
+import { drawCats } from "./cat-renderer.js?v=3-shared-furniture";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
@@ -103,7 +103,7 @@ const jamesPressureMode = scenario === "james" && query.get("pressure") === "1";
 let jamesEncounter = placeJamesEncounter(jamesScenario(jamesPosition), LEVEL_DATA, placementStore.applied);
 let jamesConfig = scenario === "james" ? jamesEncounter : placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, placementStore.applied);
 let girlsConfig = buildGirlsConfig(hasNormalLucy ? 'houseCats' : scenario === 'cats' ? 'cats' : girlsPosition);
-let activeCatsConfig = buildCatsConfig();
+let activeCatsConfig;
 const TUNING_STORAGE_KEY = "kisses-movement-tuning-v3";
 const tuning = { woodFriction: 3.35, lornaEnabled: false, jamesToleranceSeconds: 30 };
 try {
@@ -179,6 +179,7 @@ const walkableFloorRegions = [
   ...layers.collisionGeometry.walkableRegions,
   ...layers.collisionGeometry.doorwayBridges.map(bridge => bridge.rect),
 ];
+activeCatsConfig = buildCatsConfig();
 
 function hasFloorAt(x, y, radius) {
   return walkableFloorRegions.some((region) => (
@@ -234,7 +235,14 @@ function buildCatsConfig() {
   const base = !scenario ? catsScenario('normal')
     : scenario === 'girls' && girlsPosition === 'reading' ? catsScenario('girls')
       : scenario === 'cats' ? catsScenario('cats') : null;
-  return base ? placeCatsScenario(base, furnitureById) : null;
+  const catFurnitureById = new Map([...furniture, ...fixedFixtures].map(item => [item.id, item]));
+  return base ? placeCatsScenario(base, catFurnitureById, {
+    isAccessClear: point => hasFloorAt(
+      point.x,
+      point.y,
+      Math.min(CAT_PROTOTYPE.radius, layers.collisionGeometry.playerRadius),
+    ) && !hitsSolid(point.x, point.y, CAT_PROTOTYPE.radius),
+  }) : null;
 }
 
 function hitsSolid(x, y, radius, ignoredSolidIds = new Set()) {
@@ -1422,8 +1430,8 @@ function update(dt) {
       canStand: canAutonomousStand,
       blockerAt: dynamicBlockerAt,
       planRoute: planCatRoute,
-      onReturnHome: (cat, spot) => setMessage(
-        `${cat.label} darts back to ${spot?.label ?? 'the furniture'} before Broichan can get any closer.`,
+      onFurnitureRetreat: (cat, spot) => setMessage(
+        `${cat.label} darts toward ${spot?.label ?? 'a clear perch'} before Broichan can get any closer.`,
       ),
     });
   }
@@ -1614,7 +1622,11 @@ function updateCatsHud() {
   const positions = Object.fromEntries(system.cats.map(cat => [cat.id, {
     x: Math.round(cat.x), y: Math.round(cat.y), waiting: cat.waitingForRoute,
     blockedBy: cat.blockedById ?? '', surface: cat.surface,
-    furnitureId: cat.furnitureRestSpots?.[cat.activeFurnitureSpotIndex]?.furnitureId ?? '',
+    furnitureId: cat.mode === 'cuddling-in-room'
+      ? cat.cuddleFurnitureSpot?.furnitureId ?? ''
+      : cat.surface === 'furniture'
+      ? cat.furnitureRestSpots?.[cat.activeFurnitureSpotIndex]?.furnitureId ?? cat.cuddleFurnitureSpot?.furnitureId ?? ''
+      : cat.routeTarget?.kind === 'furniture-return' ? cat.routeTarget.furnitureId : '',
   }]));
   const lucyActivity = state.girls?.lucyCall
     ? 'listening for Broichan'
@@ -1631,7 +1643,9 @@ function updateCatsHud() {
   catsReadout.textContent = `CATS\n${system.cats.map(cat => `${cat.label}: ${cat.waitingForRoute
     ? 'waiting for a clear route' : cat.mode === 'cuddling-in-room' ? 'cuddling with Lucy'
       : cat.surface === 'furniture' ? `resting on ${cat.furnitureRestSpots?.[cat.activeFurnitureSpotIndex]?.label ?? 'furniture'}`
-        : cat.mode}`).join(' · ')}${helperLine}`;
+        : cat.mode === 'returning-to-furniture'
+          ? `finding ${cat.furnitureRestSpots?.[cat.routeTarget?.furnitureSpotIndex]?.label ?? 'a perch'}`
+          : cat.mode}`).join(' · ')}${helperLine}`;
   catsReadout.dataset.catIds = system.cats.map(cat => cat.id).join(',');
   catsReadout.dataset.modes = JSON.stringify(modes);
   catsReadout.dataset.positions = JSON.stringify(positions);

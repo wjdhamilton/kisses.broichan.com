@@ -1,4 +1,4 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=24-normal-lucy';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=26-shared-cat-furniture';
 import { circleTouchesSolid } from './collision-geometry.js?v=1';
 import { isSightBlocked } from './restricted-wing.js?v=4-layout-refresh-1';
 

@@ -34,7 +34,10 @@ import { DIRECT_IMPACT_RECOVERY_SECONDS } from '../src/collision-response.js';
 import { DEFAULT_LEVEL_DATA } from '../src/furniture-defaults.js';
 
 const ids = GIRLS_SCENARIOS.reading.girls.map(girl => girl.id);
-const girlsCatConfig = placeCatsScenario(catsScenario('girls'), DEFAULT_LEVEL_DATA.layers.furniture);
+const girlsCatConfig = placeCatsScenario(catsScenario('girls'), [
+  ...DEFAULT_LEVEL_DATA.layers.furniture,
+  ...DEFAULT_LEVEL_DATA.layers.fixedFixtures,
+]);
 const girlsCatId = girlsCatConfig.requiredCatIds[0];
 const createGirlsCats = () => createCatSystem(girlsCatConfig);
 const girlsCat = system => catById(system, girlsCatId);
