@@ -11,14 +11,14 @@ import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=7-fair-consistent-palette";
 import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=27-family-lock";
-import { girlsScenario } from "./girls-scenario.js?v=14-family-house";
-import { drawGirlsEncounter } from "./girls-renderer.js?v=17-family-house";
+import { girlsScenario } from "./girls-scenario.js?v=15-library-start";
+import { drawGirlsEncounter } from "./girls-renderer.js?v=18-library-sitting";
 import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, repelPlayerFromCats, updateCats } from "./cat-system.js?v=4-shared-furniture";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=5-cat-preferences";
 import { drawCats } from "./cat-renderer.js?v=3-shared-furniture";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, rugItemsRemaining } from "./family-system.js?v=1";
-import { familyScenario, createFamilyScenarioItems, prepareFamilyItems } from "./family-scenario.js?v=1";
-import { drawFamily } from "./family-renderer.js?v=1";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=2-kitchen-call";
+import { familyScenario, createFamilyScenarioItems, prepareFamilyItems } from "./family-scenario.js?v=2-lobby-start";
+import { drawFamily } from "./family-renderer.js?v=2-kitchen-help";
 import { createLornaHousehold, drawLornaHousehold } from "./lorna-household.js?v=1";
 import { seededCatRandom } from "./cat-system.js?v=4-shared-furniture";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
@@ -69,6 +69,7 @@ const toleranceTitle = document.querySelector("#tolerance-title");
 const controlsPanel = document.querySelector("#controls-panel");
 const controlsToggle = document.querySelector("#controls-toggle");
 const controlsClose = document.querySelector("#controls-close");
+const infoToggle = document.querySelector("#info-toggle");
 const carriedIndicator = document.querySelector("#carried-indicator");
 const carriedIcon = document.querySelector("#carried-icon");
 const carriedIconContext = carriedIcon.getContext("2d");
@@ -938,7 +939,10 @@ function updatePlayer(dt) {
     const paReaction = state.family && reactPaToReveal(state.family, {
       origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
     });
-    setMessage(paReaction || reaction || (state.james
+    const grandmaReaction = state.family && reactGrandmaToReveal(state.family, {
+      origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
+    });
+    setMessage(paReaction || grandmaReaction || reaction || (state.james
       ? ["lounging", "getting-up", "obstruct", "pondering", "distracted"].includes(state.james.mode)
         ? "Face James in clear view, a few steps away. He needs to see the light."
         : "James is already helping."
@@ -1647,10 +1651,9 @@ function updateHud() {
   updateCatsHud();
   updateFamilyHud();
   const catQa = scenario === 'cats';
-  const total = catQa ? (state.cats?.requiredCatIds.length ?? 0)
-    : scenario === 'girls' ? state.originalItemCount : requiredItems().length;
+  const total = catQa ? (state.cats?.requiredCatIds.length ?? 0) : state.originalItemCount;
   const complete = catQa ? (state.cats?.cats.filter(cat => cat.mode === 'cuddling-in-room').length ?? 0)
-    : scenario === 'girls' ? total - girlsRemainingItems() : completedItems().length;
+    : total - girlsRemainingItems();
   toleranceValue.textContent = tuning.lornaEnabled ? `${Math.ceil(state.tolerance)}%` : "OFF";
   toleranceTitle.textContent = tuning.lornaEnabled ? "Lorna’s window of tolerance" : `Practice · wood friction ${tuning.woodFriction.toFixed(2)}×`;
   woodFrictionValue.textContent = `${tuning.woodFriction.toFixed(2)}×`;
@@ -1697,10 +1700,11 @@ function updateFamilyHud() {
   const rugCount = rugItemsRemaining(family, state.looseItems).length;
   familyReadout.textContent = `GRANDMA & PA · Lorna’s parents\n${pa.arrived
     ? `Pa: ${pa.waitingForRoute ? 'waiting for a clear route' : pa.mode}${pa.recruited ? '' : ' — face him and press B'}`
-    : 'Grandma and Pa are on their way'} · rug: ${rugCount} loose items · hoover: ${hoover.mode}\nGrandma: ${grandma.mode} · ${family.granny.arrived ? 'Granny and Grandpa have arrived by airport taxi' : 'Granny and Grandpa are coming by airport taxi'}\nLorna is stirring a saucepan for the visitors. ${family.attackRemaining > 0 ? 'Broichan is attacking the hoover — useful time is being lost!' : hoover.mode === 'warning' || hoover.mode === 'operating' ? 'Keep Broichan away from the operating hoover!' : ''}`;
+    : 'Grandma and Pa are in the lobby'} · rug: ${rugCount} loose items · hoover: ${hoover.mode}\nGrandma: ${grandma.mode}${grandma.mode === 'helping-lorna' && !grandma.calledForGuests ? ' — face her in the kitchen and press B' : ''} · ${family.granny.arrived ? 'Granny and Grandpa have arrived by airport taxi' : 'Granny and Grandpa are coming by airport taxi'}\nLorna is stirring a saucepan for the visitors. ${family.attackRemaining > 0 ? 'Broichan is attacking the hoover — useful time is being lost!' : hoover.mode === 'warning' || hoover.mode === 'operating' ? 'Keep Broichan away from the operating hoover!' : ''}`;
   familyReadout.dataset.paMode = pa.mode;
   familyReadout.dataset.paRecruited = String(pa.recruited);
   familyReadout.dataset.grandmaMode = grandma.mode;
+  familyReadout.dataset.grandmaCalled = String(grandma.calledForGuests);
   familyReadout.dataset.hoover = hoover.mode;
   familyReadout.dataset.reprieveUsed = String(family.reprieveUsed);
   familyReadout.dataset.attackCount = String(family.attackCount);
@@ -1709,9 +1713,8 @@ function updateFamilyHud() {
 
 function updateGirlsHud() {
   const encounter = state.girls;
-  const houseCatHelper = encounter?.config.id === 'house-cats';
-  girlsReadout.hidden = !encounter || houseCatHelper;
-  if (!encounter || houseCatHelper) return;
+  girlsReadout.hidden = !encounter;
+  if (!encounter) return;
   const modes = Object.fromEntries(encounter.girls.map(girl => [girl.id, girl.mode]));
   const cuddle = encounter.cuddledBy
     ? ` · ${encounter.girls.find(girl => girl.id === encounter.cuddledBy)?.label ?? encounter.cuddledBy} is cuddling Broichan`
@@ -2580,6 +2583,12 @@ function toggleCharacterSound() {
   soundToggle.setAttribute("aria-pressed", String(!choir.muted));
 }
 
+function toggleInfoPanels() {
+  const showing = document.querySelector('.play-area').classList.toggle('show-info-panels');
+  infoToggle.setAttribute('aria-pressed', String(showing));
+  infoToggle.setAttribute('aria-label', showing ? 'Hide character details' : 'Show character details');
+}
+
 window.addEventListener("keydown", (event) => {
   if (editingFurniture) return;
   // During play, Space always belongs to Broichan, including when the help
@@ -2626,6 +2635,10 @@ window.addEventListener("keydown", (event) => {
   if (event.key.toLowerCase() === "h") {
     event.preventDefault();
     if (!event.repeat) setControlsOpen(controlsPanel.hidden);
+  }
+  if (event.key.toLowerCase() === "i") {
+    event.preventDefault();
+    if (!event.repeat) toggleInfoPanels();
   }
   if (event.key === "Escape") setControlsOpen(false);
 });
@@ -2682,6 +2695,7 @@ jamesToleranceSecondsInput.addEventListener("change", () => setJamesToleranceSec
 lornaEnabledInput.addEventListener("change", () => setLornaEnabled(lornaEnabledInput.checked));
 controlsToggle.addEventListener("click", () => setControlsOpen(controlsPanel.hidden));
 controlsClose.addEventListener("click", () => setControlsOpen(false));
+infoToggle.addEventListener("click", toggleInfoPanels);
 
 for (const button of document.querySelectorAll(".move-button")) {
   const key = button.dataset.key;

@@ -13,20 +13,22 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
     id: qa ? 'grandma-pa' : 'ordinary',
     fullLoadSeconds: qa ? 150 : 180,
     label: qa ? 'Grandma and Pa inspection' : 'Family visiting',
-    instruction: 'Show Pa the bum-tache. He clears the rug and hoovers; keep Broichan clear of the running hoover. Grandma chats to Granny and Grandpa once, easing the window of tolerance.',
+    instruction: 'Call Pa with B in the east lobby. He clears the rug and hoovers; keep Broichan clear. Grandma goes to Lorna in the kitchen. Call her there with B to greet the airport guests for a brief tolerance reprieve.',
     rug: { ...rug.rect, rotationDegrees: rug.rotationDegrees ?? 0 },
     pa: {
-      id: 'pa', label: 'Pa', relation: "Lorna’s father", arrivalSeconds: qa ? 2 : 24,
-      spawn: qa ? p(393, 1156) : p(1171, 971),
-      spawnFallbacks: qa ? [p(393, 1133), p(421, 1155)] : [p(1150, 972), p(1130, 989)],
-      waitPoint: onRug(0.24, 0.80), facing: { x: 1, y: 0 },
+      id: 'pa', label: 'Pa', relation: "Lorna’s father", arrivalSeconds: 0,
+      spawn: p(1171, 971),
+      spawnFallbacks: [p(1150, 972), p(1130, 989)],
+      // He holds at the east entrance until a real bum-tache reveal calls him.
+      waitPoint: p(1171, 971), facing: { x: -1, y: 0 },
     },
     grandma: {
-      id: 'grandma', label: 'Grandma', relation: "Lorna’s mother", arrivalSeconds: qa ? 2 : 24,
+      id: 'grandma', label: 'Grandma', relation: "Lorna’s mother", arrivalSeconds: 0,
       spawn: p(1152, 992), spawnFallbacks: [p(1127, 990), p(1147, 966)],
-      // Chat beside the north-east entrance, leaving both the bench aisle
-      // and the utility-door approach clear for the other household actors.
-      waitPoint: p(1172, 963), facing: { x: -1, y: 1 },
+      // The west side of the lobby stays reachable after the taxi guests
+      // occupy the east entrance; she can chat without blocking their doorway.
+      waitPoint: p(1120, 975), facing: { x: -1, y: 1 },
+      kitchenPoint: p(850, 1100),
     },
     granny: {
       id: 'granny', label: 'Granny', relation: "James’s mother", arrivalSeconds: qa ? 34 : 86,
@@ -52,7 +54,7 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
     hooverPath: [onRug(0.20, 0.40), onRug(0.67, 0.40), onRug(0.67, 0.61),
       onRug(0.20, 0.61), onRug(0.20, 0.80), onRug(0.67, 0.80)],
     itemPlacements: [onRug(0.29, 0.53), onRug(0.57, 0.73)],
-    playerSpawn: onRug(0.28, 1.10),
+    playerSpawn: qa ? p(1170, 1010) : onRug(0.28, 1.10),
     playerFacing: { x: 0, y: -1 },
   };
 }

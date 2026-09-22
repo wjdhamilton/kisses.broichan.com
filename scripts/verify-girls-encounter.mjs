@@ -856,8 +856,12 @@ async function gameHarness(search = '?scenario=girls') {
   const listeners = new Map();
   const element = id => {
     if (!elements.has(id)) elements.set(id, {
-      hidden: true, style: {}, dataset: {}, textContent: '', value: '', disabled: false,
-      classList: { toggle() {} }, setAttribute() {}, focus() {}, blur() {},
+      hidden: true, style: {}, dataset: {}, attributes: {}, textContent: '', value: '', disabled: false,
+      classList: { values: new Set(), toggle(name) {
+        if (this.values.has(name)) { this.values.delete(name); return false; }
+        this.values.add(name); return true;
+      }, contains(name) { return this.values.has(name); } },
+      setAttribute(name, value) { this.attributes[name] = String(value); }, focus() {}, blur() {},
       addEventListener(type, callback) { this.listeners[type] = callback; }, listeners: {},
       getContext: () => drawing, getBoundingClientRect: () => ({ width: 1000, height: 800 }),
     });
@@ -984,10 +988,20 @@ assert.equal(normalGame.run('state.cats.requiredCatIds.length'), 3,
   'All three normal-game cats must be callable.');
 assert.equal(normalGame.run('requiredItems().length'), 4,
   'Adding Lucy must not replace the ordinary loose-item objective.');
-assert.equal(normalGame.run('state.originalItemCount'), 4);
-assert.equal(normalGame.element('#progress-value').textContent, '0 / 4');
-assert.equal(normalGame.element('#girls-readout').hidden, true,
-  'Normal Lucy status belongs in the cat panel rather than overlapping the James panel.');
+assert.equal(normalGame.run('state.originalItemCount'), 16,
+  'Ordinary play must count the twelve library Lego blocks and four loose items.');
+assert.equal(normalGame.run('state.girls.girls.every(girl=>girl.mode==="playing" && girl.x===girlsConfig.girls.find(config=>config.id===girl.id).spawn.x && girl.y===girlsConfig.girls.find(config=>config.id===girl.id).spawn.y)'), true,
+  'The girls begin seated around the library Lego in ordinary play.');
+assert.equal(normalGame.run('legoRemaining(state.girls)'), 12);
+assert.equal(normalGame.element('#progress-value').textContent, '0 / 16');
+assert.equal(normalGame.element('#girls-readout').hidden, false,
+  'Detailed girl status stays available when the player opens character details.');
+assert.equal(normalGame.element('#info-toggle').attributes['aria-pressed'], undefined);
+normalGame.key('i');
+assert.equal(normalGame.element('#info-toggle').attributes['aria-pressed'], 'true',
+  'The detailed panels can be shown on demand.');
+normalGame.key('i');
+assert.equal(normalGame.element('#info-toggle').attributes['aria-pressed'], 'false');
 assert.match(normalGame.element('#cats-readout').textContent, /Dusky.*Columbo.*Momo/s);
 assert.match(normalGame.element('#cats-readout').textContent, /Hold Space near a cat.*Lucy/i);
 
@@ -1084,8 +1098,11 @@ normalCompletionGame.run(`state.looseItems.filter(item=>item.required).forEach(i
 assert.equal(normalCompletionGame.run('state.status'), 'playing',
   'Putting away the loose items must still leave the dirty rug for Pa.');
 normalCompletionGame.run("state.family.hoover.mode = 'finished'; checkCompletion()");
+assert.equal(normalCompletionGame.run('state.status'), 'playing',
+  'The dirty library Lego must still keep the ordinary objective open.');
+normalCompletionGame.run("state.girls.lego.forEach(piece=>{piece.tidy=true}); checkCompletion()");
 assert.equal(normalCompletionGame.run('state.status'), 'success',
-  'Ordinary completion needs the tidy items and hoovered rug, without requiring every cat to be moved.');
+  'Ordinary completion needs the loose items, library Lego and hoovered rug, without requiring every cat to be moved.');
 assert.equal(normalCompletionGame.run("state.cats.cats.every(cat=>cat.mode!=='cuddling-in-room')"), true);
 
 const authoredRouteFailures = JSON.parse(game.run(`(() => {

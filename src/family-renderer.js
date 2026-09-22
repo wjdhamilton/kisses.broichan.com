@@ -99,7 +99,8 @@ function drawPerson(context, actor, { time, items, drawItem }) {
   const carried = items.find(item => item.id === actor.carryingId);
   const walking = actor.moving ? Math.sin((actor.travelledDistance ?? time * 45) / 6) : 0;
   const chatting = actor.mode === 'chatting';
-  const gesture = chatting ? Math.sin(time * 4 + (grandma ? 0 : 2)) * 4 : walking * 3;
+  const gesture = chatting ? Math.sin(time * 4 + (grandma ? 0 : 2)) * 4
+    : grandma && actor.mode === 'helping-lorna' ? Math.sin(time * 5) * 4 : walking * 3;
   const angle = Math.atan2(actor.facing?.y ?? 0, actor.facing?.x ?? 1);
   context.save();
   context.lineWidth = 1.5;
@@ -174,7 +175,9 @@ function drawPerson(context, actor, { time, items, drawItem }) {
   }
   context.restore();
   const suffix = pa ? PA_LABELS[actor.mode] ?? 'HELPING'
-    : grandma ? (chatting ? 'BUYING TIME' : actor.mode === 'finished' ? 'GUESTS WELCOMED' : 'AT THE ENTRANCE')
+    : grandma ? ({ waiting: 'IN THE LOBBY', 'to-kitchen': 'TO LORNA',
+      'helping-lorna': 'HELPING LORNA', 'to-guests': 'TO THE GUESTS',
+      chatting: 'BUYING TIME', finished: 'GUESTS WELCOMED' }[actor.mode] ?? 'AT THE ENTRANCE')
       : '';
   label(context, `${(actor.label ?? actor.id).toUpperCase()}${suffix ? ` · ${suffix}` : ''}`,
     actor.x, actor.y + 34, pa ? '#245d62' : grandma ? '#633a68' : '#374351', pa || grandma ? 10 : 9);

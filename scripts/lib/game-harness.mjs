@@ -10,8 +10,12 @@ export async function gameHarness(search = '', { random = () => 0.9 } = {}) {
   const listeners = new Map();
   const element = id => {
     if (!elements.has(id)) elements.set(id, {
-      hidden: true, style: {}, dataset: {}, textContent: '', value: '', disabled: false,
-      classList: { toggle() {} }, setAttribute() {}, focus() {}, blur() {},
+      hidden: true, style: {}, dataset: {}, attributes: {}, textContent: '', value: '', disabled: false,
+      classList: { values: new Set(), toggle(name) {
+        if (this.values.has(name)) { this.values.delete(name); return false; }
+        this.values.add(name); return true;
+      }, contains(name) { return this.values.has(name); } },
+      setAttribute(name, value) { this.attributes[name] = String(value); }, focus() {}, blur() {},
       listeners: {},
       addEventListener(type, callback) { this.listeners[type] = callback; },
       getContext: () => drawing,

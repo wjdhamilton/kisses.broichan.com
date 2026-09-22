@@ -319,7 +319,7 @@ body { overflow: hidden; background: #101720; }
   align-items: center;
   gap: 12px;
   height: 52px;
-  padding: 10px 68px 10px 124px;
+  padding: 10px 160px 10px 124px;
   color: #eaf3fa;
   background: linear-gradient(180deg, rgba(10, 17, 24, 0.94), rgba(10, 17, 24, 0.78));
   border-bottom: 1px solid rgba(132, 164, 190, 0.28);
@@ -389,6 +389,23 @@ body { overflow: hidden; background: #101720; }
 }
 
 .corner-button:hover, .close-button:hover { background: #34516a; }
+
+.info-button {
+  position: absolute;
+  z-index: 5;
+  top: 8px;
+  right: 58px;
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid #647b8f;
+  border-radius: 9px;
+  color: #f5f9fc;
+  background: #24394c;
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+.info-button:hover, .info-button[aria-pressed="true"] { background: #34516a; }
 
 .controls-panel {
   position: absolute;
@@ -574,6 +591,7 @@ body { overflow: hidden; background: #101720; }
   pointer-events: none;
 }
 .james-readout[hidden], .girls-readout[hidden], .cats-readout[hidden] { display: none; }
+.play-area:not(.show-info-panels) :is(.character-readout, .james-readout, .girls-readout, .family-readout, .cats-readout, .map-key) { display: none; }
 .girls-readout { border-color: #9acb83; color: #e8f8df; }
 .cats-readout {
   top: 198px;
@@ -665,7 +683,7 @@ body { overflow: hidden; background: #101720; }
 .editing-furniture .furniture-mode { top: 12px; }
 .editing-furniture .top-hud, .editing-furniture .carried-indicator,
 .editing-furniture .status-toast, .editing-furniture .dog-actions,
-.editing-furniture .corner-button, .editing-furniture .character-readout,
+.editing-furniture .corner-button, .editing-furniture .info-button, .editing-furniture .character-readout,
 .editing-furniture .james-readout, .editing-furniture .girls-readout, .editing-furniture .cats-readout,
 .editing-furniture .camera-zoom { display: none; }
 @media (max-width: 700px) {

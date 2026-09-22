@@ -41,7 +41,7 @@ export function createFamily(config = {}) {
     reprieveUsed: 0, reprieveStarted: false, conversationComplete: false,
     attackRemaining: 0, attackCount: 0, attackArmed: true, attackPosition: null,
     milestones: { paArrived: false, grandmaArrived: false, guestsArrived: false,
-      recruited: false, pickedUp: false, stored: false, rugCleared: false,
+      recruited: false, grandmaCalled: false, pickedUp: false, stored: false, rugCleared: false,
       warned: false, hooverStarted: false, hooverFinished: false,
       attacked: false, grandmaChat: false, reprieveSpent: false },
   };
@@ -50,6 +50,7 @@ export function createFamily(config = {}) {
     completedCount: 0, reactionRemaining: 0, workPauseRemaining: 0,
     deferredItems: {},
   });
+  Object.assign(family.grandma, { calledForGuests: false });
   return family;
 }
 
@@ -210,8 +211,25 @@ export function reactPaToReveal(family, context) {
   changeMode(pa, 'reaction');
   pa.facing = normalise({ x: context.origin.x - pa.x, y: context.origin.y - pa.y });
   family.milestones.recruited = true;
+  if (family.grandma.arrived && !family.grandma.calledForGuests
+      && ['arriving', 'waiting'].includes(family.grandma.mode)) {
+    changeMode(family.grandma, 'to-kitchen');
+    say(family.grandma, 'I’ll help Lorna while you get on with that.', context);
+  }
   const message = 'Right, I’ll clear that rug and give it a hoover.';
   say(pa, message, context);
+  return message;
+}
+
+export function reactGrandmaToReveal(family, context) {
+  const grandma = family?.grandma;
+  if (!family?.pa.recruited || !grandma?.arrived || grandma.mode !== 'helping-lorna'
+      || grandma.calledForGuests || !canJamesSeeReveal(grandma, context)) return null;
+  grandma.calledForGuests = true;
+  family.milestones.grandmaCalled = true;
+  grandma.facing = normalise({ x: context.origin.x - grandma.x, y: context.origin.y - grandma.y });
+  const message = 'I’ll greet Granny and Grandpa when their taxi arrives.';
+  say(grandma, message, context);
   return message;
 }
 
@@ -361,17 +379,28 @@ function updatePa(family, dt, context) {
 }
 
 function updateVisitors(family, dt, context) {
-  for (const id of ['grandma', 'granny', 'grandpa']) {
+  const { grandma, granny, grandpa } = family;
+  if (family.pa.recruited && grandma.arrived && !grandma.calledForGuests
+      && ['arriving', 'waiting'].includes(grandma.mode)) changeMode(grandma, 'to-kitchen');
+  if (grandma.arrived && grandma.mode === 'to-kitchen'
+      && moveTo(family, grandma, family.config.grandma.kitchenPoint ?? family.config.grandma.waitPoint, dt, context,
+        family.config.visitorSpeed ?? FAMILY_PROTOTYPE.visitorSpeed, 8)) {
+    changeMode(grandma, 'helping-lorna');
+    say(grandma, 'Lorna, what can I do to help?', context);
+  }
+  const guestsHere = granny.arrived && grandpa.arrived;
+  if (grandma.calledForGuests && guestsHere && grandma.mode === 'helping-lorna') changeMode(grandma, 'to-guests');
+  if (grandma.mode === 'to-guests') moveTo(family, grandma, family.config.grandma.waitPoint,
+    dt, context, family.config.visitorSpeed ?? FAMILY_PROTOTYPE.visitorSpeed, 8);
+  for (const id of ['granny', 'grandpa']) {
     const actor = family[id];
     if (!actor.arrived || actor.mode !== 'arriving') continue;
     const target = family.config[id]?.waitPoint ?? point(actor);
     if (moveTo(family, actor, target, dt, context, family.config.visitorSpeed ?? FAMILY_PROTOTYPE.visitorSpeed)) changeMode(actor, 'waiting');
   }
-  const { grandma, granny, grandpa } = family;
-  const guestsHere = granny.arrived && grandpa.arrived;
   family.milestones.guestsArrived = guestsHere;
   const chatRange = family.config.chatRange ?? 95;
-  if (!family.reprieveStarted && grandma.arrived && guestsHere
+  if (!family.reprieveStarted && grandma.calledForGuests && grandma.arrived && guestsHere
       && [granny, grandpa].every(actor => distance(actor, grandma) <= chatRange
         && !isSightBlocked(actor, grandma, context.solids ?? []))) {
     family.reprieveStarted = true;

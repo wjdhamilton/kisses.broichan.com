@@ -24,6 +24,7 @@ function drawSpeech(context, girl) {
 
 export function drawGirl(context, { girl, time = 0 } = {}) {
   const palette = GIRL_PALETTES[girl.id] ?? { clothing: girl.colour, accent: '#fff', hair: '#765' };
+  const floorSitting = girl.mode === 'playing';
   const walking = ['going-to-room', 'returning-to-play', 'mischief', 'going-to-cat', 'carrying-cat', 'restraining',
     'returning-from-push', 'roaming-to-destination', 'approaching-couch'].includes(girl.mode);
   const reacting = girl.mode === 'reacting';
@@ -40,11 +41,20 @@ export function drawGirl(context, { girl, time = 0 } = {}) {
   } else if (girl.mode === 'couch-sitting') {
     context.scale(0.82, 0.88);
   }
+  if (floorSitting) {
+    // Knees either side of a compact torso read as seated from overhead.
+    context.fillStyle = palette.clothing;
+    for (const side of [-1, 1]) {
+      context.beginPath();
+      context.arc(-5, side * 14, 5, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
   context.fillStyle = palette.clothing;
   context.strokeStyle = '#263544';
   context.lineWidth = 2;
   context.beginPath();
-  context.ellipse(0, 0, 10, 14, 0, 0, Math.PI * 2);
+  context.ellipse(0, 0, floorSitting ? 11 : 10, floorSitting ? 11 : 14, 0, 0, Math.PI * 2);
   context.fill();
   context.stroke();
   context.fillStyle = '#efc6a7';
@@ -107,7 +117,7 @@ export function drawGirl(context, { girl, time = 0 } = {}) {
   context.textBaseline = 'bottom';
   context.fillText(girl.label.toUpperCase(), 0, -25);
   context.font = '700 8px system-ui, sans-serif';
-  context.fillText(girl.waitingForRoute ? 'WAITING' : girl.mode.toUpperCase(), 0, -16);
+  context.fillText(girl.waitingForRoute ? 'WAITING' : floorSitting ? 'SITTING' : girl.mode.toUpperCase(), 0, -16);
   drawSpeech(context, girl);
   context.restore();
 }

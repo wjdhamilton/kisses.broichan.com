@@ -114,23 +114,6 @@ export const GIRLS_SCENARIOS = Object.freeze({
       Object.freeze({ id: 'lego-yellow', colour: '#e8c84d', position: p(305, 1138) }),
     ]),
   }),
-  houseCats: Object.freeze({
-    ...catHelperBase,
-    // Shared-house cast, independent of the focused Lego inspection setup.
-    // Lucy stays first for callers; the other girls use the same roaming system.
-    girls: Object.freeze([
-      catHelperLucy,
-      Object.freeze({ id: 'elizabeth', label: 'Elizabeth', colour: '#6f8fd8',
-        spawn: p(250, 520), initialMode: 'mischief', roomItems: 0, messDropCount: 0 }),
-      Object.freeze({ id: 'julia', label: 'Julia', colour: '#d86f9b',
-        spawn: p(250, 680), initialMode: 'mischief', roomItems: 0, messDropCount: 0 }),
-    ]),
-    roomRoutes,
-    returnRoutes,
-    id: 'house-cats',
-    label: 'Normal-game Lucy cat helper',
-    instruction: 'Hold Space near Dusky, Columbo or Momo to snort and whine for Lucy.',
-  }),
   cats: Object.freeze({
     ...catHelperBase,
     id: 'cats',
@@ -140,6 +123,24 @@ export const GIRLS_SCENARIOS = Object.freeze({
   }),
 });
 
+// The ordinary household shares the focused encounter's authored library
+// positions and Lego, but its girls have no extra bedroom chore quota.
+// Lucy remains first so the shared cat-call path keeps its stable actor order.
+const houseGirls = Object.freeze({
+  ...GIRLS_SCENARIOS.reading,
+  id: 'house-cats',
+  label: 'Ordinary household Lego',
+  hudTitle: 'THE GIRLS',
+  instruction: 'The girls are seated around library Lego. F clears their play circle; T and backwards movement sweep the blocks into the tub.',
+  girls: Object.freeze(['lucy', 'elizabeth', 'julia'].map(id => Object.freeze({
+    ...GIRLS_SCENARIOS.reading.girls.find(girl => girl.id === id),
+    roomItems: 0, messDropCount: 0,
+  }))),
+  requiredCatIds: catsQa.requiredCatIds,
+  lucyRoomDestination: catsQa.lucyRoomDestination,
+});
+
 export function girlsScenario(position = 'reading') {
+  if (position === 'houseCats') return houseGirls;
   return GIRLS_SCENARIOS[position] ?? GIRLS_SCENARIOS.reading;
 }

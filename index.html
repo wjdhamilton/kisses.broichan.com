@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=109-family-readout" />
+    <link rel="stylesheet" href="styles.css?v=111-clear-progress" />
   </head>
   <body>
     <main class="app-shell">
@@ -108,6 +108,7 @@
           <button id="sound-toggle" type="button" aria-pressed="true" aria-label="Toggle character sounds">Sound on</button>
         </nav>
         <button id="controls-toggle" class="corner-button" type="button" aria-controls="controls-panel" aria-expanded="false" aria-label="Show controls">?<span>H</span></button>
+        <button id="info-toggle" class="info-button" type="button" aria-controls="character-readout james-readout girls-readout family-readout cats-readout" aria-pressed="false" aria-label="Show character details">Details <kbd>I</kbd></button>
 
         <aside id="controls-panel" class="controls-panel" hidden>
           <div class="panel-header">
@@ -130,9 +131,9 @@
           </section>
           <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to sniff or crawl at a revealed opening, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. Near a cat, hold <kbd>Space</kbd> for 0.6 seconds: Broichan snorts and whines for Lucy, who comes to carry that cat to her room. Releasing early cancels the call. Slide two fingers up or down over the map to zoom in or out, centred on Broichan. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
           <p>Face your audience, then press <kbd>B</kbd>: Broichan turns side-on, points nose and bum towards them, and shines with an angelic “aaaah!”. Hold <kbd>T</kbd> to keep sweeping; add <kbd>WASD</kbd> and he backs tail-first in the chosen direction until <kbd>T</kbd> is released. He automatically looks back as part of both actions. Come out from under furniture before posing.</p>
-          <p>The focused <a href="?scenario=girls">girls’ Lego encounter</a> introduces a provisional unlimited fart supply with <kbd>F</kbd>. Each bounded green cloud clears reached girls or releases a cuddle; once they leave, steer Broichan backwards with <kbd>T</kbd> + <kbd>WASD</kbd>. Only Lego inside the visible tail’s path moves, in the direction the tail points. Try the separate <a href="?scenario=girls&amp;position=cuddle">cuddle start</a>.</p>
+          <p>The girls start seated around the library Lego. Press <kbd>F</kbd> to clear their play circle, then back up with <kbd>T</kbd> + <kbd>WASD</kbd> to sweep the Lego into its provisional tub. The <a href="?scenario=girls">focused girls’ setup</a> also exercises bedroom tidying and the separate <a href="?scenario=girls&amp;position=cuddle">cuddle start</a>. Press <kbd>I</kbd> to show or hide the detailed character readouts.</p>
           <p>Dusky, Columbo and Momo all block Broichan in ordinary play. Stay just outside the cat’s boundary and hold <kbd>Space</kbd> to call Lucy for that specific cat. The deterministic <a href="?scenario=cats">cats character scenario</a> places all three nearby for inspection.</p>
-          <p>The cats’ fight with the yako has left the living area messy. Grandma and Pa are Lorna’s parents. Pa notices the bum-tache (<kbd>B</kbd>) and independently clears the living-room rug, then hoovers. Keep Broichan away when the hoover starts! Grandma keeps James’s parents, Granny and Grandpa, talking once their airport taxi arrives, briefly pausing the tolerance drain. Lorna is busy stirring a saucepan. Try the <a href="?scenario=grandma-pa">Grandma and Pa QA setup</a>.</p>
+          <p>The cats’ fight with the yako has left the living area messy. Grandma and Pa are Lorna’s parents and start in the east lobby. Call Pa with the bum-tache (<kbd>B</kbd>); he clears the living-room rug and then hoovers. Grandma goes to help Lorna in the kitchen. Call her there with <kbd>B</kbd> to greet James’s parents, Granny and Grandpa, when their airport taxi arrives. Their chat briefly pauses the tolerance drain. Keep Broichan away from Pa’s running hoover. Try the <a href="?scenario=grandma-pa">Grandma and Pa QA setup</a>.</p>
           <p>James notices the bum-tache when he is close, looking, and in front of its light. He usually gets on with tidying by himself, but may become stuck pondering an item or stop to look at his phone. Flash again to get his attention and recover useful help. Try: <a href="?scenario=james&amp;position=passage">sofa start</a>, <a href="?scenario=james&amp;position=passage&amp;pressure=1">sofa start under time pressure</a>, <a href="?scenario=james&amp;position=open">open room</a>, or <a href="?scenario=james&amp;position=wall">around a wall</a>. Each scatters eight items around the shared house; practice starts frozen and the pressure link starts Lorna and the clock.</p>
           <div class="d-pad" aria-label="Direction controls">
             <button class="move-button up" type="button" data-key="w" aria-label="Move up">▲</button>
@@ -151,6 +152,6 @@
         </aside>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=150-family-integration"></script>
+    <script type="module" src="src/game.js?v=151-library-lobby-start"></script>
   </body>
 </html>

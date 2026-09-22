@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  createFamily, familyActors, updateFamily, canPaSeeReveal, reactPaToReveal,
+  createFamily, familyActors, updateFamily, canPaSeeReveal, reactPaToReveal, reactGrandmaToReveal,
   hooverPosition, rugItemsRemaining,
 } from '../src/family-system.js';
 import { familyScenario, createFamilyScenarioItems } from '../src/family-scenario.js';
@@ -9,6 +9,7 @@ import { LORNA_HOUSEHOLD_TASK, createLornaHousehold, drawLornaHousehold } from '
 import { claimItem, ownsItem, releaseItem, storeItem } from '../src/item-ownership.js';
 import { JAMES_RECRUITMENT } from '../src/james-recruitment.js';
 import { DEFAULT_LEVEL_DATA } from '../src/furniture-defaults.js';
+import { planPoint } from '../src/house-plan.js';
 import { circleTouchesSolid } from '../src/collision-geometry.js';
 import { findForcedReturnRoute } from '../src/restricted-wing.js';
 import { REVEAL_TIME, FART_EMIT_TIME } from '../src/broichan-actions.js';
@@ -40,7 +41,15 @@ function drawingContext() {
   assert.match(normal.grandma.relation, /Lorna/);
   assert.match(normal.granny.relation, /James/);
   assert.match(normal.grandpa.relation, /James/);
-  assert.ok(qa.pa.arrivalSeconds < normal.pa.arrivalSeconds);
+  assert.equal(qa.pa.arrivalSeconds, 0);
+  assert.equal(normal.pa.arrivalSeconds, 0);
+  for (const setup of [normal, qa]) {
+    for (const actor of [setup.pa, setup.grandma]) {
+      assert.ok(actor.spawn.x > planPoint(979, 947).x && actor.spawn.x < planPoint(1190, 1030).x
+        && actor.spawn.y >= planPoint(979, 947).y && actor.spawn.y < planPoint(1190, 1030).y,
+        `${actor.id} must begin in the east boot lobby in both household setups.`);
+    }
+  }
   assert.equal(qa.paSpeed, normal.paSpeed);
   assert.equal(qa.reprieveSeconds, normal.reprieveSeconds);
   assert.equal(qa.hooverAttackSeconds, normal.hooverAttackSeconds);
@@ -59,7 +68,7 @@ function drawingContext() {
     near(movedConfig.hooverPath[i].x - qa.hooverPath[i].x, 24, 'Hoover path follows the applied rug');
     near(movedConfig.hooverPath[i].y - qa.hooverPath[i].y, 18, 'Hoover path follows the applied rug');
   }
-  near(movedConfig.pa.waitPoint.x - qa.pa.waitPoint.x, 24, 'Pa follows the applied rug');
+  near(movedConfig.pa.waitPoint.x - qa.pa.waitPoint.x, 0, 'Pa remains at the east lobby start');
 }
 
 // Ownership uses the same one-owner transitions for Pa, James and Broichan.
@@ -331,6 +340,19 @@ for (const otherId of ['james', 'player']) {
 }
 
 {
+  const test = fixture();
+  Object.assign(test.player, test.config.grandma.spawn);
+  test.step();
+  assert.equal(test.family.grandma.arrived, false, 'An occupied lobby spot delays Grandma safely.');
+  test.flash();
+  Object.assign(test.player, point(650, 450));
+  test.step();
+  assert.equal(test.family.grandma.arrived, true);
+  assert.equal(test.family.grandma.mode, 'helping-lorna',
+    'A delayed Grandma still goes to help Lorna after Pa has already been called.');
+}
+
+{
   const test = fixture({ clean: true });
   test.step(); test.flash();
   test.until(() => test.family.hoover.mode === 'warning');
@@ -372,8 +394,15 @@ for (const otherId of ['james', 'player']) {
 
 for (const fps of [30, 60, 120]) {
   const test = fixture();
-  test.advance(3.9, fps);
-  assert.equal(test.family.reprieveStarted, false, 'Grandma cannot delay guests who have not arrived.');
+  test.advance(4.5, fps);
+  assert.equal(test.family.reprieveStarted, false, 'Guests cannot be delayed before Grandma is called.');
+  test.family.pa.recruited = true;
+  test.family.grandma.mode = 'helping-lorna';
+  test.family.grandma.facing = point(-1, 0);
+  const call = { origin: point(test.family.grandma.x - 50, test.family.grandma.y),
+    direction: point(1, 0), player: test.player, solids: [] };
+  assert.ok(reactGrandmaToReveal(test.family, call));
+  assert.equal(reactGrandmaToReveal(test.family, call), null, 'A second call cannot renew Grandma’s visit.');
   test.until(() => test.family.reprieveStarted, 2, fps);
   assert.equal(test.family.grandma.mode, 'chatting');
   test.advance(16, fps);
@@ -387,6 +416,7 @@ for (const fps of [30, 60, 120]) {
 }
 {
   const test = fixture({ config: { reprieveSeconds: 300 } });
+  test.family.grandma.calledForGuests = true;
   test.until(() => test.family.reprieveStarted);
   const result = test.step(30);
   assert.ok(result.reprieveSeconds <= 15);
@@ -441,10 +471,15 @@ function advanceChecked(game, seconds, fps = 30) {
 
 const normal = await gameHarness('');
 assertActiveCast(normal);
-assert.equal(normal.run('state.originalItemCount'), 4,
-  'Ordinary play must preserve its existing four-item objective.');
-assert.equal(normal.run('remainingObjectives()'), 5,
-  'The visible rug task adds exactly one work unit to the same pressure system.');
+assert.equal(normal.run('requiredItems().length'), 4,
+  'Ordinary play must preserve its existing four loose-item identities.');
+assert.equal(normal.run('state.originalItemCount'), 16,
+  'Ordinary play includes the twelve library Lego blocks with its four loose items.');
+assert.equal(normal.run('remainingObjectives()'), 17,
+  'The library Lego and visible rug task enter the same pressure system.');
+assert.equal(normal.run('state.girls.girls.every(girl=>girl.mode==="playing" && girl.x===girlsConfig.girls.find(config=>config.id===girl.id).spawn.x && girl.y===girlsConfig.girls.find(config=>config.id===girl.id).spawn.y)'), true,
+  'All three girls begin seated around Lego in the library.');
+assert.equal(normal.run('state.girls.lego.length'), 12);
 assert.equal(normal.run('rugItemsRemaining(state.family,state.looseItems).length'), 2,
   'Ordinary Pa must have useful real rug work, not only a scenario-specific implementation.');
 normal.run('tuning.lornaEnabled=true');
@@ -476,8 +511,22 @@ assert.equal(qa.run('state.family.pa.recruited'), false, 'B cannot recruit befor
 qa.advance(REVEAL_TIME / 2 + 0.02);
 assert.equal(qa.run('state.family.pa.recruited'), true, 'The real correctly aimed B input must recruit Pa.');
 qa.keyUp('b');
-advanceChecked(qa, 15);
+advanceChecked(qa, 37);
 assert.ok(qa.run('state.family.pa.completedCount>=1'), 'Pa must genuinely deliver rug items through the real shared inventory.');
+assert.equal(qa.run('state.family.grandma.mode'), 'helping-lorna',
+  'Grandma must leave the only entrance and help Lorna in the kitchen after Pa is called.');
+assert.equal(qa.run('state.family.reprieveStarted'), false,
+  'The airport taxi alone cannot trigger Grandma’s delay before Broichan calls her.');
+assert.equal(qa.run(`(() => {
+  const grandma=state.family.grandma;
+  const candidate={x:grandma.x+15,y:grandma.y+56};
+  if(!canStandAt(candidate.x,candidate.y,state.player.radius))return false;
+  Object.assign(state.player,candidate,{facing:{x:-0.26,y:-0.96},velocity:{x:0,y:0},action:null});
+  return true;
+})()`), true, 'Broichan needs a collision-clear kitchen position from which to call Grandma.');
+qa.key('b'); qa.advance(REVEAL_TIME + 0.04); qa.keyUp('b');
+assert.equal(qa.run('state.family.grandma.calledForGuests'), true,
+  'The real bum-tache reveal must call Grandma while she is helping Lorna.');
 assert.ok(qa.run('state.cats.cats.some(cat=>cat.activityCount>0)'),
   'The deterministic snapshot must include real cat activity, not only initial placements.');
 const runtimeSnapshot = game => game.json('({family:state.family,cats:state.cats,girls:state.girls,james:state.james,lorna:state.lorna,items:state.looseItems,tolerance:state.tolerance})');
@@ -485,7 +534,10 @@ const firstTrace = runtimeSnapshot(qa);
 qa.key('r');
 advanceChecked(qa, 8);
 qa.key('b'); qa.advance(REVEAL_TIME / 2); qa.advance(REVEAL_TIME / 2 + 0.02); qa.keyUp('b');
-advanceChecked(qa, 15);
+advanceChecked(qa, 37);
+qa.run(`(() => {const grandma=state.family.grandma;
+  Object.assign(state.player,{x:grandma.x+15,y:grandma.y+56,facing:{x:-0.26,y:-0.96},velocity:{x:0,y:0},action:null});})()`);
+qa.key('b'); qa.advance(REVEAL_TIME + 0.04); qa.keyUp('b');
 assert.deepEqual(runtimeSnapshot(qa), firstTrace,
   'Restarting QA must reproduce family, James, all girls, all cats, items and pressure after real autonomous work.');
 
@@ -620,6 +672,9 @@ for (let batch = 0; batch < 25 && !combined.run('state.cats.cats.find(cat=>cat.i
 assert.ok(combined.run('state.cats.cats.find(cat=>cat.id==="reading-room-cat").carriedBy'
   + '||state.cats.cats.find(cat=>cat.id==="reading-room-cat").mode==="cuddling-in-room"'),
   'Lucy must physically reach and pick up the locked cat in the full mixed cast.');
+for (let batch=0;batch<35 && !combined.run('state.family.pa.completedCount+state.james.completedCount>0');batch+=1) {
+  advanceChecked(combined, 1);
+}
 assert.ok(combined.run('state.family.pa.completedCount+state.james.completedCount>0'));
 assert.ok(combined.run('roomItemsRemaining(state.girls)<10'));
 assert.equal(combined.run('state.status'), 'playing', 'Unfinished Lego must keep the shared tidy objective open.');
@@ -653,8 +708,9 @@ console.log('Grandma/Pa combined-config PASS: real F, bedroom progress, T with p
 // one pending rug task, threshold 30). Exercise the production drop callback.
 const growing = await gameHarness('?scenario=grandma-pa');
 growing.run(`(() => {
+  const previousGirlsWork=legoRemaining(state.girls)+roomItemsRemaining(state.girls);
   state.girls=createGirlsEncounter({...buildGirlsConfig('reading'),random:seededCatRandom(715)});
-  state.originalItemCount+=legoRemaining(state.girls)+roomItemsRemaining(state.girls);
+  state.originalItemCount+=legoRemaining(state.girls)+roomItemsRemaining(state.girls)-previousGirlsWork;
   state.toleranceThreshold=30;
   state.tolerance=67;
 })()`);
