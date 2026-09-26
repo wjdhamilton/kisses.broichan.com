@@ -20,6 +20,8 @@ export const JAMES_RECRUITMENT = Object.freeze({
   interruptReaction: 0.6,
   recoveryReaction: 0.9,
   replanDelay: 0.65,
+  furnitureBlockedTimeout: 4,
+  furnitureRetryDelay: 5,
   navigationCellSize: 12,
   navigationNodesPerFrame: 24,
   navigationMillisecondsPerFrame: 3,
@@ -61,6 +63,9 @@ export function createJames(config = {}) {
     reactionRemaining: 0, reactionKind: null, resumeMode: null,
     ponderRemaining: 0, pendingPonder: false, ponderAtTravelledDistance: Infinity,
     postStoreRemaining: 0, completedCount: 0, recruitmentCount: 0,
+    targetFurnitureId: null, restoredFurnitureCount: 0, furnitureBlockedRemaining: 0,
+    furnitureItemPriority: false,
+    furnitureRetryRemaining: new Map(), furnitureRestoreRetryRemaining: 0, lastCompletedWork: null,
     stuporInterruptions: 0, recoveryCount: 0, distractionCount: 0, pendingDistraction: false,
     lyingAmount: startsLying ? 1 : 0, getUpRemaining: 0, getUpStart: null,
     waitingToStand: false,
@@ -186,8 +191,10 @@ export function reactJamesToReveal(james, context) {
     james.recruitmentCount += 1;
     james.milestones.recruited = true;
     const resumeMode = james.mode === "lounging" ? "getting-up" : "seeking";
+    const furnitureWaiting = context.furnitureJobs?.some(job => !job.restored);
     return react(james, "recruit", JAMES_RECRUITMENT.recruitmentReaction, resumeMode,
-      james.lyingAmount > 0 ? "Oh! Right. I'm up — I'll put something away." : "Oh! Right. I'll put something away.");
+      furnitureWaiting ? "Oh! Right. I'll get the furniture straight." :
+        james.lyingAmount > 0 ? "Oh! Right. I'm up — I'll put something away." : "Oh! Right. I'll put something away.");
   }
   if (james.mode === "pondering") {
     james.stuporInterruptions += 1;
@@ -208,8 +215,10 @@ function boundsFor(james, context) {
 function navigationFor(james, context) {
   let navigation = navigationStates.get(james);
   const solids = context.solids ?? EMPTY_SOLIDS;
-  if (!navigation || navigation.solids !== solids || navigation.solidCount !== solids.length) {
-    navigation = { solids, solidCount: solids.length, staticWalkability: new Map(), search: null };
+  if (!navigation || navigation.solids !== solids || navigation.solidCount !== solids.length ||
+      navigation.geometryRevision !== context.geometryRevision) {
+    navigation = { solids, solidCount: solids.length, geometryRevision: context.geometryRevision,
+      staticWalkability: new Map(), search: null };
     navigationStates.set(james, navigation);
   }
   return navigation;
@@ -486,11 +495,121 @@ function syncCarriedItem(james, context) {
   item.position = { x: james.x + james.facing.x * 11, y: james.y + james.facing.y * 11 };
 }
 
+function hasUsefulWork(context) {
+  return context.furnitureJobs?.some(job => !job.restored) || context.items.some(item =>
+    item.state === "loose" && item.ownerId == null && destinationFor(item, context));
+}
+
+function deferFurniture(james, job, context) {
+  james.furnitureRetryRemaining.set(job.id,
+    james.config.furnitureRetryDelay ?? JAMES_RECRUITMENT.furnitureRetryDelay);
+  james.targetFurnitureId = null;
+  james.furnitureBlockedRemaining = 0;
+  james.furnitureRestoreRetryRemaining = 0;
+  // A failed move may be blocked by a loose prop. Complete one real item
+  // delivery before returning to furniture, so two blocked jobs cannot keep
+  // alternating through their independent retry windows forever.
+  james.furnitureItemPriority = true;
+  changeMode(james, "seeking");
+  say(james, "I need room to move that. I'll try again in a moment.", context);
+}
+
+function hasFurnitureWorkPoint(job) {
+  return Number.isFinite(job.position?.x) && Number.isFinite(job.position?.y)
+    && Number.isFinite(job.focusPoint?.x) && Number.isFinite(job.focusPoint?.y);
+}
+
+// Furniture stays under the world's ownership: James reaches a real work
+// point, spends time bracing the piece, then asks the world to perform its
+// collision-checked restoration. A blocked job never strands all his work.
+function updateFurnitureWork(james, dt, context) {
+  // Keep both hands free for furniture. Normal item pickup already changes to
+  // storing, but a recovered/externally changed mode must preserve ownership
+  // and deliver its actual item before taking on a furniture job.
+  if (james.carryingId) {
+    syncCarriedItem(james, context);
+    if (james.carryingId) {
+      changeMode(james, "storing");
+      return true;
+    }
+  }
+  if (james.furnitureItemPriority) {
+    if (context.items.some(item => item.state === "loose" && item.ownerId == null
+        && destinationFor(item, context))) return false;
+    james.furnitureItemPriority = false;
+  }
+  const jobs = context.furnitureJobs ?? [];
+  let job = jobs.find(candidate => candidate.id === james.targetFurnitureId && !candidate.restored
+    && hasFurnitureWorkPoint(candidate));
+  if (!job) {
+    james.targetFurnitureId = null;
+    james.furnitureBlockedRemaining = 0;
+    james.furnitureRestoreRetryRemaining = 0;
+    if (james.mode === "restoring") changeMode(james, "seeking");
+    job = jobs.filter(candidate => !candidate.restored && hasFurnitureWorkPoint(candidate)
+      && !james.furnitureRetryRemaining.has(candidate.id))
+      .sort((left, right) => distance(james, left.position) - distance(james, right.position))[0];
+    if (!job) return false;
+    james.targetFurnitureId = job.id;
+    james.targetItemId = null;
+    changeMode(james, "seeking");
+  }
+  if (!reached(james, job.position, 3, context)) {
+    if (james.mode !== "seeking") changeMode(james, "seeking");
+    if (!moveTo(james, job.position, 3, dt, context)) {
+      james.furnitureBlockedRemaining = james.moving ? 0 : james.furnitureBlockedRemaining + dt;
+      if (james.furnitureBlockedRemaining >=
+          (james.config.furnitureBlockedTimeout ?? JAMES_RECRUITMENT.furnitureBlockedTimeout)) {
+        deferFurniture(james, job, context);
+      }
+      return true;
+    }
+  }
+  if (james.mode !== "restoring") {
+    changeMode(james, "restoring");
+    james.furnitureBlockedRemaining = 0;
+    say(james, "Let's get this the right way round.", context);
+  }
+  james.facing = normalise({ x: job.focusPoint.x - james.x, y: job.focusPoint.y - james.y });
+  job.progress = Math.min(1, (job.progress ?? 0) + dt / Math.max(0.01, job.workSeconds ?? 2.4));
+  if (job.progress < 1) return true;
+  james.furnitureBlockedRemaining += dt;
+  james.furnitureRestoreRetryRemaining = Math.max(0, james.furnitureRestoreRetryRemaining - dt);
+  if (james.furnitureRestoreRetryRemaining > 0) return true;
+  if (context.restoreFurniture?.(job, james)) {
+    james.restoredFurnitureCount += 1;
+    james.lastCompletedWork = "furniture";
+    james.targetFurnitureId = null;
+    james.furnitureBlockedRemaining = 0;
+    if (james.recoveryCount > 0) james.milestones.resumedUsefulHelp = true;
+    say(james, `${job.label} back in place.`, context);
+    const forcedPhone = james.config.furniturePhoneAfter === james.restoredFurnitureCount;
+    james.pendingDistraction = Boolean(hasUsefulWork(context)) &&
+      (forcedPhone || randomEvent(james, "distractionChance", JAMES_RECRUITMENT.distractionChance));
+    james.postStoreRemaining = james.config.postStoreDelay ?? JAMES_RECRUITMENT.postStoreDelay;
+    changeMode(james, "after-store");
+  } else {
+    james.furnitureRestoreRetryRemaining = JAMES_RECRUITMENT.replanDelay;
+    if (james.speech !== "Give me some room to put this back." || james.speechRemaining <= 0) {
+      say(james, "Give me some room to put this back.", context);
+    }
+    if (james.furnitureBlockedRemaining >=
+        (james.config.furnitureBlockedTimeout ?? JAMES_RECRUITMENT.furnitureBlockedTimeout)) {
+      deferFurniture(james, job, context);
+    }
+  }
+  return true;
+}
+
 export function updateJames(james, dt, context) {
   if (!james || !Number.isFinite(dt) || dt <= 0) return;
   james.moving = false;
   james.speechRemaining = Math.max(0, james.speechRemaining - dt);
   james.replanRemaining = Math.max(0, james.replanRemaining - dt);
+  for (const [id, remaining] of james.furnitureRetryRemaining) {
+    if (remaining <= dt) james.furnitureRetryRemaining.delete(id);
+    else james.furnitureRetryRemaining.set(id, remaining - dt);
+  }
   if (james.mode === "lounging") {
     // He stays put until a visible bum-tache recruits him.
   } else if (james.mode === "getting-up") {
@@ -546,7 +665,8 @@ export function updateJames(james, dt, context) {
       if (james.resumeMode === "getting-up") beginGettingUp(james);
       else changeMode(james, james.resumeMode);
     }
-  } else if (james.mode === "seeking" || james.mode === "idle") {
+  } else if (james.mode === "seeking" || james.mode === "idle" || james.mode === "restoring") {
+    if (updateFurnitureWork(james, dt, context)) return;
     let target = context.items.find((item) => item.id === james.targetItemId && item.state === "loose" && item.ownerId == null);
     if (!target) {
       const preference = (item) => {
@@ -560,7 +680,11 @@ export function updateJames(james, dt, context) {
       james.routeTarget = null;
     }
     if (!target) {
-      if (james.mode !== "idle") { changeMode(james, "idle"); say(james, "Nothing else loose here. I'll wait.", context); }
+      if (james.mode !== "idle") {
+        changeMode(james, "idle");
+        say(james, context.furnitureJobs?.some(job => !job.restored)
+          ? "I'll try that furniture again in a moment." : "Nothing else loose here. I'll wait.", context);
+      }
       lookAtBroichan(james, context);
     } else {
       if (james.mode !== "seeking") changeMode(james, "seeking");
@@ -618,10 +742,12 @@ export function updateJames(james, dt, context) {
     }
     if (reachedDestination && storeItem(james, item, "james", destination, jamesCarriedItemPosition(james))) {
       james.completedCount += 1;
+      james.furnitureItemPriority = false;
+      james.lastCompletedWork = "item";
       clearPendingPonder(james);
       james.milestones.firstItemStored = true;
       say(james, `${item.label} put away.`, context);
-      const moreWork = context.items.some((candidate) => candidate.state === "loose" && candidate.ownerId == null && destinationFor(candidate, context));
+      const moreWork = hasUsefulWork(context);
       james.pendingDistraction = moreWork && randomEvent(james, "distractionChance", JAMES_RECRUITMENT.distractionChance);
       james.postStoreRemaining = james.config.postStoreDelay ?? JAMES_RECRUITMENT.postStoreDelay;
       changeMode(james, "after-store");

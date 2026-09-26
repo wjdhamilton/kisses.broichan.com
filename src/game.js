@@ -6,20 +6,23 @@ import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-acti
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=27-directional-actions";
-import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=11-dynamic-actors";
+import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=12-furniture-jobs";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { drawJames } from "./james-renderer.js?v=7-fair-consistent-palette";
+import { drawJames } from "./james-renderer.js?v=8-furniture-work";
 import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=29-sweep-speed";
 import { girlsScenario } from "./girls-scenario.js?v=17-lego-cat";
 import { drawGirlsEncounter } from "./girls-renderer.js?v=18-library-sitting";
 import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, repelPlayerFromCats, updateCats } from "./cat-system.js?v=5-lucy-release";
-import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=5-cat-preferences";
+import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=6-mission-perches";
 import { drawCats } from "./cat-renderer.js?v=3-shared-furniture";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=4-entrance-delay";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=4-entrance-delay";
 import { drawFamily } from "./family-renderer.js?v=2-kitchen-help";
 import { createLornaHousehold, drawLornaHousehold } from "./lorna-household.js?v=1";
+import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=1";
+import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=1";
+import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from "./living-room-mission.js?v=1";
 import { drawKissesEnding } from "./kisses-ending.js?v=1";
 import { seededCatRandom } from "./cat-system.js?v=5-lucy-release";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
@@ -82,6 +85,10 @@ const jamesReadout = document.querySelector("#james-readout");
 const girlsReadout = document.querySelector("#girls-readout");
 const catsReadout = document.querySelector("#cats-readout");
 const familyReadout = document.querySelector("#family-readout");
+const missionStrip = document.querySelector("#mission-strip");
+const missionTitle = document.querySelector("#mission-title");
+const missionHint = document.querySelector("#mission-hint");
+const missionHintButton = document.querySelector("#mission-hint-button");
 const cameraZoomOutput = document.querySelector("#camera-zoom");
 const choir = createBumtacheAudio();
 const broichanCall = createBroichanCallAudio();
@@ -107,7 +114,8 @@ const watchers = layers.detectionGeometry?.watchers ?? [];
 const query = new URLSearchParams(window.location.search);
 const scenario = query.get("scenario");
 const hasFocusedGirlsObjectives = scenario === 'girls' || scenario === 'cats';
-const hasFamily = !scenario || scenario === 'grandma-pa';
+const hasLivingRoomMission = !scenario || scenario === 'living-room';
+const hasFamily = hasLivingRoomMission || scenario === 'grandma-pa';
 const hasNormalLucy = hasFamily;
 const jamesPosition = query.get("position") ?? "passage";
 const girlsPosition = query.get("position") ?? "reading";
@@ -179,8 +187,9 @@ function makeSolids() {
     const shape = entityCollider(fixturesById.get(id));
     if (shape) solids.push({ id, ...shape });
   }
-  for (const id of geometry.furnitureSolidIds) {
-    const shape = entityCollider(furnitureById.get(id));
+  for (const item of furniture.filter(entity => entity.collides)) {
+    const id = item.id;
+    const shape = entityCollider(item);
     if (shape) solids.push({ id, ...shape });
   }
   return solids;
@@ -246,13 +255,17 @@ function buildGirlsConfig(position) {
   };
 }
 
-function buildCatsConfig() {
+function buildCatsConfig(restoration = null) {
   const base = hasFamily ? catsScenario('normal')
     : scenario === 'girls' && girlsPosition === 'reading' ? catsScenario('girls')
       : scenario === 'cats' ? catsScenario('cats') : null;
   const catFurnitureById = new Map([...furniture, ...fixedFixtures].map(item => [item.id, item]));
+  const overturned = restoration?.jobs.filter(job => !job.restored) ?? [];
   return base ? placeCatsScenario(base, catFurnitureById, {
     preferredFurnitureIds: placementStore.appliedCatFurnitureIds,
+    // Keep James's sightline clear while this room needs work. Every chosen
+    // perch, including his sofa, returns when the room is righted.
+    unavailableFurnitureIds: [...overturned.map(job => job.id), ...(overturned.length ? ['living-grey-sofa'] : [])],
     isAccessClear: point => hasFloorAt(
       point.x,
       point.y,
@@ -440,7 +453,7 @@ function scenarioConfig() {
     const familyConfig = familyScenario(scenario === 'grandma-pa' ? 'qa' : 'normal', activeLevel);
     return { time: pressure.pressureHorizonSeconds, threshold: 30,
       fullLoadSeconds: familyConfig.fullLoadSeconds,
-      label: familyConfig.instruction };
+      label: hasLivingRoomMission ? 'The cats drove out the fox-demon. Help put the living room right.' : familyConfig.instruction };
   }
   if (scenario === "james") {
     const practiceItemCount = createJamesScenarioItems(jamesEncounter).length;
@@ -498,17 +511,22 @@ function nearbyClearPoint(preferred, isClear) {
 }
 
 function newState() {
+  // Runtime battle damage is rebuilt from the accepted applied homes on restart.
+  furniture = furnitureWithPlayabilityOverrides(layers.furniture);
+  furnitureById = new Map(furniture.map(item => [item.id, item]));
+  solids = makeSolids();
+  navigationStaticCache.clear();
   const config = scenarioConfig();
   const familyConfig = hasFamily ? familyScenario(scenario === 'grandma-pa' ? 'qa' : 'normal', activeLevel) : null;
   const family = familyConfig ? createFamily(familyConfig) : null;
   const girls = hasFocusedGirlsObjectives || hasNormalLucy ? createGirlsEncounter(girlsConfig) : null;
-  if (girls && scenario === 'grandma-pa') girls.random = seededCatRandom(9347);
+  if (girls && (scenario === 'grandma-pa' || scenario === 'living-room')) girls.random = seededCatRandom(9347);
   const impactQa = scenario === "impact";
   const restrictedQa = scenario === "restricted";
   const hideQa = scenario === "hide";
   const hideCarryQa = scenario === "hide-carry";
   const carryQa = scenario === "carry";
-  const playerSpawn = clonePoint(scenario === 'grandma-pa' ? familyConfig.playerSpawn : scenario === "james" ? jamesEncounter.playerSpawn
+  const playerSpawn = clonePoint(scenario === 'living-room' ? jamesConfig.playerSpawn : scenario === 'grandma-pa' ? familyConfig.playerSpawn : scenario === "james" ? jamesEncounter.playerSpawn
     : hasFocusedGirlsObjectives ? girlsConfig.playerSpawn
     : impactQa ? activeLevel.qaSpawns.impact
       : restrictedQa ? activeLevel.qaSpawns.restricted
@@ -538,6 +556,23 @@ function newState() {
     looseItems.find((item) => item.id === "loose-shoe").state = "carried";
     looseItems.find((item) => item.id === "loose-shoe").ownerId = "player";
   }
+  const furnitureRestoration = hasLivingRoomMission ? createLivingRoomFurniture({
+    furniture, solids,
+    isFloorClear: (x, y, radius) => hasFloorAt(x, y, radius),
+    protectedPoints: [
+      { ...playerSpawn, radius: layers.collisionGeometry.playerRadius },
+      { ...jamesConfig.standPoint, radius: 18 },
+      ...(girls?.girls ?? []),
+      ...looseItems.filter(item => item.state === 'loose').map(item => ({ ...item.position, radius: item.radius })),
+    ],
+  }) : null;
+  if (furnitureRestoration) {
+    furniture = furnitureRestoration.runtimeFurniture;
+    furnitureById = new Map(furniture.map(item => [item.id, item]));
+    solids = makeSolids();
+  }
+  activeCatsConfig = buildCatsConfig(furnitureRestoration);
+  const furnitureCount = furnitureRestoration?.jobs.length ?? 0;
   const catObjectiveCount = scenario === 'cats'
     ? (activeCatsConfig?.requiredCatIds?.length ?? activeCatsConfig?.cats?.length ?? 0) : 0;
   const originalItemCount = girls
@@ -548,8 +583,8 @@ function newState() {
     ? (scenario === 'cats' ? catObjectiveCount : legoRemaining(girls) + roomItemsRemaining(girls))
     : looseItems.filter((item) => item.required && item.state !== "stored").length + legoRemaining(girls) + roomItemsRemaining(girls);
   const initialTolerance = toleranceForState({
-    remainingItems: remainingItemCount + (family ? 1 : 0),
-    originalItems: originalItemCount + (family ? 1 : 0),
+    remainingItems: remainingItemCount + (family ? 1 : 0) + furnitureCount,
+    originalItems: originalItemCount + (family ? 1 : 0) + furnitureCount,
     originalTime: config.time,
     failureThreshold: config.threshold,
     fullLoadSeconds: config.fullLoadSeconds,
@@ -558,7 +593,7 @@ function newState() {
     id: 'player',
     ...playerSpawn,
     radius: layers.collisionGeometry.playerRadius,
-    facing: scenario === 'grandma-pa' ? { ...familyConfig.playerFacing } : scenario === "james" ? { ...jamesEncounter.playerFacing }
+    facing: scenario === 'living-room' ? { ...jamesConfig.playerFacing } : scenario === 'grandma-pa' ? { ...familyConfig.playerFacing } : scenario === "james" ? { ...jamesEncounter.playerFacing }
       : hasFocusedGirlsObjectives ? { ...girlsConfig.playerFacing } : impactQa ? { x: 1, y: 0 } : { x: 0, y: -1 },
     velocity: impactQa ? { x: 330, y: 0 } : { x: 0, y: 0 },
     massKg: PLAYER_MASS_KG,
@@ -577,9 +612,10 @@ function newState() {
     locomotion: { state:"sit", phase:0, sit:1, crouch:0, run:0, moving:false },
   };
   const james = hasFamily || scenario === "james" ? createJames({ ...jamesConfig,
+    furniturePhoneAfter: hasLivingRoomMission ? 1 : undefined,
     preferredItemIds: scenario === "james" ? ["james-atlas", "james-paperback"] : undefined,
-    random: scenario === 'grandma-pa' ? seededCatRandom(2543) : Math.random,
-    positionRandom: scenario === 'grandma-pa' ? seededCatRandom(5231) : Math.random }) : null;
+    random: (scenario === 'grandma-pa' || scenario === 'living-room') ? seededCatRandom(2543) : Math.random,
+    positionRandom: (scenario === 'grandma-pa' || scenario === 'living-room') ? seededCatRandom(5231) : Math.random }) : null;
   const lorna = hasFamily ? createLornaHousehold({ fixedFixtures }) : null;
   if (lorna) {
     const occupied = [player, ...(girls?.girls ?? []), ...(james?.mode === 'lounging' ? [] : [james].filter(Boolean))];
@@ -590,7 +626,7 @@ function newState() {
     Object.assign(lorna, spawn);
   }
   const cats = activeCatsConfig ? createCatSystem(activeCatsConfig,
-    scenario === 'grandma-pa' ? { random: seededCatRandom(6819) } : {}) : null;
+    (scenario === 'grandma-pa' || scenario === 'living-room') ? { random: seededCatRandom(6819) } : {}) : null;
   ensureCollisionSafeCatSpawns(cats, {
     isClear: (cat, point, placed) => {
       const fixedActors = [player, ...(lorna ? [lorna] : []), ...(girls?.girls ?? []),
@@ -600,8 +636,14 @@ function newState() {
           >= cat.radius + (actor.radius ?? 14));
     },
   });
+  const livingRoomMission = furnitureRestoration ? createLivingRoomMission({
+    items: looseItems, room: layers.architecture.floorZones.find(zone => zone.id === 'living-room').rect,
+  }) : null;
+  updateLivingRoomMission(livingRoomMission, 0, { james, player, jobs: furnitureRestoration?.jobs ?? [], items: looseItems });
   return {
     player,
+    furnitureRestoration,
+    livingRoomMission,
     camera: clonePoint(playerSpawn),
     cameraStart: clonePoint(playerSpawn),
     cameraZoom: 1,
@@ -624,7 +666,7 @@ function newState() {
     lastRejectedDestinationId: null,
     pickupBlockedId: null,
     sniffPulse: 0,
-    debugTimerFrozen: scenario === "character" || scenario === 'girls' || scenario === 'cats'
+    debugTimerFrozen: scenario === 'living-room' || scenario === "character" || scenario === 'girls' || scenario === 'cats'
       || (scenario === "james" && !jamesPressureMode),
     animationTime: 0,
     lastTimestamp: null,
@@ -667,7 +709,50 @@ function remainingObjectives() {
   if (scenario === 'cats') return catsRemainingForLucy();
   if (scenario === 'girls') return girlsRemainingItems();
   return requiredItems().length - completedItems().length + legoRemaining(state.girls) + roomItemsRemaining(state.girls)
-    + (state.family && state.family.hoover.mode !== 'finished' ? 1 : 0);
+    + (state.family && state.family.hoover.mode !== 'finished' ? 1 : 0) + furnitureRemaining();
+}
+
+function furnitureRemaining() {
+  return state.furnitureRestoration?.jobs.filter(job => !job.restored).length ?? 0;
+}
+
+function restoreMissionFurniture(job, james) {
+  if (!state.furnitureRestoration || !restoreLivingRoomFurniture(state.furnitureRestoration, job, {
+    actors: floorActors(), items: state.looseItems, solids,
+    isFloorClear: (x, y, radius) => hasFloorAt(x, y, radius),
+  })) return false;
+  furniture = state.furnitureRestoration.runtimeFurniture;
+  furnitureById = new Map(furniture.map(item => [item.id, item]));
+  solids = makeSolids();
+  navigationStaticCache.clear();
+  // Restored pieces return to the same shared cat preference pool. Append
+  // newly available spots so a cat already travelling keeps its spot index.
+  activeCatsConfig = buildCatsConfig(state.furnitureRestoration);
+  for (const cat of state.cats?.cats ?? []) {
+    const configured = activeCatsConfig.cats.find(candidate => candidate.id === cat.id);
+    const known = new Set(cat.furnitureRestSpots.map(spot => spot.id));
+    for (const spot of configured?.furnitureRestSpots ?? []) {
+      if (!known.has(spot.id)) cat.furnitureRestSpots.push(spot);
+    }
+  }
+  return true;
+}
+
+function updateMission(dt) {
+  const mission = state.livingRoomMission;
+  const wasComplete = mission?.complete;
+  updateLivingRoomMission(mission, dt, {
+    james: state.james, player: state.player,
+    jobs: state.furnitureRestoration?.jobs ?? [], items: state.looseItems,
+  });
+  if (mission?.complete && !wasComplete) setMessage('Living room put right! Furniture restored and the loose clutter put away.');
+}
+
+function requestMissionHint() {
+  requestLivingRoomHint(state.livingRoomMission);
+  updateMission(0);
+  updateHud();
+  canvas.focus?.({ preventScroll: true });
 }
 
 function setMessage(message) {
@@ -710,7 +795,7 @@ function addGirlMess(girl, serial) {
   // New mess expands the shared workload, including the rug work unit. Keep
   // the legacy threshold valid; the already-fixed drain horizon never resets.
   state.toleranceThreshold = Math.max(state.toleranceThreshold,
-    state.originalItemCount + (state.family ? 1 : 0) + 1);
+    state.originalItemCount + (state.family ? 1 : 0) + (state.furnitureRestoration?.jobs.length ?? 0) + 1);
   setMessage(`${girl.label} has dropped a ${mess.label} while wandering around.`);
 }
 
@@ -938,6 +1023,7 @@ function updatePlayer(dt) {
     const anchors = broichanAnchors(state.player, actionPose(state.player.action), state.animationTime);
     const reaction = state.james && reactJamesToReveal(state.james, {
       origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
+      furnitureJobs: state.furnitureRestoration?.jobs,
     });
     const paReaction = state.family && reactPaToReveal(state.family, {
       origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
@@ -1484,7 +1570,7 @@ function checkCompletion() {
 function houseIsTidy() {
   return completedItems().length === requiredItems().length
     && legoRemaining(state.girls) === 0 && roomItemsRemaining(state.girls) === 0
-    && (!state.family || state.family.hoover.mode === 'finished');
+    && (!state.family || state.family.hoover.mode === 'finished') && furnitureRemaining() === 0;
 }
 
 function startKissesEnding() {
@@ -1610,6 +1696,7 @@ function update(dt) {
   if (state.james) {
     updateJames(state.james, dt, {
       items: state.looseItems, destinations: layers.storageDestinations, player: state.player,
+      furnitureJobs: state.furnitureRestoration?.jobs, restoreFurniture: restoreMissionFurniture,
       solids, bounds: jamesConfig.navigation.bounds, config: jamesConfig,
       dynamicActors: floorActors().filter(actor => actor.id !== 'james' && actor.id !== 'player'),
       // Floor-region overlaps are authored with Broichan's padding. Reusing
@@ -1621,6 +1708,7 @@ function update(dt) {
     if (checkCompletion()) return;
   }
 
+  updateMission(dt);
   const timerRunning = tuning.lornaEnabled && !state.debugTimerFrozen;
   const familyStep = state.family ? updateFamily(state.family, dt, {
     player: state.player, items: state.looseItems, destinations: layers.storageDestinations, solids,
@@ -1648,7 +1736,7 @@ function update(dt) {
   const remainingItems = remainingObjectives();
   const toleranceState = toleranceForState({
     remainingItems,
-    originalItems: state.originalItemCount + (state.family ? 1 : 0),
+    originalItems: state.originalItemCount + (state.family ? 1 : 0) + (state.furnitureRestoration?.jobs.length ?? 0),
     originalTime: state.originalTime,
     failureThreshold: state.toleranceThreshold,
     fullLoadSeconds: state.toleranceFullLoadSeconds,
@@ -1665,6 +1753,18 @@ function update(dt) {
 }
 
 function updateHud() {
+  const mission = state.livingRoomMission;
+  missionStrip.hidden = !mission || editingFurniture || state.status !== 'playing'
+    || (mission.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
+  if (mission) {
+    const title = livingRoomMissionText(mission, state.furnitureRestoration.jobs);
+    if (missionTitle.textContent !== title) missionTitle.textContent = title;
+    if (missionHint.textContent !== mission.hint) missionHint.textContent = mission.hint;
+    missionHintButton.hidden = mission.complete;
+    missionStrip.dataset.phase = mission.phase;
+    missionStrip.dataset.complete = String(mission.complete);
+    missionStrip.dataset.hintLevel = String(mission.hintLevel);
+  }
   const actionBlocked = editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
   const fartEnabled = Boolean(state.girls && state.girls.config.fartEnabled !== false);
   for (const button of actionButtons) {
@@ -1705,7 +1805,8 @@ function updateHud() {
   debugTimerToggle.textContent = state.debugTimerFrozen
     ? "Debug: resume tolerance timer"
     : "Debug: freeze tolerance timer";
-  progressValue.textContent = `${complete} / ${total}`;
+  const furnitureCount = state.furnitureRestoration?.jobs.length ?? 0;
+  progressValue.textContent = `${complete + furnitureCount - furnitureRemaining()} / ${total + furnitureCount}`;
   cameraZoomOutput.value = `${Math.round(clampCameraZoom(state.cameraZoom) * 100)}%`;
   cameraZoomOutput.textContent = cameraZoomOutput.value;
   statusText.textContent = state.message;
@@ -2456,6 +2557,7 @@ function draw() {
     return;
   }
   drawStaticEntities();
+  if (state.furnitureRestoration) drawLivingRoomFurniture(context, { set: state.furnitureRestoration, time: state.animationTime });
   drawConcealmentZones();
   drawRestrictedWing();
   drawLabels(view);
@@ -2544,7 +2646,7 @@ function setJamesToleranceSeconds(seconds) {
     const remainingItems = requiredItems().length - completedItems().length;
     state.toleranceDrainRate = toleranceForState({
       remainingItems,
-      originalItems: state.originalItemCount + (state.family ? 1 : 0),
+      originalItems: state.originalItemCount + (state.family ? 1 : 0) + (state.furnitureRestoration?.jobs.length ?? 0),
       originalTime: state.originalTime,
       failureThreshold: state.toleranceThreshold,
       fullLoadSeconds: state.toleranceFullLoadSeconds,
@@ -2743,6 +2845,7 @@ lornaEnabledInput.addEventListener("change", () => setLornaEnabled(lornaEnabledI
 controlsToggle.addEventListener("click", () => setControlsOpen(controlsPanel.hidden));
 controlsClose.addEventListener("click", () => setControlsOpen(false));
 infoToggle.addEventListener("click", toggleInfoPanels);
+missionHintButton.addEventListener("click", requestMissionHint);
 
 for (const button of document.querySelectorAll(".move-button")) {
   const key = button.dataset.key;

@@ -483,7 +483,8 @@ function advanceChecked(game, seconds, fps = 30) {
       if(state.status!=='playing'){failure={kind:'unexpected-end',status:state.status};break;}
       const protectedTime=timerRunning?state.family.reprieveUsed-beforeUsed:0;
       const charged=timerRunning?Math.max(0,dt-protectedTime):0;
-      const fraction=Math.min(1,Math.max(0,remainingObjectives()/(state.originalItemCount+1)));
+      const originalWork=state.originalItemCount+1+(state.furnitureRestoration?.jobs.length??0);
+      const fraction=Math.min(1,Math.max(0,remainingObjectives()/originalWork));
       const expected=Math.max(0,beforeTolerance-fraction*100/state.toleranceFullLoadSeconds*charged);
       if(Math.abs(expected-state.tolerance)>1e-7){failure={kind:'pressure',expected,actual:state.tolerance};break;}
     }
@@ -499,8 +500,10 @@ assert.equal(normal.run('requiredItems().length'), 8,
   'Ordinary play must preserve the original four items and add four cleanable household props.');
 assert.equal(normal.run('state.originalItemCount'), 20,
   'Ordinary play includes twelve library Lego blocks and eight loose items.');
-assert.equal(normal.run('remainingObjectives()'), 21,
-  'The library Lego and visible rug task enter the same pressure system.');
+assert.equal(normal.run('state.furnitureRestoration.jobs.length'), 3,
+  'Ordinary play adds three physical furniture restoration jobs to the existing household cast.');
+assert.equal(normal.run('remainingObjectives()'), 24,
+  'The eight loose items, twelve library blocks, rug and three furniture jobs enter the same pressure system.');
 assert.equal(normal.run('state.girls.girls.every(girl=>girl.mode==="playing" && girl.x===girlsConfig.girls.find(config=>config.id===girl.id).spawn.x && girl.y===girlsConfig.girls.find(config=>config.id===girl.id).spawn.y)'), true,
   'All three girls begin seated around Lego in the library.');
 assert.equal(normal.run('state.girls.lego.length'), 12);

@@ -76,6 +76,7 @@ const LABELS = {
   obstruct: "IN THE WAY",
   reaction: "OH! RIGHT!",
   seeking: "HELPING",
+  restoring: "RIGHTING FURNITURE",
   pondering: "PONDERING…",
   storing: "PUTTING AWAY",
   "after-store": "ITEM AWAY",
@@ -88,6 +89,7 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
   const reacting = james.reactionRemaining > 0;
   const pondering = james.mode === "pondering";
   const distracted = james.mode === "distracted";
+  const restoring = james.mode === "restoring";
   const carried = items.find((item) => item.id === james.carryingId);
   const walk = james.moving ? Math.sin((james.travelledDistance ?? 0) / 6) : 0;
   const angle = facingAngle(james);
@@ -139,10 +141,11 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     ctx.restore();
   } else {
   // Shoes and trouser legs advance out of phase, underneath a blue shirt.
-  line(ctx, [[-5, -6], [-12 + walk * 4, -7]], "#485360", 6);
-  line(ctx, [[-5, 6], [-12 - walk * 4, 7]], "#485360", 6);
-  ellipse(ctx, -12 + walk * 4, -7, 4.5, 3, "#27313c", "#18242d");
-  ellipse(ctx, -12 - walk * 4, 7, 4.5, 3, "#27313c", "#18242d");
+  const footSpread = restoring ? 11 : 7;
+  line(ctx, [[-5, -6], [-12 + walk * 4, -footSpread]], "#485360", 6);
+  line(ctx, [[-5, 6], [-12 - walk * 4, footSpread]], "#485360", 6);
+  ellipse(ctx, -12 + walk * 4, -footSpread, 4.5, 3, "#27313c", "#18242d");
+  ellipse(ctx, -12 - walk * 4, footSpread, 4.5, 3, "#27313c", "#18242d");
   ellipse(ctx, -1, 0, 10.5, 12, "#6a91b0", "#334e68");
   line(ctx, [[-7, -7], [-7, 7]], "#85a5be", 1.3);
 
@@ -162,6 +165,14 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     ctx.fill();
     skinEllipse(ctx, 17, -5, 3, 3);
     skinEllipse(ctx, 17, 5, 3, 3);
+  } else if (restoring) {
+    // Two forward hands and planted feet read as effort at the game's
+    // overhead scale; the world still owns the actual furniture movement.
+    const brace = Math.sin(time * 8) * 1.5;
+    line(ctx, [[1, -10], [12 + brace, -13], [23 + brace, -10]], "#496f8d", 5);
+    line(ctx, [[1, 10], [12 + brace, 13], [23 + brace, 10]], "#496f8d", 5);
+    skinEllipse(ctx, 23 + brace, -10, 3, 3);
+    skinEllipse(ctx, 23 + brace, 10, 3, 3);
   } else if (pondering) {
     // A hand held to his chin and a still stance distinguish pondering from
     // locomotion; the other hand keeps hold of the same actual item.
@@ -208,7 +219,11 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     ctx.strokeText("?", james.x + 25, questionY);
     ctx.fillText("?", james.x + 25, questionY);
   }
-  const label = `JAMES · ${james.waitingToStand ? "WAITING TO GET UP" : LABELS[james.mode] ?? "HELPING"}`;
+  const activity = james.waitingToStand ? "WAITING TO GET UP" :
+    james.mode === "seeking" && james.targetFurnitureId ? "TO THE FURNITURE" :
+      james.mode === "after-store" && james.lastCompletedWork === "furniture" ? "FURNITURE RIGHTED" :
+        LABELS[james.mode] ?? "HELPING";
+  const label = `JAMES · ${activity}`;
   ctx.font = "800 10px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

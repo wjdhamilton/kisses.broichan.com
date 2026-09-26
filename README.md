@@ -2,6 +2,8 @@
 
 Current character and gameplay decisions are recorded in [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md). The completed layout-refresh instruction is retained at [GREYBOX_REFRESH_INSTRUCTION.md](GREYBOX_REFRESH_INSTRUCTION.md). Broichan's accepted character implementation and James's recruitment encounter are included in the current game.
 
+Ordinary play now opens on the cats' fox-demon aftermath. Three small living-room furniture pieces need to be righted and four visible loose props need to be put away; James can restore the furniture once Broichan wins his attention. A compact mission strip offers gradual clues; it spells out the **B** control only on a second requested hint. James's first furniture repair leads to a phone interruption. The library, rug, Pa, Grandma and taxi remain active in the same game; the mission is a local prompt, not a separate level. Open `?scenario=living-room` for a deterministic, pressure-frozen inspection of this first task. The accepted applied furniture layout is unchanged.
+
 ## Furniture editor
 
 The finished arrangement accepted on 12 September 2026 is now the game's default: [exact editor export](layouts/accepted-furniture.json), loaded through [furniture-defaults.js](src/furniture-defaults.js). It contains 30 deliberate changes, including sizes and rotations. Fresh browsers need no import or Apply. Existing browser drafts remain intact. **Restore repository default to draft**, then Apply, loads the finished arrangement into a browser with a different saved layout; **Restore original starting layout to draft** retains access to the pre-editor baseline.

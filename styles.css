@@ -698,3 +698,33 @@ body { overflow: hidden; background: #101720; }
 #furniture-rotation { width: 100%; min-width: 0; padding: 8px 5px; border: 1px solid #58738a; border-radius: 6px; color: #f0f6fc; background: #21364a; font: inherit; font-size: 0.8rem; }
 #furniture-rotation:focus-visible { outline: 2px solid #ffe4ac; outline-offset: 2px; }
 #furniture-rotation-controls button { margin: 0; }
+
+/* One compact mission, independent of the optional inspection panels. */
+.mission-strip {
+  position: absolute;
+  z-index: 2;
+  top: 110px;
+  left: 12px;
+  width: min(390px, calc(100% - 100px));
+  padding: 8px 11px;
+  border-left: 3px solid #e0bd73;
+  border-radius: 4px;
+  color: #f8edcf;
+  background: rgba(15, 24, 31, 0.86);
+  font-size: 0.75rem;
+  pointer-events: auto;
+}
+.mission-heading { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.mission-heading strong { font-size: 0.75rem; }
+.mission-heading button {
+  padding: 3px 8px;
+  border: 1px solid #8b8b78;
+  border-radius: 4px;
+  color: #f8edcf;
+  background: #2e3b43;
+  cursor: pointer;
+  font-size: 0.7rem;
+}
+.mission-strip p { margin: 5px 0 0; line-height: 1.35; }
+.mission-strip[data-complete="true"] { border-color: #a5d6a2; }
+.editing-furniture .mission-strip { display: none; }

@@ -370,26 +370,30 @@ function resolveFurnitureSpot(spot, furnitureById, isAccessClear = null) {
 }
 
 export function placeCatsScenario(config, furnitureItems, {
-  isAccessClear = null, preferredFurnitureIds = null,
+  isAccessClear = null, preferredFurnitureIds = null, unavailableFurnitureIds = [],
 } = {}) {
   if (!config) return null;
   const furnitureById = typeof furnitureItems?.get === 'function'
     ? furnitureItems : new Map((furnitureItems ?? []).map(item => [item.id, item]));
+  const unavailable = new Set(unavailableFurnitureIds);
   const preferredFurnitureSpots = preferredFurnitureIds == null
     ? null : catFurnitureRestSpots(preferredFurnitureIds);
   return {
     ...config,
     cats: config.cats.map(cat => {
-      const furnitureRestSpots = (preferredFurnitureSpots ?? cat.furnitureRestSpots)
+      const allowedSpots = (preferredFurnitureSpots ?? cat.furnitureRestSpots)
+        .filter(spot => !unavailable.has(spot.furnitureId));
+      const furnitureRestSpots = allowedSpots
         .map(spot => resolveFurnitureSpot(spot, furnitureById, isAccessClear))
         .filter(spot => spot.accessPoints.length);
-      if (!furnitureRestSpots.length) throw new Error(`No collision-safe furniture is available for ${cat.label}.`);
+      if (!furnitureRestSpots.length && allowedSpots.length) throw new Error(`No collision-safe furniture is available for ${cat.label}.`);
       const cuddleFurnitureSpot = cat.cuddleFurnitureSpot
         ? resolveFurnitureSpot(cat.cuddleFurnitureSpot, furnitureById, isAccessClear) : null;
       if (cuddleFurnitureSpot && !cuddleFurnitureSpot.accessPoints.length) {
         throw new Error(`No collision-safe Lucy access is available for ${cat.label}.`);
       }
-      return { ...cat, furnitureRestSpots, cuddleFurnitureSpot };
+      return { ...cat, furnitureRestSpots, cuddleFurnitureSpot,
+        ...(furnitureRestSpots.length ? {} : { initialSurface: 'floor' }) };
     }),
   };
 }

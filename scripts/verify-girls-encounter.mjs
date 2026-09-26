@@ -1007,7 +1007,9 @@ assert.equal(normalGame.run('state.originalItemCount'), 20,
 assert.equal(normalGame.run('state.girls.girls.every(girl=>girl.mode==="playing" && girl.x===girlsConfig.girls.find(config=>config.id===girl.id).spawn.x && girl.y===girlsConfig.girls.find(config=>config.id===girl.id).spawn.y)'), true,
   'The girls begin seated around the library Lego in ordinary play.');
 assert.equal(normalGame.run('legoRemaining(state.girls)'), 12);
-assert.equal(normalGame.element('#progress-value').textContent, '0 / 20');
+assert.equal(normalGame.run('furnitureRemaining()'), 3,
+  'The living-room aftermath joins ordinary play while the library task remains active.');
+assert.equal(normalGame.element('#progress-value').textContent, '0 / 23');
 assert.equal(normalGame.element('#girls-readout').hidden, false,
   'Detailed girl status stays available when the player opens character details.');
 assert.equal(normalGame.element('#info-toggle').attributes['aria-pressed'], undefined);
@@ -1129,6 +1131,11 @@ normalCompletionGame.run("state.family.hoover.mode = 'finished'; checkCompletion
 assert.equal(normalCompletionGame.run('state.status'), 'playing',
   'The dirty library Lego must still keep the ordinary objective open.');
 normalCompletionGame.run("state.girls.lego.forEach(piece=>{piece.tidy=true}); checkCompletion()");
+assert.equal(normalCompletionGame.run('state.status'), 'playing',
+  'The overturned living-room furniture must still prevent a tidy house.');
+assert.equal(normalCompletionGame.run('state.furnitureRestoration.jobs.every(job=>restoreMissionFurniture(job,state.james))'), true,
+  'Restoring each piece in the unobstructed shared world must count as real work.');
+normalCompletionGame.run('checkCompletion()');
 assert.equal(normalCompletionGame.run('state.status'), 'playing',
   'A tidy house must wait for the taxi before the ending plays.');
 normalCompletionGame.run("state.family.config.granny.arrivalSeconds=0; state.family.config.grandpa.arrivalSeconds=0; update(1/60)");

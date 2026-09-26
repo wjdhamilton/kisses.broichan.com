@@ -384,11 +384,15 @@ const defaultAccess = JSON.parse(run(`JSON.stringify((() => {
 })())`));
 assert.deepEqual(defaultAccess, {rooms:[],storage:[],hiding:[],items:[]}, 'The accepted layout must keep every room, storage destination, hiding entrance and required item reachable.');
 console.log('Accepted layout PASS: exact export, fresh-browser defaults, saved-draft preservation, actual runtime geometry, clear start and whole-house gameplay access.');
-assert.ok(run('activeCatsConfig.cats.every(cat => cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-nesting-table-small"))'));
+assert.ok(run('placementStore.appliedCatFurnitureIds.includes("living-nesting-table-small")'));
+assert.ok(run('activeCatsConfig.cats.every(cat => !cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-nesting-table-small"))'),
+  'Cats must avoid the overturned table until James restores it.');
 assert.ok(run('activeCatsConfig.cats.every(cat => !cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-media-sideboard"))'));
 run(`placementStore.setCatFurniturePreferred('living-nesting-table-small', false);
   placementStore.setCatFurniturePreferred('living-media-sideboard', true);`);
-assert.ok(run('activeCatsConfig.cats.every(cat => cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-nesting-table-small"))'),
+assert.ok(run('placementStore.appliedCatFurnitureIds.includes("living-nesting-table-small")'),
+  'A pending preference edit must not alter applied preferences.');
+assert.ok(run('activeCatsConfig.cats.every(cat => !cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-media-sideboard"))'),
   'A pending preference edit must not enter play.');
 run('applyFurnitureLayout(placementStore.apply());');
 assert.ok(run('activeCatsConfig.cats.every(cat => !cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-nesting-table-small"))'));

@@ -4,6 +4,9 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Content and pressure design
 
+- [x] Implement the first short-turn household mission in ordinary play: fox-demon aftermath in the living room, three runtime-overturned existing pieces for James to right, four opening loose props, a visible first phone interruption, and a compact staged clue to his bum-tache recruitment. Preserve the accepted applied furniture homes and shared pressure/tidy accounting; add deterministic `?scenario=living-room` QA without treating it as a formal level — completed 26 September 2026.
+- [ ] Playtest and tune the first mission's furniture positions, James work duration, forced first phone pause, four-item scope and hint timing. The 14-second attention cue, 30 seconds near James for the stronger clue and seven-second completion display are provisional; verify that an ordinary turn remains satisfying within roughly three minutes.
+- [ ] Prompt the remaining tasks in the same shared world: the girls' library mess and fart/sweep interaction; the rug and Pa's hoover work; then the nearly arriving Granny and Grandpa and Grandma's one-use delay. Keep `?scenario=` routes as QA configurations, not finished levels. The order and wording are provisional.
 - [ ] List the categories of things that can be left lying around, and separately list the things that could be misplaced in the bedroom wing — recorded 5 September 2026.
 
 - [ ] Develop Lorna’s responses as her window of tolerance narrows beyond the implemented mess-driven drain, Pa’s rug work and Grandma’s one-use conversation reprieve — recorded 5 September 2026.

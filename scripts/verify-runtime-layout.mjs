@@ -28,6 +28,9 @@ import * as familySystem from '../src/family-system.js';
 import * as familyScenario from '../src/family-scenario.js';
 import * as familyRenderer from '../src/family-renderer.js';
 import * as lornaHousehold from '../src/lorna-household.js';
+import * as livingRoomFurniture from '../src/living-room-furniture.js';
+import * as livingRoomMission from '../src/living-room-mission.js';
+import * as livingRoomRenderer from '../src/living-room-renderer.js';
 import * as cameraZoom from '../src/camera-zoom.js';
 import * as playabilityOverrides from '../src/playability-overrides.js';
 import * as furniturePlacements from '../src/furniture-placements.js';
@@ -54,6 +57,7 @@ const sandbox = vm.createContext({
   ...jamesRecruitment, ...itemOwnership, ...jamesScenario, ...jamesRenderer,
   ...girlsEncounter, ...girlsScenario, ...girlsRenderer, ...catSystem, ...catsScenario, ...catRenderer,
   ...cameraZoom, ...familySystem, ...familyScenario, ...familyRenderer, ...lornaHousehold,
+  ...livingRoomFurniture, ...livingRoomMission, ...livingRoomRenderer,
   ...playabilityOverrides, ...furniturePlacements, ...furnitureEditor,
   URLSearchParams, performance:{now:()=>0}, requestAnimationFrame(){},
   window:{location:{search:''},addEventListener:(type, callback)=>windowListeners.set(type, callback), localStorage:{getItem:key=>savedSettings.get(key),setItem:(key,value)=>savedSettings.set(key,value)}},
