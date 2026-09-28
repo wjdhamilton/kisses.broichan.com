@@ -10,10 +10,10 @@ import { createJames, updateJames, reactJamesToReveal } from "./james-recruitmen
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=8-furniture-work";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=29-sweep-speed";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=30-lucy-fart-carry";
 import { girlsScenario } from "./girls-scenario.js?v=17-lego-cat";
 import { drawGirlsEncounter } from "./girls-renderer.js?v=18-library-sitting";
-import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, repelPlayerFromCats, updateCats } from "./cat-system.js?v=6-floor-flee";
+import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, repelPlayerFromCats, updateCats } from "./cat-system.js?v=7-lucy-fart-carry";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=6-mission-perches";
 import { drawCats } from "./cat-renderer.js?v=3-shared-furniture";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=4-entrance-delay";
@@ -24,7 +24,7 @@ import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=1";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from "./living-room-mission.js?v=1";
 import { drawKissesEnding } from "./kisses-ending.js?v=1";
-import { seededCatRandom } from "./cat-system.js?v=6-floor-flee";
+import { seededCatRandom } from "./cat-system.js?v=7-lucy-fart-carry";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
@@ -1013,6 +1013,7 @@ function updatePlayer(dt) {
       origin: anchors.bum,
       direction: anchors.bumDirection,
       solids,
+      cats: state.cats,
       onMessage: setMessage,
     });
   }
@@ -1856,7 +1857,8 @@ function updateGirlsHud() {
     ? ` · ${encounter.girls.find(girl => girl.id === encounter.playCirclePush.girlId)?.label ?? 'A girl'} is pushing Broichan out`
     : '';
   const lucy = encounter.girls.find(girl => girl.id === 'lucy');
-  const targetCatId = encounter.lucyCall?.targetCatId ?? lucy?.catTask?.targetCatId ?? '';
+  const targetCatId = encounter.lucyCall?.targetCatId ?? lucy?.catTask?.targetCatId
+    ?? lucy?.carriedToRoomCatId ?? '';
   const targetCatLabel = state.cats?.cats.find(cat => cat.id === targetCatId)?.label ?? targetCatId;
   const activityLabel = girl => ({
     'roaming-to-destination': `roaming to ${girl.roamTargetLabel ?? 'another room'}`,
@@ -1888,7 +1890,8 @@ function updateCatsHud() {
   catsReadout.hidden = !system;
   if (!system) return;
   const lucy = state.girls?.girls.find(girl => girl.id === 'lucy');
-  const targetCatId = state.girls?.lucyCall?.targetCatId ?? lucy?.catTask?.targetCatId ?? '';
+  const targetCatId = state.girls?.lucyCall?.targetCatId ?? lucy?.catTask?.targetCatId
+    ?? lucy?.carriedToRoomCatId ?? '';
   const targetCatLabel = system.cats.find(cat => cat.id === targetCatId)?.label ?? targetCatId;
   const houseCatHelper = state.girls?.config.id === 'house-cats';
   const unsettledCats = system.cats.some(cat => cat.mode !== 'cuddling-in-room');
@@ -1904,6 +1907,8 @@ function updateCatsHud() {
   }]));
   const lucyActivity = state.girls?.lucyCall
     ? 'listening for Broichan'
+    : lucy?.carriedToRoomCatId
+      ? 'taking the cat to her room'
     : ({
       'going-to-cat': 'coming to the cat',
       'collecting-cat': 'picking up the cat',

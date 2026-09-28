@@ -325,6 +325,20 @@ export function catWithLucy(system) {
   return system?.cats.find(cat => cat.carriedBy === 'lucy' || cat.cuddledByLucy) ?? null;
 }
 
+export function pickUpCuddledCatWithLucy(system, id, lucy) {
+  const cat = catById(system, id);
+  if (!cat || !lucy || cat.mode !== 'cuddling-in-room' || cat.surface !== 'floor'
+    || !cat.cuddledByLucy) return false;
+  cat.mode = 'carried';
+  cat.surface = 'carried';
+  cat.furnitureContext = null;
+  cat.carriedBy = lucy.id;
+  cat.cuddledByLucy = false;
+  cat.fleeingFromPlayer = false;
+  syncCarriedCat(system, id, lucy);
+  return true;
+}
+
 export function releaseCatFromLucy(system, id, { isClear } = {}) {
   const cat = catById(system, id);
   if (!cat || (cat.carriedBy !== 'lucy' && !cat.cuddledByLucy)) return false;

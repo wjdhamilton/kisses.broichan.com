@@ -25,7 +25,7 @@ import {
 } from '../src/girls-encounter.js';
 import { GIRLS_SCENARIOS, girlsScenario } from '../src/girls-scenario.js';
 import { GIRL_PALETTES, drawGirl } from '../src/girls-renderer.js';
-import { CAT_PROTOTYPE, catById, createCatSystem, repelPlayerFromCats } from '../src/cat-system.js';
+import { CAT_PROTOTYPE, catById, createCatSystem, repelPlayerFromCats, settleCatWithLucy } from '../src/cat-system.js';
 import { catsScenario, placeCatsScenario } from '../src/cats-scenario.js';
 import { sweepTailGeometry } from '../src/broichan-renderer.js';
 import { planPoint } from '../src/house-plan.js';
@@ -245,6 +245,34 @@ assert.equal(unlimitedFarts.fartSupply, Infinity, 'Prototype farting must be unl
 const immediateLucy = createGirlsEncounter(GIRLS_SCENARIOS.reading);
 const immediateLucyCats = createGirlsCats();
 const immediateLucyCat = girlsCat(immediateLucyCats);
+const fartCarryEncounter = createGirlsEncounter(GIRLS_SCENARIOS.reading);
+const fartCarryCats = createGirlsCats();
+const fartCarryLucy = girlById(fartCarryEncounter, 'lucy');
+const fartCarryCat = girlsCat(fartCarryCats);
+fartCarryCat.mode = 'carried';
+fartCarryCat.surface = 'carried';
+fartCarryCat.carriedBy = 'lucy';
+assert.equal(settleCatWithLucy(fartCarryCats, fartCarryCat.id,
+  fartCarryEncounter.config.lucyLegoDestination), true);
+assert.equal(fartCarryCat.surface, 'floor', 'Lucy must first have the cat beside the Lego.');
+assert.ok(emitFart(fartCarryEncounter, {
+  origin: { x: fartCarryLucy.x - 30, y: fartCarryLucy.y }, direction: { x: 1, y: 0 },
+  cats: fartCarryCats, solids: [],
+}).affected.includes(fartCarryLucy));
+assert.equal(fartCarryCat.mode, 'carried', 'Lucy must pick up the Lego cat when the fart sends her away.');
+assert.equal(fartCarryLucy.carriedToRoomCatId, fartCarryCat.id);
+for (let frame = 0; frame < 3600 && fartCarryLucy.mode !== 'tidying'; frame += 1) {
+  updateGirls(fartCarryEncounter, 1 / 60, {
+    cats: fartCarryCats, player: { x: -100, y: -100, radius: 14 },
+    isWalkable: () => true, solids: [],
+  });
+  if (fartCarryCat.mode === 'carried') assert.ok(distance(fartCarryCat, fartCarryLucy) < 2,
+    'The cat must travel with Lucy throughout her room-bound route.');
+}
+assert.equal(fartCarryLucy.mode, 'tidying', 'Lucy must still reach her bedroom after the fart.');
+assert.equal(fartCarryCat.mode, 'cuddling-in-room');
+assert.equal(fartCarryCat.surface, 'furniture', 'Lucy must settle the cat in her bedroom.');
+assert.equal(fartCarryLucy.carriedToRoomCatId, null);
 const immediateCallingPoint = {
   x: immediateLucyCat.x - CAT_PROTOTYPE.lucyCallRange + 4,
   y: immediateLucyCat.y,
@@ -988,6 +1016,41 @@ const firstCatsScenarioTrace = catsScenarioTrace();
 catsGame.run('resetGame()');
 assert.deepEqual(catsScenarioTrace(), firstCatsScenarioTrace,
   'Restarting the focused cats scenario must reproduce both cat and Lucy behaviour.');
+
+// Reproduce the ordinary-play failure with Columbo already collected beside
+// the Lego, then use the real F input and accepted house route.
+const columboFartGame = await gameHarness('');
+const columboFartState = columboFartGame.run('state');
+const columboAtLego = columboFartState.cats.cats.find(cat => cat.id === 'ginger-cat');
+columboAtLego.mode = 'carried';
+columboAtLego.surface = 'carried';
+columboAtLego.carriedBy = 'lucy';
+assert.equal(settleCatWithLucy(columboFartState.cats, columboAtLego.id,
+  columboFartState.girls.config.lucyLegoDestination), true);
+assert.equal(columboAtLego.surface, 'floor');
+assert.equal(columboFartGame.run(`(() => {
+  const lucy = state.girls.girls.find(girl => girl.id === 'lucy');
+  state.player.x = lucy.x + 60;
+  state.player.y = lucy.y;
+  state.player.velocity = { x: 0, y: 0 };
+  state.player.facing = { x: -1, y: 0 };
+  return canStandAt(state.player.x, state.player.y, state.player.radius);
+})()`), true);
+columboFartGame.key('f');
+columboFartGame.run(`update(${FART_EMIT_TIME + 0.01})`);
+columboFartGame.keyUp('f');
+assert.equal(columboFartGame.run("state.girls.girls.find(girl => girl.id === 'lucy').mode"), 'reacting');
+assert.equal(columboAtLego.mode, 'carried', 'Real F input must make Lucy take Columbo from the Lego.');
+assert.equal(columboAtLego.carriedBy, 'lucy');
+columboFartGame.run(`for (let frame = 0; frame < 3600 &&
+  state.cats.cats.find(cat => cat.id === 'ginger-cat').mode !== 'cuddling-in-room'; frame += 1) {
+    update(1 / 60);
+  }`);
+assert.equal(columboAtLego.mode, 'cuddling-in-room');
+assert.equal(columboAtLego.surface, 'furniture',
+  'Columbo must end on Lucy’s bedroom furniture, not cuddling on the library floor.');
+assert.equal(columboFartGame.run("state.girls.girls.find(girl => girl.id === 'lucy').carriedToRoomCatId"), null);
+assert.equal(columboFartGame.run('state.status'), 'playing');
 
 const normalGame = await gameHarness('');
 normalGame.run('updateHud()');

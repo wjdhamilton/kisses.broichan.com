@@ -8,6 +8,7 @@ import {
   catById,
   holdCatForLucyCall,
   nearestCallableCat,
+  pickUpCuddledCatWithLucy,
   releaseCatFromLucyCall,
   releaseCatReservation,
   releaseCatFromLucy,
@@ -15,7 +16,7 @@ import {
   reserveCatForLucy,
   settleCatWithLucy,
   syncCarriedCat,
-} from './cat-system.js?v=5-lucy-release';
+} from './cat-system.js?v=7-lucy-fart-carry';
 
 export const GIRLS_PROTOTYPE = Object.freeze({
   girlRadius: 14,
@@ -105,6 +106,7 @@ export function createGirlsEncounter(config) {
       roamActivityRemaining: 0,
       roamTargetId: null,
       acrobatics: null,
+      carriedToRoomCatId: null,
       trait: GIRL_FUTURE_TRAITS[girl.id],
     })),
     lego: (config.lego ?? []).map(piece => ({
@@ -470,7 +472,7 @@ function beginReaction(encounter, girl, message) {
   }
 }
 
-export function emitFart(encounter, { origin, direction, solids = [], onMessage } = {}) {
+export function emitFart(encounter, { origin, direction, solids = [], cats = null, onMessage } = {}) {
   if (!encounter || encounter.fartSupply <= 0) {
     onMessage?.('Broichan has no farts left. Press R to retry the prototype.');
     return { emitted: false, affected: [] };
@@ -488,7 +490,13 @@ export function emitFart(encounter, { origin, direction, solids = [], onMessage 
     !girl.leftPlayArea && !['reacting', 'going-to-room'].includes(girl.mode)
       && (girl.id === encounter.cuddledBy || gasTouchesGirl(origin, facing, girl, solids)));
   const reactions = { elizabeth: 'That’s disgusting!', julia: 'Urgh!', lucy: 'Broichan!' };
-  for (const girl of affected) beginReaction(encounter, girl, reactions[girl.id] ?? 'Disgusting!');
+  for (const girl of affected) {
+    if (girl.id === 'lucy' && encounter.config.lucyLegoDestination) {
+      const cat = catWithLucy(cats);
+      if (cat && pickUpCuddledCatWithLucy(cats, cat.id, girl)) girl.carriedToRoomCatId = cat.id;
+    }
+    beginReaction(encounter, girl, reactions[girl.id] ?? 'Disgusting!');
+  }
   onMessage?.(affected.length
     ? `${affected.map(girl => girl.label).join(', ')} ${affected.length === 1 ? 'is' : 'are'} going to tidy ${affected.length === 1 ? 'her room' : 'their rooms'}.`
     : 'A green cloud drifts out, but it does not reach any of the girls.');
@@ -534,6 +542,19 @@ function startRoute(girl, mode, route) {
 
 function finishGirlRoute(girl, encounter, context) {
   if (girl.mode === 'going-to-room') {
+    if (girl.carriedToRoomCatId) {
+      const cat = catById(context.cats, girl.carriedToRoomCatId);
+      if (cat?.mode === 'carried' && !settleCatWithLucy(context.cats, cat.id, null, {
+        isClear: (candidate, point) => !context.canActorStand
+          || context.canActorStand(candidate, point, { ignoreActorIds: [girl.id, candidate.id] }),
+      })) {
+        girl.waitingForRoute = true;
+        girl.speech = 'Please give us room.';
+        girl.speechRemaining = 1.2;
+        return;
+      }
+      girl.carriedToRoomCatId = null;
+    }
     girl.mode = 'tidying';
     girl.speech = 'Tidying my room.';
     girl.speechRemaining = 1.8;
@@ -1009,6 +1030,7 @@ export function updateGirls(encounter, dt, context = {}) {
       }
     }
     if (girl.catTask?.targetCatId) syncCarriedCat(context.cats, girl.catTask.targetCatId, girl);
+    if (girl.carriedToRoomCatId) syncCarriedCat(context.cats, girl.carriedToRoomCatId, girl);
   }
   if (encounter.lucyCall) {
     const call = encounter.lucyCall;
@@ -1030,6 +1052,7 @@ export function updateGirls(encounter, dt, context = {}) {
               || context.canActorStand(cat, point, { ignoreActorIds: [cat.id] }),
           })) {
             encounter.lucyCall = null;
+            if (lucy.carriedToRoomCatId === call.targetCatId) lucy.carriedToRoomCatId = null;
             if (lucy.catTask?.targetCatId === call.targetCatId) {
               const resumeMode = lucy.catTask.resumeMode;
               lucy.catTask = null;
