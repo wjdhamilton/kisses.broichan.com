@@ -417,7 +417,10 @@ assert.equal(run('furnitureById.get("living-grey-sofa").rect.y'), sofaMove.y);
 const sofaSolid = run('solids.find(s => s.id === "living-grey-sofa")');
 assert.ok(circleTouchesSolid(sofaMove.x + 90, sofaMove.y + 33.75, 12, sofaSolid));
 assert.equal(circleTouchesSolid(base('living-grey-sofa').rect.x + 90, base('living-grey-sofa').rect.y + 33.75, 12, sofaSolid), false);
-run(`Object.assign(state.player, concealmentById.get('living-grey-sofa-under').entryPoint); useDogAction(); useDogAction();`);
+// A nearby cat can consume the first Space with Lucy's call. The next two
+// actions still reveal the shoe and enter the moved sofa as normal.
+run(`Object.assign(state.player, concealmentById.get('living-grey-sofa-under').entryPoint);
+  for(let i=0;i<3&&!state.player.crawlSpaceId;i++)useDogAction();`);
 assert.equal(run('state.player.crawlSpaceId'), 'living-grey-sofa-under');
 run('beginMovementPress("w"); for(let i=0;i<360;i++) update(1/120); endMovementPress("w");');
 assert.equal(run('state.player.carryingId'), 'loose-shoe', 'Moved hidden shoe must remain physically retrievable');

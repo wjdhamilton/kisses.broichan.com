@@ -1,10 +1,11 @@
 import { entityCollider, circleTouchesSolid } from './collision-geometry.js';
 import { furnitureBounds, furnitureOrigin, positionedFurniture } from './furniture-placements.js';
 
-// These pieces have no crawl spaces or initial cat perches. All homes come
-// from the applied layout; the fox-demon aftermath exists only for this run.
+// These pieces have no crawl spaces. Cats avoid damaged pieces until James
+// restores them. Homes come from the applied layout; the aftermath is per-run.
 export const LIVING_ROOM_FURNITURE_IDS = Object.freeze([
   'living-ottoman', 'living-nesting-table-large', 'living-nesting-table-small',
+  'living-floral-chair-b', 'living-black-recliner', 'living-floral-chair-a',
 ]);
 const WORK_RADIUS = 17;
 const WORK_CLEARANCE = WORK_RADIUS + 5;
@@ -189,5 +190,13 @@ export function restoreLivingRoomFurniture(set, job, { actors = [], items = [], 
   job.restored = true;
   job.progress = 1;
   job.focusPoint = centre(job.homeEntity);
+  // Righting one piece changes the clear approaches to its neighbours. In
+  // particular, a chair work point chosen beside an overturned table may be
+  // covered when that table returns to its accepted home.
+  for (const pending of set.jobs.filter(candidate => !candidate.restored)) {
+    const nearbySolids = otherSolids(set.runtimeFurniture, solids, pending.id);
+    pending.position = workPoint(pending.homeEntity, pending.messEntity, nearbySolids, isFloorClear) ?? null;
+    pending.needsApproach = !pending.position;
+  }
   return true;
 }

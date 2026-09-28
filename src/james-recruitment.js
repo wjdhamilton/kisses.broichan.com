@@ -65,7 +65,8 @@ export function createJames(config = {}) {
     postStoreRemaining: 0, completedCount: 0, recruitmentCount: 0,
     targetFurnitureId: null, restoredFurnitureCount: 0, furnitureBlockedRemaining: 0,
     furnitureItemPriority: false,
-    furnitureRetryRemaining: new Map(), furnitureRestoreRetryRemaining: 0, lastCompletedWork: null,
+    furnitureRetryRemaining: new Map(), furnitureDeferredSinceItem: new Set(),
+    furnitureRestoreRetryRemaining: 0, lastCompletedWork: null,
     stuporInterruptions: 0, recoveryCount: 0, distractionCount: 0, pendingDistraction: false,
     lyingAmount: startsLying ? 1 : 0, getUpRemaining: 0, getUpStart: null,
     waitingToStand: false,
@@ -500,16 +501,28 @@ function hasUsefulWork(context) {
     item.state === "loose" && item.ownerId == null && destinationFor(item, context));
 }
 
+function eligibleLooseItem(james, item, context) {
+  if (item.state !== "loose" || item.ownerId != null || !destinationFor(item, context)) return false;
+  const radius = james.config.furnitureFallbackRadius;
+  if (!Number.isFinite(radius) || !context.furnitureJobs?.some(job => !job.restored)) return true;
+  // During a furniture-focused mission, clear nearby blockers but do not
+  // leave the room for unrelated items while a temporary block can recover.
+  return context.furnitureJobs.some(job => !job.restored && hasFurnitureWorkPoint(job)
+    && distance(item.position, job.position) <= radius);
+}
+
 function deferFurniture(james, job, context) {
   james.furnitureRetryRemaining.set(job.id,
     james.config.furnitureRetryDelay ?? JAMES_RECRUITMENT.furnitureRetryDelay);
+  james.furnitureDeferredSinceItem.add(job.id);
   james.targetFurnitureId = null;
   james.furnitureBlockedRemaining = 0;
   james.furnitureRestoreRetryRemaining = 0;
-  // A failed move may be blocked by a loose prop. Complete one real item
-  // delivery before returning to furniture, so two blocked jobs cannot keep
-  // alternating through their independent retry windows forever.
-  james.furnitureItemPriority = true;
+  // Try another reachable furniture job before leaving the room. If every
+  // available job has been deferred, complete a real loose-item delivery so
+  // blocked jobs cannot alternate through their retry windows forever.
+  james.furnitureItemPriority = (context.furnitureJobs ?? []).filter(candidate => !candidate.restored
+    && hasFurnitureWorkPoint(candidate)).every(candidate => james.furnitureDeferredSinceItem.has(candidate.id));
   changeMode(james, "seeking");
   say(james, "I need room to move that. I'll try again in a moment.", context);
 }
@@ -534,8 +547,7 @@ function updateFurnitureWork(james, dt, context) {
     }
   }
   if (james.furnitureItemPriority) {
-    if (context.items.some(item => item.state === "loose" && item.ownerId == null
-        && destinationFor(item, context))) return false;
+    if (context.items.some(item => eligibleLooseItem(james, item, context))) return false;
     james.furnitureItemPriority = false;
   }
   const jobs = context.furnitureJobs ?? [];
@@ -673,7 +685,7 @@ export function updateJames(james, dt, context) {
         const index = james.config.preferredItemIds?.indexOf(item.id) ?? -1;
         return index < 0 ? Infinity : index;
       };
-      target = context.items.filter((item) => item.state === "loose" && item.ownerId == null && destinationFor(item, context))
+      target = context.items.filter((item) => eligibleLooseItem(james, item, context))
         .sort((left, right) => (preference(left) - preference(right)) || distance(james, left.position) - distance(james, right.position))[0];
       james.targetItemId = target?.id ?? null;
       james.route = [];
@@ -743,6 +755,7 @@ export function updateJames(james, dt, context) {
     if (reachedDestination && storeItem(james, item, "james", destination, jamesCarriedItemPosition(james))) {
       james.completedCount += 1;
       james.furnitureItemPriority = false;
+      james.furnitureDeferredSinceItem.clear();
       james.lastCompletedWork = "item";
       clearPendingPonder(james);
       james.milestones.firstItemStored = true;

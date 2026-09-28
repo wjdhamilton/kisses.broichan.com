@@ -9,6 +9,10 @@ import { gameHarness } from './lib/game-harness.mjs';
 const copy = value => JSON.parse(JSON.stringify(value));
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-7,
   `${message}: ${actual} != ${expected}`);
+assert.deepEqual(LIVING_ROOM_FURNITURE_IDS, [
+  'living-ottoman', 'living-nesting-table-large', 'living-nesting-table-small',
+  'living-floral-chair-b', 'living-black-recliner', 'living-floral-chair-a',
+], 'The opening aftermath includes F35, F29 and F34 as well as the original three pieces.');
 
 // The mission tracks the visible opening aftermath. New wandering mess and
 // the hidden shoe still belong to the whole-house objective, not this stage.
@@ -72,7 +76,13 @@ const makeSet = () => createLivingRoomFurniture({ furniture: homeFurniture, soli
   assert.deepEqual(homeFurniture, baseline, 'Creating aftermath must not mutate the accepted homes.');
   for (const job of set.jobs) {
     assert.ok(job.position && !job.needsApproach, `${job.id} needs a collision-clear practical work point.`);
-    assert.notDeepEqual(entityCollider(job.messEntity), entityCollider(job.homeEntity), `${job.id} must actually be displaced in the accepted layout.`);
+    if (job.id === 'living-black-recliner') {
+      assert.deepEqual(entityCollider(job.messEntity), entityCollider(job.homeEntity),
+        'F29 has a visible overturned underside but remains in place where neighbouring furniture leaves no safe displacement.');
+    } else {
+      assert.notDeepEqual(entityCollider(job.messEntity), entityCollider(job.homeEntity),
+        `${job.id} must actually be displaced in the accepted layout.`);
+    }
     assert.ok(floorClear(job.position.x, job.position.y, 17));
     assert.ok(!set.runtimeFurniture.filter(item => item.collides).some(item =>
       circleTouchesSolid(job.position.x, job.position.y, 17, entityCollider(item))));
@@ -97,6 +107,14 @@ const makeSet = () => createLivingRoomFurniture({ furniture: homeFurniture, soli
       'A restored piece exactly matches its applied-layout home including rotation, size and collision.');
     assert.equal(restoreLivingRoomFurniture(isolated, job), false, 'A finished job cannot award progress twice.');
   }
+  const changing = makeSet(), recliner = changing.jobs.find(job => job.id === 'living-black-recliner');
+  const oldWorkPoint = copy(recliner.position);
+  for (const job of changing.jobs.filter(job => job !== recliner)) {
+    assert.equal(restoreLivingRoomFurniture(changing, job, { solids: solidHomes, isFloorClear: floorClear }), true);
+  }
+  assert.notDeepEqual(recliner.position, oldWorkPoint,
+    'Righting neighbouring pieces must move F29 to a newly clear work point.');
+  assert.equal(recliner.needsApproach, false);
 }
 console.log('Living-room furniture PASS: accepted homes untouched, visible physical displacement, reachable work points, atomic actor/item blocking and exact one-time restoration.');
 
@@ -172,7 +190,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.girls.girls.length'), 3);
   assert.ok(game.run('Boolean(state.family&&state.lorna&&state.james)'));
   assert.equal(game.run('state.originalItemCount'), 20);
-  assert.equal(game.run('remainingObjectives()'), 24);
+  assert.equal(game.run('remainingObjectives()'), 27);
   assert.equal(game.run('state.debugTimerFrozen'), true);
   assert.equal(game.element('#mission-strip').hidden, false);
   assert.equal(game.element('#controls-panel').hidden, true);
@@ -191,20 +209,22 @@ for (const fps of [30, 60, 120]) {
   for(let seconds=0;seconds<45&&game.run('state.james.mode')!=='distracted';seconds++) audit(game,1,fps);
   assert.equal(game.run('state.james.mode'), 'distracted', 'The first restoration reliably introduces the phone recovery.');
   assert.equal(game.run('state.james.restoredFurnitureCount'), 1);
-  assert.equal(game.run('furnitureRemaining()'), 2);
+  assert.equal(game.run('furnitureRemaining()'), 5);
   assert.equal(game.run('state.livingRoomMission.phase'), 'phone');
   assert.equal(game.run('state.player.carryingId'), null, 'Furniture work never borrows Broichan’s inventory.');
   const stayed = game.run('state.james.restoredFurnitureCount'); audit(game, 3, fps);
   assert.equal(game.run('state.james.restoredFurnitureCount'), stayed, 'Phone distraction does not recover by timeout.');
-  game.run("storeMissionItem('house-storybook')");
+  // The player clears the visible opening props while James handles six
+  // pieces. Loose props can otherwise block their swept restoration areas.
+  game.run('for(const id of state.livingRoomMission.itemIds)storeMissionItem(id)');
   reveal(game, fps);
   assert.equal(game.run('state.james.recoveryCount'), 1);
   game.run('parkForMission()');
-  for(let seconds=0;seconds<90&&game.run('furnitureRemaining()')>0;seconds++) audit(game,1,fps);
+  for(let seconds=0;seconds<145&&game.run('furnitureRemaining()')>0;seconds++) audit(game,1,fps);
   assert.equal(game.run('furnitureRemaining()'), 0, 'A real B recovery lets James finish the furniture through shared navigation: '
     + game.run(`JSON.stringify({james:state.james,jobs:state.furnitureRestoration.jobs,actors:floorActors().map(a=>({id:a.id,x:a.x,y:a.y,radius:a.radius,mode:a.mode})),items:state.looseItems,
       probe:['none','actors','items'].map(kind=>{const set=JSON.parse(JSON.stringify(state.furnitureRestoration));return [kind,restoreLivingRoomFurniture(set,set.jobs.find(job=>!job.restored),{solids,isFloorClear:hasFloorAt,actors:kind==='actors'?floorActors():[],items:kind==='items'?state.looseItems:[]})]})})`));
-  assert.equal(game.run('state.james.restoredFurnitureCount'), 3);
+  assert.equal(game.run('state.james.restoredFurnitureCount'), 6);
   assert.ok(game.run('state.cats.cats.every(cat => cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-nesting-table-small"))'),
     'The repaired nesting table returns to the live cats’ shared preferred pool.');
   assert.ok(game.run('state.cats.cats.every(cat => cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-grey-sofa"))'),
@@ -224,7 +244,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('houseIsTidy()'), false, 'Library, hidden objects and hoovering still matter after this stage.');
   assert.equal(game.element('#mission-hint-button').hidden, true);
   game.key('r');
-  assert.equal(game.run('furnitureRemaining()'), 3);
+  assert.equal(game.run('furnitureRemaining()'), 6);
   assert.equal(game.run('state.livingRoomMission.hintLevel'), 0);
   assert.equal(game.run('state.livingRoomMission.elapsed'), 0);
   assert.equal(game.run('state.james.recruited'), false);
@@ -270,7 +290,7 @@ console.log('Living-room runtime PASS: all-cast QA, real reveal timing, forced f
   game.key('r');
   assert.deepEqual(game.json('activeLevel'), applied);
   assert.deepEqual(game.json('state.furnitureRestoration.jobs.map(job=>job.homeEntity)'), targets);
-  assert.equal(game.run('furnitureRemaining()'), 3);
+  assert.equal(game.run('furnitureRemaining()'), 6);
   assert.equal(game.run('state.livingRoomMission.elapsed'), 0);
 }
 for(const route of ['grandma-pa','girls','cats','james']) {

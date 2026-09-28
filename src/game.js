@@ -6,7 +6,7 @@ import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-acti
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=27-directional-actions";
-import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=12-furniture-jobs";
+import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=13-furniture-retry";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=8-furniture-work";
@@ -20,7 +20,7 @@ import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandma
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=4-entrance-delay";
 import { drawFamily } from "./family-renderer.js?v=2-kitchen-help";
 import { createLornaHousehold, drawLornaHousehold } from "./lorna-household.js?v=1";
-import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=1";
+import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=2-six-pieces";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=1";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from "./living-room-mission.js?v=1";
 import { drawKissesEnding } from "./kisses-ending.js?v=1";
@@ -611,6 +611,7 @@ function newState() {
   };
   const james = hasFamily || scenario === "james" ? createJames({ ...jamesConfig,
     furniturePhoneAfter: hasLivingRoomMission ? 1 : undefined,
+    furnitureFallbackRadius: hasLivingRoomMission ? 250 : undefined,
     preferredItemIds: scenario === "james" ? ["james-atlas", "james-paperback"] : undefined,
     random: (scenario === 'grandma-pa' || scenario === 'living-room') ? seededCatRandom(2543) : Math.random,
     positionRandom: (scenario === 'grandma-pa' || scenario === 'living-room') ? seededCatRandom(5231) : Math.random }) : null;

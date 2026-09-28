@@ -1070,9 +1070,9 @@ assert.equal(normalGame.run('state.originalItemCount'), 20,
 assert.equal(normalGame.run('state.girls.girls.every(girl=>girl.mode==="playing" && girl.x===girlsConfig.girls.find(config=>config.id===girl.id).spawn.x && girl.y===girlsConfig.girls.find(config=>config.id===girl.id).spawn.y)'), true,
   'The girls begin seated around the library Lego in ordinary play.');
 assert.equal(normalGame.run('legoRemaining(state.girls)'), 12);
-assert.equal(normalGame.run('furnitureRemaining()'), 3,
+assert.equal(normalGame.run('furnitureRemaining()'), 6,
   'The living-room aftermath joins ordinary play while the library task remains active.');
-assert.equal(normalGame.element('#progress-value').textContent, '0 / 23');
+assert.equal(normalGame.element('#progress-value').textContent, '0 / 26');
 assert.equal(normalGame.element('#girls-readout').hidden, false,
   'Detailed girl status stays available when the player opens character details.');
 assert.equal(normalGame.element('#info-toggle').attributes['aria-pressed'], undefined);
@@ -1093,7 +1093,9 @@ const placeNormalCaller = catId => normalGame.run(`(() => {
   for(let index=0;index<32;index+=1){
     const angle=index*Math.PI*2/32;
     const point={x:cat.x+Math.cos(angle)*radius,y:cat.y+Math.sin(angle)*radius};
-    if(canStandAt(point.x,point.y,state.player.radius,{ignoredActorIds:[cat.id]})){
+    const holding=state.cats.cats.some(candidate=>candidate.cuddledByLucy||candidate.carriedBy==='lucy');
+    if(canStandAt(point.x,point.y,state.player.radius,{ignoredActorIds:[cat.id]})
+      && (holding||lucyCallAvailability(state.girls,state.cats,point).cat?.id===cat.id)){
       state.player.x=point.x; state.player.y=point.y; state.player.velocity={x:0,y:0};
       return true;
     }

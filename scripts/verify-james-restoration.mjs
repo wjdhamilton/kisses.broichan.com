@@ -145,6 +145,25 @@ console.log('James furniture placement PASS: rejected geometry receives no credi
 }
 console.log('James blocked-cycle PASS: multiple rejected moves lead to a useful loose-item delivery.');
 
+// A furniture-focused mission keeps an unrelated distant item from turning
+// a temporary blocked chair into a whole-house detour.
+{
+  const chair = job('Chair', 145, 100);
+  const f = fixture([chair], { furnitureBlockedTimeout: 0.5, furnitureRetryDelay: 1,
+    furnitureFallbackRadius: 80 });
+  f.items[0].position = point(460, 340);
+  let blocked = true;
+  const restore = f.context.restoreFurniture;
+  f.context.restoreFurniture = (piece, actor) => blocked ? false : restore(piece, actor);
+  f.flash();
+  f.until(() => f.james.furnitureDeferredSinceItem.has(chair.id));
+  for (let frame = 0; frame < 180; frame += 1) f.step();
+  assert.equal(f.items[0].state, 'loose', 'James must stay with the chair instead of chasing a distant item.');
+  blocked = false;
+  f.until(() => chair.restored);
+}
+console.log('James local retry PASS: furniture work waits for a temporary block instead of sending him across the house.');
+
 // A genuinely unreachable work point is skipped. Changing the house geometry
 // lets the same job recover without recreating James or discarding the mission.
 {
