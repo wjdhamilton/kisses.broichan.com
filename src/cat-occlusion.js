@@ -1,4 +1,4 @@
-import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=7-lucy-fart-carry';
+import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=8-rug-ground-level';
 import { furnitureBounds } from './furniture-placements.js';
 
 // Greybox surface heights: cats sit above their own surface, while a taller

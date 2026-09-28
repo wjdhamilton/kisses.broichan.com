@@ -453,8 +453,9 @@ const returnProbeSystem = createCatSystem({
 const returnProbe = returnProbeSystem.cats[0];
 const returnProbeEnvironment = actorEnvironment(returnProbeSystem);
 const reachableReturnCandidates = returnProbe.furnitureRestSpots
-  .flatMap((spot, furnitureSpotIndex) => spot.accessPoints.map((access, accessIndex) => ({
-    spot, furnitureSpotIndex, access, accessIndex,
+  .filter(spot => !spot.groundLevel)
+  .flatMap(spot => spot.accessPoints.map((access, accessIndex) => ({
+    spot, access, accessIndex,
     distance: distance(returnProbe, access),
     route: returnProbeEnvironment.planRoute(returnProbe, access),
   })))
@@ -547,6 +548,51 @@ assert.equal(isCatBlocking(returningCat), true,
 assert.deepEqual(blockingCats(returnSystem).map(cat => cat.id), [returningCat.id]);
 assert.deepEqual(floorCats(returnSystem), [],
   'A returned furniture cat must leave the floor collision set.');
+
+// The rug remains in the shared resting pool but has no raised perch. A cat
+// resting there is a floor actor and must flee to real furniture on approach.
+const rugSource = normalCatsConfig.cats.find(cat => cat.id === CAT_CHARACTERS.columbo.id);
+const rugSystem = placeCats(createCatSystem({
+  id: 'rug-ground-level-probe', deterministic: true, seed: 72,
+  cats: [{ ...rugSource, initialFurnitureSpotId: 'cat-rest-living-rug',
+    initialSurface: 'furniture', initialMode: 'resting', initialTimer: 20 }],
+}), []);
+const rugCat = rugSystem.cats[0];
+assert.equal(activeCatFurnitureSpot(rugCat).groundLevel, true,
+  'The applied rug resting spot must be marked as ground level.');
+assert.equal(isCatBlocking(rugCat), false, 'A cat on the rug must not block Broichan.');
+assert.deepEqual(floorCats(rugSystem).map(cat => cat.id), [rugCat.id],
+  'Other actors must avoid a cat resting on the rug as a floor actor.');
+const rugPlayer = { id: 'player', x: rugCat.x, y: rugCat.y,
+  radius: defaultGeometry.layers.collisionGeometry.playerRadius,
+  velocity: { x: 0, y: 0 } };
+assert.equal(repelPlayerFromCats(rugSystem, rugPlayer).pushed, false,
+  'Approaching a rug cat must not trigger perched-cat wary avoidance.');
+const rugEnvironment = actorEnvironment(rugSystem);
+let rugRetreatNotices = 0;
+const rugContext = {
+  player: rugPlayer, socialTargets: [],
+  canStand: rugEnvironment.canStand,
+  blockerAt: rugEnvironment.blockerAt,
+  planRoute: rugEnvironment.planRoute,
+  onFurnitureRetreat: (_cat, spot) => {
+    assert.equal(spot.groundLevel, false, 'A startled rug cat must target raised furniture.');
+    rugRetreatNotices += 1;
+  },
+};
+updateCats(rugSystem, 1 / 60, rugContext);
+assert.equal(rugCat.mode, 'returning-to-furniture',
+  'Broichan approaching a rug cat must start a furniture retreat.');
+assert.notEqual(rugCat.routeTarget?.furnitureId, 'living-rug');
+for (let frame = 0; frame < 900 && !isCatBlocking(rugCat); frame += 1) {
+  updateCats(rugSystem, 1 / 60, rugContext);
+  if (rugCat.surface === 'floor') assertStaticClear(rugCat, rugCat, `Rug retreat frame ${frame}`);
+}
+assert.equal(rugRetreatNotices, 1);
+assert.equal(isCatBlocking(rugCat), true,
+  'The rug cat must only guard Broichan after reaching raised furniture.');
+assert.deepEqual(floorCats(rugSystem), [],
+  'The rug cat must leave the floor actor set once perched.');
 
 // A longer deterministic run checks that furniture is the normal state, while
 // every floor step remains clear and autonomous cats avoid one another.
@@ -1203,7 +1249,38 @@ for (const fps of [30, 60, 120]) {
   assert.equal(trace.status, 'playing');
 }
 
+const rugGame = await gameHarness('?scenario=cats');
+const rugGameTrace = rugGame.json(`(() => {
+  const cat=state.cats.cats.find(candidate=>candidate.id==='ginger-cat');
+  for(const other of state.cats.cats.filter(candidate=>candidate!==cat)){
+    other.surface='carried';other.mode='carried';
+  }
+  const index=cat.furnitureRestSpots.findIndex(spot=>spot.furnitureId==='living-rug');
+  const spot=cat.furnitureRestSpots[index];
+  cat.surface='furniture';cat.mode='resting';cat.activeFurnitureSpotIndex=index;
+  cat.x=spot.accessPoints[0].x;cat.y=spot.accessPoints[0].y;
+  cat.activityTimer=20;cat.fleeingFromPlayer=false;
+  state.player.x=cat.x;state.player.y=cat.y;
+  state.player.velocity={x:0,y:0};
+  const groundLevel=spot.groundLevel;
+  const before={blocked:blockingCats(state.cats).includes(cat),
+    grounded:floorCats(state.cats).includes(cat), intrusions:state.cats.catIntrusions};
+  update(1/60);
+  return {groundLevel,before,mode:cat.mode,fleeing:cat.fleeingFromPlayer,
+    target:cat.routeTarget?.furnitureId,intrusions:state.cats.catIntrusions,
+    blocked:blockingCats(state.cats).includes(cat),status:state.status};
+})()`);
+assert.equal(rugGameTrace.groundLevel, true);
+assert.deepEqual(rugGameTrace.before, { blocked: false, grounded: true, intrusions: 0 });
+assert.equal(rugGameTrace.mode, 'returning-to-furniture');
+assert.equal(rugGameTrace.fleeing, true);
+assert.notEqual(rugGameTrace.target, 'living-rug');
+assert.equal(rugGameTrace.intrusions, 0,
+  'Ordinary game update must not count a rug cat as a perched-cat intrusion.');
+assert.equal(rugGameTrace.blocked, false);
+assert.equal(rugGameTrace.status, 'playing');
+
 console.log(
   'Cats PASS: three distinct shared-pool characters, collision-safe anchors and access, majority furniture rest, ' +
-  'nearest suitable return, claims and bounded recovery, shared Broichan avoidance, deterministic reset, and Lucy collection for every cat.',
+  'nearest suitable return, ground-level rug flight, claims and bounded recovery, shared Broichan avoidance, deterministic reset, and Lucy collection for every cat.',
 );

@@ -153,7 +153,8 @@ export function catById(system, id) {
 }
 
 export function isCatGrounded(cat) {
-  return Boolean(cat && cat.surface === 'floor' && cat.mode !== 'carried');
+  return Boolean(cat && cat.mode !== 'carried'
+    && (cat.surface === 'floor' || activeCatFurnitureSpot(cat)?.groundLevel));
 }
 
 export function isCatFloorObstacle(cat) {
@@ -168,6 +169,7 @@ export function floorCats(system) {
 // Grounded cats remain live obstacles for autonomous routes as they flee.
 export function isCatBlocking(cat) {
   return Boolean(cat && cat.surface === 'furniture'
+    && !activeCatFurnitureSpot(cat)?.groundLevel
     && !['being-collected', 'carried', 'cuddling-in-room'].includes(cat.mode));
 }
 
@@ -574,7 +576,7 @@ function furnitureClaimedByAnotherCat(cat, system, furnitureId) {
   }) ?? false;
 }
 
-function furnitureReturnCandidates(cat, system) {
+function furnitureReturnCandidates(cat, system, { perchesOnly = false } = {}) {
   return cat.furnitureRestSpots
     .map((spot, furnitureSpotIndex) => ({
       spot,
@@ -588,7 +590,7 @@ function furnitureReturnCandidates(cat, system) {
       })).sort((left, right) => distance(cat, left) - distance(cat, right)
         || left.accessIndex - right.accessIndex),
     }))
-    .filter(group => group.targets.length
+    .filter(group => (!perchesOnly || !group.spot.groundLevel) && group.targets.length
       && !furnitureClaimedByAnotherCat(cat, system, group.spot.furnitureId))
     .sort((left, right) => distance(cat, left.targets[0]) - distance(cat, right.targets[0])
       || left.spot.id.localeCompare(right.spot.id))
@@ -600,7 +602,7 @@ function returnCandidateKey(target) {
 }
 
 function beginFurnitureReturn(cat, system, context, { cycleCandidate = false } = {}) {
-  let candidates = furnitureReturnCandidates(cat, system);
+  let candidates = furnitureReturnCandidates(cat, system, { perchesOnly: cat.fleeingFromPlayer });
   const previousKey = returnCandidateKey(cat.routeTarget);
   if (cycleCandidate && previousKey && candidates.length > 1) {
     const previousIndex = candidates.findIndex(candidate => returnCandidateKey(candidate) === previousKey);
@@ -810,15 +812,15 @@ function advanceCat(cat, system, dt, context) {
 
 function reactToPlayer(cat, system, context, dt) {
   const player = context.player;
-  if (!player || cat.surface !== 'floor' || cat.mode === 'returning-to-furniture'
+  if (!player || !isCatGrounded(cat) || cat.mode === 'returning-to-furniture'
     || cat.reservedByLucy || distance(cat, player) > CAT_PROTOTYPE.reactionRange) return false;
   cat.reactionRemaining = 0.85;
   cat.reactionCooldownRemaining = CAT_PROTOTYPE.reactionCooldown;
   cat.speech = cat.reactionText;
   cat.speechRemaining = 1.25;
+  cat.fleeingFromPlayer = true;
   const started = beginFurnitureReturn(cat, system, context);
   if (started || cat.waitingForRoute) {
-    cat.fleeingFromPlayer = true;
     const spot = cat.furnitureRestSpots[cat.routeTarget?.furnitureSpotIndex];
     context.onFurnitureRetreat?.(cat, spot);
     if (started) advanceCat(cat, system, dt, context);

@@ -363,6 +363,7 @@ function resolveFurnitureSpot(spot, furnitureById, isAccessClear = null) {
     ...spot,
     label: spot.label ?? furniture.label,
     furnitureLabel: furniture.label,
+    groundLevel: furniture.kind === 'rug',
     perch: furnitureLocalPoint(furniture, spot.perch),
     accessPoints,
     facing: furnitureLocalVector(furniture, spot.facing),

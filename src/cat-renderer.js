@@ -1,5 +1,5 @@
-import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=7-lucy-fart-carry';
-import { catOccludingFurniture } from './cat-occlusion.js?v=1';
+import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=8-rug-ground-level';
+import { catOccludingFurniture } from './cat-occlusion.js?v=2-rug-ground-level';
 
 export function catVisualSignature(cat) {
   return `${cat.coat}|${cat.secondaryCoat}|${cat.marking}|${cat.markingStyle}`;

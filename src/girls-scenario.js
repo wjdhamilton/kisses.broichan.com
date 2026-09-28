@@ -1,5 +1,5 @@
 import { planPoint } from './house-plan.js?v=109-library-walls';
-import { CAT_CHARACTERS, catsScenario } from './cats-scenario.js?v=4-shared-furniture';
+import { CAT_CHARACTERS, catsScenario } from './cats-scenario.js?v=7-rug-ground-level';
 
 const p = planPoint;
 const legoPlayCentre = p(214, 1127);

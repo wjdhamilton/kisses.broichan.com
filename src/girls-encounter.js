@@ -16,7 +16,7 @@ import {
   reserveCatForLucy,
   settleCatWithLucy,
   syncCarriedCat,
-} from './cat-system.js?v=7-lucy-fart-carry';
+} from './cat-system.js?v=8-rug-ground-level';
 
 export const GIRLS_PROTOTYPE = Object.freeze({
   girlRadius: 14,
