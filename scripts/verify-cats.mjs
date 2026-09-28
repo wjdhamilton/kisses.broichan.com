@@ -7,6 +7,7 @@ import {
   catRenderPoint,
   createCatSystem,
   ensureCollisionSafeCatSpawns,
+  floorCats,
   isCatBlocking,
   nearestCallableCat,
   repelPlayerFromCats,
@@ -44,6 +45,7 @@ import {
   furnitureOrigin,
 } from '../src/furniture-placements.js';
 import { findForcedReturnRoute } from '../src/restricted-wing.js';
+import { gameHarness } from './lib/game-harness.mjs';
 
 const distance = (left, right) => Math.hypot(left.x - right.x, left.y - right.y);
 const rounded = value => Math.round(value * 1000) / 1000;
@@ -384,7 +386,7 @@ for (let first = 0; first < placedSystem.cats.length; first += 1) {
 
 function actorEnvironment(system, fixedActors = []) {
   const actorId = actor => actor?.id ?? null;
-  const allActors = () => [...fixedActors, ...blockingCats(system)];
+  const allActors = () => [...fixedActors, ...floorCats(system)];
   const blockerAt = (actor, point, { ignoreActorIds = [] } = {}) => {
     const ignored = new Set([actorId(actor), ...ignoreActorIds].filter(Boolean));
     return allActors().find(candidate => !ignored.has(candidate.id)
@@ -466,9 +468,11 @@ const returnSystem = createCatSystem({
   }],
 });
 const returningCat = returnSystem.cats[0];
-assert.equal(isCatBlocking(returningCat), true, 'A cat encountered on the floor must physically block Broichan.');
-assert.deepEqual(blockingCats(returnSystem).map(cat => cat.id), [returningCat.id],
-  'The floor cat must participate in physical actor collision.');
+assert.equal(isCatBlocking(returningCat), false, 'A cat encountered on the floor must flee rather than block Broichan.');
+assert.deepEqual(floorCats(returnSystem).map(cat => cat.id), [returningCat.id],
+  'The floor cat must still participate in other actors’ physical avoidance.');
+assert.deepEqual(blockingCats(returnSystem), [],
+  'Floor cats must not enter Broichan’s furniture-guard set.');
 const previousReturnSpot = returningCat.furnitureRestSpots[returningCat.activeFurnitureSpotIndex];
 assert.equal(previousReturnSpot.id, previousReturnCandidate.spot.id,
   'The probe must remember the deliberately distant previous furniture.');
@@ -521,7 +525,10 @@ assertPointClose(returningCat, nearestReturnCandidate.access,
   'The returned cat must retain the selected clear furniture access.');
 assertPointClose(catRenderPoint(returningCat), nearestReturnCandidate.spot.perch,
   'The returned cat must render on the selected furniture perch.');
-assert.equal(isCatBlocking(returningCat), false,
+assert.equal(isCatBlocking(returningCat), true,
+  'Only once perched does the cat guard its furniture from Broichan.');
+assert.deepEqual(blockingCats(returnSystem).map(cat => cat.id), [returningCat.id]);
+assert.deepEqual(floorCats(returnSystem), [],
   'A returned furniture cat must leave the floor collision set.');
 
 // A longer deterministic run checks that furniture is the normal state, while
@@ -553,12 +560,12 @@ function runAcceptedActivity(seconds = 120) {
       waitingFrames.set(cat.id, wait);
       longestWait.set(cat.id, Math.max(longestWait.get(cat.id), wait));
     }
-    const floorCats = blockingCats(system);
-    for (let first = 0; first < floorCats.length; first += 1) {
-      for (let second = first + 1; second < floorCats.length; second += 1) {
-        assert.ok(distance(floorCats[first], floorCats[second])
-          >= floorCats[first].radius + floorCats[second].radius - 0.001,
-        `${floorCats[first].label} and ${floorCats[second].label} must not overlap on the floor.`);
+    const grounded = floorCats(system);
+    for (let first = 0; first < grounded.length; first += 1) {
+      for (let second = first + 1; second < grounded.length; second += 1) {
+        assert.ok(distance(grounded[first], grounded[second])
+          >= grounded[first].radius + grounded[second].radius - 0.001,
+        `${grounded[first].label} and ${grounded[second].label} must not overlap on the floor.`);
       }
     }
   }
@@ -606,12 +613,12 @@ const randomB = seededCatRandom(catsConfig.seed);
 assert.deepEqual(Array.from({ length: 12 }, randomA), Array.from({ length: 12 }, randomB),
   'The scenario seed must reproduce its behavioural choices after reset.');
 
-assert.equal(isCatBlocking({ surface: 'floor', mode: 'resting' }), true,
-  'Any ordinary floor cat must use physical obstruction.');
-assert.equal(isCatBlocking({ surface: 'floor', mode: 'returning-to-furniture' }), true,
-  'A cat heading to furniture must keep blocking while it is on the floor.');
-assert.equal(isCatBlocking({ surface: 'furniture', mode: 'resting' }), false,
-  'A furniture cat is handled by Broichan’s wary avoidance rather than floor collision.');
+assert.equal(isCatBlocking({ surface: 'floor', mode: 'resting' }), false,
+  'An ordinary floor cat must not block Broichan.');
+assert.equal(isCatBlocking({ surface: 'floor', mode: 'returning-to-furniture' }), false,
+  'A cat heading to furniture must not block Broichan en route.');
+assert.equal(isCatBlocking({ surface: 'furniture', mode: 'resting' }), true,
+  'A furniture cat blocks Broichan through his wary avoidance.');
 assert.equal(isCatBlocking({ surface: 'carried', mode: 'carried' }), false,
   'A cat in Lucy’s arms is not a floor obstacle.');
 assert.equal(isCatBlocking({ surface: 'floor', mode: 'cuddling-in-room' }), false,
@@ -827,9 +834,9 @@ assertPointClose(blockedOutingCat, originalOutingPosition,
   'A failed outing must keep the same clear furniture interaction point.');
 assertPointClose(catRenderPoint(blockedOutingCat), originalOutingPerch,
   'A failed outing must keep the cat visibly on the same perch.');
-assert.equal(isCatBlocking(blockedOutingCat), false,
-  'A failed outing must not introduce a floor blocker.');
-assert.equal(blockingCats(blockedOutingSystem).length, 0);
+assert.equal(isCatBlocking(blockedOutingCat), true,
+  'A failed outing must leave the cat guarding its furniture.');
+assert.equal(floorCats(blockedOutingSystem).length, 0);
 assert.deepEqual(blockedOutingCat.route, [], 'A failed outing must leave no pending route.');
 assert.equal(blockedOutingCat.routeIndex, 0);
 assert.equal(blockedOutingCat.routeTarget, null);
@@ -842,7 +849,7 @@ for (outingFrame = 1; outingFrame < 240 && outingRouteFrames.length === 1; outin
     assert.equal(blockedOutingCat.surface, 'furniture');
     assertPointClose(catRenderPoint(blockedOutingCat), originalOutingPerch,
       'The cat must stay visibly perched throughout the outing retry delay.');
-    assert.equal(isCatBlocking(blockedOutingCat), false);
+    assert.equal(isCatBlocking(blockedOutingCat), true);
     assert.equal(blockedOutingCat.routeTarget, null);
   }
 }
@@ -1139,6 +1146,41 @@ assert.equal(requiredCatsSettled(lucyCats), false, 'She cannot cuddle three cats
 assert.equal(lucyEncounter.complete, true, 'The deterministic cats encounter must complete after all three cats are helped.');
 assert.equal(lucyCats.cats.filter(cat => cat.cuddledByLucy).length, 1,
   'Only the most recent cat may still be cuddling with Lucy.');
+
+// Exercise the actual player path, not just the cat state machine. In the
+// focused setup Columbo starts on the floor near Broichan; a diagonal approach
+// should make him dart to furniture without halting or intersecting the dog.
+for (const fps of [30, 60, 120]) {
+  const game = await gameHarness('?scenario=cats');
+  const trace = game.json(`(() => {
+    const cat=state.cats.cats.find(candidate=>candidate.surface==='floor');
+    const start={x:state.player.x,y:state.player.y};
+    const floorDoesNotBlock=canStandAt(cat.x,cat.y,state.player.radius)
+      && !blockingCats(state.cats).includes(cat) && floorCats(state.cats).includes(cat);
+    beginMovementPress('a');beginMovementPress('s');
+    let nearest=Infinity,retreatSeen=false,unsafe=false,frames=0;
+    for(;frames<${fps * 2}&&cat.surface==='floor';frames++){
+      update(1/${fps});
+      retreatSeen ||= cat.fleeingFromPlayer;
+      nearest=Math.min(nearest,Math.hypot(state.player.x-cat.x,state.player.y-cat.y));
+      unsafe ||= hitsSolid(cat.x,cat.y,cat.radius)
+        || !hasFloorAt(cat.x,cat.y,Math.min(cat.radius,layers.collisionGeometry.playerRadius));
+    }
+    endMovementPress('a',false);endMovementPress('s',false);
+    return {floorDoesNotBlock,retreatSeen,unsafe,nearest,contact:state.player.radius+cat.radius,
+      playerTravel:Math.hypot(state.player.x-start.x,state.player.y-start.y),
+      surface:cat.surface,perchedBlocks:blockingCats(state.cats).includes(cat),status:state.status};
+  })()`);
+  assert.equal(trace.floorDoesNotBlock, true, `${fps} fps: a floor cat must not stop Broichan's movement.`);
+  assert.equal(trace.retreatSeen, true, `${fps} fps: approach must trigger a flight response.`);
+  assert.equal(trace.unsafe, false, `${fps} fps: the dart must keep the full cat radius clear of geometry.`);
+  assert.ok(trace.nearest >= trace.contact - 0.001,
+    `${fps} fps: Broichan and the fleeing cat must remain separate: ${JSON.stringify(trace)}`);
+  assert.ok(trace.playerTravel > 20, `${fps} fps: Broichan must keep moving instead of being blocked.`);
+  assert.equal(trace.surface, 'furniture', `${fps} fps: the cat must reach a furniture perch.`);
+  assert.equal(trace.perchedBlocks, true, `${fps} fps: the perched cat must then guard the furniture.`);
+  assert.equal(trace.status, 'playing');
+}
 
 console.log(
   'Cats PASS: three distinct shared-pool characters, collision-safe anchors and access, majority furniture rest, ' +

@@ -11,6 +11,7 @@ export const CAT_PROTOTYPE = Object.freeze({
   returnRouteAttemptLimit: 4,
   reactionRange: 82,
   reactionCooldown: 3.2,
+  fleeSpeed: 360,
 });
 
 const distance = (left, right) => Math.hypot(left.x - right.x, left.y - right.y);
@@ -128,6 +129,7 @@ function createCat(config, index) {
     warningRemaining: 0,
     reactionRemaining: 0,
     reactionCooldownRemaining: index * 0.4,
+    fleeingFromPlayer: false,
     speech: '',
     speechRemaining: 0,
     spawnAdjusted: false,
@@ -154,8 +156,19 @@ export function isCatGrounded(cat) {
   return Boolean(cat && cat.surface === 'floor' && cat.mode !== 'carried');
 }
 
-export function isCatBlocking(cat) {
+export function isCatFloorObstacle(cat) {
   return isCatGrounded(cat) && cat.mode !== 'cuddling-in-room';
+}
+
+export function floorCats(system) {
+  return system?.cats.filter(isCatFloorObstacle) ?? [];
+}
+
+// A cat only stops Broichan through his wary reaction to a perched cat.
+// Grounded cats remain live obstacles for autonomous routes as they flee.
+export function isCatBlocking(cat) {
+  return Boolean(cat && cat.surface === 'furniture'
+    && !['being-collected', 'carried', 'cuddling-in-room'].includes(cat.mode));
 }
 
 export function blockingCats(system) {
@@ -253,6 +266,7 @@ export function carryCat(system, id, carrierId) {
   if (!cat || cat.mode !== 'being-collected') return false;
   cat.mode = 'carried';
   cat.surface = 'carried';
+  cat.fleeingFromPlayer = false;
   cat.furnitureContext = null;
   cat.carriedBy = carrierId;
   return true;
@@ -328,6 +342,7 @@ export function releaseCatFromLucy(system, id, { isClear } = {}) {
   Object.assign(cat, clear);
   cat.mode = 'returning-to-furniture';
   cat.surface = 'floor';
+  cat.fleeingFromPlayer = false;
   cat.furnitureContext = null;
   cat.carriedBy = null;
   cat.cuddledByLucy = false;
@@ -442,9 +457,7 @@ export function repelPlayerFromCats(system, player, {
   canStand, canTraverse, canSummonLucy, lucyCallStatus, onMessage,
 } = {}) {
   if (!system || !player) return { pushed: false };
-  const cat = system.cats
-    .filter(candidate => candidate.surface === 'furniture'
-      && !['being-collected', 'carried', 'cuddling-in-room'].includes(candidate.mode))
+  const cat = blockingCats(system)
     .filter(candidate => catProximityDistance(candidate, player) < CAT_PROTOTYPE.guardRadius)
     .sort((left, right) => catProximityDistance(left, player) - catProximityDistance(right, player)
       || left.id.localeCompare(right.id))[0];
@@ -640,6 +653,7 @@ function chooseActivity(system, cat, context, { abandonCurrent = false } = {}) {
   }
   cat.activityCount += 1;
   cat.surface = 'floor';
+  cat.fleeingFromPlayer = false;
   cat.furnitureContext = null;
   return true;
 }
@@ -654,7 +668,8 @@ function tryYield(cat, desired, blocker, context, dt) {
     { x: desired.y * bias, y: -desired.x * bias },
     { x: -desired.x, y: -desired.y },
   ];
-  const step = Math.min((cat.speed ?? 60) * 0.45 * dt, 5);
+  const speed = cat.fleeingFromPlayer ? Math.max(cat.speed ?? 60, CAT_PROTOTYPE.fleeSpeed) : cat.speed ?? 60;
+  const step = Math.min(speed * 0.45 * dt, 5);
   for (const direction of directions) {
     const next = { x: cat.x + direction.x * step, y: cat.y + direction.y * step };
     if (!context.canStand(cat, next)) continue;
@@ -694,6 +709,7 @@ function arrive(cat, system) {
   cat.waitingForRoute = false;
   cat.blockedFor = 0;
   cat.blockedById = null;
+  cat.fleeingFromPlayer = false;
 }
 
 function advanceCat(cat, system, dt, context) {
@@ -731,10 +747,24 @@ function advanceCat(cat, system, dt, context) {
     return;
   }
   const direction = normalise(delta);
-  const step = Math.min(remaining, (cat.speed ?? 60) * dt);
+  const step = Math.min(remaining,
+    (cat.fleeingFromPlayer ? Math.max(cat.speed ?? 60, CAT_PROTOTYPE.fleeSpeed) : cat.speed ?? 60) * dt);
   const next = { x: cat.x + direction.x * step, y: cat.y + direction.y * step };
-  const blocker = context.blockerAt?.(cat, next) ?? null;
-  if ((context.canStand && !context.canStand(cat, next)) || blocker) {
+  // A fleeing cat can cover several units in one frame. Check the swept
+  // route so a fast dart cannot skip a thin wall or another actor.
+  let blocker = null;
+  let pathClear = true;
+  const samples = Math.max(1, Math.ceil(step / 3));
+  for (let sample = 1; sample <= samples; sample += 1) {
+    const point = { x: cat.x + direction.x * step * sample / samples,
+      y: cat.y + direction.y * step * sample / samples };
+    blocker = context.blockerAt?.(cat, point) ?? null;
+    if (blocker || (context.canStand && !context.canStand(cat, point))) {
+      pathClear = false;
+      break;
+    }
+  }
+  if (!pathClear) {
     cat.waitingForRoute = true;
     cat.blockedFor += dt;
     cat.blockedById = blocker?.id ?? 'geometry';
@@ -764,7 +794,7 @@ function advanceCat(cat, system, dt, context) {
   }
 }
 
-function reactToPlayer(cat, system, context) {
+function reactToPlayer(cat, system, context, dt) {
   const player = context.player;
   if (!player || cat.surface !== 'floor' || cat.mode === 'returning-to-furniture'
     || cat.reservedByLucy || distance(cat, player) > CAT_PROTOTYPE.reactionRange) return false;
@@ -774,8 +804,10 @@ function reactToPlayer(cat, system, context) {
   cat.speechRemaining = 1.25;
   const started = beginFurnitureReturn(cat, system, context);
   if (started || cat.waitingForRoute) {
+    cat.fleeingFromPlayer = true;
     const spot = cat.furnitureRestSpots[cat.routeTarget?.furnitureSpotIndex];
     context.onFurnitureRetreat?.(cat, spot);
+    if (started) advanceCat(cat, system, dt, context);
     return true;
   }
   return false;
@@ -791,7 +823,7 @@ export function updateCats(system, dt, context = {}) {
     cat.replanRemaining = Math.max(0, cat.replanRemaining - dt);
     if (['being-collected', 'carried', 'cuddling-in-room', 'waiting-lucy'].includes(cat.mode)
       || cat.callAttention) continue;
-    if (reactToPlayer(cat, system, context)) continue;
+    if (reactToPlayer(cat, system, context, dt)) continue;
     if (cat.mode === 'resting' || (cat.mode === 'socialising' && !cat.routeTarget)) {
       cat.activityTimer = Math.max(0, cat.activityTimer - dt);
       if (cat.activityTimer === 0) {
