@@ -1,4 +1,5 @@
-import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=4-shared-furniture';
+import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=7-lucy-fart-carry';
+import { catOccludingFurniture } from './cat-occlusion.js?v=1';
 
 export function catVisualSignature(cat) {
   return `${cat.coat}|${cat.secondaryCoat}|${cat.marking}|${cat.markingStyle}`;
@@ -145,7 +146,42 @@ export function drawCat(context, { cat, time = 0 } = {}) {
   context.restore();
 }
 
-export function drawCats(context, { system, time = 0 } = {}) {
+function addFurniturePath(context, item) {
+  const shape = item.rect ?? item.circle ?? item.ellipse;
+  if (!shape) return;
+  context.save();
+  if (item.rotationDegrees) {
+    const x = item.rect ? shape.x + shape.width / 2 : shape.x;
+    const y = item.rect ? shape.y + shape.height / 2 : shape.y;
+    context.translate(x, y);
+    context.rotate(item.rotationDegrees * Math.PI / 180);
+    context.translate(-x, -y);
+  }
+  if (item.rect && item.outline === 'triangle') {
+    context.moveTo(shape.x, shape.y);
+    context.lineTo(shape.x + shape.width, shape.y);
+    context.lineTo(shape.x + shape.width / 2, shape.y + shape.height);
+    context.closePath();
+  } else if (item.rect) context.rect(shape.x, shape.y, shape.width, shape.height);
+  else if (item.circle) context.arc(shape.x, shape.y, shape.radius, 0, Math.PI * 2);
+  else context.ellipse(shape.x, shape.y, shape.radiusX, shape.radiusY, 0, 0, Math.PI * 2);
+  context.restore();
+}
+
+export function drawCats(context, { system, time = 0, furnitureItems = [] } = {}) {
   if (!system) return;
-  for (const cat of system.cats) drawCat(context, { cat, time });
+  for (const cat of system.cats) {
+    const occluders = catOccludingFurniture(cat, furnitureItems);
+    context.save();
+    for (const item of occluders) {
+      // Intersect each complement separately. One even-odd path for every
+      // piece would expose places where two higher surfaces overlap.
+      context.beginPath();
+      context.rect(-10000, -10000, 20000, 20000);
+      addFurniturePath(context, item);
+      context.clip('evenodd');
+    }
+    drawCat(context, { cat, time });
+    context.restore();
+  }
 }

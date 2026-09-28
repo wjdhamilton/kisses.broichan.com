@@ -15,7 +15,7 @@ import { girlsScenario } from "./girls-scenario.js?v=17-lego-cat";
 import { drawGirlsEncounter } from "./girls-renderer.js?v=18-library-sitting";
 import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, repelPlayerFromCats, updateCats } from "./cat-system.js?v=7-lucy-fart-carry";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=6-mission-perches";
-import { drawCats } from "./cat-renderer.js?v=3-shared-furniture";
+import { drawCats } from "./cat-renderer.js?v=4-occlusion";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=4-entrance-delay";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=4-entrance-delay";
 import { drawFamily } from "./family-renderer.js?v=2-kitchen-help";
@@ -2570,7 +2570,8 @@ function draw() {
   if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime, solids });
   if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
     drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
-  if (state.cats) drawCats(context, { system: state.cats, time: state.animationTime });
+  if (state.cats) drawCats(context, { system: state.cats, time: state.animationTime,
+    furnitureItems: [...furniture, ...fixedFixtures] });
   if (state.lorna) drawLornaHousehold(context, { lorna: state.lorna, time: state.animationTime });
   if (state.family) drawFamily(context, { family: state.family, time: state.animationTime, items: state.looseItems,
     drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });

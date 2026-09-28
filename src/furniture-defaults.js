@@ -1,11 +1,11 @@
-// James's accepted editor export, 12 September 2026.
+// Accepted editor export, updated 28 September 2026 with the saved dining and household placements.
 // Keep layouts/accepted-furniture.json as the exact portable handoff.
 import { LEVEL_DATA } from './level-data.js?v=109-library-walls';
 import { parsePlacementDocument, applyFurniturePlacements } from './furniture-placements.js?v=113-cat-preferences';
 
 export const DEFAULT_PLACEMENT_DOCUMENT = {
   "format": "kisses-furniture-placements",
-  "version": 2,
+  "version": 3,
   "baseline": "c01de628c83964ad9a981193c2f952053a3be95e",
   "units": "world",
   "placements": {
@@ -32,13 +32,45 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "x": 836.0742540476485,
       "y": 1841.4464770357047
     },
+    "dining-chair-east-middle": {
+      "x": 1001.2958265250545,
+      "y": 1717.1820560910176
+    },
+    "dining-chair-east-north": {
+      "x": 1000.9976188044662,
+      "y": 1656.1477022058825
+    },
+    "dining-chair-east-south": {
+      "x": 1000.2767088779956,
+      "y": 1775.4167316673293
+    },
+    "dining-chair-north": {
+      "x": 958.829236451525,
+      "y": 1630.4701009373346
+    },
+    "dining-chair-south": {
+      "x": 958.829236451525,
+      "y": 1802.4698384505832
+    },
+    "dining-chair-west-middle": {
+      "x": 915.9489055691721,
+      "y": 1714.9440505763116
+    },
+    "dining-chair-west-north": {
+      "x": 920.0051096132897,
+      "y": 1653.8981158088238
+    },
+    "dining-chair-west-south": {
+      "x": 918.0624165985838,
+      "y": 1777.159654461447
+    },
     "dining-display-cabinet": {
-      "x": 843.4747023809524,
-      "y": 1626.828262093695
+      "x": 843.3333333333334,
+      "y": 1625.7057545947862
     },
     "dining-extra-display-cabinet": {
-      "x": 843.3333333333334,
-      "y": 1752.6692708333335
+      "x": 845.1392193937719,
+      "y": 1756.4303385079252
     },
     "elizabeth-ensuite-basin": {
       "x": 182.72937593005955,
@@ -73,8 +105,8 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "y": 1838.0781520221553
     },
     "living-corner-storage": {
-      "x": 801.6666666666667,
-      "y": 1608.8071754092261
+      "x": 799.1919339171768,
+      "y": 1609.0530625359145
     },
     "living-floral-chair-a": {
       "x": 542.993705032902,
@@ -108,8 +140,8 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "y": 1687.926365050877
     },
     "living-stove": {
-      "x": 814.6978004092263,
-      "y": 1795.9120396205358
+      "x": 810.8792155513713,
+      "y": 1791.0357823966783
     },
     "lucy-desk": {
       "x": 183.01697358630955,
@@ -140,16 +172,47 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "rotationDegrees": 90
     },
     "reading-chair": {
-      "x": 91.64975644174328,
-      "y": 1827.1002435582568
+      "x": 91.29756177629984,
+      "y": 1829.2773520509595
     },
     "utility-cupboard": {
-      "x": 1606.6666666666665,
-      "y": 1800.6666666666667,
-      "width": 183.33333333333348,
-      "height": 46
+      "x": 1613.824462224372,
+      "y": 1800.8896155630173
     }
-  }
+  },
+  "catFurnitureIds": [
+    "living-rug",
+    "living-grey-sofa",
+    "living-red-recliner",
+    "living-green-loveseat",
+    "living-black-recliner",
+    "living-ottoman",
+    "living-stove",
+    "living-corner-storage",
+    "living-floral-chair-a",
+    "living-floral-chair-b",
+    "living-nesting-table-large",
+    "living-nesting-table-small",
+    "broichan-bed",
+    "reading-chair",
+    "dining-chair-west-north",
+    "dining-chair-west-middle",
+    "dining-chair-west-south",
+    "dining-chair-east-north",
+    "dining-chair-east-middle",
+    "dining-chair-east-south",
+    "dining-chair-north",
+    "dining-chair-south",
+    "kitchen-stool-north-west",
+    "kitchen-stool-north-middle",
+    "kitchen-stool-north-east",
+    "kitchen-stool-east-north",
+    "kitchen-stool-east-south",
+    "master-bed",
+    "elizabeth-bunk",
+    "julia-bunk",
+    "lucy-daybed"
+  ]
 };
 export const DEFAULT_PLACEMENTS = parsePlacementDocument(LEVEL_DATA, DEFAULT_PLACEMENT_DOCUMENT);
 export const DEFAULT_LEVEL_DATA = applyFurniturePlacements(LEVEL_DATA, DEFAULT_PLACEMENTS);

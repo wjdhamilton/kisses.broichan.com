@@ -26,6 +26,7 @@ import {
   placeCatsScenario,
 } from '../src/cats-scenario.js';
 import { catVisualSignature, drawCat, drawCats } from '../src/cat-renderer.js';
+import { catOccludingFurniture, furnitureVisualLayer } from '../src/cat-occlusion.js';
 import {
   beginLucyCall,
   canCallLucy,
@@ -182,6 +183,7 @@ function drawingContext() {
     translate(x, y) { operations.push({ type: 'translate', x, y }); },
     fillRect() { operations.push({ type: 'fill', style: this.fillStyle }); },
     fill() { operations.push({ type: 'fill', style: this.fillStyle }); },
+    clip(rule) { operations.push({ type: 'clip', rule }); },
     stroke() { operations.push({ type: 'stroke', style: this.strokeStyle }); },
     fillText(text) { operations.push({ type: 'text', text, style: this.fillStyle }); },
     measureText(text) { return { width: text.length * 6 }; },
@@ -213,6 +215,21 @@ assert.deepEqual(
   expectedLabels,
   'The shared renderer must draw every configured cat once.',
 );
+const chairCat = createCatSystem(normalCatsConfig).cats.find(cat => cat.id === CAT_CHARACTERS.momo.id);
+const chairOccluders = catOccludingFurniture(chairCat, defaultFurniture).map(item => item.id);
+assert.ok(chairOccluders.includes('dining-table'),
+  'The table must hide the part of Momo resting on the dining chair beneath it.');
+assert.ok(!chairOccluders.includes('dining-chair-west-south'),
+  'The chair supporting Momo must not hide its own cat.');
+assert.ok(furnitureVisualLayer(defaultFurnitureById.get('dining-table'))
+  > furnitureVisualLayer(defaultFurnitureById.get('dining-chair-west-south')));
+const chairDraw = drawingContext();
+drawCats(chairDraw, { system: { cats: [chairCat] }, furnitureItems: defaultFurniture });
+assert.ok(chairDraw.operations.some(operation => operation.type === 'clip' && operation.rule === 'evenodd'),
+  'The renderer must actually clip a dining-chair cat behind the higher tabletop.');
+chairCat.surface = 'carried';
+assert.deepEqual(catOccludingFurniture(chairCat, defaultFurniture), [],
+  'Furniture must not mask a cat while Lucy carries it.');
 
 assert.equal(CAT_CHARACTERS.dusky.id, 'reading-room-cat',
   'Dusky must retain the existing reading-room cat identity.');
@@ -785,8 +802,12 @@ for (const targetId of expectedIds) {
     `Broichan must be able to call Lucy after backing away from ${target.label}'s ${anchor.label}.`);
   }
 }
-assert.deepEqual(sharedCallRuleTargets, new Set(expectedIds),
-  'Each cat needs an accepted-layout backoff that remains callable only through the shared perch/access proximity rule.');
+assert.deepEqual(sharedCallRuleTargets, new Set(expectedIds.filter(id => id !== CAT_CHARACTERS.momo.id)),
+  'The merged dining chairs leave Momo only one safe outer access; the other cats still exercise alternate perch/access proximity.');
+const momoStart = activeCatFurnitureSpot(placeCats(createCatSystem(normalCatsConfig), [])
+  .cats.find(cat => cat.id === CAT_CHARACTERS.momo.id));
+assert.equal(momoStart.accessPoints.length, 1,
+  'The tabletop overlap must remove the three unsafe dining-chair approaches instead of routing Momo through it.');
 
 // A failed furniture-to-floor outing is not a floor route. The cat must remain
 // visibly perched and non-blocking, clear the failed route state, wait, and
