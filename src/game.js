@@ -1,5 +1,5 @@
 import { createPlacementStore, applyFurniturePlacements, placeJamesEncounter } from "./furniture-placements.js?v=113-cat-preferences";
-import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=113-cat-preferences";
+import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=114-exact-accepted-export";
 import { mountFurnitureEditor } from "./furniture-editor.js?v=113-cat-preferences";
 import { entityCollider, circleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=1";
 import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-actions";

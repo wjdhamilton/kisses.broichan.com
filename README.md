@@ -6,7 +6,7 @@ Ordinary play now opens on the cats' fox-demon aftermath. Three small living-roo
 
 ## Furniture editor
 
-The game's default is the [accepted editor export](layouts/accepted-furniture.json), loaded through [furniture-defaults.js](src/furniture-defaults.js). The 12 September arrangement's 30 edited pieces were retained, and the 14 placements saved in the browser on 28 September were merged into it; six IDs overlapped, leaving 38 edited pieces. The shared 31 cat-resting choices were also recorded in the version-3 export. Fresh browsers need no import or Apply. Existing browser drafts remain intact. **Restore repository default to draft**, then Apply, loads the merged arrangement into a browser with a different saved layout; **Restore original starting layout to draft** retains access to the pre-editor baseline.
+The game's default is the [accepted editor export](layouts/accepted-furniture.json), loaded through [furniture-defaults.js](src/furniture-defaults.js). It is the exact 28 September browser export supplied after the dining-chair edits: 38 edited pieces and 31 shared cat-resting choices in version 3. Fresh browsers need no import or Apply. Existing browser drafts remain intact and override the repository default after refresh; in an existing browser, use **Restore repository default to draft**, then Apply, to load the accepted arrangement. **Restore original starting layout to draft** retains access to the pre-editor baseline.
 
 James completed a playthrough of the accepted layout on 12 September. Outstanding gameplay issue: James was observed getting stuck again while waiting for Broichan to move out of the way. This remains unresolved and should be reproduced before changing the character avoidance behaviour.
 

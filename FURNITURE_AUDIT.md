@@ -281,7 +281,7 @@ F73's current footprint is approximately 190 cm north-south by 58 cm deep, fitti
 
 ## Evidence and verification
 
-On 28 September 2026, 14 locally saved browser placements were merged into the 12 September accepted export. Six edited IDs overlapped; the other 24 accepted placements were retained, leaving 38 explicit placements in [the version-3 default](layouts/accepted-furniture.json). The 31 shared cat-resting choices were preserved. The dining chairs now overlap the dining-table footprint, so the tabletop visually masks a cat perched behind it while collision and access still use the applied shapes.
+On 28 September 2026, the user's complete browser export replaced the earlier inferred merge. [The version-3 default](layouts/accepted-furniture.json) now reproduces all 38 exported placements and 31 shared cat-resting choices exactly. Each of the eight dining chairs overlaps the dining-table footprint by roughly half its width or depth; the tabletop visually masks a cat perched behind it while collision and access still use the applied shapes. A saved browser draft/applied layout overrides repository defaults until the user restores the repository default and applies it.
 
 - Structural source: [original plan](floor_plan.pdf); [source-backed geometry](src/house-plan.js).
 - Furniture: [placements and stable IDs](src/furniture-layout.js); [supplied cm measurements](src/furniture-measurements.js); [complete returned worksheet](output/architecture/returned-furniture-measurements-complete.pdf).
