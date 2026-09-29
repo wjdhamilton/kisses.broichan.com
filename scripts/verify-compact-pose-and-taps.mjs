@@ -4,6 +4,7 @@ import { runInNewContext } from "node:vm";
 import { bendBodyPoint, bodyOutline } from "../src/broichan-renderer.js";
 import { GRID_SIZE, TAP_DISTANCE, TAP_STEP_SECONDS, TAP_RELEASE_WINDOW, releasedTapDistance, heldMovement, beginTapStep, advanceTapStep } from "../src/movement-input.js";
 import { nextVelocity, nextMovementFacing, WALK_SPEED } from "../src/movement-physics.js";
+import { nervousCatNearPlayer } from "../src/cat-system.js";
 
 // Measure the very spine mapping used for torso, hips, head and tail attachment.
 // Curving must shorten the end-to-end distance without growing spinal length.
@@ -103,6 +104,7 @@ const harness = {
   canPerformAction:()=>true, cancelCharacterAction:()=>{}, advanceAction:()=>({action:null,reveal:false}),
   floorMaterialAt:()=>"brick", updateCrawlState:()=>{}, IMPACT_RESPONSE_MIN_SPEED:300,
   heldMovement, releasedTapDistance, beginTapStep, advanceTapStep, nextVelocity, nextMovementFacing, TAP_STEP_SECONDS, WALK_SPEED,
+  nervousCatNearPlayer,
   movePlayer(dx,dy) { state.player.x += dx; state.player.y += dy; return {movedX:true,movedY:true,collisionNormals:[]}; },
 };
 runInNewContext(gameSource.slice(gameSource.indexOf("function beginMovementPress("),

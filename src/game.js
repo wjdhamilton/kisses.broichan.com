@@ -5,17 +5,17 @@ import { entityCollider, circleTouchesSolid, contactNormal, localPoint } from ".
 import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-actions";
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
-import { drawBroichanBody, drawBroichanGlory, broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=27-directional-actions";
-import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=13-furniture-retry";
+import { drawBroichanBody, drawBroichanGlory, broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=28-nervous-cats";
+import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=14-sofa-cat-recovery";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=8-furniture-work";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=31-rug-ground-level";
-import { girlsScenario } from "./girls-scenario.js?v=18-rug-ground-level";
-import { drawGirlsEncounter } from "./girls-renderer.js?v=18-library-sitting";
-import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, repelPlayerFromCats, updateCats } from "./cat-system.js?v=8-rug-ground-level";
-import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=7-rug-ground-level";
-import { drawCats } from "./cat-renderer.js?v=5-rug-ground-level";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=32-lego-cat-gate";
+import { girlsScenario } from "./girls-scenario.js?v=19-lego-cat-gate";
+import { drawGirlsEncounter } from "./girls-renderer.js?v=19-lego-cat-gate";
+import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=9-nervous-passing";
+import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
+import { drawCats } from "./cat-renderer.js?v=6-nervous-cats";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=4-entrance-delay";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=4-entrance-delay";
 import { drawFamily } from "./family-renderer.js?v=2-kitchen-help";
@@ -24,7 +24,7 @@ import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=1";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from "./living-room-mission.js?v=1";
 import { drawKissesEnding } from "./kisses-ending.js?v=1";
-import { seededCatRandom } from "./cat-system.js?v=8-rug-ground-level";
+import { seededCatRandom } from "./cat-system.js?v=9-nervous-passing";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
@@ -608,6 +608,7 @@ function newState() {
     stepPhase: null,
     stepSide: 1,
     locomotion: { state:"sit", phase:0, sit:1, crouch:0, run:0, moving:false },
+    catGlance: null,
   };
   const james = hasFamily || scenario === "james" ? createJames({ ...jamesConfig,
     furniturePhoneAfter: hasLivingRoomMission ? 1 : undefined,
@@ -972,7 +973,8 @@ function updateTapStep(dt) {
   const direction = player.tapStep.direction;
   const next = advanceTapStep(player.tapStep, dt);
   const before = { x: player.x, y: player.y };
-  movePlayer(direction.x * next.distance, direction.y * next.distance);
+  const nervousPace = nervousCatNearPlayer(state.cats, player)?.pace ?? 1;
+  movePlayer(direction.x * next.distance * nervousPace, direction.y * next.distance * nervousPace);
   player.stepPhase = next.phase;
   player.tapStep = next.step;
   player.velocity = dt > 0 ? { x: (player.x - before.x) / dt, y: (player.y - before.y) / dt } : { x: 0, y: 0 };
@@ -1124,6 +1126,11 @@ function updatePlayer(dt) {
       massKg: state.player.massKg,
       woodFriction: tuning.woodFriction,
     });
+    if (hasInput) {
+      const nervousPace = nervousCatNearPlayer(state.cats, state.player)?.pace ?? 1;
+      state.player.velocity.x *= nervousPace;
+      state.player.velocity.y *= nervousPace;
+    }
     const speed = Math.hypot(state.player.velocity.x, state.player.velocity.y);
     const walkingSpeed = heldSweep ? SWEEP_BACKWARD_SPEED : sniffing ? SNIFF_SPEED : WALK_SPEED;
     const walkingVelocityError = Math.hypot(state.player.velocity.x-horizontal*walkingSpeed, state.player.velocity.y-vertical*walkingSpeed);
@@ -1364,7 +1371,6 @@ function useDogAction() {
     setMessage('Lucy is already helping with a cat. Broichan will have to wait before calling her again.');
     return;
   }
-
   const nearbyZones = layers.concealmentZones
     .map((zone) => ({
       zone,
@@ -1411,6 +1417,12 @@ function useDogAction() {
         ? "Broichan is hidden under Lucy's bed. WASD controls are unchanged while he hides."
         : "Broichan is crawling under the grey sofa. WASD controls are unchanged while he crawls.",
     );
+    return;
+  }
+
+  if (lucyAvailability.status === 'lego-first') {
+    startSniffAnimation();
+    setMessage('Lucy is still with the Lego. Clear it before Broichan can call her to a cat.');
     return;
   }
 
@@ -1609,14 +1621,7 @@ function update(dt) {
       onMessage: setMessage,
     });
   }
-  const catDefense = repelPlayerFromCats(state.cats, state.player, {
-    canStand: (point, radius, ignoredCatId) => canStandAt(point.x, point.y, radius,
-      { ignoredActorIds: ignoredCatId ? [ignoredCatId] : [] }),
-    canTraverse: canPlayerTraverse,
-    lucyCallStatus: cat => lucyCallAvailability(state.girls, state.cats, state.player, cat.id).status,
-    onMessage: setMessage,
-  });
-  if (protest.started || catDefense.pushed) {
+  if (protest.started) {
     cancelTapSteps();
     clearDirectionalMovementKeys();
   }
@@ -1646,6 +1651,10 @@ function update(dt) {
       ),
     });
   }
+  reactPlayerToCats(state.cats, state.player, {
+    lucyCallStatus: cat => lucyCallAvailability(state.girls, state.cats, state.player, cat.id).status,
+    onMessage: setMessage,
+  });
   state.player.locomotion = advanceLocomotion(state.player.locomotion, state.player, actionPose(state.player.action), dt,
     Math.hypot(state.player.x - animationStart.x, state.player.y - animationStart.y));
   checkRestrictedDetection();
@@ -1917,7 +1926,9 @@ function updateCatsHud() {
     })[lucy?.mode] ?? lucy?.mode;
   const helperLine = houseCatHelper
     ? `\nLucy: ${lucyActivity}${targetCatLabel ? ` · helping ${targetCatLabel}` : ''}${targetCatId ? '' : unsettledCats
-      ? ' · Hold Space near a cat to snort and whine for Lucy.'
+      ? legoRemaining(state.girls) > 0
+        ? ' · Lucy is with the Lego; clear it before calling her to a cat.'
+        : ' · Hold Space near a cat to snort and whine for Lucy.'
       : ' · All three cats have been helped.'}`
     : targetCatId ? `\nLucy target: ${targetCatLabel}` : '';
   catsReadout.textContent = `CATS\n${system.cats.map(cat => `${cat.label}: ${cat.waitingForRoute

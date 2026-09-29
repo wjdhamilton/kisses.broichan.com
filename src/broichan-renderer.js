@@ -103,6 +103,11 @@ function rig(player, pose = {}, time = 0) {
       : -glance * 2.15 + (pose.sniff ?? 0) * 0.12,
     scale: 1 - sniff * 0.12,
   };
+  if (pose.kind === 'idle' && player.catGlance?.strength > 0) {
+    const catAngle = Math.atan2(player.catGlance.y - player.y, player.catGlance.x - player.x);
+    const waryTurn = clamp(angleDifference(facing, catAngle), -1.15, 1.15) * handedness;
+    head.angle = mix(head.angle, waryTurn, player.catGlance.strength);
+  }
   // The neck reaches forward and down; short snuffles are head movements,
   // not translations of the whole dog. Lower height projects screen-down.
   head.x += sniff * 2 + Math.sin(facing) * noseDip;

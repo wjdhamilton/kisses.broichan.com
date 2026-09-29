@@ -207,7 +207,9 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.james.recruited'), true);
   game.run('parkForMission(); state.james.config.distractionChance=0; state.james.config.ponderChance=0');
   for(let seconds=0;seconds<45&&game.run('state.james.mode')!=='distracted';seconds++) audit(game,1,fps);
-  assert.equal(game.run('state.james.mode'), 'distracted', 'The first restoration reliably introduces the phone recovery.');
+  assert.equal(game.run('state.james.mode'), 'distracted',
+    'The first restoration reliably introduces the phone recovery: '
+    + game.run('JSON.stringify({james:state.james,player:state.player,actors:floorActors().map(actor=>({id:actor.id,x:actor.x,y:actor.y,mode:actor.mode}))})'));
   assert.equal(game.run('state.james.restoredFurnitureCount'), 1);
   assert.equal(game.run('furnitureRemaining()'), 5);
   assert.equal(game.run('state.livingRoomMission.phase'), 'phone');

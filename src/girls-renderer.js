@@ -1,4 +1,4 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=31-rug-ground-level';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=32-lego-cat-gate';
 import { circleTouchesSolid } from './collision-geometry.js?v=1';
 import { isSightBlocked } from './restricted-wing.js?v=4-layout-refresh-1';
 

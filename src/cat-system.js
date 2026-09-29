@@ -1,7 +1,8 @@
 export const CAT_PROTOTYPE = Object.freeze({
   radius: 13,
-  guardRadius: 42,
-  guardPadding: 3,
+  nervousRadius: 76,
+  nervousFullRadius: 38,
+  nervousPace: 0.42,
   lucyCallRange: 66,
   lucyCallHold: 0.6,
   pickupDuration: 0.75,
@@ -145,6 +146,7 @@ export function createCatSystem(config = {}, options = {}) {
     handledCatIds: [],
     random,
     catIntrusions: 0,
+    nervousCatId: null,
   };
 }
 
@@ -165,8 +167,8 @@ export function floorCats(system) {
   return system?.cats.filter(isCatFloorObstacle) ?? [];
 }
 
-// A cat only stops Broichan through his wary reaction to a perched cat.
-// Grounded cats remain live obstacles for autonomous routes as they flee.
+// Raised cats make Broichan wary; grounded cats remain live obstacles for
+// autonomous routes as they flee.
 export function isCatBlocking(cat) {
   return Boolean(cat && cat.surface === 'furniture'
     && !activeCatFurnitureSpot(cat)?.groundLevel
@@ -432,77 +434,47 @@ export function ensureCollisionSafeCatSpawns(system, { isClear } = {}) {
   return system;
 }
 
-function clearPushTarget(cat, player, canStand, canTraverse) {
-  const renderPoint = catRenderPoint(cat);
-  const delta = { x: player.x - renderPoint.x, y: player.y - renderPoint.y };
-  const directAngle = Math.hypot(delta.x, delta.y) > 0.001 ? Math.atan2(delta.y, delta.x) : 0;
-  const minimumDistance = CAT_PROTOTYPE.guardRadius + CAT_PROTOTYPE.guardPadding;
-  const preferredDistance = minimumDistance + (player.radius ?? 14);
-  const targetDistances = [
-    preferredDistance,
-    (minimumDistance + preferredDistance) / 2,
-    CAT_PROTOTYPE.lucyCallRange - 1,
-    minimumDistance,
-  ];
-  const angleStep = Math.PI / 12;
-  const offsets = [0, ...Array.from({ length: 11 }, (_, index) => {
-    const offset = (index + 1) * angleStep;
-    return [offset, -offset];
-  }).flat(), Math.PI];
-  const anchors = [...(activeCatFurnitureSpot(cat)?.accessPoints ?? [{ x: cat.x, y: cat.y }])]
-    .sort((left, right) => distance(left, player) - distance(right, player));
-  for (const anchor of anchors) {
-    for (const targetDistance of targetDistances) {
-      for (const offset of offsets) {
-        const angle = directAngle + offset;
-        const candidate = {
-          x: anchor.x + Math.cos(angle) * targetDistance,
-          y: anchor.y + Math.sin(angle) * targetDistance,
-        };
-        if (catProximityDistance(cat, candidate) < minimumDistance) continue;
-        if (canStand && !canStand(candidate, player.radius ?? 14, cat.id)) continue;
-        if (canTraverse && !canTraverse(player, candidate, player.radius ?? 14, cat.id)) continue;
-        return candidate;
-      }
-    }
-  }
-  return null;
+export function nervousCatNearPlayer(system, player) {
+  if (!system || !player) return null;
+  const candidate = blockingCats(system)
+    .map(cat => ({ cat, distance: catProximityDistance(cat, player) }))
+    .filter(entry => entry.distance < CAT_PROTOTYPE.nervousRadius)
+    .sort((left, right) => left.distance - right.distance
+      || left.cat.id.localeCompare(right.cat.id))[0];
+  if (!candidate) return null;
+  const strength = Math.min(1, Math.max(0,
+    (CAT_PROTOTYPE.nervousRadius - candidate.distance)
+      / (CAT_PROTOTYPE.nervousRadius - CAT_PROTOTYPE.nervousFullRadius)));
+  return {
+    ...candidate,
+    strength,
+    pace: 1 - (1 - CAT_PROTOTYPE.nervousPace) * strength,
+    lookAt: catRenderPoint(candidate.cat),
+  };
 }
 
-export function repelPlayerFromCats(system, player, {
-  canStand, canTraverse, canSummonLucy, lucyCallStatus, onMessage,
-} = {}) {
-  if (!system || !player) return { pushed: false };
-  const cat = blockingCats(system)
-    .filter(candidate => catProximityDistance(candidate, player) < CAT_PROTOTYPE.guardRadius)
-    .sort((left, right) => catProximityDistance(left, player) - catProximityDistance(right, player)
-      || left.id.localeCompare(right.id))[0];
-  if (!cat) return { pushed: false };
-  const target = clearPushTarget(cat, player, canStand, canTraverse);
-  if (!target) return { pushed: false, cat };
-  const direction = normalise({ x: target.x - player.x, y: target.y - player.y });
-  player.x = target.x;
-  player.y = target.y;
-  player.velocity = { x: direction.x * 54, y: direction.y * 54 };
-  cat.warningRemaining = 2;
+export function reactPlayerToCats(system, player, { lucyCallStatus, onMessage } = {}) {
+  const encounter = nervousCatNearPlayer(system, player);
+  if (player) player.catGlance = encounter
+    ? { ...encounter.lookAt, strength: encounter.strength } : null;
+  if (!system) return encounter;
+  const previousId = system.nervousCatId;
+  system.nervousCatId = encounter?.cat.id ?? null;
+  if (!encounter || encounter.cat.id === previousId) return encounter;
+  const cat = encounter.cat;
+  cat.warningRemaining = 1;
   cat.reactionRemaining = Math.max(cat.reactionRemaining, 0.8);
-  const renderPoint = catRenderPoint(cat);
-  cat.facing = normalise({ x: player.x - renderPoint.x, y: player.y - renderPoint.y });
+  cat.facing = normalise({ x: player.x - encounter.lookAt.x, y: player.y - encounter.lookAt.y });
   cat.speech = cat.reactionText;
-  cat.speechRemaining = 1.4;
+  cat.speechRemaining = 1.2;
   system.catIntrusions += 1;
   const furnitureLabel = activeCatFurnitureSpot(cat)?.label ?? 'furniture';
-  const reaction = `${cat.label} watches from the ${furnitureLabel}. Broichan remembers his swiped nose and backs away warily.`;
-  const callStatus = lucyCallStatus
-    ? lucyCallStatus(cat)
-    : (canSummonLucy ? (canSummonLucy(cat) ? 'available' : 'unavailable') : 'available');
-  const instruction = callStatus === 'available'
-    ? 'Hold Space nearby to call Lucy.'
-    : callStatus === 'busy'
-      ? 'Lucy is already helping with a cat.'
-      : 'Broichan must find another way around.';
-  onMessage?.(`${reaction} ${instruction}`);
-  return { pushed: true, cat, target, direction };
+  const callStatus = lucyCallStatus?.(cat) ?? 'available';
+  const instruction = callStatus === 'available' ? 'Hold Space nearby to call Lucy.'
+    : callStatus === 'lego-first' ? 'Lucy is still busy with the Lego.'
+      : callStatus === 'busy' ? 'Lucy is already helping with a cat.' : '';
+  onMessage?.(`${cat.label} watches from the ${furnitureLabel}. Broichan slows and keeps a nervous eye on the cat as he passes.${instruction ? ` ${instruction}` : ''}`);
+  return encounter;
 }
 
 function restDuration(system, cat) {

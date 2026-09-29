@@ -685,6 +685,9 @@ combined.keyUp('t');
 const afterSweep = combined.json('({x:state.girls.lego[0].x,y:state.girls.lego[0].y})');
 assert.ok(distance(beforeSweep, afterSweep) > 0,
   'Physical Lego sweeping must stay active while Pa and James independently tidy.');
+assert.ok(combined.run('legoRemaining(state.girls)') > 0,
+  'The physical sweep should leave Lego for the Lucy-call prerequisite check.');
+combined.run('state.girls.lego.forEach(piece=>{piece.tidy=true})');
 
 const selectedCat = combined.run(`(() => {
   const cat=state.cats.cats.find(cat=>cat.id==='reading-room-cat');
@@ -702,7 +705,7 @@ combined.key(' ');
 advanceChecked(combined, 0.7);
 combined.keyUp(' ');
 assert.equal(combined.run('state.girls.girls.find(girl=>girl.id==="lucy").catTask?.targetCatId'), selectedCat,
-  'The real held-Space call must lock Dusky while family, James, Lego and bedroom work coexist.');
+  'The real held-Space call must lock Dusky after Lego clears while family, James and bedroom work coexist.');
 combined.run('Object.assign(state.player,state.family.config.playerSpawn,{velocity:{x:0,y:0},action:null})');
 for (let batch = 0; batch < 25 && !combined.run('state.cats.cats.find(cat=>cat.id==="reading-room-cat").carriedBy'); batch += 1) {
   advanceChecked(combined, 1);

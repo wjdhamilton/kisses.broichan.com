@@ -10,7 +10,8 @@ import {
   floorCats,
   isCatBlocking,
   nearestCallableCat,
-  repelPlayerFromCats,
+  nervousCatNearPlayer,
+  reactPlayerToCats,
   requiredCatsSettled,
   requiredCatsHandled,
   seededCatRandom,
@@ -26,6 +27,7 @@ import {
   placeCatsScenario,
 } from '../src/cats-scenario.js';
 import { catVisualSignature, drawCat, drawCats } from '../src/cat-renderer.js';
+import { broichanAnchors } from '../src/broichan-renderer.js';
 import { catOccludingFurniture, furnitureVisualLayer } from '../src/cat-occlusion.js';
 import {
   beginLucyCall,
@@ -566,8 +568,8 @@ assert.deepEqual(floorCats(rugSystem).map(cat => cat.id), [rugCat.id],
 const rugPlayer = { id: 'player', x: rugCat.x, y: rugCat.y,
   radius: defaultGeometry.layers.collisionGeometry.playerRadius,
   velocity: { x: 0, y: 0 } };
-assert.equal(repelPlayerFromCats(rugSystem, rugPlayer).pushed, false,
-  'Approaching a rug cat must not trigger perched-cat wary avoidance.');
+assert.equal(reactPlayerToCats(rugSystem, rugPlayer), null,
+  'Approaching a rug cat must not trigger perched-cat nervousness.');
 const rugEnvironment = actorEnvironment(rugSystem);
 let rugRetreatNotices = 0;
 const rugContext = {
@@ -686,11 +688,8 @@ assert.equal(isCatBlocking({ surface: 'carried', mode: 'carried' }), false,
   'A cat in Lucy’s arms is not a floor obstacle.');
 assert.equal(isCatBlocking({ surface: 'floor', mode: 'cuddling-in-room' }), false,
   'A settled fallback cat must not remain an encounter obstacle.');
-
-// The same wary avoidance applies to every perched cat. Probe around each
-// furniture access until a collision-safe outward path is found.
-const pushDistances = [];
-const pushSpeeds = [];
+// A raised cat slows Broichan without relocating him. His head tracks the
+// visible perch, while Lucy remains callable after the Lego prerequisite.
 for (const targetId of expectedIds) {
   const system = placeCats(createCatSystem(normalCatsConfig), []);
   for (const cat of system.cats) {
@@ -700,156 +699,57 @@ for (const targetId of expectedIds) {
     }
   }
   const target = catById(system, targetId);
-  assert.equal(target.surface, 'furniture');
-  let successful = null;
-  for (let index = 0; index < 64 && !successful; index += 1) {
-    const angle = index * Math.PI * 2 / 64;
-    const player = {
-      id: 'player',
-      x: target.x + Math.cos(angle) * (CAT_PROTOTYPE.guardRadius - 2),
-      y: target.y + Math.sin(angle) * (CAT_PROTOTYPE.guardRadius - 2),
-      radius: defaultGeometry.layers.collisionGeometry.playerRadius,
-      velocity: { x: 0, y: 0 },
-    };
-    if (!defaultGeometry.staticallyClear(player, player)) continue;
-    let traversals = 0;
-    let message = '';
-    const canPlayerStand = (point, radius) =>
-      defaultGeometry.staticallyClear({ radius }, point);
-    const canPlayerTraverse = (from, to, radius) => {
-      traversals += 1;
-      const steps = Math.max(1, Math.ceil(distance(from, to) / 2));
-      for (let step = 1; step <= steps; step += 1) {
-        const fraction = step / steps;
-        if (!canPlayerStand({
-          x: from.x + (to.x - from.x) * fraction,
-          y: from.y + (to.y - from.y) * fraction,
-        }, radius)) return false;
-      }
-      return true;
-    };
-    const result = repelPlayerFromCats(system, player, {
-      canStand: canPlayerStand,
-      canTraverse: canPlayerTraverse,
-      lucyCallStatus: cat => cat.id === targetId ? 'available' : 'unavailable',
-      onMessage: value => { message = value; },
-    });
-    if (result.pushed) successful = { player, result, traversals, message };
-  }
-  assert.ok(successful, `${target.label} needs a collision-safe wary-avoidance probe.`);
-  assert.equal(successful.result.cat.id, targetId);
-  assert.ok(successful.traversals > 0,
-    `${target.label}'s avoidance must validate the swept route, not only its endpoint.`);
-  assertStaticClear(successful.player, successful.player, `${target.label} avoidance target`);
-  assert.match(successful.message, new RegExp(`${target.label}.*swiped nose.*Hold Space.*Lucy`, 'i'));
+  const spot = activeCatFurnitureSpot(target);
+  const player = {
+    id: 'player', x: target.x, y: target.y,
+    radius: defaultGeometry.layers.collisionGeometry.playerRadius,
+    facing: { x: 1, y: 0 }, velocity: { x: 80, y: 0 },
+  };
+  assertStaticClear(player, player, `${target.label} nervous approach`);
+  const initialPosition = { x: player.x, y: player.y };
+  const initialVelocity = { ...player.velocity };
+  let message = '';
+  const encounter = reactPlayerToCats(system, player, {
+    lucyCallStatus: () => 'available',
+    onMessage: value => { message = value; },
+  });
+  assert.equal(encounter?.cat.id, targetId);
+  assert.ok(Math.abs(encounter.pace - CAT_PROTOTYPE.nervousPace) < 0.000001,
+    `${target.label} must impose the same full nervous pace at its access point.`);
+  assert.deepEqual({ x: player.x, y: player.y }, initialPosition,
+    'A perched cat must never push Broichan away.');
+  assert.deepEqual(player.velocity, initialVelocity,
+    'The encounter itself must leave movement under player control.');
+  assertPointClose(player.catGlance, spot.perch,
+    `${target.label} must draw Broichan’s gaze toward its visible body.`);
+  assert.match(message, new RegExp(`${target.label}.*slows.*nervous eye.*Hold Space.*Lucy`, 'i'));
   assert.equal(system.catIntrusions, 1);
-  assert.equal(target.surface, 'furniture', `${target.label} must stay safely on the furniture.`);
-  pushDistances.push(rounded(Math.min(...activeCatFurnitureSpot(target).accessPoints
-    .map(point => distance(successful.player, point)))));
-  pushSpeeds.push(rounded(Math.hypot(successful.player.velocity.x, successful.player.velocity.y)));
-}
-assert.ok(pushDistances.every(value => value >= CAT_PROTOTYPE.guardRadius + CAT_PROTOTYPE.guardPadding
-  && value <= CAT_PROTOTYPE.lucyCallRange),
-'Every perched cat must enforce the same safe guard band while remaining close enough to call Lucy.');
-assert.equal(new Set(pushSpeeds).size, 1, 'Every perched cat must use the same retreat speed for Broichan.');
-
-// Proximity follows the visible furniture cat, not just the active floor-side
-// access point. Exercise the visible perch and every alternate access from a
-// clear approach that is deliberately outside the primary-access guard.
-const sharedCallRuleTargets = new Set();
-for (const targetId of expectedIds) {
-  const referenceSystem = placeCats(createCatSystem(normalCatsConfig), []);
-  const referenceCat = catById(referenceSystem, targetId);
-  const referenceSpot = activeCatFurnitureSpot(referenceCat);
-  const proximityAnchors = [
-    { label: 'visible perch', point: referenceSpot.perch },
-    ...referenceSpot.accessPoints.slice(1).map((point, index) =>
-      ({ label: `alternate access ${index + 1}`, point })),
-  ];
-  assert.ok(proximityAnchors.length >= 1, `${referenceCat.label} needs a visible proximity anchor.`);
-
-  for (const anchor of proximityAnchors) {
-    const system = placeCats(createCatSystem(normalCatsConfig), []);
-    for (const cat of system.cats) {
-      if (cat.id !== targetId) {
-        cat.mode = 'carried';
-        cat.surface = 'carried';
-      }
-    }
-    const target = catById(system, targetId);
-    const spot = activeCatFurnitureSpot(target);
-    const primaryAccess = { x: target.x, y: target.y };
-    let successful = null;
-    for (const radius of [CAT_PROTOTYPE.guardRadius - 2, CAT_PROTOTYPE.guardRadius * 0.75,
-      CAT_PROTOTYPE.guardRadius * 0.5]) {
-      for (let index = 0; index < 128 && !successful; index += 1) {
-        const angle = index * Math.PI * 2 / 128;
-        const player = {
-          id: 'player',
-          x: anchor.point.x + Math.cos(angle) * radius,
-          y: anchor.point.y + Math.sin(angle) * radius,
-          radius: defaultGeometry.layers.collisionGeometry.playerRadius,
-          velocity: { x: 0, y: 0 },
-        };
-        if (!defaultGeometry.staticallyClear(player, player)
-          || distance(player, primaryAccess) <= CAT_PROTOTYPE.guardRadius + 1) continue;
-        const approach = { x: player.x, y: player.y };
-        const canPlayerStand = (point, playerRadius) =>
-          defaultGeometry.staticallyClear({ radius: playerRadius }, point);
-        const canPlayerTraverse = (from, to, playerRadius) => {
-          const steps = Math.max(1, Math.ceil(distance(from, to) / 2));
-          for (let step = 1; step <= steps; step += 1) {
-            const fraction = step / steps;
-            if (!canPlayerStand({
-              x: from.x + (to.x - from.x) * fraction,
-              y: from.y + (to.y - from.y) * fraction,
-            }, playerRadius)) return false;
-          }
-          return true;
-        };
-        const result = repelPlayerFromCats(system, player, {
-          canStand: canPlayerStand,
-          canTraverse: canPlayerTraverse,
-        });
-        if (result.pushed) successful = {
-          approach, player, result, canPlayerStand, canPlayerTraverse,
-        };
-      }
-      if (successful) break;
-    }
-
-    assert.ok(successful,
-      `${target.label} must repel a collision-clear approach near its ${anchor.label}.`);
-    assert.ok(distance(successful.approach, primaryAccess) > CAT_PROTOTYPE.guardRadius,
-      `${target.label}'s ${anchor.label} probe must remain outside the primary-access guard.`);
-    assert.ok(distance(successful.approach, anchor.point) < CAT_PROTOTYPE.guardRadius,
-      `${target.label}'s ${anchor.label} probe must be close to that visible/proximity anchor.`);
-    const finalProximity = Math.min(
-      distance(successful.player, spot.perch),
-      ...spot.accessPoints.map(point => distance(successful.player, point)),
-    );
-    assert.ok(finalProximity <= CAT_PROTOTYPE.lucyCallRange,
-      `${target.label}'s wary backoff must leave Broichan within the shared Lucy-call range.`);
-    if (distance(successful.player, primaryAccess) > CAT_PROTOTYPE.lucyCallRange) {
-      sharedCallRuleTargets.add(targetId);
-    }
-    const repeatedResult = repelPlayerFromCats(system, successful.player, {
-      canStand: successful.canPlayerStand,
-      canTraverse: successful.canPlayerTraverse,
-    });
-    assert.equal(repeatedResult.pushed, false,
-      `${target.label}'s ${anchor.label} backoff must clear every guard without immediate oscillation.`);
-    assert.equal(system.catIntrusions, 1,
-      'One approach and its immediate no-op recheck must count as one cat intrusion.');
-    assert.equal(nearestCallableCat(system, successful.player, { targetCatId: targetId })?.id, targetId,
-      `${target.label} must remain the callable cat after the non-oscillating backoff.`);
-    assert.equal(canCallLucy(createGirlsEncounter(GIRLS_SCENARIOS.cats), system,
-      successful.player, targetId), true,
-    `Broichan must be able to call Lucy after backing away from ${target.label}'s ${anchor.label}.`);
+  assert.equal(nearestCallableCat(system, player, { targetCatId: targetId })?.id, targetId);
+  assert.equal(canCallLucy(createGirlsEncounter(GIRLS_SCENARIOS.cats), system, player, targetId), true);
+  for (const anchor of [spot.perch, ...spot.accessPoints]) {
+    assert.equal(nervousCatNearPlayer(system, anchor)?.cat.id, targetId,
+      `${target.label} must be noticed by its visible perch and every clear access.`);
   }
+  reactPlayerToCats(system, player);
+  assert.equal(system.catIntrusions, 1, 'Lingering beside one cat must count as one encounter.');
+  player.x = -10000;
+  player.y = -10000;
+  assert.equal(reactPlayerToCats(system, player), null);
+  assert.equal(player.catGlance, null, 'Broichan must stop looking back once clear of the cat.');
+  Object.assign(player, initialPosition);
+  reactPlayerToCats(system, player);
+  assert.equal(system.catIntrusions, 2, 'A later approach may create a fresh encounter.');
 }
-assert.deepEqual(sharedCallRuleTargets, new Set(expectedIds.filter(id => id !== CAT_CHARACTERS.momo.id)),
-  'The merged dining chairs leave Momo only one safe outer access; the other cats still exercise alternate perch/access proximity.');
+
+const passingDog = { x: 0, y: 0, radius: 14, facing: { x: 1, y: 0 },
+  velocity: { x: 90, y: 0 }, catGlance: null };
+const forwardNose = broichanAnchors(passingDog, { kind: 'idle' }).noseDirection;
+const waryNose = broichanAnchors({ ...passingDog,
+  catGlance: { x: 0, y: 50, strength: 1 },
+}, { kind: 'idle' }).noseDirection;
+assert.ok(waryNose.y > forwardNose.y + 0.5,
+  'Broichan’s drawn head must turn toward a nearby cat without changing his movement facing.');
+
 const momoStart = activeCatFurnitureSpot(placeCats(createCatSystem(normalCatsConfig), [])
   .cats.find(cat => cat.id === CAT_CHARACTERS.momo.id));
 assert.equal(momoStart.accessPoints.length, 1,

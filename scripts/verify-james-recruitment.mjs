@@ -260,6 +260,26 @@ console.log('James sofa exit PASS: an occupied landing keeps him on the sofa unt
 console.log('James cat-aware sofa exit PASS: a live cat blocks and releases the get-up path safely.');
 
 {
+  const { james, player, context, until } = fixture({
+    spawn: point(100, 100), standPoint: point(100, 140),
+    startLying: true, facing: point(1, 0), randomValues: [0.9, 0.9],
+  });
+  Object.assign(player, { x: 220, y: 220, radius: 10 });
+  const cat = { id: 'settled-cat', x: 100, y: 140, radius: 13 };
+  context.dynamicActors = [cat];
+  assert.ok(recruitment.reactJamesToReveal(james, {
+    origin: point(50, 100), direction: point(1, 0), player, solids: context.solids,
+  }));
+  until(() => james.mode === 'getting-up');
+  until(() => james.mode === 'seeking', 8);
+  assert.notDeepEqual(james.getUpDestination, point(100, 140),
+    'A persistently occupied landing needs an alternate clear position.');
+  assert.ok(Math.hypot(james.x - cat.x, james.y - cat.y) >= james.radius + cat.radius,
+    'James must get up without overlapping the settled cat.');
+}
+console.log('James sofa recovery PASS: a persistent cat cannot trap him on the sofa.');
+
+{
   const { james, player, items, step, until, flash } = fixture({ randomValues: [0.9, 0.9] });
   Object.assign(player, { x: 130, y: 100, radius: 10 });
   assert.ok(flash());

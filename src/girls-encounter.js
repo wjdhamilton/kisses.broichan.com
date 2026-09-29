@@ -16,7 +16,7 @@ import {
   reserveCatForLucy,
   settleCatWithLucy,
   syncCarriedCat,
-} from './cat-system.js?v=8-rug-ground-level';
+} from './cat-system.js?v=9-nervous-passing';
 
 export const GIRLS_PROTOTYPE = Object.freeze({
   girlRadius: 14,
@@ -344,6 +344,10 @@ export function lucyCallAvailability(encounter, cats, player,
   const lucy = girlById(encounter, 'lucy');
   const allowedIds = encounter?.config.requiredCatIds ?? null;
   const heldCat = catWithLucy(cats);
+  if (legoRemaining(encounter) > 0) {
+    const cat = heldCat ?? nearestCallableCat(cats, player, { allowedIds, targetCatId });
+    return { status: cat && lucy ? 'lego-first' : 'unavailable', cat, lucy };
+  }
   if (heldCat && lucy && player) {
     const nearbyCat = nearestCallableCat(cats, player, { allowedIds });
     if ((!targetCatId || targetCatId === heldCat.id)

@@ -1,4 +1,4 @@
-import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=8-rug-ground-level';
+import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=9-nervous-passing';
 import { furnitureBounds } from './furniture-placements.js';
 
 // Greybox surface heights: cats sit above their own surface, while a taller

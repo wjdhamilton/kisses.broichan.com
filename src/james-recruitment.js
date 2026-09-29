@@ -69,7 +69,7 @@ export function createJames(config = {}) {
     furnitureRestoreRetryRemaining: 0, lastCompletedWork: null,
     stuporInterruptions: 0, recoveryCount: 0, distractionCount: 0, pendingDistraction: false,
     lyingAmount: startsLying ? 1 : 0, getUpRemaining: 0, getUpStart: null,
-    waitingToStand: false,
+    getUpDestination: null, getUpBlockedFor: 0, waitingToStand: false,
     moving: false, waitingForPath: false, travelledDistance: 0, route: [], routeTarget: null,
     replanRemaining: 0, obstructionRemaining: 0, obstructionRemarkCount: 0,
     milestones: {
@@ -167,6 +167,8 @@ function beginGettingUp(james) {
   changeMode(james, "getting-up");
   james.getUpRemaining = james.config.getUpDuration ?? JAMES_RECRUITMENT.getUpDuration;
   james.getUpStart = { x: james.x, y: james.y };
+  james.getUpDestination = null;
+  james.getUpBlockedFor = 0;
   james.waitingToStand = false;
 }
 
@@ -626,7 +628,8 @@ export function updateJames(james, dt, context) {
     // He stays put until a visible bum-tache recruits him.
   } else if (james.mode === "getting-up") {
     const duration = james.config.getUpDuration ?? JAMES_RECRUITMENT.getUpDuration;
-    const destination = james.config.standPoint ?? james.config.spawn;
+    const normalDestination = james.config.standPoint ?? james.config.spawn;
+    let destination = james.getUpDestination ?? normalDestination;
     const nextRemaining = Math.max(0, james.getUpRemaining - dt);
     const progress = duration > 0 ? 1 - nextRemaining / duration : 1;
     const nextPosition = {
@@ -635,6 +638,28 @@ export function updateJames(james, dt, context) {
     };
     const landingOccupied = james.lyingAmount >= 0.999 && playerOccupies(james, destination, context);
     if (landingOccupied || playerOccupies(james, nextPosition, context)) {
+      james.getUpBlockedFor += dt;
+      // A cat or other autonomous actor can settle on the sofa landing for
+      // longer than a useful wait. Keep Broichan's deliberate block, but
+      // after a short pause try another real, collision-clear landing.
+      const playerBlocks = context.player && (
+        distance(destination, context.player) < james.radius + (context.player.radius ?? 14)
+        || distance(nextPosition, context.player) < james.radius + (context.player.radius ?? 14));
+      if (!playerBlocks && james.lyingAmount >= 0.999 && james.getUpBlockedFor >= 3) {
+        const alternate = [36, -36, 54, -54, 72, -72].map(offset => ({
+          x: normalDestination.x + offset, y: normalDestination.y,
+        })).find(point => walkable(james, context, point)
+          && Array.from({ length: 12 }, (_, index) => (index + 1) / 12).every(progress =>
+            !playerOccupies(james, {
+              x: james.getUpStart.x + (point.x - james.getUpStart.x) * progress,
+              y: james.getUpStart.y + (point.y - james.getUpStart.y) * progress,
+            }, context)));
+        if (alternate) {
+          james.getUpDestination = alternate;
+          james.getUpBlockedFor = 0;
+          destination = alternate;
+        }
+      }
       james.waitingToStand = true;
       if (james.speech !== "Get out of the way! You are a snorter!" || james.speechRemaining <= 0) {
         say(james, "Get out of the way! You are a snorter!", context);
@@ -642,6 +667,7 @@ export function updateJames(james, dt, context) {
       return;
     }
     james.waitingToStand = false;
+    james.getUpBlockedFor = 0;
     james.getUpRemaining = nextRemaining;
     james.x = nextPosition.x;
     james.y = nextPosition.y;

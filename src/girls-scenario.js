@@ -1,5 +1,5 @@
 import { planPoint } from './house-plan.js?v=109-library-walls';
-import { CAT_CHARACTERS, catsScenario } from './cats-scenario.js?v=7-rug-ground-level';
+import { CAT_CHARACTERS, catsScenario } from './cats-scenario.js?v=8-nervous-passing';
 
 const p = planPoint;
 const legoPlayCentre = p(214, 1127);
@@ -55,7 +55,7 @@ export const GIRLS_SCENARIOS = Object.freeze({
   reading: Object.freeze({
     id: 'reading',
     label: 'Reading-room Lego prototype',
-    instruction: 'Fart to send the girls to tidy 3–4 room items; they return with more mess and cuddles. Sweep Lego and call Lucy near the cat.',
+    instruction: 'Fart to send the girls to tidy 3–4 room items; they return with more mess and cuddles. Sweep up the Lego, then call Lucy near the cat.',
     playerSpawn: p(300, 1130),
     playerFacing: { x: -1, y: 0 },
     unlimitedFarts: true,
