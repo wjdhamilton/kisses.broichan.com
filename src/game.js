@@ -1147,12 +1147,23 @@ function updatePlayer(dt) {
     });
     if (hasInput) {
       const nervousPace = nervousCatNearPlayer(state.cats, state.player)?.pace ?? 1;
-      state.player.velocity.x *= nervousPace;
-      state.player.velocity.y *= nervousPace;
+      const nervousSpeed = (sprinting ? SPRINT_SPEED : heldSweep ? SWEEP_BACKWARD_SPEED
+        : sniffing ? SNIFF_SPEED : WALK_SPEED) * nervousPace;
+      const speed = Math.hypot(state.player.velocity.x, state.player.velocity.y);
+      // Sprint acceleration uses last frame's velocity. Multiplying it by
+      // the cat pace every frame compounds the slowdown; cap its speed
+      // instead. Walking retains its existing immediate paced response.
+      const scale = sprinting || slowingFromSprint
+        ? speed > nervousSpeed ? nervousSpeed / speed : 1
+        : nervousPace;
+      state.player.velocity.x *= scale;
+      state.player.velocity.y *= scale;
     }
     const speed = Math.hypot(state.player.velocity.x, state.player.velocity.y);
     const walkingSpeed = heldSweep ? SWEEP_BACKWARD_SPEED : sniffing ? SNIFF_SPEED : WALK_SPEED;
-    const walkingVelocityError = Math.hypot(state.player.velocity.x-horizontal*walkingSpeed, state.player.velocity.y-vertical*walkingSpeed);
+    const pacedWalkingSpeed = walkingSpeed * (nervousCatNearPlayer(state.cats, state.player)?.pace ?? 1);
+    const walkingVelocityError = Math.hypot(state.player.velocity.x-horizontal*pacedWalkingSpeed,
+      state.player.velocity.y-vertical*pacedWalkingSpeed);
     state.player.wasSprinting = sprinting || (skidding && speed > 0.001)
       || (slowingFromSprint && walkingVelocityError > 0.001);
   }

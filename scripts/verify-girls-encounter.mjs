@@ -34,6 +34,7 @@ import { planPoint } from '../src/house-plan.js';
 import { BROICHAN_CALL_DURATION, broichanCallSchedule } from '../src/broichan-call-audio.js';
 import { DIRECT_IMPACT_RECOVERY_SECONDS } from '../src/collision-response.js';
 import { DEFAULT_LEVEL_DATA } from '../src/furniture-defaults.js';
+import { SPRINT_SPEED, WALK_SPEED } from '../src/movement-physics.js';
 
 const ids = GIRLS_SCENARIOS.reading.girls.map(girl => girl.id);
 const girlsCatConfig = placeCatsScenario(catsScenario('girls'), [
@@ -1462,6 +1463,32 @@ catFreeGame.run("beginMovementPress('a'); update(1/60); endMovementPress('a',fal
 const freeTravel = freeStart - catFreeGame.run('state.player.x');
 assert.ok(guardedTravel < freeTravel,
   `Broichan must move more slowly near the cat (${guardedTravel} versus ${freeTravel}).`);
+const sprintCatGame = await gameHarness();
+const sprintNearCat = JSON.parse(sprintCatGame.run(`(() => {
+  state.girls.girls.forEach(g=>{g.mode='tidying';g.leftPlayArea=true});
+  const cat=state.cats.cats[0];
+  state.player.x=cat.x-30; state.player.y=cat.y;
+  state.player.velocity={x:-SPRINT_SPEED,y:0};
+  state.player.wasSprinting=true;
+  heldKeys.add('shift'); beginMovementPress('a');
+  const speeds=[];
+  for(let frame=0;frame<12;frame+=1){
+    state.player.x=cat.x-30; state.player.y=cat.y;
+    updatePlayer(1/60);
+    speeds.push(Math.hypot(state.player.velocity.x,state.player.velocity.y));
+  }
+  heldKeys.delete('shift');
+  updatePlayer(1/60);
+  const walkingAfterSprint=Math.hypot(state.player.velocity.x,state.player.velocity.y);
+  return JSON.stringify({speeds,walkingAfterSprint,wasSprinting:state.player.wasSprinting});
+})()`));
+assert.ok(sprintNearCat.speeds.every(speed => Math.abs(speed - SPRINT_SPEED * CAT_PROTOTYPE.nervousPace) < 0.01),
+  'Cat-paced sprinting must retain the intended speed instead of compounding the slowdown each frame.');
+assert.ok(Math.abs(sprintNearCat.walkingAfterSprint - WALK_SPEED * CAT_PROTOTYPE.nervousPace) < 0.01,
+  'Releasing sprint near a cat must return to the unchanged nervous walking pace.');
+assert.equal(sprintNearCat.wasSprinting, false);
+assert.ok(sprintNearCat.speeds[0] > sprintNearCat.walkingAfterSprint,
+  'Running past a cat must remain faster than walking past it.');
 catGuardGame.key(' ');
 catGuardGame.run(`update(${CAT_PROTOTYPE.lucyCallHold + 0.01})`);
 assert.equal(catGuardGame.run('state.girls.girls.find(g=>g.id==="lucy").mode'), 'going-to-cat',
