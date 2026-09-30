@@ -15,6 +15,7 @@ import {
   gasVisibleDistance,
   girlById,
   girlsInPlayArea,
+  girlsBlockingLegoSweep,
   girlsRestrainingPlayer,
   legoRemaining,
   lucyCallAvailability,
@@ -25,7 +26,7 @@ import {
   updatePlayCirclePush,
 } from '../src/girls-encounter.js';
 import { GIRLS_SCENARIOS, girlsScenario } from '../src/girls-scenario.js';
-import { GIRL_PALETTES, drawGirl } from '../src/girls-renderer.js';
+import { GIRL_PALETTES, drawGirl, drawGirlsEncounter } from '../src/girls-renderer.js';
 import { CAT_PROTOTYPE, catById, createCatSystem, reactPlayerToCats, settleCatWithLucy } from '../src/cat-system.js';
 import { catsScenario, placeCatsScenario } from '../src/cats-scenario.js';
 import { sweepTailGeometry } from '../src/broichan-renderer.js';
@@ -92,6 +93,22 @@ for (const config of GIRLS_SCENARIOS.reading.girls) {
   assert.ok(fills.includes(GIRL_PALETTES[config.id].clothing), `${config.id} must use her own readable palette.`);
 }
 assert.equal(new Set(ids.map(id => GIRL_PALETTES[id].clothing)).size, 3);
+const seatClips = [];
+const seatDrawing = new Proxy({ clip(rule) { seatClips.push(rule); },
+  measureText: value => ({ width: value.length * 6 }) },
+{ get(target, key) { return key in target ? target[key] : () => {}; } });
+drawGirlsEncounter(seatDrawing, { encounter: {
+  tub: null, lego: [], gasClouds: [], girls: [{
+    id: 'elizabeth', label: 'Elizabeth', x: 20, y: 20,
+    facing: { x: 1, y: 0 }, mode: 'seated-on-furniture', speechRemaining: 0,
+    seat: { furnitureId: 'chair' },
+  }],
+}, furnitureItems: [
+  { id: 'chair', kind: 'chair', rect: { x: 0, y: 0, width: 40, height: 40 } },
+  { id: 'table', kind: 'table', rect: { x: 22, y: 0, width: 50, height: 40 } },
+] });
+assert.deepEqual(seatClips, ['evenodd'],
+  'A higher overlapping table must hide the seated girl behind it.');
 
 function compactConfig(overrides = {}) {
   return {
@@ -231,6 +248,73 @@ assert.equal(girlsRestrainingPlayer(fartedRestraint), false,
 const open = createGirlsEncounter(compactConfig());
 const startPositions = open.girls.map(girl => ({ x: girl.x, y: girl.y }));
 assert.equal(girlsInPlayArea(open), 3);
+assert.equal(girlsBlockingLegoSweep(open), 3);
+const departing = createGirlsEncounter(compactConfig({
+  playCircle: { centre: { x: 60, y: 0 }, radius: 60 },
+}));
+for (const girl of departing.girls) { girl.mode = 'going-to-room'; girl.leftPlayArea = true; }
+assert.equal(girlsInPlayArea(departing), 3,
+  'A girl can remain physically close to the Lego immediately after leaving its game.');
+assert.equal(girlsBlockingLegoSweep(departing), 0,
+  'Departure, including Lucy’s, must immediately unlock the tail sweep and its guidance.');
+const seatConfig = compactConfig({
+  girls: [{ id: 'elizabeth', label: 'Elizabeth', spawn: { x: 0, y: 0 },
+    initialMode: 'mischief', roomItems: 0, messDropCount: 0 }],
+  seats: { elizabeth: [{ furnitureId: 'test-chair', point: { x: 100, y: 0 },
+    approaches: [{ x: 60, y: 0 }, { x: 140, y: 0 }] }] },
+  furnitureSitChance: 1, random: () => 0,
+  roamTargets: [], couchAcrobatics: null,
+});
+const seatEncounter = createGirlsEncounter(seatConfig);
+const seatPlayer = { x: -100, y: 0, radius: 14 };
+const seatContext = {
+  player: seatPlayer, isWalkable: () => true,
+  solids: [{ id: 'test-chair', type: 'rect', x: 80, y: -20, width: 40, height: 40 }],
+  planRoute: (_girl, point) => [{ ...point }],
+  seatAvailable: () => true,
+};
+for (let frame = 0; frame < 180 && seatEncounter.girls[0].mode !== 'seated-on-furniture'; frame += 1) {
+  updateGirls(seatEncounter, 1 / 60, seatContext);
+}
+assert.equal(seatEncounter.girls[0].mode, 'seated-on-furniture',
+  'A girl must walk to an applied furniture access and climb onto its seat.');
+assert.deepEqual({ x: seatEncounter.girls[0].x, y: seatEncounter.girls[0].y }, { x: 100, y: 0 });
+seatPlayer.x = 60;
+for (let frame = 0; frame < 420 && seatEncounter.girls[0].seat; frame += 1) {
+  updateGirls(seatEncounter, 1 / 60, seatContext);
+}
+assert.equal(seatEncounter.girls[0].seat, null,
+  'A blocked exit must recover through another clear side.');
+assert.equal(seatEncounter.girls[0].x, 140);
+assert.equal(seatEncounter.girls[0].mode, 'mischief');
+const seatedLucyEncounter = createGirlsEncounter({ ...GIRLS_SCENARIOS.reading,
+  girls: [GIRLS_SCENARIOS.reading.girls.find(girl => girl.id === 'lucy')], lego: [] });
+const seatedLucy = girlById(seatedLucyEncounter, 'lucy');
+seatedLucy.mode = 'seated-on-furniture';
+seatedLucy.leftPlayArea = true;
+seatedLucy.x = 250; seatedLucy.y = 900;
+seatedLucy.seat = { furnitureId: 'test-chair', point: { x: 250, y: 900 },
+  approach: { x: 210, y: 900 }, approaches: [{ x: 210, y: 900 }],
+  elapsed: 0, remaining: 10 };
+const seatedLucyCats = createGirlsCats();
+const seatedCat = girlsCat(seatedLucyCats);
+const seatedCallPlayer = { x: seatedCat.x - 10, y: seatedCat.y, radius: 14 };
+const plannedSeatOrigins = [];
+assert.equal(beginLucyCall(seatedLucyEncounter, seatedLucyCats, seatedCallPlayer), true);
+const seatedCallContext = { player: seatedCallPlayer, cats: seatedLucyCats, callHeld: true,
+  isWalkable: () => true, solids: [], canActorStand: () => true,
+  planRoute: (girl, target) => {
+    plannedSeatOrigins.push({ x: girl.x, y: girl.y });
+    return [{ ...target }];
+  } };
+updateGirls(seatedLucyEncounter, CAT_PROTOTYPE.lucyCallHold + 0.01, seatedCallContext);
+assert.equal(seatedLucy.mode, 'climbing-off-seat',
+  'Lucy must descend from furniture before walking to a summoned cat.');
+assert.deepEqual(plannedSeatOrigins[0], seatedLucy.seat.approach,
+  'The cat route must begin at Lucy’s floor access, not inside the furniture collider.');
+updateGirls(seatedLucyEncounter, GIRLS_PROTOTYPE.furnitureClimbSeconds, seatedCallContext);
+assert.equal(seatedLucy.mode, 'going-to-cat');
+assert.equal(seatedLucy.seat, null);
 assert.equal(legoRemaining(open), 2);
 const direction = { x: 1, y: 0 };
 assert.equal(gasTouchesGirl({ x: 0, y: 0 }, direction, open.girls[0], []), true);
@@ -943,6 +1027,18 @@ async function gameHarness(search = '?scenario=girls') {
   return { run, key, keyUp, element };
 }
 
+const departedGuidanceGame = await gameHarness();
+assert.equal(departedGuidanceGame.run('state.girls.girls.every(g=>g.mode==="playing")'), true);
+departedGuidanceGame.run(`for (const girl of state.girls.girls) {
+  girl.mode='going-to-room'; girl.leftPlayArea=true;
+} updateHud()`);
+assert.equal(departedGuidanceGame.element('#girls-readout').dataset.girlsRemaining, '0',
+  'The HUD must count remaining Lego players rather than nearby girls who have left.');
+departedGuidanceGame.key('t');
+assert.doesNotMatch(departedGuidanceGame.run('state.message'), /still playing here/,
+  'The real T-key hint must recognise Lucy and the other girls leaving the Lego.');
+departedGuidanceGame.keyUp('t');
+
 const cuddleRaceGame = await gameHarness('?scenario=girls');
 const cuddleRaceSetup = JSON.parse(cuddleRaceGame.run(`(() => {
   const cat=state.cats.cats[0],lucy=state.girls.girls.find(girl=>girl.id==='lucy');
@@ -1415,11 +1511,22 @@ assert.equal(backgroundGame.run(`(() => {
 })()`), true, 'Every dropped book must land on clear, retrievable floor.');
 assert.equal(backgroundGame.run('state.originalItemCount'), 25, 'Wandering mess increases the live total from 22 to 25.');
 assert.equal(backgroundGame.run(`state.girls.girls.every(g=>[
-  'mischief','roaming-to-destination','approaching-couch','couch-flipping','couch-sitting','couch-standing-up'
+  'mischief','roaming-to-destination','approaching-couch','couch-flipping','couch-sitting','couch-standing-up',
+  'approaching-seat','climbing-onto-seat','seated-on-furniture','climbing-off-seat'
 ].includes(g.mode))`), true);
 backgroundGame.run('for(let frame=0;frame<1200;frame+=1)update(1/60)');
 assert.equal(backgroundGame.run('state.girls.girls.every(g=>Number.isFinite(g.x)&&Number.isFinite(g.y))'), true,
   'Long-running house roaming and couch acrobatics must preserve valid actor positions.');
+assert.equal(backgroundGame.run(`(() => {
+  state.girls.config.furnitureSitChance=1;
+  state.girls.config.couchAcrobatics=null;
+  let visited=false;
+  for(let frame=0;frame<7200&&!visited;frame+=1){
+    update(1/60);
+    visited=state.girls.girls.some(g=>g.mode==='seated-on-furniture');
+  }
+  return visited;
+})()`), true, 'At least one girl must reach and sit on actual applied house furniture.');
 
 const couchGame = await gameHarness();
 const couchResult = JSON.parse(couchGame.run(`(() => {
@@ -1528,4 +1635,4 @@ cancelledGame.keyUp('w');
 assert.equal(cancelledGame.run('state.girls.fartSupply'), Infinity,
   'Movement before the emission moment must cancel F without spending supply.');
 
-console.log('Girls encounter PASS: physical play-circle restraint/release, ordinary all-girls fart reaction, unlimited prototype farting, collision-aware whole-house roaming, Julia couch flips, persistent room routes, contextual held-Space Lucy call, cat carrying, physical gas/cuddle rules, directional Lego sweeping, DOM telemetry, pause and restart.');
+console.log('Girls encounter PASS: physical play-circle restraint/release, Lego departure guidance, applied-furniture seating and blocked exits, seated Lucy cat calls, ordinary all-girls fart reaction, collision-aware whole-house roaming, Julia couch flips, persistent room routes, cat carrying, physical gas/cuddle rules, directional Lego sweeping, DOM telemetry, pause and restart.');

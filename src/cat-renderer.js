@@ -146,7 +146,7 @@ export function drawCat(context, { cat, time = 0 } = {}) {
   context.restore();
 }
 
-function addFurniturePath(context, item) {
+export function addFurniturePath(context, item) {
   const shape = item.rect ?? item.circle ?? item.ellipse;
   if (!shape) return;
   context.save();

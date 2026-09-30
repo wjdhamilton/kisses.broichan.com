@@ -1,4 +1,4 @@
-import { createPlacementStore, applyFurniturePlacements, placeJamesEncounter } from "./furniture-placements.js?v=113-cat-preferences";
+import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=113-cat-preferences";
 import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=114-exact-accepted-export";
 import { mountFurnitureEditor } from "./furniture-editor.js?v=113-cat-preferences";
 import { entityCollider, circleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=1";
@@ -10,12 +10,12 @@ import { createJames, updateJames, reactJamesToReveal } from "./james-recruitmen
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=8-furniture-work";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsInPlayArea, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=32-lego-cat-gate";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=33-furniture-seating";
 import { girlsScenario } from "./girls-scenario.js?v=19-lego-cat-gate";
-import { drawGirlsEncounter } from "./girls-renderer.js?v=19-lego-cat-gate";
+import { drawGirlsEncounter } from "./girls-renderer.js?v=20-furniture-seating";
 import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=9-nervous-passing";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
-import { drawCats } from "./cat-renderer.js?v=6-nervous-cats";
+import { drawCats } from "./cat-renderer.js?v=7-girl-seating";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=4-entrance-delay";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=4-entrance-delay";
 import { drawFamily } from "./family-renderer.js?v=2-kitchen-help";
@@ -243,6 +243,23 @@ function couchAcrobaticsFor(entity) {
 function buildGirlsConfig(position) {
   const base = girlsScenario(position);
   const target = (id, label) => ({ id, label, position: clonePoint(activeLevel.qaSpawns[id]) });
+  const seatIds = {
+    elizabeth: ['reading-chair', 'elizabeth-bunk', 'dining-chair-west-north'],
+    julia: ['living-green-loveseat', 'living-red-recliner', 'julia-bunk'],
+    lucy: ['lucy-daybed', 'dining-chair-east-south', 'reading-chair'],
+  };
+  const seats = Object.fromEntries(Object.entries(seatIds).map(([girlId, ids]) => [girlId,
+    ids.map(id => furnitureById.get(id)).filter(item => item?.visible !== false && !item.areaOnly)
+      .map(item => ({
+        furnitureId: item.id,
+        point: furnitureLocalPoint(item, { u: 0.5, v: 0.5 }),
+        approaches: [
+          { u: 0.5, v: 0, offsetY: -GIRLS_PROTOTYPE.girlRadius - 10 },
+          { u: 1, v: 0.5, offsetX: GIRLS_PROTOTYPE.girlRadius + 10 },
+          { u: 0.5, v: 1, offsetY: GIRLS_PROTOTYPE.girlRadius + 10 },
+          { u: 0, v: 0.5, offsetX: -GIRLS_PROTOTYPE.girlRadius - 10 },
+        ].map(anchor => furnitureLocalPoint(item, anchor)),
+      }))]));
   return {
     ...base,
     roamTargets: [
@@ -252,6 +269,7 @@ function buildGirlsConfig(position) {
       target('service', 'the far end of the house'),
     ],
     couchAcrobatics: couchAcrobaticsFor(furnitureById.get('living-grey-sofa')),
+    seats,
   };
 }
 
@@ -290,7 +308,8 @@ function floorActors() {
   const actors = [];
   if (state?.player) actors.push({ ...state.player, id: 'player' });
   if (state?.james && state.james.mode !== 'lounging') actors.push(state.james);
-  actors.push(...(state?.girls?.girls ?? []));
+  actors.push(...(state?.girls?.girls ?? []).filter(girl =>
+    !['seated-on-furniture', 'climbing-onto-seat', 'climbing-off-seat'].includes(girl.mode)));
   actors.push(...floorCats(state?.cats));
   actors.push(...familyActors(state?.family));
   if (state?.lorna) actors.push(state.lorna);
@@ -1671,6 +1690,7 @@ function update(dt) {
       playerBusy: state.family?.attackRemaining > 0,
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       planRoute: planGirlRoute,
+      seatAvailable: id => !state.furnitureRestoration?.jobs.some(job => job.id === id && !job.restored),
       canActorStand: canAutonomousStand,
       blockerAt: dynamicBlockerAt,
       onLucySummoned: (cat) => {
@@ -1880,13 +1900,13 @@ function updateGirlsHud() {
   const title = encounter.config.hudTitle ?? 'THE GIRLS';
   const summary = encounter.config.id === 'cats'
     ? `${state.cats?.handledCatIds.length ?? 0} / ${state.cats?.requiredCatIds.length ?? 0} cats helped`
-    : `${girlsInPlayArea(encounter)} in the Lego area · ${legoRemaining(encounter)} Lego · ${roomItemsRemaining(encounter)} room items · ${requiredItems().length - completedItems().length} dropped items`;
+    : `${girlsBlockingLegoSweep(encounter)} still playing with Lego · ${legoRemaining(encounter)} Lego · ${roomItemsRemaining(encounter)} room items · ${requiredItems().length - completedItems().length} dropped items`;
   girlsReadout.textContent = `${title}\n${encounter.girls.map(girl => `${girl.label}: ${girl.waitingForRoute ? "waiting for a clear route" : activityLabel(girl)}${girl.roomItemsRemaining ? ` (${girl.roomItemsRemaining} room items)` : ''}`).join(" · ")}\n${summary}${targetCatId ? ` · Lucy target: ${targetCatLabel}` : ''}${cuddle}${restraint}`;
   girlsReadout.dataset.girlIds = encounter.girls.map(girl => girl.id).join(",");
   girlsReadout.dataset.modes = JSON.stringify(modes);
   girlsReadout.dataset.cuddledBy = encounter.cuddledBy ?? "";
   girlsReadout.dataset.restrainedBy = encounter.playCirclePush?.girlId ?? '';
-  girlsReadout.dataset.girlsRemaining = String(girlsInPlayArea(encounter));
+  girlsReadout.dataset.girlsRemaining = String(girlsBlockingLegoSweep(encounter));
   girlsReadout.dataset.legoRemaining = String(legoRemaining(encounter));
   girlsReadout.dataset.roomItemsRemaining = String(roomItemsRemaining(encounter));
   girlsReadout.dataset.droppedItemsRemaining = String(requiredItems().length - completedItems().length);
@@ -2579,7 +2599,8 @@ function draw() {
   drawLabels(view);
   for (const destination of layers.storageDestinations) drawStorageDestination(destination);
   for (const item of state.looseItems) drawLooseItem(item);
-  if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime, solids });
+  if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime,
+    solids, furnitureItems: [...furniture, ...fixedFixtures] });
   if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
     drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
   if (state.cats) drawCats(context, { system: state.cats, time: state.animationTime,
@@ -2736,7 +2757,7 @@ function performCharacterAction(kind, { held = false } = {}) {
     sweep: "Broichan looks back and sweeps with his tail.",
     fart: "Broichan braces himself…",
   }[kind];
-  setMessage(kind === "sweep" && state.girls?.playCircle && girlsInPlayArea(state.girls) > 0
+  setMessage(kind === "sweep" && state.girls?.playCircle && girlsBlockingLegoSweep(state.girls) > 0
     ? "The girls are still playing here. Broichan needs to clear the space before sweeping."
     : actionMessage);
   updateHud();

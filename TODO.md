@@ -53,6 +53,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## The girls
 
+- [x] Let Elizabeth, Julia and Lucy occasionally walk to a clear side of an applied chair, sofa or bed, sit briefly, and climb back off during their shared roaming. Skip overturned or cat-occupied furniture, wait for blocked exits, and let Lucy answer a cat call from her seat — completed 30 September 2026. Seat selection and timing are provisional.
+- [x] Make the Lego HUD and T-key hint use the same activity-state rule as the sweep: Lucy counts as having left when she departs the game, even while still physically near the blocks — completed 30 September 2026.
 - [x] Elizabeth, Julia and Lucy's room-tidying changes the item count: they clear 3, 4 and 3 room items respectively before returning to the shared house — completed 14 September 2026. Each then drops a cleanable book and can resume obstructing or cuddling Broichan.
 - [x] While the tail visibly touches Lego during an active sweep, move each block toward the tub at least as fast as Broichan’s current tail-first movement, including diagonals; retain a 45-unit/second minimum when he is still. A block stops when contact ends.
 

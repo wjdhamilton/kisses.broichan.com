@@ -1,6 +1,9 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=32-lego-cat-gate';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=33-furniture-seating';
 import { circleTouchesSolid } from './collision-geometry.js?v=1';
 import { isSightBlocked } from './restricted-wing.js?v=4-layout-refresh-1';
+import { addFurniturePath } from './cat-renderer.js?v=7-girl-seating';
+import { furnitureVisualLayer } from './cat-occlusion.js?v=3-nervous-cats';
+import { furnitureBounds } from './furniture-placements.js?v=113-cat-preferences';
 
 export const GIRL_PALETTES = Object.freeze({
   elizabeth: Object.freeze({ clothing: '#6f8fd8', accent: '#d9e3ff', hair: '#8b5a3c' }),
@@ -26,7 +29,7 @@ export function drawGirl(context, { girl, time = 0 } = {}) {
   const palette = GIRL_PALETTES[girl.id] ?? { clothing: girl.colour, accent: '#fff', hair: '#765' };
   const floorSitting = girl.mode === 'playing';
   const walking = ['going-to-room', 'returning-to-play', 'mischief', 'going-to-cat', 'carrying-cat', 'restraining',
-    'returning-from-push', 'roaming-to-destination', 'approaching-couch'].includes(girl.mode);
+    'returning-from-push', 'roaming-to-destination', 'approaching-couch', 'approaching-seat'].includes(girl.mode);
   const reacting = girl.mode === 'reacting';
   const bounce = walking ? Math.sin(time * 12 + girl.x * 0.02) * 1.5 : reacting ? Math.sin(time * 18) * 2 : 0;
   const angle = Math.atan2(girl.facing.y, girl.facing.x);
@@ -38,7 +41,7 @@ export function drawGirl(context, { girl, time = 0 } = {}) {
     const progress = girl.acrobatics?.progress ?? 0;
     context.rotate(Math.sin(progress * Math.PI * 2) * 0.16);
     context.scale(0.48 + Math.abs(Math.cos(progress * Math.PI * 2)) * 0.52, 1);
-  } else if (girl.mode === 'couch-sitting') {
+  } else if (['couch-sitting', 'seated-on-furniture'].includes(girl.mode)) {
     context.scale(0.82, 0.88);
   }
   if (floorSitting) {
@@ -100,7 +103,7 @@ export function drawGirl(context, { girl, time = 0 } = {}) {
     context.beginPath();
     context.arc(0, 0, 20, -2.5, 2.5);
     context.stroke();
-  } else if (girl.mode === 'couch-sitting') {
+  } else if (['couch-sitting', 'seated-on-furniture'].includes(girl.mode)) {
     context.strokeStyle = palette.accent;
     context.lineWidth = 3;
     context.beginPath();
@@ -117,12 +120,13 @@ export function drawGirl(context, { girl, time = 0 } = {}) {
   context.textBaseline = 'bottom';
   context.fillText(girl.label.toUpperCase(), 0, -25);
   context.font = '700 8px system-ui, sans-serif';
-  context.fillText(girl.waitingForRoute ? 'WAITING' : floorSitting ? 'SITTING' : girl.mode.toUpperCase(), 0, -16);
+  context.fillText(girl.waitingForRoute ? 'WAITING' : floorSitting || girl.mode === 'seated-on-furniture'
+    ? 'SITTING' : girl.mode.toUpperCase(), 0, -16);
   drawSpeech(context, girl);
   context.restore();
 }
 
-export function drawGirlsEncounter(context, { encounter, time = 0, solids = [] } = {}) {
+export function drawGirlsEncounter(context, { encounter, time = 0, solids = [], furnitureItems = [] } = {}) {
   if (!encounter) return;
   const tub = encounter.tub;
   context.save();
@@ -174,7 +178,23 @@ export function drawGirlsEncounter(context, { encounter, time = 0, solids = [] }
     context.restore();
   }
   for (const girl of encounter.girls) {
+    context.save();
+    if (girl.mode === 'seated-on-furniture' && girl.seat) {
+      const host = furnitureItems.find(item => item.id === girl.seat.furnitureId);
+      const layer = furnitureVisualLayer(host);
+      for (const item of furnitureItems) {
+        if (item.id === girl.seat.furnitureId || furnitureVisualLayer(item) <= layer) continue;
+        const bounds = furnitureBounds(item);
+        if (bounds.x > girl.x + 110 || bounds.x + bounds.width < girl.x - 110
+          || bounds.y > girl.y + 110 || bounds.y + bounds.height < girl.y - 110) continue;
+        context.beginPath();
+        context.rect(-10000, -10000, 20000, 20000);
+        addFurniturePath(context, item);
+        context.clip('evenodd');
+      }
+    }
     drawGirl(context, { girl, time });
+    context.restore();
   }
   context.restore();
 }
