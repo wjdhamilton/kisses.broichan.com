@@ -472,6 +472,7 @@ export function reactPlayerToCats(system, player, { lucyCallStatus, onMessage } 
   const callStatus = lucyCallStatus?.(cat) ?? 'available';
   const instruction = callStatus === 'available' ? 'Hold Space nearby to call Lucy.'
     : callStatus === 'lego-first' ? 'Lucy is still busy with the Lego.'
+    : callStatus === 'lego-pending' ? 'Lucy will help with cats after the library task.'
       : callStatus === 'busy' ? 'Lucy is already helping with a cat.' : '';
   onMessage?.(`${cat.label} watches from the ${furnitureLabel}. Broichan slows and keeps a nervous eye on the cat as he passes.${instruction ? ` ${instruction}` : ''}`);
   return encounter;

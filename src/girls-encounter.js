@@ -123,6 +123,8 @@ export function createGirlsEncounter(config) {
       scoot: null,
       tidy: false,
     })),
+    legoStage: config.legoInitiallyPacked ? 'packed' : 'out',
+    legoTipElapsed: 0,
     tub: config.legoTub ? { ...config.legoTub, position: { ...config.legoTub.position } } : null,
     playCircle: config.playCircle ? {
       centre: { ...config.playCircle.centre },
@@ -159,7 +161,59 @@ export function girlsBlockingLegoSweep(encounter) {
 }
 
 export function legoRemaining(encounter) {
+  // Packed blocks are future work, not credited as swept or removed.
+  if (encounter && encounter.legoStage !== 'out') return encounter.lego.length;
   return encounter?.lego.filter(piece => !piece.tidy).length ?? 0;
+}
+
+export function requestGirlsLego(encounter) {
+  if (!encounter || encounter.legoStage !== 'packed') return false;
+  encounter.legoStage = 'gathering';
+  if (encounter.cuddledBy) {
+    const girl = girlById(encounter, encounter.cuddledBy);
+    if (girl?.mode === 'cuddling') girl.mode = 'mischief';
+    encounter.cuddledBy = null;
+  }
+  return true;
+}
+
+function gatherForLego(girl, encounter, context) {
+  if (encounter.legoStage !== 'gathering'
+    || ['going-to-lego', 'waiting-for-lego', 'reacting'].includes(girl.mode)) return;
+  // Finish real furniture exits before planning from floor level.
+  if (girl.seat && ['climbing-onto-seat', 'seated-on-furniture', 'climbing-off-seat'].includes(girl.mode)) {
+    girl.seat.remaining = 0;
+    return;
+  }
+  if (['couch-flipping', 'couch-sitting', 'couch-standing-up'].includes(girl.mode)) return;
+  if (girl.routeReplanRemaining > 0) return;
+  const route = plannedRoute(context, girl, girl.spawn);
+  if (!route) {
+    girl.mode = 'waiting-to-go-to-lego';
+    girl.routeReplanRemaining = GIRLS_PROTOTYPE.routeReplanDelay;
+    girl.waitingForRoute = true;
+    girl.speech = 'Give us room to get the Lego.';
+    girl.speechRemaining = 1.5;
+    return;
+  }
+  girl.seat = null;
+  girl.acrobatics = null;
+  girl.leftPlayArea = true;
+  girl.speech = 'Let’s get the Lego out!';
+  girl.speechRemaining = 2;
+  startRoute(girl, 'going-to-lego', route);
+}
+
+export function advanceLegoTip(encounter, dt) {
+  if (encounter?.legoStage !== 'tipping') return;
+  encounter.legoTipElapsed = Math.min(1, encounter.legoTipElapsed + dt);
+  const t = encounter.legoTipElapsed;
+  const progress = t * t * (3 - 2 * t);
+  for (const piece of encounter.lego) {
+    piece.x = encounter.tub.position.x + (piece.position.x - encounter.tub.position.x) * progress;
+    piece.y = encounter.tub.position.y + (piece.position.y - encounter.tub.position.y) * progress;
+  }
+  if (t === 1) encounter.legoStage = 'out';
 }
 
 export function roomItemsRemaining(encounter) {
@@ -357,7 +411,8 @@ export function lucyCallAvailability(encounter, cats, player,
   const heldCat = catWithLucy(cats);
   if (legoRemaining(encounter) > 0) {
     const cat = heldCat ?? nearestCallableCat(cats, player, { allowedIds, targetCatId });
-    return { status: cat && lucy ? 'lego-first' : 'unavailable', cat, lucy };
+    const status = ['packed', 'gathering'].includes(encounter.legoStage) ? 'lego-pending' : 'lego-first';
+    return { status: cat && lucy ? status : 'unavailable', cat, lucy };
   }
   if (heldCat && lucy && player) {
     const nearbyCat = nearestCallableCat(cats, player, { allowedIds });
@@ -564,7 +619,12 @@ function startRoute(girl, mode, route) {
 }
 
 function finishGirlRoute(girl, encounter, context) {
-  if (girl.mode === 'going-to-room') {
+  if (girl.mode === 'going-to-lego') {
+    girl.mode = 'waiting-for-lego';
+    girl.leftPlayArea = true;
+    girl.speech = 'Ready for Lego.';
+    girl.speechRemaining = 1.5;
+  } else if (girl.mode === 'going-to-room') {
     if (girl.carriedToRoomCatId) {
       const cat = catById(context.cats, girl.carriedToRoomCatId);
       if (cat?.mode === 'carried' && !settleCatWithLucy(context.cats, cat.id, null, {
@@ -1140,6 +1200,7 @@ export function updateGirls(encounter, dt, context = {}) {
   for (const girl of encounter.girls) {
     girl.speechRemaining = Math.max(0, girl.speechRemaining - dt);
     girl.routeReplanRemaining = Math.max(0, (girl.routeReplanRemaining ?? 0) - dt);
+    gatherForLego(girl, encounter, context);
     if (girl.mode === 'reacting') {
       girl.reactionRemaining = Math.max(0, girl.reactionRemaining - dt);
       if (girl.reactionRemaining === 0) {
@@ -1148,7 +1209,7 @@ export function updateGirls(encounter, dt, context = {}) {
       }
     }
     if (['going-to-room', 'returning-to-play', 'returning-from-push', 'going-to-cat', 'carrying-cat',
-      'roaming-to-destination', 'approaching-couch', 'approaching-seat'].includes(girl.mode)) {
+      'roaming-to-destination', 'approaching-couch', 'approaching-seat', 'going-to-lego'].includes(girl.mode)) {
       advanceGirlRoute(girl, encounter, dt, context);
     }
     if (girl.mode === 'mischief') advanceGirlWander(girl, encounter, dt, context);
@@ -1272,14 +1333,31 @@ export function updateGirls(encounter, dt, context = {}) {
       }
     }
   }
-  if (encounter.config.cuddleEnabled && !encounter.cuddledBy && !context.playerBusy) {
+  if (encounter.legoStage === 'gathering' && encounter.girls.every(girl => girl.mode === 'waiting-for-lego')) {
+    encounter.legoStage = 'tipping';
+    encounter.legoTipElapsed = 0;
+    for (const girl of encounter.girls) {
+      girl.mode = 'playing';
+      girl.leftPlayArea = false;
+      girl.facing = normalise({ x: encounter.playCircle.centre.x - girl.x,
+        y: encounter.playCircle.centre.y - girl.y });
+      girl.speech = 'Look at all this Lego!';
+      girl.speechRemaining = 2;
+    }
+    for (const piece of encounter.lego) {
+      piece.x = encounter.tub.position.x; piece.y = encounter.tub.position.y;
+      piece.tidy = false;
+    }
+  }
+  advanceLegoTip(encounter, dt);
+  if (encounter.config.cuddleEnabled && encounter.legoStage !== 'gathering' && !encounter.cuddledBy && !context.playerBusy) {
     tryStartCuddle(encounter, context.player, encounter.config.cuddleGirlId);
   }
   refreshCompletion(encounter, context.cats);
 }
 
 export function sweepLego(encounter, { player, pose, tail, dt, solids = [], cats = null } = {}) {
-  if (!encounter || girlsBlockingLegoSweep(encounter) > 0 || !player) return 0;
+  if (!encounter || encounter.legoStage !== 'out' || girlsBlockingLegoSweep(encounter) > 0 || !player) return 0;
   const activeSweep = pose?.kind === 'sweep' && tail?.active;
   let moved = 0;
   for (const piece of encounter.lego) {

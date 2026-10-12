@@ -170,11 +170,26 @@ function react(james, kind, duration, resumeMode, speech) {
   return speech;
 }
 
-function beginGettingUp(james) {
+function beginGettingUp(james, context) {
   changeMode(james, "getting-up");
   james.getUpRemaining = james.config.getUpDuration ?? JAMES_RECRUITMENT.getUpDuration;
   james.getUpStart = { x: james.x, y: james.y };
   james.getUpDestination = james.onSofaPhone ? { ...james.opening.offSofaPoint } : null;
+  if (james.onSofaPhone && james.opening.exitCandidates) {
+    const obstacles = (context.solids ?? []).filter(solid => solid.id !== james.opening.sofaId);
+    const jobs = (context.furnitureJobs ?? []).filter(job => !job.restored && hasFurnitureWorkPoint(job));
+    const cost = point => distance(james, point) + (jobs.length
+      ? Math.min(...jobs.map(job => distance(point, job.position))) : 0);
+    const landing = [...james.opening.exitCandidates].sort((a, b) => cost(a) - cost(b))
+      .find(point => walkable(james, context, point) && Array.from({ length: 24 }, (_, index) => {
+        const progress = (index + 1) / 24;
+        const sample = { x: james.x + (point.x - james.x) * progress,
+          y: james.y + (point.y - james.y) * progress };
+        return !obstacles.some(solid => circleTouchesSolid(sample.x, sample.y, james.radius, solid))
+          && !playerOccupies(james, sample, context);
+      }).every(Boolean));
+    if (landing) james.getUpDestination = { ...landing };
+  }
   james.getUpBlockedFor = 0;
   james.waitingToStand = false;
 }
@@ -794,7 +809,7 @@ export function updateJames(james, dt, context) {
   } else if (james.mode === "reaction") {
     james.reactionRemaining = Math.max(0, james.reactionRemaining - dt);
     if (james.reactionRemaining === 0) {
-      if (james.resumeMode === "getting-up") beginGettingUp(james);
+      if (james.resumeMode === "getting-up") beginGettingUp(james, context);
       else changeMode(james, james.resumeMode);
     }
   } else if (james.mode === "seeking" || james.mode === "idle" || james.mode === "restoring") {

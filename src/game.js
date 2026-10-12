@@ -6,14 +6,14 @@ import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-acti
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=28-nervous-cats";
-import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal } from "./james-recruitment.js?v=18-phone-gaze";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal } from "./james-recruitment.js?v=19-front-sofa-exit";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=10-sofa-phone";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=33-furniture-seating";
-import { girlsScenario } from "./girls-scenario.js?v=19-lego-cat-gate";
-import { drawGirlsEncounter } from "./girls-renderer.js?v=20-furniture-seating";
-import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=9-nervous-passing";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=34-staged-lego";
+import { girlsScenario } from "./girls-scenario.js?v=20-staged-lego";
+import { drawGirlsEncounter } from "./girls-renderer.js?v=21-staged-lego";
+import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=10-staged-lego-hints";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
 import { drawCats } from "./cat-renderer.js?v=7-girl-seating";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=5-mission-arrivals";
@@ -22,9 +22,9 @@ import { drawFamily } from "./family-renderer.js?v=2-kitchen-help";
 import { createLornaHousehold, drawLornaHousehold } from "./lorna-household.js?v=1";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=4-crawl-clear-opening";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=2-opening-sofa";
-import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, livingRoomMissionText, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, householdMissionText, HOUSEHOLD_SEQUENCE, LIVING_ROOM_GUIDANCE } from "./living-room-mission.js?v=3-rug-library-sequence";
+import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, livingRoomMissionText, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, householdMissionText, HOUSEHOLD_SEQUENCE, LIVING_ROOM_GUIDANCE } from "./living-room-mission.js?v=4-staged-lego";
 import { drawKissesEnding } from "./kisses-ending.js?v=1";
-import { seededCatRandom } from "./cat-system.js?v=9-nervous-passing";
+import { seededCatRandom } from "./cat-system.js?v=10-staged-lego-hints";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
@@ -122,7 +122,7 @@ const girlsPosition = query.get("position") ?? "reading";
 const jamesPressureMode = scenario === "james" && query.get("pressure") === "1";
 let jamesEncounter = placeJamesEncounter(jamesScenario(jamesPosition), LEVEL_DATA, placementStore.applied);
 let jamesConfig = scenario === "james" ? jamesEncounter : placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, placementStore.applied);
-let girlsConfig = buildGirlsConfig(hasNormalLucy ? 'houseCats' : scenario === 'cats' ? 'cats' : girlsPosition);
+let girlsConfig = buildGirlsConfig(!scenario ? 'houseOpening' : hasNormalLucy ? 'houseCats' : scenario === 'cats' ? 'cats' : girlsPosition);
 let activeCatsConfig;
 const TUNING_STORAGE_KEY = "kisses-movement-tuning-v3";
 const tuning = { woodFriction: 3.35, lornaEnabled: false, jamesToleranceSeconds: 30 };
@@ -681,6 +681,8 @@ function newState() {
     ...(playOpening ? { spawn: openingSpawn, startLying: false, opening: {
       entryPoint: openingEntry,
       messFocus: { x: livingRoom.x + livingRoom.width * 0.48, y: livingRoom.y + livingRoom.height * 0.58 },
+      exitCandidates: [0.5, 0.3, 0.7].map(u => furnitureLocalPoint(sofa,
+        { u, v: 1, offsetY: JAMES_RECRUITMENT.radius + 7 })).concat(openingSofaJob.alternatePositions),
     } } : {}),
     furniturePhoneAfter: scenario === 'living-room' ? 1 : undefined,
     furnitureFallbackRadius: hasLivingRoomMission ? 250 : undefined,
@@ -824,8 +826,10 @@ function updateMission(dt) {
     jobs: state.furnitureRestoration?.jobs ?? [], items: state.looseItems,
   });
   if (mission?.complete && !wasComplete) setMessage('Living room put right! Furniture restored and the loose clutter put away.');
+  if (state.householdSequence && mission?.complete) requestGirlsLego(state.girls);
   const cue = updateHouseholdSequence(state.householdSequence, {
     livingRoom: mission, legoRemaining: legoRemaining(state.girls),
+    libraryReady: ['tipping', 'out'].includes(state.girls?.legoStage),
   });
   if (cue === 'library') {
     state.cameraCue = { elapsed: 0, from: clonePoint(state.camera),
@@ -930,7 +934,7 @@ function applyFurnitureLayout(placements) {
   navigationStaticCache.clear();
   jamesEncounter = placeJamesEncounter(jamesScenario(jamesPosition), LEVEL_DATA, placements);
   jamesConfig = scenario === 'james' ? jamesEncounter : placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, placements);
-  girlsConfig = buildGirlsConfig(hasNormalLucy ? 'houseCats' : scenario === 'cats' ? 'cats' : girlsPosition);
+  girlsConfig = buildGirlsConfig(!scenario ? 'houseOpening' : hasNormalLucy ? 'houseCats' : scenario === 'cats' ? 'cats' : girlsPosition);
   activeCatsConfig = buildCatsConfig();
   resetGame();
 }
@@ -1527,9 +1531,11 @@ function useDogAction() {
     return;
   }
 
-  if (lucyAvailability.status === 'lego-first') {
+  if (['lego-first', 'lego-pending'].includes(lucyAvailability.status)) {
     startSniffAnimation();
-    setMessage('Lucy is still with the Lego. Clear it before Broichan can call her to a cat.');
+    setMessage(lucyAvailability.status === 'lego-pending'
+      ? 'Lucy is making mischief. She’ll help with cats after the library Lego task.'
+      : 'Lucy is still with the Lego. Clear it before Broichan can call her to a cat.');
     return;
   }
 
@@ -1717,6 +1723,7 @@ function fail(reason) {
 function update(dt) {
   if (editingFurniture || !controlsPanel.hidden) return;
   if (state.status === 'mission-cue') {
+    advanceLegoTip(state.girls, dt);
     state.cameraCue.elapsed += dt;
     if (state.cameraCue.elapsed >= HOUSEHOLD_SEQUENCE.panSeconds * 2 + HOUSEHOLD_SEQUENCE.holdSeconds) {
       state.camera = clonePoint(state.cameraCue.from);
@@ -2070,7 +2077,9 @@ function updateCatsHud() {
   const helperLine = houseCatHelper
     ? `\nLucy: ${lucyActivity}${targetCatLabel ? ` · helping ${targetCatLabel}` : ''}${targetCatId ? '' : unsettledCats
       ? legoRemaining(state.girls) > 0
-        ? ' · Lucy is with the Lego; clear it before calling her to a cat.'
+        ? ['packed', 'gathering'].includes(state.girls.legoStage)
+          ? ' · Lucy will help with cats after the library task.'
+          : ' · Lucy is with the Lego; clear it before calling her to a cat.'
         : ' · Hold Space near a cat to snort and whine for Lucy.'
       : ' · All three cats have been helped.'}`
     : targetCatId ? `\nLucy target: ${targetCatLabel}` : '';

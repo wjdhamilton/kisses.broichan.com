@@ -1,4 +1,4 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=33-furniture-seating';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=34-staged-lego';
 import { circleTouchesSolid } from './collision-geometry.js?v=1';
 import { isSightBlocked } from './restricted-wing.js?v=4-layout-refresh-1';
 import { addFurniturePath } from './cat-renderer.js?v=7-girl-seating';
@@ -29,7 +29,7 @@ export function drawGirl(context, { girl, time = 0 } = {}) {
   const palette = GIRL_PALETTES[girl.id] ?? { clothing: girl.colour, accent: '#fff', hair: '#765' };
   const floorSitting = girl.mode === 'playing';
   const walking = ['going-to-room', 'returning-to-play', 'mischief', 'going-to-cat', 'carrying-cat', 'restraining',
-    'returning-from-push', 'roaming-to-destination', 'approaching-couch', 'approaching-seat'].includes(girl.mode);
+    'returning-from-push', 'roaming-to-destination', 'approaching-couch', 'approaching-seat', 'going-to-lego'].includes(girl.mode);
   const reacting = girl.mode === 'reacting';
   const bounce = walking ? Math.sin(time * 12 + girl.x * 0.02) * 1.5 : reacting ? Math.sin(time * 18) * 2 : 0;
   const angle = Math.atan2(girl.facing.y, girl.facing.x);
@@ -141,9 +141,11 @@ export function drawGirlsEncounter(context, { encounter, time = 0, solids = [], 
     context.font = '800 9px system-ui, sans-serif';
     context.fillStyle = '#e4f4ff';
     context.textAlign = 'center';
-    context.fillText('PROVISIONAL LEGO TUB', tub.position.x, tub.position.y - tub.radius - 7);
+    context.fillText(['packed', 'gathering'].includes(encounter.legoStage)
+      ? 'LEGO TUB · PACKED' : 'PROVISIONAL LEGO TUB', tub.position.x, tub.position.y - tub.radius - 7);
   }
   for (const piece of encounter.lego) {
+    if (['packed', 'gathering'].includes(encounter.legoStage)) continue;
     if (piece.tidy) continue;
     context.fillStyle = piece.colour;
     context.strokeStyle = '#24313d';

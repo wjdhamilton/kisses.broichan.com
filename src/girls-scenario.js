@@ -143,5 +143,10 @@ const houseGirls = Object.freeze({
 
 export function girlsScenario(position = 'reading') {
   if (position === 'houseCats') return houseGirls;
+  if (position === 'houseOpening') return {
+    ...houseGirls, legoInitiallyPacked: true,
+    instruction: 'The girls roam and drop household clutter. After the living room is put right, they fetch the Lego.',
+    girls: houseGirls.girls.map(girl => ({ ...girl, initialMode: 'mischief', messDropCount: 1 })),
+  };
   return GIRLS_SCENARIOS[position] ?? GIRLS_SCENARIOS.reading;
 }

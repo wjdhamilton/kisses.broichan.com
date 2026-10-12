@@ -10,6 +10,8 @@ import {
   canCallLucy,
   catNeedsLucy,
   createGirlsEncounter,
+  requestGirlsLego,
+  advanceLegoTip,
   emitFart,
   gasTouchesGirl,
   gasVisibleDistance,
@@ -49,6 +51,56 @@ assert.deepEqual(Object.keys(GIRL_FUTURE_TRAITS), ids);
 assert.deepEqual([GIRLS_PROTOTYPE.messDropMinDistance, GIRLS_PROTOTYPE.messDropMaxDistance], [24, 48],
   'Returned girls should create their wandering mess after roughly half the previous travel distance.');
 assert.equal(girlsScenario('missing'), GIRLS_SCENARIOS.reading);
+
+for (const fps of [30, 60, 120]) {
+  const staged = createGirlsEncounter({ ...girlsScenario('houseOpening'), cuddleEnabled: false });
+  assert.equal(staged.legoStage, 'packed');
+  assert.equal(girlsBlockingLegoSweep(staged), 0);
+  const drawnBlocks = [];
+  const drawing = new Proxy({
+    fillRect(x, y, width, height) { if(width===12&&height===8)drawnBlocks.push({x,y}); },
+    measureText: text => ({ width: String(text).length * 6 }),
+  }, { get: (target, name) => target[name] ?? (()=>{}) });
+  drawGirlsEncounter(drawing, { encounter: staged });
+  assert.equal(drawnBlocks.length, 0, 'Packed Lego must not render as floor clutter.');
+  const packedPositions = staged.lego.map(piece=>({x:piece.x,y:piece.y,tidy:piece.tidy}));
+  assert.equal(sweepLego(staged, { player:{x:0,y:0}, pose:{kind:'sweep'},
+    tail:{active:true,arc:staged.lego.map(piece=>({x:piece.x,y:piece.y}))},dt:1 }), 0,
+    'Even a tail crossing every configured block cannot sweep packed Lego.');
+  assert.deepEqual(staged.lego.map(piece=>({x:piece.x,y:piece.y,tidy:piece.tidy})), packedPositions);
+  for (const piece of staged.lego) piece.tidy = true;
+  assert.equal(legoRemaining(staged), 12, 'Packing away future work is not tidying credit.');
+  const before = staged.girls.map(girl=>({x:girl.x,y:girl.y}));
+  assert.equal(requestGirlsLego(staged), true);
+  assert.equal(requestGirlsLego(staged), false, 'Library assembly is one-shot.');
+  assert.deepEqual(staged.girls.map(girl=>({x:girl.x,y:girl.y})), before,
+    'Requesting Lego cannot teleport the girls back from roaming.');
+  const lucy = staged.girls[0];
+  lucy.x += 100;
+  let blocked = true;
+  const context = { player:{x:9999,y:9999,radius:14}, solids:[],
+    planRoute: (girl,target)=>blocked&&girl.id==='lucy'?null:[{...target}], isWalkable:()=>true };
+  for(let frame=0;frame<2*fps;frame++)updateGirls(staged,1/fps,context);
+  assert.equal(staged.legoStage, 'gathering', 'A blocked girl must delay assembly instead of appearing in the library.');
+  assert.equal(lucy.x, lucy.spawn.x+100, 'Rejected routes must wait without wandering away.');
+  blocked=false;
+  for(let frame=0;frame<8*fps&&staged.legoStage==='gathering';frame++) {
+    const from=staged.girls.map(girl=>({x:girl.x,y:girl.y}));
+    updateGirls(staged,1/fps,context);
+    for(const [index,girl] of staged.girls.entries())assert.ok(Math.hypot(girl.x-from[index].x,girl.y-from[index].y)
+      <=GIRLS_PROTOTYPE.girlSpeed/fps+1e-7, 'Library return must move at physical walking speed.');
+  }
+  assert.equal(staged.legoStage, 'tipping', 'Releasing the blocked route must let all girls assemble.');
+  assert.equal(staged.girls.every(girl=>girl.mode==='playing'), true);
+  assert.equal(staged.lego.every(piece=>!piece.tidy), true);
+  advanceLegoTip(staged,1);
+  assert.equal(staged.legoStage, 'out');
+  assert.equal(staged.lego.every(piece=>piece.x===piece.position.x&&piece.y===piece.position.y), true);
+  drawGirlsEncounter(drawing,{encounter:staged});
+  assert.equal(drawnBlocks.length,12, 'The tipped blocks must become visible floor clutter.');
+  assert.equal(requestGirlsLego(staged),false,'Later updates cannot tip the same blocks again.');
+}
+console.log('Girls staged Lego PASS: packed rendering/workload, no early sweeping, one-shot physical assembly, blocked-route recovery and visible tipping at 30/60/120 fps.');
 assert.equal(GIRLS_SCENARIOS.reading.unlimitedFarts, true);
 assert.equal(GIRLS_SCENARIOS.cuddle.unlimitedFarts, true);
 assert.deepEqual(GIRLS_SCENARIOS.reading.girls.map(girl => girl.roomItems), [3, 4, 3]);
@@ -1178,8 +1230,9 @@ assert.equal(normalGame.run('requiredItems().length'), 8,
   'Four extra household items must join the original four loose items.');
 assert.equal(normalGame.run('state.originalItemCount'), 20,
   'Ordinary play must count the twelve library Lego blocks and eight loose items.');
-assert.equal(normalGame.run('state.girls.girls.every(girl=>girl.mode==="playing" && girl.x===girlsConfig.girls.find(config=>config.id===girl.id).spawn.x && girl.y===girlsConfig.girls.find(config=>config.id===girl.id).spawn.y)'), true,
-  'The girls begin seated around the library Lego in ordinary play.');
+assert.equal(normalGame.run('state.girls.girls.every(girl=>girl.mode==="mischief")'), true,
+  'The girls begin roaming in ordinary play.');
+assert.equal(normalGame.run('state.girls.legoStage'), 'packed');
 assert.equal(normalGame.run('legoRemaining(state.girls)'), 12);
 assert.equal(normalGame.run('furnitureRemaining()'), 6,
   'The living-room aftermath joins ordinary play while the library task remains active.');
@@ -1193,7 +1246,7 @@ assert.equal(normalGame.element('#info-toggle').attributes['aria-pressed'], 'tru
 normalGame.key('i');
 assert.equal(normalGame.element('#info-toggle').attributes['aria-pressed'], 'false');
 assert.match(normalGame.element('#cats-readout').textContent, /Dusky.*Columbo.*Momo/s);
-assert.match(normalGame.element('#cats-readout').textContent, /clear it before calling her to a cat/i);
+assert.match(normalGame.element('#cats-readout').textContent, /help with cats after the library task/i);
 
 const normalPlayerHome = JSON.parse(normalGame.run('JSON.stringify({x:state.player.x,y:state.player.y})'));
 const normalCatIds = JSON.parse(normalGame.run('JSON.stringify(state.cats.requiredCatIds)'));
@@ -1218,13 +1271,18 @@ const moveNormalPlayerHome = () => normalGame.run(`state.player.x=${normalPlayer
 
 assert.equal(placeNormalCaller(normalCatIds[2]), true,
   'Momo needs a clear calling point away from the sofa’s separate hidden-shoe interaction.');
-assert.equal(normalGame.run('lucyCallAvailability(state.girls,state.cats,state.player).status'), 'lego-first');
+assert.equal(normalGame.run('lucyCallAvailability(state.girls,state.cats,state.player).status'), 'lego-pending');
 normalGame.key(' ');
-assert.match(normalGame.element('#status-text').textContent, /Clear it before.*call her/i,
+assert.match(normalGame.element('#status-text').textContent, /help with cats after.*Lego task/i,
   'Space near a cat must explain why Lucy is not yet available.');
 normalGame.keyUp(' ');
 assert.equal(normalGame.run('state.girls.lucyCall'), null,
   'An early Space press must not queue a Lucy call behind the Lego prerequisite.');
+// The cat-call checks begin after the real shared library assembly/tipping.
+normalGame.run('requestGirlsLego(state.girls)');
+moveNormalPlayerHome();
+normalGame.run('for(let frame=0;frame<60*60&&state.girls.legoStage!=="out";frame++)update(1/60)');
+assert.equal(normalGame.run('state.girls.legoStage'), 'out', 'The shared girls must physically gather and tip out their Lego.');
 normalGame.run('state.girls.lego.forEach(piece=>{piece.tidy=true})');
 assert.equal(placeNormalCaller(normalCatIds[0]), true, 'Dusky needs a clear normal-game calling point.');
 assert.equal(normalGame.run('lucyCallAvailability(state.girls,state.cats,state.player).status'), 'available');
@@ -1328,6 +1386,12 @@ assert.equal(normalCompletionGame.run('state.furnitureRestoration.jobs.every(job
 normalCompletionGame.run('checkCompletion()');
 assert.equal(normalCompletionGame.run('state.status'), 'playing',
   'A tidy house must wait for the taxi before the ending plays.');
+normalCompletionGame.run('updateMission(0)');
+normalCompletionGame.run('for(let frame=0;frame<60*60&&state.status!=="mission-cue";frame++)update(1/60)');
+assert.equal(normalCompletionGame.run('state.status'), 'mission-cue');
+normalCompletionGame.run('for(let frame=0;frame<4*60&&state.status==="mission-cue";frame++)update(1/60)');
+assert.equal(normalCompletionGame.run('state.status'), 'playing');
+normalCompletionGame.run("state.looseItems.filter(item=>item.required).forEach(item=>{item.state='stored'});state.girls.lego.forEach(piece=>{piece.tidy=true})");
 normalCompletionGame.run("state.family.config.granny.arrivalSeconds=0; state.family.config.grandpa.arrivalSeconds=0; update(1/60)");
 assert.equal(normalCompletionGame.run('state.status'), 'success',
   'A tidy house must win as both taxi guests appear, without requiring every cat to be moved.');

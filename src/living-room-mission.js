@@ -102,8 +102,9 @@ export function createHouseholdSequence() {
   return { phase: 'living-room', parentsReady: false, libraryCueShown: false, hintLevel: 0 };
 }
 
-export function updateHouseholdSequence(sequence, { livingRoom, legoRemaining }) {
+export function updateHouseholdSequence(sequence, { livingRoom, legoRemaining, libraryReady = true }) {
   if (!sequence || !livingRoom?.complete) return null;
+  if (!libraryReady) { sequence.phase = 'library-gathering'; return null; }
   if (legoRemaining === 0) {
     sequence.phase = 'family';
     sequence.parentsReady = true;
@@ -117,6 +118,9 @@ export function updateHouseholdSequence(sequence, { livingRoom, legoRemaining })
 }
 
 export function householdMissionText(sequence, { legoRemaining, playingGirls, parentsArrived }) {
+  if (sequence?.phase === 'library-gathering') return {
+    title: 'Living room put right ✓', hint: 'The girls are going to get the Lego out in the library…',
+  };
   if (sequence?.phase === 'library') return {
     title: `Clear the library Lego · ${legoRemaining} blocks · ${playingGirls} girls playing`,
     hint: sequence.hintLevel >= 2 ? 'Face the girls and press F to send them away. Hold T and back up so the wagging tail touches each block.'

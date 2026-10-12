@@ -506,8 +506,9 @@ assert.equal(normal.run('state.furnitureRestoration.jobs.length'), 6,
   'Ordinary play adds six furniture restoration jobs to the existing household cast.');
 assert.equal(normal.run('remainingObjectives()'), 27,
   'The eight loose items, twelve library blocks, rug and six furniture jobs enter the same pressure system.');
-assert.equal(normal.run('state.girls.girls.every(girl=>girl.mode==="playing" && girl.x===girlsConfig.girls.find(config=>config.id===girl.id).spawn.x && girl.y===girlsConfig.girls.find(config=>config.id===girl.id).spawn.y)'), true,
-  'All three girls begin seated around Lego in the library.');
+assert.equal(normal.run('state.girls.girls.every(girl=>girl.mode==="mischief")'), true,
+  'All three girls begin roaming with the Lego packed away.');
+assert.equal(normal.run('state.girls.legoStage'), 'packed');
 assert.equal(normal.run('state.girls.lego.length'), 12);
 assert.equal(normal.run('rugItemsRemaining(state.family,state.looseItems).length'), 5,
   'Ordinary Pa must have useful real rug work, not only a scenario-specific implementation.');
@@ -527,7 +528,10 @@ assert.equal(normal.run('state.family.pa.arrived||state.family.grandma.arrived')
   'Elapsed time alone cannot bring the parents in before the library task.');
 normal.run(`for(const id of state.livingRoomMission.itemIds)state.looseItems.find(item=>item.id===id).state='stored';
   for(const job of state.furnitureRestoration.jobs)if(!restoreMissionFurniture(job,state.james))throw new Error('Blocked family-arrival fixture');
-  state.girls.lego.forEach(piece=>{piece.tidy=true});updateMission(0)`);
+  updateMission(0)`);
+normal.until('state.status==="mission-cue"', 60);
+normal.until('state.status==="playing"', 4);
+normal.run('state.girls.lego.forEach(piece=>{piece.tidy=true});updateMission(0)');
 advanceChecked(normal, 1);
 assert.equal(normal.run('state.family.pa.arrived&&state.family.grandma.arrived'), true,
   'Both parents physically appear when living-room and library work is complete.');
