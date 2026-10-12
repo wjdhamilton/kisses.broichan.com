@@ -1,0 +1,3523 @@
+{
+  "schemaVersion": 1,
+  "measurementDate": "2026-10-12",
+  "baselineRef": "d97134d",
+  "finalBranch": "codex/faster-verification",
+  "machine": {
+    "node": "v26.8.1",
+    "platform": "darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M5 Max",
+    "logicalCpuCount": 18
+  },
+  "checkCount": 28,
+  "timingUnits": "Wall-clock seconds for suite runs and per-script timings; milliseconds for startupAndSetup measurements. Per-script timings include process startup.",
+  "summaryPolicy": "Use only complete suite runs in which every check passed. Exclude the entire failed baseline sequential repeat 3 from all successful-run medians and ranges, even for its passing scripts. Its raw timings and failure diagnostics are retained below and are not successful timing evidence.",
+  "baseline": {
+    "runs": [
+      {
+        "repeat": 1,
+        "concurrency": 1,
+        "seconds": 66.52039633399998,
+        "successful": true,
+        "includedInSuccessfulTimingSummary": true,
+        "checks": [
+          {
+            "file": "verify-broichan-actions.mjs",
+            "seconds": 0.039936458,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-broichan-locomotion.mjs",
+            "seconds": 0.062036875,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-bumtache-direction.mjs",
+            "seconds": 0.04418941700000001,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-camera-zoom.mjs",
+            "seconds": 0.032599957999999984,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-cats.mjs",
+            "seconds": 1.263260042,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-circulation.mjs",
+            "seconds": 0.3581299999999999,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-collision-response.mjs",
+            "seconds": 0.03537287500000002,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-compact-pose-and-taps.mjs",
+            "seconds": 0.04280425000000014,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-crawl-physics.mjs",
+            "seconds": 0.031912959,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-directional-actions.mjs",
+            "seconds": 0.04010541699999999,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-editor.mjs",
+            "seconds": 2.0536327080000003,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-wall-collision.mjs",
+            "seconds": 0.03999362500000007,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-girls-encounter.mjs",
+            "seconds": 3.3174617499999997,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-grandma-pa.mjs",
+            "seconds": 37.31842295799999,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-hidden-items.mjs",
+            "seconds": 0.040947709000000033,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-recruitment.mjs",
+            "seconds": 0.3543599580000009,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-restoration.mjs",
+            "seconds": 0.06821545800000604,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-layout-collision.mjs",
+            "seconds": 0.03411295800000516,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-living-room-mission.mjs",
+            "seconds": 4.207618041999995,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-locomotion-mirroring.mjs",
+            "seconds": 0.6934919169999993,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-master-layout.mjs",
+            "seconds": 0.04743408400000044,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-playability-overrides.mjs",
+            "seconds": 0.043555999999996854,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-pressure-model.mjs",
+            "seconds": 0.033257458000000045,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-restricted-bedroom-wing.mjs",
+            "seconds": 8.259585208000004,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-runtime-layout.mjs",
+            "seconds": 7.632003584000006,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sniff-and-tail.mjs",
+            "seconds": 0.044408957999999985,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sprint-physics.mjs",
+            "seconds": 0.04072400000000198,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-tidy-data.mjs",
+            "seconds": 0.33949204199999805,
+            "code": 0,
+            "signal": null
+          }
+        ]
+      },
+      {
+        "repeat": 1,
+        "concurrency": 3,
+        "seconds": 38.60614016700001,
+        "successful": true,
+        "includedInSuccessfulTimingSummary": true,
+        "checks": [
+          {
+            "file": "verify-broichan-actions.mjs",
+            "seconds": 0.0408846249999915,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-bumtache-direction.mjs",
+            "seconds": 0.044412042000010844,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-broichan-locomotion.mjs",
+            "seconds": 0.06306379100000777,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-camera-zoom.mjs",
+            "seconds": 0.034383957999991256,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-collision-response.mjs",
+            "seconds": 0.03281541600001219,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-compact-pose-and-taps.mjs",
+            "seconds": 0.045927999999999886,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-crawl-physics.mjs",
+            "seconds": 0.036030332999987875,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-directional-actions.mjs",
+            "seconds": 0.03978933400000096,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-circulation.mjs",
+            "seconds": 0.3797203749999899,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-wall-collision.mjs",
+            "seconds": 0.040828624999994644,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-cats.mjs",
+            "seconds": 1.2763716669999994,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-editor.mjs",
+            "seconds": 2.1252938339999963,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-hidden-items.mjs",
+            "seconds": 0.04322737499998766,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-recruitment.mjs",
+            "seconds": 0.36299237500000164,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-restoration.mjs",
+            "seconds": 0.07025133300000744,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-layout-collision.mjs",
+            "seconds": 0.035594417000000246,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-girls-encounter.mjs",
+            "seconds": 3.2408317079999978,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-locomotion-mirroring.mjs",
+            "seconds": 0.6961311660000065,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-master-layout.mjs",
+            "seconds": 0.04888800000000629,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-playability-overrides.mjs",
+            "seconds": 0.043308250000001866,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-pressure-model.mjs",
+            "seconds": 0.03468099999999686,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-living-room-mission.mjs",
+            "seconds": 5.042439834000004,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-restricted-bedroom-wing.mjs",
+            "seconds": 8.26334474999999,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sniff-and-tail.mjs",
+            "seconds": 0.04483324999999604,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sprint-physics.mjs",
+            "seconds": 0.03685862499999348,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-tidy-data.mjs",
+            "seconds": 0.35804850000000443,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-runtime-layout.mjs",
+            "seconds": 7.352133208,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-grandma-pa.mjs",
+            "seconds": 37.284279375,
+            "code": 0,
+            "signal": null
+          }
+        ]
+      },
+      {
+        "repeat": 2,
+        "concurrency": 1,
+        "seconds": 66.533426666,
+        "successful": true,
+        "includedInSuccessfulTimingSummary": true,
+        "checks": [
+          {
+            "file": "verify-broichan-actions.mjs",
+            "seconds": 0.03958525000000373,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-broichan-locomotion.mjs",
+            "seconds": 0.06331795799999963,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-bumtache-direction.mjs",
+            "seconds": 0.042177415999991356,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-camera-zoom.mjs",
+            "seconds": 0.03452654199999233,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-cats.mjs",
+            "seconds": 1.2572359999999898,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-circulation.mjs",
+            "seconds": 0.34546020800000404,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-collision-response.mjs",
+            "seconds": 0.033622332999992066,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-compact-pose-and-taps.mjs",
+            "seconds": 0.044027167000007465,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-crawl-physics.mjs",
+            "seconds": 0.032639500000004776,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-directional-actions.mjs",
+            "seconds": 0.038430583000008484,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-editor.mjs",
+            "seconds": 2.0285439170000026,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-wall-collision.mjs",
+            "seconds": 0.04070829199999571,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-girls-encounter.mjs",
+            "seconds": 3.515047875000004,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-grandma-pa.mjs",
+            "seconds": 37.66135737500001,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-hidden-items.mjs",
+            "seconds": 0.04260862500002258,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-recruitment.mjs",
+            "seconds": 0.3625093749999942,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-restoration.mjs",
+            "seconds": 0.06925250000000233,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-layout-collision.mjs",
+            "seconds": 0.03603179199999431,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-living-room-mission.mjs",
+            "seconds": 4.4446627079999885,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-locomotion-mirroring.mjs",
+            "seconds": 0.690054375000007,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-master-layout.mjs",
+            "seconds": 0.045905792000005025,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-playability-overrides.mjs",
+            "seconds": 0.04159375,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-pressure-model.mjs",
+            "seconds": 0.03631875000000582,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-restricted-bedroom-wing.mjs",
+            "seconds": 8.239272708000003,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-runtime-layout.mjs",
+            "seconds": 6.9125621249999964,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sniff-and-tail.mjs",
+            "seconds": 0.04445716600000742,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sprint-physics.mjs",
+            "seconds": 0.03905212500001653,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-tidy-data.mjs",
+            "seconds": 0.35169566699999266,
+            "code": 0,
+            "signal": null
+          }
+        ]
+      },
+      {
+        "repeat": 2,
+        "concurrency": 3,
+        "seconds": 38.757752791999984,
+        "successful": true,
+        "includedInSuccessfulTimingSummary": true,
+        "checks": [
+          {
+            "file": "verify-broichan-actions.mjs",
+            "seconds": 0.040875250000011874,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-bumtache-direction.mjs",
+            "seconds": 0.044626250000001165,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-broichan-locomotion.mjs",
+            "seconds": 0.06688724999999977,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-camera-zoom.mjs",
+            "seconds": 0.03428712500000256,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-collision-response.mjs",
+            "seconds": 0.03443508299998939,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-compact-pose-and-taps.mjs",
+            "seconds": 0.04682583300000988,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-crawl-physics.mjs",
+            "seconds": 0.036075207999994745,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-directional-actions.mjs",
+            "seconds": 0.04215687499998603,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-circulation.mjs",
+            "seconds": 0.37520645899997906,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-wall-collision.mjs",
+            "seconds": 0.042393582999997306,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-cats.mjs",
+            "seconds": 1.288705833999993,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-editor.mjs",
+            "seconds": 1.9640408330000063,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-hidden-items.mjs",
+            "seconds": 0.04481812499999069,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-recruitment.mjs",
+            "seconds": 0.37405295800001476,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-restoration.mjs",
+            "seconds": 0.07148591600000509,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-layout-collision.mjs",
+            "seconds": 0.03570870799999102,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-girls-encounter.mjs",
+            "seconds": 4.160525834,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-locomotion-mirroring.mjs",
+            "seconds": 0.715743959000014,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-master-layout.mjs",
+            "seconds": 0.04757362500001909,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-playability-overrides.mjs",
+            "seconds": 0.04478983399999561,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-pressure-model.mjs",
+            "seconds": 0.035400999999983467,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-living-room-mission.mjs",
+            "seconds": 4.741008915999991,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-restricted-bedroom-wing.mjs",
+            "seconds": 8.564375665999979,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sniff-and-tail.mjs",
+            "seconds": 0.04397158399998443,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sprint-physics.mjs",
+            "seconds": 0.03822220800002105,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-tidy-data.mjs",
+            "seconds": 0.36960004199997637,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-runtime-layout.mjs",
+            "seconds": 7.120648083000007,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-grandma-pa.mjs",
+            "seconds": 37.42325654200002,
+            "code": 0,
+            "signal": null
+          }
+        ]
+      },
+      {
+        "repeat": 3,
+        "concurrency": 1,
+        "seconds": 63.87130133300001,
+        "successful": false,
+        "includedInSuccessfulTimingSummary": false,
+        "checks": [
+          {
+            "file": "verify-broichan-actions.mjs",
+            "seconds": 0.03980275000000256,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-broichan-locomotion.mjs",
+            "seconds": 0.06417483299999731,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-bumtache-direction.mjs",
+            "seconds": 0.045593708999978846,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-camera-zoom.mjs",
+            "seconds": 0.0351452500000014,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-cats.mjs",
+            "seconds": 1.2647058750000142,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-circulation.mjs",
+            "seconds": 0.354469832999981,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-collision-response.mjs",
+            "seconds": 0.034296708999987456,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-compact-pose-and-taps.mjs",
+            "seconds": 0.04367170800000895,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-crawl-physics.mjs",
+            "seconds": 0.03376758300000802,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-directional-actions.mjs",
+            "seconds": 0.03637250000002677,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-editor.mjs",
+            "seconds": 1.933887584000011,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-wall-collision.mjs",
+            "seconds": 0.03948916600001394,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-girls-encounter.mjs",
+            "seconds": 3.239106874999998,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-grandma-pa.mjs",
+            "seconds": 37.440077290999994,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-hidden-items.mjs",
+            "seconds": 0.04103387499999371,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-recruitment.mjs",
+            "seconds": 0.3565159590000112,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-restoration.mjs",
+            "seconds": 0.06818245799999567,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-layout-collision.mjs",
+            "seconds": 0.034604625000007216,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-living-room-mission.mjs",
+            "seconds": 2.259188125000015,
+            "code": 1,
+            "signal": null,
+            "failureOutput": "Living-room guidance PASS: story before controls, nearby discovery time, optional graduated hints, phone reminder and completion from real opening work.\nLiving-room furniture PASS: accepted homes untouched, visible physical displacement, reachable work points, atomic actor/item blocking and exact one-time restoration.\nLiving-room runtime PASS: all-cast QA, real reveal timing, forced first phone and B recovery, collision-safe autonomous furniture work, inventory ownership, stage completion and reset at 30/60/120 fps.\nLiving-room opening PASS: walk-in, spoken reaction, safe sofa repair, blocked-route recovery, phone trap, recruitment and pressure-free control handoff.\nnode:internal/modules/run_main:107\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: The collision-valid cuddle fixture needs a clear escape direction.\n    at file:///Users/jameshamilton/other_projects/kisses.broichan.com/scripts/verify-living-room-mission.mjs:441:10 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: null,\n  expected: true,\n  operator: '==',\n  diff: 'simple'\n}\n\nNode.js v26.8.1\n"
+          },
+          {
+            "file": "verify-locomotion-mirroring.mjs",
+            "seconds": 0.6891787080000212,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-master-layout.mjs",
+            "seconds": 0.04430137499998091,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-playability-overrides.mjs",
+            "seconds": 0.04145691599999554,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-pressure-model.mjs",
+            "seconds": 0.03378408300000592,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-restricted-bedroom-wing.mjs",
+            "seconds": 8.231349917000014,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-runtime-layout.mjs",
+            "seconds": 7.039091833000013,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sniff-and-tail.mjs",
+            "seconds": 0.041702833999996074,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sprint-physics.mjs",
+            "seconds": 0.03774575000000186,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-tidy-data.mjs",
+            "seconds": 0.34781358300003923,
+            "code": 0,
+            "signal": null
+          }
+        ],
+        "failureNote": "Baseline sequential repeat 3 failed the existing living-room cuddle fixture clear-escape assertion. This run is not successful timing evidence."
+      },
+      {
+        "repeat": 3,
+        "concurrency": 3,
+        "seconds": 38.59365879200003,
+        "successful": true,
+        "includedInSuccessfulTimingSummary": true,
+        "checks": [
+          {
+            "file": "verify-broichan-actions.mjs",
+            "seconds": 0.03952104199997848,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-bumtache-direction.mjs",
+            "seconds": 0.04646166600001743,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-broichan-locomotion.mjs",
+            "seconds": 0.0654871250000433,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-camera-zoom.mjs",
+            "seconds": 0.03538295899995137,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-collision-response.mjs",
+            "seconds": 0.033016541999997574,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-compact-pose-and-taps.mjs",
+            "seconds": 0.047569625000003724,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-crawl-physics.mjs",
+            "seconds": 0.03526354100002209,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-directional-actions.mjs",
+            "seconds": 0.04024404199997662,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-circulation.mjs",
+            "seconds": 0.3834542919999803,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-wall-collision.mjs",
+            "seconds": 0.04149454099999275,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-cats.mjs",
+            "seconds": 1.2883498750000144,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-editor.mjs",
+            "seconds": 1.984498166000005,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-hidden-items.mjs",
+            "seconds": 0.04424949999997625,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-recruitment.mjs",
+            "seconds": 0.3671508749999921,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-restoration.mjs",
+            "seconds": 0.06977679200004787,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-layout-collision.mjs",
+            "seconds": 0.038364999999990684,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-girls-encounter.mjs",
+            "seconds": 3.906707999999984,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-locomotion-mirroring.mjs",
+            "seconds": 0.7005712080000085,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-master-layout.mjs",
+            "seconds": 0.04907066600001417,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-playability-overrides.mjs",
+            "seconds": 0.043550333000021056,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-pressure-model.mjs",
+            "seconds": 0.03365512500004843,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-living-room-mission.mjs",
+            "seconds": 4.577436749999993,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-restricted-bedroom-wing.mjs",
+            "seconds": 8.535880082999997,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sniff-and-tail.mjs",
+            "seconds": 0.041713665999996014,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sprint-physics.mjs",
+            "seconds": 0.03790124999999534,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-tidy-data.mjs",
+            "seconds": 0.3647269579999847,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-runtime-layout.mjs",
+            "seconds": 7.638235417000018,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-grandma-pa.mjs",
+            "seconds": 37.257843625000035,
+            "code": 0,
+            "signal": null
+          }
+        ]
+      }
+    ]
+  },
+  "final": {
+    "runs": [
+      {
+        "repeat": 1,
+        "concurrency": 1,
+        "seconds": 36.467534750000006,
+        "successful": true,
+        "includedInSuccessfulTimingSummary": true,
+        "checks": [
+          {
+            "file": "verify-broichan-actions.mjs",
+            "seconds": 0.041306542,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-broichan-locomotion.mjs",
+            "seconds": 0.06635691700000002,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-bumtache-direction.mjs",
+            "seconds": 0.04837295900000001,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-camera-zoom.mjs",
+            "seconds": 0.03778562499999998,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-cats.mjs",
+            "seconds": 1.1662375,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-circulation.mjs",
+            "seconds": 0.37809083299999996,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-collision-response.mjs",
+            "seconds": 0.03557587499999999,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-compact-pose-and-taps.mjs",
+            "seconds": 0.047838083000000094,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-crawl-physics.mjs",
+            "seconds": 0.03521462499999984,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-directional-actions.mjs",
+            "seconds": 0.039451416999999996,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-editor.mjs",
+            "seconds": 1.344177417,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-wall-collision.mjs",
+            "seconds": 0.04145183300000008,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-girls-encounter.mjs",
+            "seconds": 2.1681131250000005,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-grandma-pa.mjs",
+            "seconds": 19.446359041,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-hidden-items.mjs",
+            "seconds": 0.04579320800000278,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-recruitment.mjs",
+            "seconds": 0.33076324999999995,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-restoration.mjs",
+            "seconds": 0.07216149999999834,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-layout-collision.mjs",
+            "seconds": 0.03683300000000236,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-living-room-mission.mjs",
+            "seconds": 3.211531417000002,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-locomotion-mirroring.mjs",
+            "seconds": 0.7213269589999982,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-master-layout.mjs",
+            "seconds": 0.04880887499999881,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-playability-overrides.mjs",
+            "seconds": 0.04599504100000195,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-pressure-model.mjs",
+            "seconds": 0.036419708000001265,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-restricted-bedroom-wing.mjs",
+            "seconds": 1.8726041670000013,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-runtime-layout.mjs",
+            "seconds": 4.679273291999998,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sniff-and-tail.mjs",
+            "seconds": 0.045209665999995194,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sprint-physics.mjs",
+            "seconds": 0.03964291700000467,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-tidy-data.mjs",
+            "seconds": 0.38336754199999995,
+            "code": 0,
+            "signal": null
+          }
+        ]
+      },
+      {
+        "repeat": 1,
+        "concurrency": 3,
+        "seconds": 22.854776290999993,
+        "successful": true,
+        "includedInSuccessfulTimingSummary": true,
+        "checks": [
+          {
+            "file": "verify-broichan-actions.mjs",
+            "seconds": 0.04376904099999956,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-bumtache-direction.mjs",
+            "seconds": 0.051614083000000394,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-broichan-locomotion.mjs",
+            "seconds": 0.07092729200000031,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-camera-zoom.mjs",
+            "seconds": 0.03791095900000073,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-collision-response.mjs",
+            "seconds": 0.038732332999999924,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-compact-pose-and-taps.mjs",
+            "seconds": 0.04965591599999607,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-crawl-physics.mjs",
+            "seconds": 0.03919866599999659,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-directional-actions.mjs",
+            "seconds": 0.04449458299999969,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-circulation.mjs",
+            "seconds": 0.46192474999999833,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-wall-collision.mjs",
+            "seconds": 0.06007729200000176,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-cats.mjs",
+            "seconds": 1.540616958999999,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-editor.mjs",
+            "seconds": 1.787382458,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-hidden-items.mjs",
+            "seconds": 0.0545445830000026,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-recruitment.mjs",
+            "seconds": 0.4569920839999977,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-restoration.mjs",
+            "seconds": 0.09830616700000246,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-layout-collision.mjs",
+            "seconds": 0.04907545899999968,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-girls-encounter.mjs",
+            "seconds": 2.9594977500000024,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-locomotion-mirroring.mjs",
+            "seconds": 0.920083666999999,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-master-layout.mjs",
+            "seconds": 0.055596666999997976,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-playability-overrides.mjs",
+            "seconds": 0.05658216600000014,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-pressure-model.mjs",
+            "seconds": 0.04517912500000239,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-living-room-mission.mjs",
+            "seconds": 3.987997374999999,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-restricted-bedroom-wing.mjs",
+            "seconds": 2.2503671660000037,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sniff-and-tail.mjs",
+            "seconds": 0.07217250000000058,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sprint-physics.mjs",
+            "seconds": 0.06304633399999875,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-tidy-data.mjs",
+            "seconds": 0.5557775419999962,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-runtime-layout.mjs",
+            "seconds": 5.635897458,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-grandma-pa.mjs",
+            "seconds": 21.261291375,
+            "code": 0,
+            "signal": null
+          }
+        ]
+      },
+      {
+        "repeat": 2,
+        "concurrency": 1,
+        "seconds": 35.899168042,
+        "successful": true,
+        "includedInSuccessfulTimingSummary": true,
+        "checks": [
+          {
+            "file": "verify-broichan-actions.mjs",
+            "seconds": 0.039898042000000716,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-broichan-locomotion.mjs",
+            "seconds": 0.06489662500000122,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-bumtache-direction.mjs",
+            "seconds": 0.04760325000000012,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-camera-zoom.mjs",
+            "seconds": 0.03676391600000352,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-cats.mjs",
+            "seconds": 1.155995458000005,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-circulation.mjs",
+            "seconds": 0.3783273340000014,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-collision-response.mjs",
+            "seconds": 0.038035707999995796,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-compact-pose-and-taps.mjs",
+            "seconds": 0.05079174999999668,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-crawl-physics.mjs",
+            "seconds": 0.03579616700000042,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-directional-actions.mjs",
+            "seconds": 0.04036308299999655,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-editor.mjs",
+            "seconds": 1.3313526249999996,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-wall-collision.mjs",
+            "seconds": 0.04255212500000198,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-girls-encounter.mjs",
+            "seconds": 2.165235916999998,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-grandma-pa.mjs",
+            "seconds": 19.305088832999996,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-hidden-items.mjs",
+            "seconds": 0.044205415999997055,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-recruitment.mjs",
+            "seconds": 0.31984195800000453,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-restoration.mjs",
+            "seconds": 0.0716094160000066,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-layout-collision.mjs",
+            "seconds": 0.03625604200000816,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-living-room-mission.mjs",
+            "seconds": 3.1120338340000018,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-locomotion-mirroring.mjs",
+            "seconds": 0.7082726250000123,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-master-layout.mjs",
+            "seconds": 0.04909804099999019,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-playability-overrides.mjs",
+            "seconds": 0.04552379199999268,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-pressure-model.mjs",
+            "seconds": 0.035268416999999316,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-restricted-bedroom-wing.mjs",
+            "seconds": 1.7173812500000059,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-runtime-layout.mjs",
+            "seconds": 4.572328667000009,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sniff-and-tail.mjs",
+            "seconds": 0.044662208000008835,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sprint-physics.mjs",
+            "seconds": 0.03953033399999549,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-tidy-data.mjs",
+            "seconds": 0.3695739590000012,
+            "code": 0,
+            "signal": null
+          }
+        ]
+      },
+      {
+        "repeat": 2,
+        "concurrency": 3,
+        "seconds": 21.617933249999986,
+        "successful": true,
+        "includedInSuccessfulTimingSummary": true,
+        "checks": [
+          {
+            "file": "verify-broichan-actions.mjs",
+            "seconds": 0.04128079200000502,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-bumtache-direction.mjs",
+            "seconds": 0.04638670899999852,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-broichan-locomotion.mjs",
+            "seconds": 0.0682611670000042,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-camera-zoom.mjs",
+            "seconds": 0.03636166699999012,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-collision-response.mjs",
+            "seconds": 0.038688583000010116,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-compact-pose-and-taps.mjs",
+            "seconds": 0.05162533300000359,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-crawl-physics.mjs",
+            "seconds": 0.03922724999999627,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-directional-actions.mjs",
+            "seconds": 0.04642116699999315,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-circulation.mjs",
+            "seconds": 0.4338552919999929,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-wall-collision.mjs",
+            "seconds": 0.047129000000000816,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-cats.mjs",
+            "seconds": 1.381945040999999,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-editor.mjs",
+            "seconds": 1.6189121670000022,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-hidden-items.mjs",
+            "seconds": 0.052638250000003606,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-recruitment.mjs",
+            "seconds": 0.42472912499999804,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-restoration.mjs",
+            "seconds": 0.08893120799999452,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-layout-collision.mjs",
+            "seconds": 0.0462329999999929,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-girls-encounter.mjs",
+            "seconds": 2.6862010840000003,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-locomotion-mirroring.mjs",
+            "seconds": 0.8446045000000013,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-master-layout.mjs",
+            "seconds": 0.05709345800000301,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-playability-overrides.mjs",
+            "seconds": 0.05327916600000754,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-pressure-model.mjs",
+            "seconds": 0.0412799159999995,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-living-room-mission.mjs",
+            "seconds": 3.6200397080000113,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-restricted-bedroom-wing.mjs",
+            "seconds": 2.1651654580000033,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sniff-and-tail.mjs",
+            "seconds": 0.05245941700000549,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sprint-physics.mjs",
+            "seconds": 0.04928362499999639,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-tidy-data.mjs",
+            "seconds": 0.4638355410000077,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-runtime-layout.mjs",
+            "seconds": 4.803184583000009,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-grandma-pa.mjs",
+            "seconds": 20.188245083,
+            "code": 0,
+            "signal": null
+          }
+        ]
+      },
+      {
+        "repeat": 3,
+        "concurrency": 1,
+        "seconds": 36.35575224999999,
+        "successful": true,
+        "includedInSuccessfulTimingSummary": true,
+        "checks": [
+          {
+            "file": "verify-broichan-actions.mjs",
+            "seconds": 0.040688708000001496,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-broichan-locomotion.mjs",
+            "seconds": 0.06783675000000221,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-bumtache-direction.mjs",
+            "seconds": 0.04582004200000665,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-camera-zoom.mjs",
+            "seconds": 0.03513920799999323,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-cats.mjs",
+            "seconds": 1.1700992079999997,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-circulation.mjs",
+            "seconds": 0.3865973329999979,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-collision-response.mjs",
+            "seconds": 0.03629679100000067,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-compact-pose-and-taps.mjs",
+            "seconds": 0.046799499999993714,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-crawl-physics.mjs",
+            "seconds": 0.03651195899999584,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-directional-actions.mjs",
+            "seconds": 0.0405,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-editor.mjs",
+            "seconds": 1.3149554999999964,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-wall-collision.mjs",
+            "seconds": 0.04263633399999526,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-girls-encounter.mjs",
+            "seconds": 2.1595299169999924,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-grandma-pa.mjs",
+            "seconds": 19.433457291999993,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-hidden-items.mjs",
+            "seconds": 0.046148500000010244,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-recruitment.mjs",
+            "seconds": 0.3267405409999774,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-restoration.mjs",
+            "seconds": 0.07236337499998627,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-layout-collision.mjs",
+            "seconds": 0.037659250000026075,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-living-room-mission.mjs",
+            "seconds": 3.1400779589999877,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-locomotion-mirroring.mjs",
+            "seconds": 0.7230979579999984,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-master-layout.mjs",
+            "seconds": 0.04867633300001035,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-playability-overrides.mjs",
+            "seconds": 0.046730458000005456,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-pressure-model.mjs",
+            "seconds": 0.03482354199999827,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-restricted-bedroom-wing.mjs",
+            "seconds": 1.8504425420000044,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-runtime-layout.mjs",
+            "seconds": 4.699435957999987,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sniff-and-tail.mjs",
+            "seconds": 0.04780962499999441,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sprint-physics.mjs",
+            "seconds": 0.041179541999998036,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-tidy-data.mjs",
+            "seconds": 0.3828299999999872,
+            "code": 0,
+            "signal": null
+          }
+        ]
+      },
+      {
+        "repeat": 3,
+        "concurrency": 3,
+        "seconds": 20.952754209000005,
+        "successful": true,
+        "includedInSuccessfulTimingSummary": true,
+        "checks": [
+          {
+            "file": "verify-broichan-actions.mjs",
+            "seconds": 0.04366012499999488,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-bumtache-direction.mjs",
+            "seconds": 0.047828874999977414,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-broichan-locomotion.mjs",
+            "seconds": 0.07067412500001956,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-camera-zoom.mjs",
+            "seconds": 0.03809141600001021,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-collision-response.mjs",
+            "seconds": 0.03605258300001151,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-compact-pose-and-taps.mjs",
+            "seconds": 0.05049941700001364,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-crawl-physics.mjs",
+            "seconds": 0.03836387499998091,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-directional-actions.mjs",
+            "seconds": 0.04063491699998849,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-circulation.mjs",
+            "seconds": 0.404012167000008,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-wall-collision.mjs",
+            "seconds": 0.04259312499998487,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-cats.mjs",
+            "seconds": 1.1887406250000059,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-furniture-editor.mjs",
+            "seconds": 1.3970659999999917,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-hidden-items.mjs",
+            "seconds": 0.044825666999997335,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-recruitment.mjs",
+            "seconds": 0.34540950000000886,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-james-restoration.mjs",
+            "seconds": 0.07498595900001237,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-layout-collision.mjs",
+            "seconds": 0.03871875,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-girls-encounter.mjs",
+            "seconds": 2.257315333000006,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-locomotion-mirroring.mjs",
+            "seconds": 0.7496299589999835,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-master-layout.mjs",
+            "seconds": 0.049918707999982874,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-playability-overrides.mjs",
+            "seconds": 0.04864870900000096,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-pressure-model.mjs",
+            "seconds": 0.04227645800000755,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-living-room-mission.mjs",
+            "seconds": 3.2702175839999983,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-restricted-bedroom-wing.mjs",
+            "seconds": 1.8545259999999835,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sniff-and-tail.mjs",
+            "seconds": 0.05072654100001091,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-sprint-physics.mjs",
+            "seconds": 0.04566233300001477,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-tidy-data.mjs",
+            "seconds": 0.46662745800000266,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-runtime-layout.mjs",
+            "seconds": 4.828452583000006,
+            "code": 0,
+            "signal": null
+          },
+          {
+            "file": "verify-grandma-pa.mjs",
+            "seconds": 19.714698084000002,
+            "code": 0,
+            "signal": null
+          }
+        ]
+      }
+    ]
+  },
+  "startupAndSetup": {
+    "startupMilliseconds": [
+      33.292375,
+      34.272749999999995,
+      35.210958000000005,
+      33.75229199999998,
+      31.20874999999998,
+      32.47162500000002,
+      34.990916999999996,
+      31.23033399999997,
+      30.890125000000012,
+      32.701584000000025
+    ],
+    "setupMilliseconds": [
+      40.493583,
+      7.664333999999997,
+      6.7552499999999895,
+      6.977125000000001,
+      6.6965000000000146,
+      5.519957999999974,
+      7.093083999999976,
+      5.6863329999999905,
+      5.674082999999996,
+      5.476792000000046,
+      5.504458999999997,
+      6.493541999999991,
+      6.084333000000015,
+      4.9874169999999935,
+      5.3783750000000055,
+      5.319458999999995,
+      5.122250000000008
+    ]
+  },
+  "summary": {
+    "totals": [
+      {
+        "phase": "baseline",
+        "concurrency": 1,
+        "runs": 2,
+        "medianSeconds": 66.52691149999998,
+        "minSeconds": 66.52039633399998,
+        "maxSeconds": 66.533426666
+      },
+      {
+        "phase": "baseline",
+        "concurrency": 3,
+        "runs": 3,
+        "medianSeconds": 38.60614016700001,
+        "minSeconds": 38.59365879200003,
+        "maxSeconds": 38.757752791999984
+      },
+      {
+        "phase": "final",
+        "concurrency": 1,
+        "runs": 3,
+        "medianSeconds": 36.35575224999999,
+        "minSeconds": 35.899168042,
+        "maxSeconds": 36.467534750000006
+      },
+      {
+        "phase": "final",
+        "concurrency": 3,
+        "runs": 3,
+        "medianSeconds": 21.617933249999986,
+        "minSeconds": 20.952754209000005,
+        "maxSeconds": 22.854776290999993
+      }
+    ],
+    "perScript": [
+      {
+        "file": "verify-broichan-actions.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.039760854000001865,
+            "minSeconds": 0.03958525000000373,
+            "maxSeconds": 0.039936458
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.040875250000011874,
+            "minSeconds": 0.03952104199997848,
+            "maxSeconds": 0.0408846249999915
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.040688708000001496,
+            "minSeconds": 0.039898042000000716,
+            "maxSeconds": 0.041306542
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.04366012499999488,
+            "minSeconds": 0.04128079200000502,
+            "maxSeconds": 0.04376904099999956
+          }
+        }
+      },
+      {
+        "file": "verify-broichan-locomotion.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.06267741649999982,
+            "minSeconds": 0.062036875,
+            "maxSeconds": 0.06331795799999963
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.0654871250000433,
+            "minSeconds": 0.06306379100000777,
+            "maxSeconds": 0.06688724999999977
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.06635691700000002,
+            "minSeconds": 0.06489662500000122,
+            "maxSeconds": 0.06783675000000221
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.07067412500001956,
+            "minSeconds": 0.0682611670000042,
+            "maxSeconds": 0.07092729200000031
+          }
+        }
+      },
+      {
+        "file": "verify-bumtache-direction.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.043183416499995686,
+            "minSeconds": 0.042177415999991356,
+            "maxSeconds": 0.04418941700000001
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.044626250000001165,
+            "minSeconds": 0.044412042000010844,
+            "maxSeconds": 0.04646166600001743
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.04760325000000012,
+            "minSeconds": 0.04582004200000665,
+            "maxSeconds": 0.04837295900000001
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.047828874999977414,
+            "minSeconds": 0.04638670899999852,
+            "maxSeconds": 0.051614083000000394
+          }
+        }
+      },
+      {
+        "file": "verify-camera-zoom.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.03356324999999616,
+            "minSeconds": 0.032599957999999984,
+            "maxSeconds": 0.03452654199999233
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.034383957999991256,
+            "minSeconds": 0.03428712500000256,
+            "maxSeconds": 0.03538295899995137
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.03676391600000352,
+            "minSeconds": 0.03513920799999323,
+            "maxSeconds": 0.03778562499999998
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.03791095900000073,
+            "minSeconds": 0.03636166699999012,
+            "maxSeconds": 0.03809141600001021
+          }
+        }
+      },
+      {
+        "file": "verify-cats.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 1.260248020999995,
+            "minSeconds": 1.2572359999999898,
+            "maxSeconds": 1.263260042
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 1.2883498750000144,
+            "minSeconds": 1.2763716669999994,
+            "maxSeconds": 1.288705833999993
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 1.1662375,
+            "minSeconds": 1.155995458000005,
+            "maxSeconds": 1.1700992079999997
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 1.381945040999999,
+            "minSeconds": 1.1887406250000059,
+            "maxSeconds": 1.540616958999999
+          }
+        }
+      },
+      {
+        "file": "verify-circulation.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.35179510400000197,
+            "minSeconds": 0.34546020800000404,
+            "maxSeconds": 0.3581299999999999
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.3797203749999899,
+            "minSeconds": 0.37520645899997906,
+            "maxSeconds": 0.3834542919999803
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.3783273340000014,
+            "minSeconds": 0.37809083299999996,
+            "maxSeconds": 0.3865973329999979
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.4338552919999929,
+            "minSeconds": 0.404012167000008,
+            "maxSeconds": 0.46192474999999833
+          }
+        }
+      },
+      {
+        "file": "verify-collision-response.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.034497603999996046,
+            "minSeconds": 0.033622332999992066,
+            "maxSeconds": 0.03537287500000002
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.033016541999997574,
+            "minSeconds": 0.03281541600001219,
+            "maxSeconds": 0.03443508299998939
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.03629679100000067,
+            "minSeconds": 0.03557587499999999,
+            "maxSeconds": 0.038035707999995796
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.038688583000010116,
+            "minSeconds": 0.03605258300001151,
+            "maxSeconds": 0.038732332999999924
+          }
+        }
+      },
+      {
+        "file": "verify-compact-pose-and-taps.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.0434157085000038,
+            "minSeconds": 0.04280425000000014,
+            "maxSeconds": 0.044027167000007465
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.04682583300000988,
+            "minSeconds": 0.045927999999999886,
+            "maxSeconds": 0.047569625000003724
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.047838083000000094,
+            "minSeconds": 0.046799499999993714,
+            "maxSeconds": 0.05079174999999668
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.05049941700001364,
+            "minSeconds": 0.04965591599999607,
+            "maxSeconds": 0.05162533300000359
+          }
+        }
+      },
+      {
+        "file": "verify-crawl-physics.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.03227622950000239,
+            "minSeconds": 0.031912959,
+            "maxSeconds": 0.032639500000004776
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.036030332999987875,
+            "minSeconds": 0.03526354100002209,
+            "maxSeconds": 0.036075207999994745
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.03579616700000042,
+            "minSeconds": 0.03521462499999984,
+            "maxSeconds": 0.03651195899999584
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.03919866599999659,
+            "minSeconds": 0.03836387499998091,
+            "maxSeconds": 0.03922724999999627
+          }
+        }
+      },
+      {
+        "file": "verify-directional-actions.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.03926800000000424,
+            "minSeconds": 0.038430583000008484,
+            "maxSeconds": 0.04010541699999999
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.04024404199997662,
+            "minSeconds": 0.03978933400000096,
+            "maxSeconds": 0.04215687499998603
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.04036308299999655,
+            "minSeconds": 0.039451416999999996,
+            "maxSeconds": 0.0405
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.04449458299999969,
+            "minSeconds": 0.04063491699998849,
+            "maxSeconds": 0.04642116699999315
+          }
+        }
+      },
+      {
+        "file": "verify-furniture-editor.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 2.0410883125000012,
+            "minSeconds": 2.0285439170000026,
+            "maxSeconds": 2.0536327080000003
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 1.984498166000005,
+            "minSeconds": 1.9640408330000063,
+            "maxSeconds": 2.1252938339999963
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 1.3313526249999996,
+            "minSeconds": 1.3149554999999964,
+            "maxSeconds": 1.344177417
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 1.6189121670000022,
+            "minSeconds": 1.3970659999999917,
+            "maxSeconds": 1.787382458
+          }
+        }
+      },
+      {
+        "file": "verify-furniture-wall-collision.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.04035095849999789,
+            "minSeconds": 0.03999362500000007,
+            "maxSeconds": 0.04070829199999571
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.04149454099999275,
+            "minSeconds": 0.040828624999994644,
+            "maxSeconds": 0.042393582999997306
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.04255212500000198,
+            "minSeconds": 0.04145183300000008,
+            "maxSeconds": 0.04263633399999526
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.047129000000000816,
+            "minSeconds": 0.04259312499998487,
+            "maxSeconds": 0.06007729200000176
+          }
+        }
+      },
+      {
+        "file": "verify-girls-encounter.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 3.416254812500002,
+            "minSeconds": 3.3174617499999997,
+            "maxSeconds": 3.515047875000004
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 3.906707999999984,
+            "minSeconds": 3.2408317079999978,
+            "maxSeconds": 4.160525834
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 2.165235916999998,
+            "minSeconds": 2.1595299169999924,
+            "maxSeconds": 2.1681131250000005
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 2.6862010840000003,
+            "minSeconds": 2.257315333000006,
+            "maxSeconds": 2.9594977500000024
+          }
+        }
+      },
+      {
+        "file": "verify-grandma-pa.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 37.489890166500004,
+            "minSeconds": 37.31842295799999,
+            "maxSeconds": 37.66135737500001
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 37.284279375,
+            "minSeconds": 37.257843625000035,
+            "maxSeconds": 37.42325654200002
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 19.433457291999993,
+            "minSeconds": 19.305088832999996,
+            "maxSeconds": 19.446359041
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 20.188245083,
+            "minSeconds": 19.714698084000002,
+            "maxSeconds": 21.261291375
+          }
+        }
+      },
+      {
+        "file": "verify-hidden-items.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.04177816700001131,
+            "minSeconds": 0.040947709000000033,
+            "maxSeconds": 0.04260862500002258
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.04424949999997625,
+            "minSeconds": 0.04322737499998766,
+            "maxSeconds": 0.04481812499999069
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.04579320800000278,
+            "minSeconds": 0.044205415999997055,
+            "maxSeconds": 0.046148500000010244
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.052638250000003606,
+            "minSeconds": 0.044825666999997335,
+            "maxSeconds": 0.0545445830000026
+          }
+        }
+      },
+      {
+        "file": "verify-james-recruitment.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.35843466649999756,
+            "minSeconds": 0.3543599580000009,
+            "maxSeconds": 0.3625093749999942
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.3671508749999921,
+            "minSeconds": 0.36299237500000164,
+            "maxSeconds": 0.37405295800001476
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.3267405409999774,
+            "minSeconds": 0.31984195800000453,
+            "maxSeconds": 0.33076324999999995
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.42472912499999804,
+            "minSeconds": 0.34540950000000886,
+            "maxSeconds": 0.4569920839999977
+          }
+        }
+      },
+      {
+        "file": "verify-james-restoration.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.06873397900000419,
+            "minSeconds": 0.06821545800000604,
+            "maxSeconds": 0.06925250000000233
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.07025133300000744,
+            "minSeconds": 0.06977679200004787,
+            "maxSeconds": 0.07148591600000509
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.07216149999999834,
+            "minSeconds": 0.0716094160000066,
+            "maxSeconds": 0.07236337499998627
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.08893120799999452,
+            "minSeconds": 0.07498595900001237,
+            "maxSeconds": 0.09830616700000246
+          }
+        }
+      },
+      {
+        "file": "verify-layout-collision.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.03507237499999974,
+            "minSeconds": 0.03411295800000516,
+            "maxSeconds": 0.03603179199999431
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.03570870799999102,
+            "minSeconds": 0.035594417000000246,
+            "maxSeconds": 0.038364999999990684
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.03683300000000236,
+            "minSeconds": 0.03625604200000816,
+            "maxSeconds": 0.037659250000026075
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.0462329999999929,
+            "minSeconds": 0.03871875,
+            "maxSeconds": 0.04907545899999968
+          }
+        }
+      },
+      {
+        "file": "verify-living-room-mission.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 4.326140374999992,
+            "minSeconds": 4.207618041999995,
+            "maxSeconds": 4.4446627079999885
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 4.741008915999991,
+            "minSeconds": 4.577436749999993,
+            "maxSeconds": 5.042439834000004
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 3.1400779589999877,
+            "minSeconds": 3.1120338340000018,
+            "maxSeconds": 3.211531417000002
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 3.6200397080000113,
+            "minSeconds": 3.2702175839999983,
+            "maxSeconds": 3.987997374999999
+          }
+        }
+      },
+      {
+        "file": "verify-locomotion-mirroring.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.6917731460000032,
+            "minSeconds": 0.690054375000007,
+            "maxSeconds": 0.6934919169999993
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.7005712080000085,
+            "minSeconds": 0.6961311660000065,
+            "maxSeconds": 0.715743959000014
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.7213269589999982,
+            "minSeconds": 0.7082726250000123,
+            "maxSeconds": 0.7230979579999984
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.8446045000000013,
+            "minSeconds": 0.7496299589999835,
+            "maxSeconds": 0.920083666999999
+          }
+        }
+      },
+      {
+        "file": "verify-master-layout.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.04666993800000273,
+            "minSeconds": 0.045905792000005025,
+            "maxSeconds": 0.04743408400000044
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.04888800000000629,
+            "minSeconds": 0.04757362500001909,
+            "maxSeconds": 0.04907066600001417
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.04880887499999881,
+            "minSeconds": 0.04867633300001035,
+            "maxSeconds": 0.04909804099999019
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.055596666999997976,
+            "minSeconds": 0.049918707999982874,
+            "maxSeconds": 0.05709345800000301
+          }
+        }
+      },
+      {
+        "file": "verify-playability-overrides.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.04257487499999843,
+            "minSeconds": 0.04159375,
+            "maxSeconds": 0.043555999999996854
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.043550333000021056,
+            "minSeconds": 0.043308250000001866,
+            "maxSeconds": 0.04478983399999561
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.04599504100000195,
+            "minSeconds": 0.04552379199999268,
+            "maxSeconds": 0.046730458000005456
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.05327916600000754,
+            "minSeconds": 0.04864870900000096,
+            "maxSeconds": 0.05658216600000014
+          }
+        }
+      },
+      {
+        "file": "verify-pressure-model.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.03478810400000293,
+            "minSeconds": 0.033257458000000045,
+            "maxSeconds": 0.03631875000000582
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.03468099999999686,
+            "minSeconds": 0.03365512500004843,
+            "maxSeconds": 0.035400999999983467
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.035268416999999316,
+            "minSeconds": 0.03482354199999827,
+            "maxSeconds": 0.036419708000001265
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.04227645800000755,
+            "minSeconds": 0.0412799159999995,
+            "maxSeconds": 0.04517912500000239
+          }
+        }
+      },
+      {
+        "file": "verify-restricted-bedroom-wing.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 8.249428958000003,
+            "minSeconds": 8.239272708000003,
+            "maxSeconds": 8.259585208000004
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 8.535880082999997,
+            "minSeconds": 8.26334474999999,
+            "maxSeconds": 8.564375665999979
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 1.8504425420000044,
+            "minSeconds": 1.7173812500000059,
+            "maxSeconds": 1.8726041670000013
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 2.1651654580000033,
+            "minSeconds": 1.8545259999999835,
+            "maxSeconds": 2.2503671660000037
+          }
+        }
+      },
+      {
+        "file": "verify-runtime-layout.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 7.272282854500001,
+            "minSeconds": 6.9125621249999964,
+            "maxSeconds": 7.632003584000006
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 7.352133208,
+            "minSeconds": 7.120648083000007,
+            "maxSeconds": 7.638235417000018
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 4.679273291999998,
+            "minSeconds": 4.572328667000009,
+            "maxSeconds": 4.699435957999987
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 4.828452583000006,
+            "minSeconds": 4.803184583000009,
+            "maxSeconds": 5.635897458
+          }
+        }
+      },
+      {
+        "file": "verify-sniff-and-tail.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.0444330620000037,
+            "minSeconds": 0.044408957999999985,
+            "maxSeconds": 0.04445716600000742
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.04397158399998443,
+            "minSeconds": 0.041713665999996014,
+            "maxSeconds": 0.04483324999999604
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.045209665999995194,
+            "minSeconds": 0.044662208000008835,
+            "maxSeconds": 0.04780962499999441
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.05245941700000549,
+            "minSeconds": 0.05072654100001091,
+            "maxSeconds": 0.07217250000000058
+          }
+        }
+      },
+      {
+        "file": "verify-sprint-physics.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.03988806250000926,
+            "minSeconds": 0.03905212500001653,
+            "maxSeconds": 0.04072400000000198
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.03790124999999534,
+            "minSeconds": 0.03685862499999348,
+            "maxSeconds": 0.03822220800002105
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.03964291700000467,
+            "minSeconds": 0.03953033399999549,
+            "maxSeconds": 0.041179541999998036
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.04928362499999639,
+            "minSeconds": 0.04566233300001477,
+            "maxSeconds": 0.06304633399999875
+          }
+        }
+      },
+      {
+        "file": "verify-tidy-data.mjs",
+        "baseline": {
+          "1": {
+            "runs": 2,
+            "medianSeconds": 0.34559385449999536,
+            "minSeconds": 0.33949204199999805,
+            "maxSeconds": 0.35169566699999266
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.3647269579999847,
+            "minSeconds": 0.35804850000000443,
+            "maxSeconds": 0.36960004199997637
+          }
+        },
+        "final": {
+          "1": {
+            "runs": 3,
+            "medianSeconds": 0.3828299999999872,
+            "minSeconds": 0.3695739590000012,
+            "maxSeconds": 0.38336754199999995
+          },
+          "3": {
+            "runs": 3,
+            "medianSeconds": 0.46662745800000266,
+            "minSeconds": 0.4638355410000077,
+            "maxSeconds": 0.5557775419999962
+          }
+        }
+      }
+    ]
+  },
+  "actualRunnerCli": {
+    "timingBoundary": "External elapsed command time includes runner startup/discovery. Printed summary wall begins at the worker queue; kept separately from the comparable before/after driver runs.",
+    "runs": [
+      {
+        "jobs": 1,
+        "seconds": 36.400916875,
+        "code": 0,
+        "signal": null,
+        "output": "Running 28 verification checks with 1 worker.\nPASS verify-broichan-actions.mjs 0.041s\nPASS verify-broichan-locomotion.mjs 0.067s\nPASS verify-bumtache-direction.mjs 0.045s\nPASS verify-camera-zoom.mjs 0.036s\nPASS verify-cats.mjs 1.163s\nPASS verify-circulation.mjs 0.379s\nPASS verify-collision-response.mjs 0.037s\nPASS verify-compact-pose-and-taps.mjs 0.046s\nPASS verify-crawl-physics.mjs 0.035s\nPASS verify-directional-actions.mjs 0.041s\nPASS verify-furniture-editor.mjs 1.318s\nPASS verify-furniture-wall-collision.mjs 0.041s\nPASS verify-girls-encounter.mjs 2.153s\nPASS verify-grandma-pa.mjs 19.576s\nPASS verify-hidden-items.mjs 0.047s\nPASS verify-james-recruitment.mjs 0.446s\nPASS verify-james-restoration.mjs 0.080s\nPASS verify-layout-collision.mjs 0.036s\nPASS verify-living-room-mission.mjs 3.123s\nPASS verify-locomotion-mirroring.mjs 0.727s\nPASS verify-master-layout.mjs 0.047s\nPASS verify-playability-overrides.mjs 0.047s\nPASS verify-pressure-model.mjs 0.036s\nPASS verify-restricted-bedroom-wing.mjs 1.710s\nPASS verify-runtime-layout.mjs 4.624s\nPASS verify-sniff-and-tail.mjs 0.047s\nPASS verify-sprint-physics.mjs 0.040s\nPASS verify-tidy-data.mjs 0.372s\n28 passed, 0 failed; wall 36.362s; sum of check times 36.361s.\n"
+      },
+      {
+        "jobs": 3,
+        "seconds": 21.170980041000004,
+        "code": 0,
+        "signal": null,
+        "output": "Running 28 verification checks with 3 workers.\nPASS verify-broichan-actions.mjs 0.042s\nPASS verify-bumtache-direction.mjs 0.044s\nPASS verify-broichan-locomotion.mjs 0.069s\nPASS verify-camera-zoom.mjs 0.037s\nPASS verify-collision-response.mjs 0.038s\nPASS verify-compact-pose-and-taps.mjs 0.050s\nPASS verify-crawl-physics.mjs 0.036s\nPASS verify-directional-actions.mjs 0.042s\nPASS verify-circulation.mjs 0.406s\nPASS verify-furniture-wall-collision.mjs 0.044s\nPASS verify-cats.mjs 1.191s\nPASS verify-furniture-editor.mjs 1.397s\nPASS verify-hidden-items.mjs 0.045s\nPASS verify-james-recruitment.mjs 0.349s\nPASS verify-james-restoration.mjs 0.079s\nPASS verify-layout-collision.mjs 0.038s\nPASS verify-girls-encounter.mjs 2.262s\nPASS verify-locomotion-mirroring.mjs 0.729s\nPASS verify-master-layout.mjs 0.049s\nPASS verify-playability-overrides.mjs 0.045s\nPASS verify-pressure-model.mjs 0.039s\nPASS verify-living-room-mission.mjs 3.186s\nPASS verify-restricted-bedroom-wing.mjs 1.914s\nPASS verify-sniff-and-tail.mjs 0.050s\nPASS verify-sprint-physics.mjs 0.042s\nPASS verify-tidy-data.mjs 0.405s\nPASS verify-runtime-layout.mjs 4.693s\nPASS verify-grandma-pa.mjs 19.894s\n28 passed, 0 failed; wall 21.132s; sum of check times 37.216s.\n"
+      },
+      {
+        "jobs": 3,
+        "seconds": 22.46539325,
+        "code": 0,
+        "signal": null,
+        "output": "Running 28 verification checks with 3 workers.\nPASS verify-broichan-actions.mjs 0.045s\nPASS verify-bumtache-direction.mjs 0.047s\nPASS verify-broichan-locomotion.mjs 0.070s\nPASS verify-camera-zoom.mjs 0.037s\nPASS verify-collision-response.mjs 0.037s\nPASS verify-compact-pose-and-taps.mjs 0.053s\nPASS verify-crawl-physics.mjs 0.037s\nPASS verify-directional-actions.mjs 0.044s\nPASS verify-circulation.mjs 0.423s\nPASS verify-furniture-wall-collision.mjs 0.046s\nPASS verify-cats.mjs 1.267s\nPASS verify-furniture-editor.mjs 1.610s\nPASS verify-hidden-items.mjs 0.057s\nPASS verify-james-recruitment.mjs 0.486s\nPASS verify-james-restoration.mjs 0.097s\nPASS verify-layout-collision.mjs 0.052s\nPASS verify-girls-encounter.mjs 2.863s\nPASS verify-locomotion-mirroring.mjs 0.957s\nPASS verify-master-layout.mjs 0.058s\nPASS verify-playability-overrides.mjs 0.057s\nPASS verify-pressure-model.mjs 0.042s\nPASS verify-living-room-mission.mjs 4.088s\nPASS verify-restricted-bedroom-wing.mjs 2.415s\nPASS verify-sniff-and-tail.mjs 0.061s\nPASS verify-sprint-physics.mjs 0.055s\nPASS verify-tidy-data.mjs 0.512s\nPASS verify-runtime-layout.mjs 4.896s\nPASS verify-grandma-pa.mjs 21.111s\n28 passed, 0 failed; wall 22.428s; sum of check times 41.523s.\n"
+      }
+    ]
+  },
+  "grandmaPaProfile": {
+    "timingUnits": "milliseconds",
+    "note": "Separate CPU-profiled phase runs. Baseline initialization includes per-game compilation; final initialization excludes the single cached compilation in loadGame. Sampled CPU function findings are recorded in verification-performance.md.",
+    "before": [
+      {
+        "label": "vm.createContext",
+        "calls": 17,
+        "ms": 5.124249999993424
+      },
+      {
+        "label": "game initialization/compilation",
+        "calls": 17,
+        "ms": 305.49129499999896
+      },
+      {
+        "label": "other VM calls",
+        "calls": 542,
+        "ms": 67.93873100004214
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 1200; frame += 1) { ",
+        "calls": 1,
+        "ms": 35.573083999999994
+      },
+      {
+        "label": "simulation JSON.stringify((() => { let failure=null, sawCatOuting=false; ",
+        "calls": 134,
+        "ms": 12185.590543000002
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(38.5 * 30); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 98.21383400000002
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(1 * 30); for (let frame = 0; frame ",
+        "calls": 6,
+        "ms": 43.02895999999748
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 3600; frame += 1) { ",
+        "calls": 1,
+        "ms": 259.42320800000005
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 240; frame += 1) { ",
+        "calls": 1,
+        "ms": 0.1505409999999756
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(2 * 60); for (let frame = 0; frame ",
+        "calls": 1,
+        "ms": 0.035499999999956344
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.13 * 60); for (let frame = 0; fra",
+        "calls": 2,
+        "ms": 0.8337910000002466
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.15 * 60); for (let frame = 0; fra",
+        "calls": 2,
+        "ms": 174.77520900000013
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.3 * 60); for (let frame = 0; fram",
+        "calls": 3,
+        "ms": 151.88716699999986
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.36 * 60); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 2.4078329999993002
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 540; frame += 1) { ",
+        "calls": 1,
+        "ms": 31.93933300000026
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.03333333333333333 * 30); for (let",
+        "calls": 2,
+        "ms": 212.98858299999847
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 1080; frame += 1) { ",
+        "calls": 1,
+        "ms": 61.005708000000595
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.016666666666666666 * 60); for (le",
+        "calls": 2,
+        "ms": 157.06679099999928
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(1 * 60); for (let frame = 0; frame ",
+        "calls": 5,
+        "ms": 25.501706999992166
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 2160; frame += 1) { ",
+        "calls": 1,
+        "ms": 111.37745799999902
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.008333333333333333 * 120); for (l",
+        "calls": 2,
+        "ms": 89.35175100000015
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(1 * 120); for (let frame = 0; frame",
+        "calls": 4,
+        "ms": 41.81912399999783
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.31 * 30); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 93.5971669999999
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(100 * 30); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 5033.436707999999
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(10 * 30); for (let frame = 0; frame",
+        "calls": 2,
+        "ms": 367.97049999999945
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.4 * 30); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 7.495749999998225
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.5 * 30); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 9.525415999996767
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.31 * 60); for (let frame = 0; fra",
+        "calls": 3,
+        "ms": 262.6850010000089
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(100 * 60); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 4931.763584
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(10 * 60); for (let frame = 0; frame",
+        "calls": 2,
+        "ms": 403.2360409999965
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.4 * 60); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 7.993916999999783
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.5 * 60); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 9.710458000001381
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.31 * 120); for (let frame = 0; fr",
+        "calls": 1,
+        "ms": 93.08458400000018
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(100 * 120); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 8672.324291
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(10 * 120); for (let frame = 0; fram",
+        "calls": 2,
+        "ms": 727.7872910000006
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.4 * 120); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 14.324499999995169
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.5 * 120); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 16.58454200000415
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 1050; frame += 1) { ",
+        "calls": 1,
+        "ms": 1450.5012500000012
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 2700; frame += 1) { ",
+        "calls": 1,
+        "ms": 3118.468166999999
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 600; frame += 1) { ",
+        "calls": 1,
+        "ms": 281.55362500000047
+      }
+    ],
+    "after": [
+      {
+        "label": "vm.createContext",
+        "calls": 17,
+        "ms": 5.280750999996826
+      },
+      {
+        "label": "game initialization (cached compilation)",
+        "calls": 17,
+        "ms": 242.13671100000238
+      },
+      {
+        "label": "other VM calls",
+        "calls": 542,
+        "ms": 51.0406189999735
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 1200; frame += 1) { ",
+        "calls": 1,
+        "ms": 35.397749999999974
+      },
+      {
+        "label": "simulation JSON.stringify((() => { let failure=null, sawCatOuting=false; ",
+        "calls": 134,
+        "ms": 5793.388797999995
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(38.5 * 30); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 61.33479199999999
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(1 * 30); for (let frame = 0; frame ",
+        "calls": 6,
+        "ms": 21.6913330000001
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 3600; frame += 1) { ",
+        "calls": 1,
+        "ms": 133.25866700000006
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 240; frame += 1) { ",
+        "calls": 1,
+        "ms": 0.10645899999997255
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(2 * 60); for (let frame = 0; frame ",
+        "calls": 1,
+        "ms": 0.010292000000049484
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.13 * 60); for (let frame = 0; fra",
+        "calls": 2,
+        "ms": 0.6611660000002075
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.15 * 60); for (let frame = 0; fra",
+        "calls": 2,
+        "ms": 81.53649999999982
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.3 * 60); for (let frame = 0; fram",
+        "calls": 3,
+        "ms": 73.69270800000004
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.36 * 60); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 2.643500000000131
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 540; frame += 1) { ",
+        "calls": 1,
+        "ms": 32.16766599999937
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.03333333333333333 * 30); for (let",
+        "calls": 2,
+        "ms": 33.5679169999994
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 1080; frame += 1) { ",
+        "calls": 1,
+        "ms": 55.26324999999997
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.016666666666666666 * 60); for (le",
+        "calls": 2,
+        "ms": 32.15608399999928
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(1 * 60); for (let frame = 0; frame ",
+        "calls": 5,
+        "ms": 15.598667000001115
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 2160; frame += 1) { ",
+        "calls": 1,
+        "ms": 107.29279099999985
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.008333333333333333 * 120); for (l",
+        "calls": 2,
+        "ms": 32.81370799999968
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(1 * 120); for (let frame = 0; frame",
+        "calls": 4,
+        "ms": 23.03070900000148
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.31 * 30); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 45.769875000000866
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(100 * 30); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 2302.529791000001
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(10 * 30); for (let frame = 0; frame",
+        "calls": 2,
+        "ms": 171.29562500000065
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.4 * 30); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 3.470540999998775
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.5 * 30); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 4.338749999998981
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.31 * 60); for (let frame = 0; fra",
+        "calls": 3,
+        "ms": 127.9170839999988
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(100 * 60); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 2354.0058339999996
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(10 * 60); for (let frame = 0; frame",
+        "calls": 2,
+        "ms": 200.99424999999974
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.4 * 60); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 3.9310000000004948
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.5 * 60); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 5.088666999999987
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.31 * 120); for (let frame = 0; fr",
+        "calls": 1,
+        "ms": 46.55437499999971
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(100 * 120); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 4102.221541000001
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(10 * 120); for (let frame = 0; fram",
+        "calls": 2,
+        "ms": 358.575541000002
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.4 * 120); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 7.336250000000291
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.5 * 120); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 8.060040999997
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 1050; frame += 1) { ",
+        "calls": 1,
+        "ms": 702.8977080000004
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 2700; frame += 1) { ",
+        "calls": 1,
+        "ms": 1485.4259590000001
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 600; frame += 1) { ",
+        "calls": 1,
+        "ms": 133.72491699999955
+      }
+    ]
+  }
+}

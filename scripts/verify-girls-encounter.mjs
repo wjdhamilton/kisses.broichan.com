@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { gameHarness as sharedGameHarness } from './lib/game-harness.mjs';
 import { actionPose, FART_EMIT_TIME, startAction } from '../src/broichan-actions.js';
 import {
   GIRLS_PROTOTYPE,
@@ -30,7 +29,7 @@ import {
 } from '../src/girls-encounter.js';
 import { GIRLS_SCENARIOS, girlsScenario } from '../src/girls-scenario.js';
 import { GIRL_PALETTES, drawGirl, drawGirlsEncounter } from '../src/girls-renderer.js';
-import { CAT_PROTOTYPE, catById, createCatSystem, reactPlayerToCats, settleCatWithLucy } from '../src/cat-system.js';
+import { CAT_PROTOTYPE, catById, createCatSystem, reactPlayerToCats, seededCatRandom, settleCatWithLucy } from '../src/cat-system.js';
 import { catsScenario, placeCatsScenario } from '../src/cats-scenario.js';
 import { sweepTailGeometry } from '../src/broichan-renderer.js';
 import { planPoint } from '../src/house-plan.js';
@@ -1109,47 +1108,9 @@ assert.equal(catEncounter.girls.find(girl => girl.id === 'lucy').mode, 'tidying'
 
 // Run the real game input/update path for F, pause, telemetry and restart.
 async function gameHarness(search = '?scenario=girls') {
-  const drawing = new Proxy({}, { get: () => () => {} });
-  const elements = new Map();
-  const listeners = new Map();
-  const element = id => {
-    if (!elements.has(id)) elements.set(id, {
-      hidden: true, style: {}, dataset: {}, attributes: {}, textContent: '', value: '', disabled: false,
-      classList: { values: new Set(), toggle(name) {
-        if (this.values.has(name)) { this.values.delete(name); return false; }
-        this.values.add(name); return true;
-      }, contains(name) { return this.values.has(name); } },
-      setAttribute(name, value) { this.attributes[name] = String(value); }, focus() {}, blur() {},
-      addEventListener(type, callback) { this.listeners[type] = callback; }, listeners: {},
-      getContext: () => drawing, getBoundingClientRect: () => ({ width: 1000, height: 800 }),
-    });
-    return elements.get(id);
-  };
-  element('#controls-panel').hidden = true;
-  const gameUrl = new URL('../src/game.js', import.meta.url);
-  const original = readFileSync(gameUrl, 'utf8');
-  const importPattern = /^import\s+([\s\S]*?)\s+from\s+["']([^"']+)["'];\n/gm;
-  const bindings = {};
-  for (const match of original.matchAll(importPattern)) {
-    const exports = await import(new URL(match[2].split('?')[0], gameUrl));
-    for (const name of match[1].replace(/[{}]/g, '').split(',').map(value => value.trim()).filter(Boolean)) {
-      const [imported, local = imported] = name.split(/\s+as\s+/);
-      bindings[local] = exports[imported];
-    }
-  }
-  const sandbox = vm.createContext({
-    ...bindings, Math, Map, URLSearchParams, performance: { now: () => 0 }, requestAnimationFrame() {},
-    window: { location: { search }, addEventListener: (type, callback) => listeners.set(type, callback),
-      localStorage: { getItem: () => null, setItem() {} } },
-    document: { querySelector: element, querySelectorAll: () => [] },
-  });
-  vm.runInContext(original.replace(importPattern, ''), sandbox);
-  const run = source => vm.runInContext(source, sandbox);
-  const key = name => listeners.get('keydown')({ key: name, code: name === ' ' ? 'Space' : `Key${name.toUpperCase()}`, repeat: false,
-    target: { tagName: 'CANVAS' }, preventDefault() {} });
-  const keyUp = name => listeners.get('keyup')({ key: name, code: name === ' ' ? 'Space' : `Key${name.toUpperCase()}`,
-    target: { tagName: 'CANVAS' }, preventDefault() {} });
-  return { run, key, keyUp, element };
+  // Use a fixed documented stream for ordinary-game rolls; focused scenario
+  // configurations and fixtures retain their own explicitly supplied RNGs.
+  return sharedGameHarness(search, { random: seededCatRandom(1), seed: 1 });
 }
 
 function finishOrdinaryOpening(game) {

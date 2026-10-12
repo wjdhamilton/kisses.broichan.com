@@ -122,11 +122,30 @@ The reading chair retains its 45-degree orientation in both rendering and collis
 
 When enabled, Lorna patrols the restricted bedroom wing. A sighting returns Broichan physically to the reading-room side of the corridor doorway while retaining a carried item. Space at Lucy's north bed edge allows hiding; the same world-relative WASD controls apply underneath. Use `?scenario=restricted`, `?scenario=hide`, or `?scenario=hide-carry` for focused checks. The Help panel's **Debug: freeze tolerance timer** pauses only tolerance countdown/failure, leaving patrols and returns active.
 
-Run all regression checks with:
+Run all regression checks with the dependency-free runner. It discovers every `scripts/verify-*.mjs` file and runs up to three separate Node processes:
 
 ```sh
-for check in scripts/verify-*.mjs; do node "$check" || break; done
+node scripts/run-verification.mjs
 ```
+
+For a sequential full run or focused checks:
+
+```sh
+node scripts/run-verification.mjs --jobs 1
+node scripts/run-verification.mjs girls-encounter cats grandma-pa
+node scripts/run-verification.mjs scripts/verify-runtime-layout.mjs
+```
+
+Focused names are exact; repeated names run once and unknown names fail. `--jobs N` sets the concurrency bound. Each check reports elapsed time including process startup; the summary distinguishes wall time from the sum of overlapping check times. Failures show grouped output, other selected checks still finish, and any failed check gives exit status 1 (invalid arguments give 2). Direct `node scripts/verify-…mjs` commands still work.
+
+The checks use isolated process state and read repository files without writing shared artifacts. The shared real-game harness caches immutable compilation while constructing fresh games, DOM fixtures and actor random streams. Explicit QA seeds and scripted random rolls remain authoritative. Runner and harness regressions can be checked separately:
+
+```sh
+node scripts/tests/run-verification.test.mjs
+node scripts/tests/game-harness.test.mjs
+```
+
+On 12 October, fresh repeated measurements on the same checkout/machine improved the median full run from 66.5 to 36.4 seconds sequentially and from 38.6 to 21.6 seconds with three workers. All 28 checks, their behavioral assertions and frame-rate coverage remain. See [verification performance](docs/verification-performance.md) for per-script timings, profiling, reproducibility and remaining bottlenecks.
 
 Locomotion validation: `node scripts/verify-broichan-locomotion.mjs` checks the four states, completely still sitting/stationary crouching, distinct Walk/Gallop joint motion, frame-independent distance timing, action priority and carried-mouth attachments. Existing B direction/action and tap tests also pass.
 

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { gameHarness as sharedGameHarness } from './lib/game-harness.mjs';
 import * as recruitment from '../src/james-recruitment.js';
 import { circleTouchesSolid, entityCollider } from '../src/collision-geometry.js';
 import { REVEAL_TIME, actionPose, advanceAction, startAction } from '../src/broichan-actions.js';
@@ -73,53 +72,26 @@ for (const [mode, options] of [
 // Run the real game update/input/ownership functions. This deliberately does
 // not stand in for the separately recorded browser playthrough.
 async function gameHarness(search = '?scenario=james', randomValues = [0.1, 0.5, 0.1, 0.9, 0.9, 0.9]) {
-  const drawing = new Proxy({}, { get: () => () => {} });
-  const elements = new Map();
-  const listeners = new Map();
-  const element = id => {
-    if (!elements.has(id)) elements.set(id, {
-      hidden: true, style: {}, dataset: {}, textContent: '', value: '',
-      classList: { toggle() {} }, listeners: {}, setAttribute() {},
-      addEventListener(type, callback) { this.listeners[type] = callback; },
-      getContext: () => drawing,
-      getBoundingClientRect: () => ({ width: 1000, height: 800 }),
-    });
-    return elements.get(id);
-  };
-  const gameUrl = new URL('../src/game.js', import.meta.url);
-  const original = readFileSync(gameUrl, 'utf8');
-  const importPattern = /^import\s+([\s\S]*?)\s+from\s+["']([^"']+)["'];\n/gm;
-  const bindings = {};
-  for (const match of original.matchAll(importPattern)) {
-    const exports = await import(new URL(match[2].split('?')[0], gameUrl));
-    assert.match(match[1].trim(), /^\{[\s\S]*\}$/, 'The test harness expects named game imports.');
-    for (const name of match[1].replace(/[{}]/g, '').split(',').map(value => value.trim()).filter(Boolean)) {
-      const [imported, local = imported] = name.split(/\s+as\s+/);
-      assert.ok(imported in exports, `Missing game dependency ${imported}.`);
-      bindings[local] = exports[imported];
-    }
-  }
-  const testMath = Object.create(Math);
-  testMath.random = () => randomValues.shift() ?? 0.9;
-  const sandbox = vm.createContext({
-    ...bindings, Math: testMath, URLSearchParams, performance: { now: () => 0 }, requestAnimationFrame() {},
-    window: { location: { search }, addEventListener: (type, fn) => listeners.set(type, fn),
-      localStorage: { getItem: () => null, setItem() {} } },
-    document: { querySelector: element, querySelectorAll: () => [] },
+  const { run, listeners, element } = await sharedGameHarness(search, {
+    // The rare pondering/phone rolls remain the original explicit fixture.
+    random: () => randomValues.shift() ?? 0.9,
   });
-  vm.runInContext(original.replace(importPattern, ''), sandbox);
-  const run = source => vm.runInContext(source, sandbox);
   const key = (type, name, repeat = false) => listeners.get(type)({
     key: name, code: `Key${name.toUpperCase()}`, repeat,
     target: { tagName: 'CANVAS' }, preventDefault() {},
   });
   const step = (seconds = 1 / 60) => run(`update(${seconds})`);
   const until = (predicate, seconds = 40) => {
-    for (let frame = 0; frame < seconds * 60; frame++) {
-      if (run(predicate)) return;
-      step();
-    }
-    assert.fail(`Game did not reach ${predicate}: ${run('JSON.stringify({james:state.james,player:state.player})')}`);
+    // Keep the same predicate-before-update order and frame bound while
+    // avoiding a separate VM transition for each predicate and each frame.
+    const reached = run(`(() => {
+      for (let frame = 0; frame < ${seconds * 60}; frame++) {
+        if (${predicate}) return true;
+        update(1 / 60);
+      }
+      return false;
+    })()`);
+    if (!reached) assert.fail(`Game did not reach ${predicate}: ${run('JSON.stringify({james:state.james,player:state.player})')}`);
   };
   return { run, key, step, until, element };
 }

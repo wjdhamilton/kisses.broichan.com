@@ -93,18 +93,36 @@ if (!lucyHide.allowsHiding) {
 }
 
 const seenPoint = { ...watcher.patrol.waypoints[3] };
+// Every route probe uses the same immutable authored geometry and radius.
+// Share exact static collision results across planner searches, while keeping
+// the physical route witnesses and all other assertions uncached below.
+const routeStandability = new Map();
+const routeTraversability = new Map();
+const routeCanStandAt = point => {
+  const key = `${point.x},${point.y}`;
+  if (!routeStandability.has(key)) routeStandability.set(key, canStandAt(point));
+  return routeStandability.get(key);
+};
+const routeCanTraverse = (from, to) => {
+  // Keep direction: the original test samples the destination, not the start.
+  const key = `${from.x},${from.y}:${to.x},${to.y}`;
+  if (routeTraversability.has(key)) return routeTraversability.get(key);
+  const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 3));
+  for (let step = 1; step <= steps; step += 1) {
+    const fraction = step / steps;
+    if (!routeCanStandAt({ x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction })) {
+      routeTraversability.set(key, false);
+      return false;
+    }
+  }
+  routeTraversability.set(key, true);
+  return true;
+};
 const routeFrom = (start) => findForcedReturnRoute({
   start,
   returnData: region.forcedReturn,
-  isWalkable: canStandAt,
-  canTraverse: (from, to) => {
-    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 3));
-    for (let step = 1; step <= steps; step += 1) {
-      const fraction = step / steps;
-      if (!canStandAt({ x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction })) return false;
-    }
-    return true;
-  },
+  isWalkable: routeCanStandAt,
+  canTraverse: routeCanTraverse,
 });
 const lucyReturnStart = LEVEL_DATA.qaSpawns.hide;
 const lucyReturnRoute = routeFrom(lucyReturnStart);

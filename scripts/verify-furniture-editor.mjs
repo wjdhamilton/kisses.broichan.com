@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { gameHarness } from './lib/game-harness.mjs';
 import { LEVEL_DATA } from '../src/level-data.js';
 import { DEFAULT_PLACEMENTS, DEFAULT_PLACEMENT_DOCUMENT, DEFAULT_LEVEL_DATA } from '../src/furniture-defaults.js';
 import { JAMES_ENCOUNTER } from '../src/james-scenario.js';
@@ -341,26 +341,9 @@ uiStore.undo(); assert.deepEqual(uiStore.draft, {}); uiStore.redo();
 assert.equal(uiStore.draft['living-grey-sofa'].rotationDegrees, 13); uiStore.undo();
 console.log('Furniture input PASS: real controller selection, drag/click distinction, multiple zooms and camera positions, shape picking, cm nudges, gesture undo and optional wall snap.');
 
-// Run actual game code, loading its named imports like the existing James test.
-const gameURL = new URL('../src/game.js', import.meta.url), source = readFileSync(gameURL, 'utf8');
-const pattern = /^import\s+([\s\S]*?)\s+from\s+["']([^"']+)["'];\n/gm, bindings = {};
-for (const match of source.matchAll(pattern)) {
-  const module = await import(new URL(match[2].split('?')[0], gameURL));
-  for (const binding of match[1].replace(/[{}]/g, '').split(',').map(s => s.trim()).filter(Boolean)) {
-    const [name, alias = name] = binding.split(/\s+as\s+/); bindings[alias] = module[name];
-  }
-}
-const engineElements = new Map(), engineEvents = new Map();
-const engineElement = id => {
-  if (!engineElements.has(id)) engineElements.set(id, { hidden: true, style: {}, dataset: {}, classList: { toggle() {} },
-    setAttribute() {}, addEventListener() {}, getContext: () => drawing, getBoundingClientRect: () => ({ width: 1000, height: 800 }) });
-  return engineElements.get(id);
-};
-const sandbox = vm.createContext({ ...bindings, URLSearchParams, performance: { now: () => 0 }, requestAnimationFrame() {},
-  window: { location: { search: '' }, addEventListener: (type, fn) => engineEvents.set(type, fn),
-    localStorage: { getItem: () => null, setItem() {} } }, document: { querySelector: engineElement, querySelectorAll: () => [] } });
-vm.runInContext(source.replace(pattern, ''), sandbox);
-const run = code => vm.runInContext(code, sandbox);
+// Run the actual game through the shared loader; the editor-controller fixture
+// above keeps its own DOM/events so the two mutable contexts remain isolated.
+const { run, listeners: engineEvents } = await gameHarness('', { drawing });
 assert.equal(run('JSON.stringify(activeLevel)'), JSON.stringify(DEFAULT_LEVEL_DATA), 'The actual game starts with all accepted geometry and attached positions.');
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'), 'The accepted start is clear; only Broichan may be moved off obstructed spawn geometry.');
 const defaultAccess = JSON.parse(run(`JSON.stringify((() => {

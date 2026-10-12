@@ -1,11 +1,49 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+// Cache only immutable loading/compilation, never a running game or its state.
+let loadedGame;
+function loadGame() {
+  return loadedGame ??= (async () => {
+    const gameUrl = new URL('../../src/game.js', import.meta.url);
+    const original = readFileSync(gameUrl, 'utf8');
+    const importPattern = /^import\s+([\s\S]*?)\s+from\s+["']([^"']+)["'];\n/gm;
+    const bindings = {};
+    for (const match of original.matchAll(importPattern)) {
+      const exports = await import(new URL(match[2].split('?')[0], gameUrl));
+      assert.match(match[1].trim(), /^\{[\s\S]*\}$/, 'Harness expects named game imports.');
+      for (const name of match[1].replace(/[{}]/g, '').split(',').map(value => value.trim()).filter(Boolean)) {
+        const [imported, local = imported] = name.split(/\s+as\s+/);
+        assert.ok(imported in exports, `Missing game dependency ${imported}.`);
+        bindings[local] = exports[imported];
+      }
+    }
+    // Preserve production line numbers in stacks and CPU profiles.
+    const source = original.replace(importPattern, match => '\n'.repeat(match.split('\n').length - 1));
+    return { bindings: Object.freeze(bindings), script: new vm.Script(source, { filename: fileURLToPath(gameUrl) }) };
+  })();
+}
+
+// A compiled input can execute in many contexts; its results and globals cannot.
+const inputScripts = new Map();
+function inputScript(source) {
+  if (!inputScripts.has(source)) {
+    if (inputScripts.size >= 128) inputScripts.delete(inputScripts.keys().next().value);
+    inputScripts.set(source, new vm.Script(source, { filename: 'verification-input.js' }));
+  }
+  return inputScripts.get(source);
+}
 
 // Execute the actual browser entry point and its real imported modules. DOM and
 // animation scheduling alone are replaced so inputs and time stay repeatable.
-export async function gameHarness(search = '', { random = () => 0.9 } = {}) {
-  const drawing = new Proxy({}, { get: () => () => {} });
+export async function gameHarness(search = '', {
+  random = () => 0.9, seed = 1, storage = null,
+  drawing = new Proxy({}, { get: () => () => {} }),
+} = {}) {
+  assert.ok(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Harness seed must be an unsigned 32-bit integer.');
+  const { bindings, script } = await loadGame();
   const elements = new Map();
   const listeners = new Map();
   const element = id => {
@@ -24,33 +62,37 @@ export async function gameHarness(search = '', { random = () => 0.9 } = {}) {
     return elements.get(id);
   };
   element('#controls-panel').hidden = true;
-  const gameUrl = new URL('../../src/game.js', import.meta.url);
-  const original = readFileSync(gameUrl, 'utf8');
-  const importPattern = /^import\s+([\s\S]*?)\s+from\s+["']([^"']+)["'];\n/gm;
-  const bindings = {};
-  for (const match of original.matchAll(importPattern)) {
-    const exports = await import(new URL(match[2].split('?')[0], gameUrl));
-    assert.match(match[1].trim(), /^\{[\s\S]*\}$/, 'Harness expects named game imports.');
-    for (const name of match[1].replace(/[{}]/g, '').split(',').map(value => value.trim()).filter(Boolean)) {
-      const [imported, local = imported] = name.split(/\s+as\s+/);
-      assert.ok(imported in exports, `Missing game dependency ${imported}.`);
-      bindings[local] = exports[imported];
-    }
-  }
   const testMath = Object.create(Math);
   testMath.random = random;
-  const sandbox = vm.createContext({
+  const globals = {
     ...bindings, Math: testMath, Map, URLSearchParams,
+    // Imported modules live outside the VM. Give only their otherwise-native
+    // random defaults explicit streams; retain every configured QA/fixture RNG.
+    // Fresh streams on creation also make Restart reproducible.
+    createGirlsEncounter: config => bindings.createGirlsEncounter({
+      ...config, random: config.random ?? bindings.seededCatRandom(seed),
+    }),
+    createCatSystem: (config = {}, options = {}) => bindings.createCatSystem(config,
+      options.random || config.deterministic ? options
+        : { ...options, random: bindings.seededCatRandom((seed + 1) >>> 0) }),
     performance: { now: () => 0 }, requestAnimationFrame() {},
     window: {
       location: { search },
       addEventListener: (type, callback) => listeners.set(type, callback),
-      localStorage: { getItem: () => null, setItem() {} },
+      localStorage: {
+        getItem: key => storage?.get(key) ?? null,
+        setItem: (key, value) => storage?.set(key, String(value)),
+      },
     },
     document: { querySelector: element, querySelectorAll: () => [] },
-  });
-  vm.runInContext(original.replace(importPattern, ''), sandbox);
-  const run = source => vm.runInContext(source, sandbox);
+  };
+  // An ordinary VM global avoids expensive context-proxy lookups in the real
+  // collision/navigation loops. Older Node versions retain the original mode.
+  const sandbox = vm.constants?.DONT_CONTEXTIFY
+    ? Object.assign(vm.createContext(vm.constants.DONT_CONTEXTIFY), globals)
+    : vm.createContext(globals);
+  script.runInContext(sandbox);
+  const run = source => inputScript(source).runInContext(sandbox);
   const keyEvent = (type, name) => listeners.get(type)({
     key: name,
     code: name === ' ' ? 'Space' : `Key${name.toUpperCase()}`,
@@ -72,7 +114,7 @@ export async function gameHarness(search = '', { random = () => 0.9 } = {}) {
       + run('JSON.stringify({family:state.family,status:state.status,tolerance:state.tolerance})'));
   };
   return {
-    run, element, advance, until,
+    run, element, advance, until, listeners,
     json: expression => JSON.parse(run(`JSON.stringify(${expression})`)),
     key: name => keyEvent('keydown', name),
     keyUp: name => keyEvent('keyup', name),

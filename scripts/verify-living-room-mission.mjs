@@ -413,9 +413,36 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.girls.fartSupply'), supply);
   assert.deepEqual(game.json('state.player.facing'), facing);
   assert.equal(game.run(`(() => {
+    const candidates=[];
     for(const girl of state.girls.girls)for(let i=0;i<32;i++) {
       const angle=i*Math.PI/16, point={x:girl.x+Math.cos(angle)*29,y:girl.y+Math.sin(angle)*29};
-      if(!canStandAt(point.x,point.y,state.player.radius))continue;
+      candidates.push({girl,point,girlPoint:{x:girl.x,y:girl.y}});
+    }
+    // Roaming can leave every girl beside a narrow shelf. In that case place
+    // the same real actor/player encounter on spacious accepted living-room
+    // floor; no actor is removed and the real update still starts the cuddle.
+    const room=layers.architecture.floorZones.find(zone=>zone.id==='living-room').rect;
+    for(let y=room.y+60;y<room.y+room.height-60;y+=32)
+      for(let x=room.x+60;x<room.x+room.width-60;x+=32)
+        candidates.push({girl:state.girls.girls[0],point:{x,y},girlPoint:{x:x-29/Math.SQRT2,y:y-29/Math.SQRT2}});
+    for(const {girl,point,girlPoint} of candidates) {
+      if(!canAutonomousStand(girl,girlPoint,{ignoreActorIds:['player']}))continue;
+      const previous={x:girl.x,y:girl.y};
+      Object.assign(girl,girlPoint);
+      const restore=()=>Object.assign(girl,previous);
+      if(!canStandAt(point.x,point.y,state.player.radius)){restore();continue;}
+      // A valid cuddle point can still be a dead end beside furniture. This
+      // fixture tests release and escape, so establish room for escape first.
+      // Keep all actors live throughout the cuddle and the later movement.
+      const directions=[[1,0],[-1,0],[0,-1],[0,1]];
+      if(directions.filter(([x,y])=>{
+        for(let distance=0;distance<=60;distance+=4){
+          const probe={x:point.x+x*distance,y:point.y+y*distance};
+          if(hitsSolid(probe.x,probe.y,state.player.radius)||!hasFloorAt(probe.x,probe.y,12))return false;
+        }return true;
+      }).length<2){restore();continue;}
+      if(directions.filter(([x,y])=>canPlayerTraverse(point,
+        {x:point.x+x*20,y:point.y+y*20},state.player.radius)).length<2){restore();continue;}
       Object.assign(state.player,point,{velocity:{x:0,y:0},action:null,impactRecovery:0});
       girl.mode='mischief';update(0);return Boolean(state.girls.cuddledBy);
     }return false;

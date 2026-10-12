@@ -1,72 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { gameHarness } from './lib/game-harness.mjs';
 import { LEVEL_DATA } from '../src/level-data.js';
-import * as geometry from '../src/collision-geometry.js';
-import * as movement from '../src/movement-physics.js';
-import * as crawl from '../src/crawl-physics.js';
-import * as collision from '../src/collision-response.js';
-import * as pressure from '../src/pressure-model.js';
-import * as restricted from '../src/restricted-wing.js';
-import * as actions from '../src/broichan-actions.js';
-import * as locomotion from '../src/broichan-locomotion.js';
-import * as renderer from '../src/broichan-renderer.js';
-import * as input from '../src/movement-input.js';
-import { createBumtacheAudio } from '../src/bumtache-audio.js';
-import { createBroichanCallAudio } from '../src/broichan-call-audio.js';
-import * as jamesRecruitment from '../src/james-recruitment.js';
-import * as itemOwnership from '../src/item-ownership.js';
-import * as jamesScenario from '../src/james-scenario.js';
-import * as jamesRenderer from '../src/james-renderer.js';
-import * as girlsEncounter from '../src/girls-encounter.js';
-import * as girlsScenario from '../src/girls-scenario.js';
-import * as girlsRenderer from '../src/girls-renderer.js';
-import * as catSystem from '../src/cat-system.js';
-import * as catsScenario from '../src/cats-scenario.js';
-import * as catRenderer from '../src/cat-renderer.js';
-import * as familySystem from '../src/family-system.js';
-import * as familyScenario from '../src/family-scenario.js';
-import * as familyRenderer from '../src/family-renderer.js';
-import * as lornaHousehold from '../src/lorna-household.js';
-import * as livingRoomFurniture from '../src/living-room-furniture.js';
-import * as livingRoomMission from '../src/living-room-mission.js';
-import * as livingRoomRenderer from '../src/living-room-renderer.js';
-import * as cameraZoom from '../src/camera-zoom.js';
-import * as playabilityOverrides from '../src/playability-overrides.js';
-import * as furniturePlacements from '../src/furniture-placements.js';
-import * as furnitureEditor from '../src/furniture-editor.js';
-import { DEFAULT_PLACEMENTS } from '../src/furniture-defaults.js';
+import { locomotionPose } from '../src/broichan-locomotion.js';
 
 // Run the actual game functions offline with a minimal DOM. This is an
 // automated engine regression, separate from the browser play record.
-const drawing = new Proxy({}, {get: () => () => {}});
-const elements = new Map();
-const windowListeners = new Map();
 const savedSettings = new Map([['kisses-movement-tuning-v1', JSON.stringify({woodFriction:1, lornaEnabled:false})]]);
-const element = id => {
-  if (!elements.has(id)) elements.set(id, {
-    hidden:true, style:{}, dataset:{}, classList:{toggle(){}}, textContent:'',
-    listeners:{}, setAttribute(){}, addEventListener(type, callback){this.listeners[type]=callback;}, getContext:()=>drawing,
-    getBoundingClientRect:()=>({width:1000,height:800}),
-  });
-  return elements.get(id);
-};
-const sandbox = vm.createContext({
-  LEVEL_DATA, DEFAULT_PLACEMENTS, ...geometry, ...movement, ...crawl, ...collision, ...pressure, ...restricted,
-  ...actions, ...locomotion, ...renderer, ...input, createBumtacheAudio, createBroichanCallAudio,
-  ...jamesRecruitment, ...itemOwnership, ...jamesScenario, ...jamesRenderer,
-  ...girlsEncounter, ...girlsScenario, ...girlsRenderer, ...catSystem, ...catsScenario, ...catRenderer,
-  ...cameraZoom, ...familySystem, ...familyScenario, ...familyRenderer, ...lornaHousehold,
-  ...livingRoomFurniture, ...livingRoomMission, ...livingRoomRenderer,
-  ...playabilityOverrides, ...furniturePlacements, ...furnitureEditor,
-  URLSearchParams, performance:{now:()=>0}, requestAnimationFrame(){},
-  window:{location:{search:''},addEventListener:(type, callback)=>windowListeners.set(type, callback), localStorage:{getItem:key=>savedSettings.get(key),setItem:(key,value)=>savedSettings.set(key,value)}},
-  document:{querySelector:element,querySelectorAll:()=>[]},
-});
-const source = readFileSync(new URL('../src/game.js',import.meta.url),'utf8')
-  .replace(/^import [\s\S]*? from "[^"]+";\n/gm,'');
-vm.runInContext(source,sandbox);
-const run = text => vm.runInContext(text,sandbox);
+const { run, element, listeners: windowListeners } = await gameHarness('', { storage: savedSettings });
 run(`function finishOpening() {
   controlsPanel.hidden=true;
   for (let frame=0;frame<25*60 && state.status==='opening';frame++) update(1/60);
@@ -177,7 +117,7 @@ for (const initialSpeed of [215,355]) for (const [key,x,y] of [['d',1,0],['a',-1
       assert.ok(speed<=215,'Active sniff cannot run.');
       if (Math.abs(speed-100)<1e-8) reachedSniffSpeed=true;
       assert.equal(run('state.player.locomotion.state'),'walk');
-      assert.equal(run('locomotionPose(state.player,actionPose(state.player.action)).moving'),true);
+      assert.equal(locomotionPose(run('state.player'),run('actionPose(state.player.action)')).moving,true);
     }
     previousSpeed=speed;
   }
