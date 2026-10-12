@@ -10,7 +10,7 @@ import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJ
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=11-sofa-return";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=36-sofa-claim";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=37-safe-push";
 import { girlsScenario } from "./girls-scenario.js?v=21-early-cuddles";
 import { drawGirlsEncounter } from "./girls-renderer.js?v=23-sofa-claim";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=11-sofa-shoo";
@@ -788,11 +788,6 @@ function clearMovementKeys() {
   movementPresses.clear();
 }
 
-function clearDirectionalMovementKeys() {
-  for (const key of ['w', 'a', 's', 'd']) heldKeys.delete(key);
-  movementPresses.clear();
-}
-
 function requiredItems() {
   return state.looseItems.filter((item) => item.required);
 }
@@ -1121,7 +1116,7 @@ function updatePlayer(dt) {
     state.player.action = null;
     choir.stop();
   }
-  const moving = ["w", "a", "s", "d"].some((key) => heldKeys.has(key));
+  const moving = !girlsRestrainingPlayer(state.girls) && ["w", "a", "s", "d"].some((key) => heldKeys.has(key));
   const heldSweep = state.player.action?.kind === "sweep" && state.player.action.held
     && state.player.action.release === null;
   if (moving && state.player.action?.kind !== "sniff" && !heldSweep) cancelCharacterAction();
@@ -1190,7 +1185,7 @@ function updatePlayer(dt) {
   }
   if (state.girls?.cuddledBy || girlsRestrainingPlayer(state.girls)) {
     cancelTapSteps();
-    clearMovementKeys();
+    if (state.girls?.cuddledBy) clearMovementKeys();
     state.player.velocity = { x: 0, y: 0 };
     return;
   }
@@ -1792,7 +1787,6 @@ function update(dt) {
   }
   if (protest.started) {
     cancelTapSteps();
-    clearDirectionalMovementKeys();
   }
   if (state.girls) {
     const physicalPush = updatePlayCirclePush(state.girls, dt, {
@@ -1801,11 +1795,11 @@ function update(dt) {
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       canPlayerStand: (point, radius, ignoredGirlId) => canStandAt(point.x, point.y, radius, { ignoredGirlId }),
       canActorStand: canAutonomousStand,
+      planRoute: planActorRoute,
       onMessage: setMessage,
     });
     if (physicalPush.active) {
       cancelTapSteps();
-      clearDirectionalMovementKeys();
     }
   }
   if (state.cats) {
@@ -1861,7 +1855,7 @@ function update(dt) {
       onCuddleReleased: () => setMessage('Cuddle over! Broichan has a moment to get away.'),
     });
     if (state.girls.cuddledBy || girlsRestrainingPlayer(state.girls)) {
-      clearMovementKeys();
+      if (state.girls.cuddledBy) clearMovementKeys();
       cancelTapSteps();
       state.player.velocity = { x: 0, y: 0 };
     }

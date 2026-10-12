@@ -38,6 +38,7 @@ import { BROICHAN_CALL_DURATION, broichanCallSchedule } from '../src/broichan-ca
 import { DIRECT_IMPACT_RECOVERY_SECONDS } from '../src/collision-response.js';
 import { DEFAULT_LEVEL_DATA } from '../src/furniture-defaults.js';
 import { SPRINT_SPEED, WALK_SPEED } from '../src/movement-physics.js';
+import { findForcedReturnRoute } from '../src/restricted-wing.js';
 
 const ids = GIRLS_SCENARIOS.reading.girls.map(girl => girl.id);
 const girlsCatConfig = placeCatsScenario(catsScenario('girls'), [
@@ -222,7 +223,34 @@ function compactConfig(overrides = {}) {
 
 const guardedCircle = createGirlsEncounter(compactConfig({
   playCircle: { centre: { x: 0, y: 0 }, radius: 40 },
+  girls: [
+    { id: 'elizabeth', label: 'Elizabeth', spawn: { x: 50, y: 0 } },
+    { id: 'julia', label: 'Julia', spawn: { x: 100, y: 100 } },
+    { id: 'lucy', label: 'Lucy', spawn: { x: 140, y: 100 } },
+  ],
 }));
+function pushContext(encounter, player) {
+  const canActorStand = (actor, point, { ignoreActorIds = [] } = {}) => {
+    const others = [player, ...encounter.girls].filter(other => other !== actor
+      && !ignoreActorIds.includes(other === player ? 'player' : other.id));
+    return others.every(other => distance(point, other) >= actor.radius + other.radius - 0.001);
+  };
+  const canTraverse = (actor, from, to) => {
+    const samples = Math.max(1, Math.ceil(distance(from, to) / 2));
+    return Array.from({ length: samples }, (_, index) => {
+      const t = (index + 1) / samples;
+      return canActorStand(actor, { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
+    }).every(Boolean);
+  };
+  return {
+    player, solids: [], isWalkable: () => true, canActorStand,
+    canPlayerStand: (point, radius, ignoredGirlId) => encounter.girls
+      .filter(girl => girl.id !== ignoredGirlId).every(girl => distance(point, girl) >= radius + girl.radius - 0.001),
+    planRoute: (actor, target) => findForcedReturnRoute({ start: actor,
+      returnData: { safeReturnPoint: target, navigation: { bounds: { x: -220, y: -220, width: 520, height: 520 }, cellSize: 6 } },
+      isWalkable: point => canActorStand(actor, point), canTraverse: (from, to) => canTraverse(actor, from, to) }),
+  };
+}
 const intrudingPlayer = { x: 10, y: 0, radius: 14, velocity: { x: 0, y: 0 } };
 const blockedTargets = [];
 let protestMessage = '';
@@ -245,12 +273,11 @@ const pushStart = { x: intrudingPlayer.x, y: intrudingPlayer.y };
 let sawGradualPush = false;
 let heldInContact = true;
 for (let frame = 0; frame < 600 && girlsRestrainingPlayer(guardedCircle); frame += 1) {
-  updatePlayCirclePush(guardedCircle, 1 / 60, {
-    player: intrudingPlayer,
-    solids: [],
-    isWalkable: () => true,
-    canPlayerStand: () => true,
-  });
+  const before = { x: protest.girl.x, y: protest.girl.y };
+  updatePlayCirclePush(guardedCircle, 1 / 60, pushContext(guardedCircle, intrudingPlayer));
+  assert.ok(distance(protest.girl, before) <= GIRLS_PROTOTYPE.playCircleApproachSpeed / 60 + 0.001);
+  for (const girl of guardedCircle.girls) assert.ok(distance(girl, intrudingPlayer) >= girl.radius + intrudingPlayer.radius - 0.001,
+    'The approach must go around Broichan, never through his body.');
   const travel = distance(intrudingPlayer, pushStart);
   if (travel > 0.01 && travel < distance(pushStart, protest.target) - 0.01) sawGradualPush = true;
   if (guardedCircle.playCirclePush?.phase === 'pushing') {
@@ -296,15 +323,11 @@ assert.ok(distance(secondGirlBlocker, blockedProtest.girl) >= secondGirlBlocker.
 let blockedReleaseMessage = '';
 for (let frame = 0; frame < 240 && girlsRestrainingPlayer(blockedCircle); frame += 1) {
   updatePlayCirclePush(blockedCircle, 1 / 60, {
-    player: blockedPushPlayer,
-    solids: [],
-    isWalkable: () => true,
-    canPlayerStand: () => true,
-    canActorStand: (actor, point) => blockedCircle.girls
-      .filter(other => other.id !== actor.id)
-      .every(other => distance(point, other) >= actor.radius + other.radius - 0.001),
+    ...pushContext(blockedCircle, blockedPushPlayer),
     onMessage: message => { blockedReleaseMessage = message; },
   });
+  for (const girl of blockedCircle.girls) assert.ok(distance(girl, blockedPushPlayer) >= girl.radius + blockedPushPlayer.radius - 0.001,
+    'A blocked push must release Broichan without leaving a girl overlapping him.');
 }
 assert.equal(girlsRestrainingPlayer(blockedCircle), false,
   'A persistent second-girl blocker must release Broichan instead of locking controls forever.');
@@ -316,6 +339,13 @@ assert.ok(blockedCircle.playCircleReleaseRemaining > 0,
 assert.match(blockedReleaseMessage, /lets go because the way out is blocked/);
 assert.equal(beginPlayCirclePush(blockedCircle, blockedPushPlayer, { canStand: () => true }).started, false,
   'The blocked-release grace must leave a real window in which Broichan can walk clear.');
+updateGirls(blockedCircle, 3, { ...pushContext(blockedCircle, blockedPushPlayer) });
+assert.equal(blockedCircle.playCircleReleaseRemaining, 0);
+assert.equal(beginPlayCirclePush(blockedCircle, blockedPushPlayer, { canStand: () => true }).started, false,
+  'After an aborted push no girl can repeatedly reclaim Broichan while he is still inside.');
+blockedPushPlayer.x = 100; blockedPushPlayer.y = -100;
+beginPlayCirclePush(blockedCircle, blockedPushPlayer, { canStand: () => true });
+assert.equal(blockedCircle.playCircleMustExit, false, 'Leaving the circle naturally rearms a future intrusion.');
 
 const outsidePlayer = { x: 100, y: 0, radius: 14, velocity: { x: 0, y: 0 } };
 assert.equal(beginPlayCirclePush(guardedCircle, outsidePlayer, { canStand: () => true }).started, false,
@@ -1503,6 +1533,54 @@ assert.ok(boundaryGame.run('Math.hypot(state.player.x-state.girls.playCircle.cen
   >= boundaryGame.run('state.girls.playCircle.radius+state.player.radius'),
   'The girl must release Broichan completely beyond the play-circle edge.');
 assert.match(boundaryGame.element('#status-text').textContent, /releases Broichan outside the play circle/);
+
+// Reproduce a crowded failed approach in the real accepted library. A second
+// girl blocks Lucy's contact point, then Broichan must be able to walk away.
+for (const fps of [30, 60, 120]) {
+  const jam = await gameHarness();
+  jam.run(`Object.assign(state.player,state.girls.playCircle.centre,{velocity:{x:0,y:0}});update(1/${fps});
+    const push=state.girls.playCirclePush;
+    const pusher=state.girls.girls.find(girl=>girl.id===push.girlId);
+    const blocker=state.girls.girls.find(girl=>girl.id!==push.girlId&&girl.id==='julia');
+    const clearance=state.player.radius+pusher.radius+6;
+    const blockedPoint={x:state.player.x-push.direction.x*clearance,y:state.player.y-push.direction.y*clearance};
+    if(!canAutonomousStand(blocker,blockedPoint))throw new Error('Blocked contact fixture must be on clear floor');
+    Object.assign(blocker,blockedPoint);`);
+  assert.equal(jam.run('state.girls.playCirclePush.girlId'), 'lucy');
+  const escape = jam.run(`[['d',1,0],['a',-1,0],['w',0,-1],['s',0,1]].find(([key,x,y])=>
+    canPlayerTraverse(state.player,{x:state.player.x+x*48,y:state.player.y+y*48},state.player.radius))?.[0]`);
+  assert.ok(escape, 'The released player needs a genuine clear route out of the crowd.');
+  const start = JSON.parse(jam.run('JSON.stringify({x:state.player.x,y:state.player.y})'));
+  jam.key(escape); // Keep this key held through the whole restraint and release.
+  const overlaps = () => jam.run(`state.girls.girls.some(girl=>
+    Math.hypot(girl.x-state.player.x,girl.y-state.player.y)<girl.radius+state.player.radius-0.001)`);
+  for (let frame = 0; frame < fps * 12 && jam.run('Boolean(state.girls.playCirclePush)'); frame += 1) {
+    jam.run(`update(1/${fps})`);
+    assert.equal(overlaps(), false, 'A blocked approach must never leave Broichan inside a girl’s collision body.');
+  }
+  assert.equal(jam.run('Boolean(state.girls.playCirclePush)'), false);
+  assert.equal(jam.run('state.girls.playCircleMustExit'), true);
+  assert.equal(jam.run('playerControlLocked()'), false);
+  assert.deepEqual(JSON.parse(jam.run('JSON.stringify({x:state.player.x,y:state.player.y})')), start,
+    'A held key cannot move Broichan while Lucy still has hold of him.');
+  for (let frame = 0; frame < fps; frame += 1) {
+    jam.run(`update(1/${fps})`);
+    assert.equal(overlaps(), false);
+  }
+  jam.keyUp(escape);
+  const end = JSON.parse(jam.run('JSON.stringify({x:state.player.x,y:state.player.y})'));
+  assert.ok(distance(start, end) > 25, 'The same held movement key must resume after release without needing another press.');
+  assert.equal(jam.run('state.girls.playCircleIntrusions'), 1);
+
+  const fartWhileHeld = await gameHarness();
+  fartWhileHeld.run(`Object.assign(state.player,state.girls.playCircle.centre,{velocity:{x:0,y:0}});update(1/${fps})`);
+  assert.ok(fartWhileHeld.run('Boolean(state.girls.playCirclePush)'));
+  fartWhileHeld.key('d'); fartWhileHeld.key('f');
+  for (let frame = 0; frame < Math.ceil(FART_EMIT_TIME * fps) + 1; frame += 1) fartWhileHeld.run(`update(1/${fps})`);
+  assert.equal(fartWhileHeld.run('state.girls.gasClouds.length'), 1,
+    'Holding a movement key during restraint must not cancel the available F escape action.');
+  fartWhileHeld.keyUp('f'); fartWhileHeld.keyUp('d');
+}
 boundaryGame.run(`state.girls.girls.forEach(g=>{g.mode='reacting'});
   state.player.x=state.girls.playCircle.centre.x;
   state.player.y=state.girls.playCircle.centre.y; update(1/60)`);

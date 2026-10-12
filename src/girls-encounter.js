@@ -134,6 +134,7 @@ export function createGirlsEncounter(config) {
     playCircleIntrusions: 0,
     playCirclePush: null,
     playCircleReleaseRemaining: 0,
+    playCircleMustExit: false,
     fartSupply: config.unlimitedFarts ? Infinity : (config.fartSupply ?? GIRLS_PROTOTYPE.fartSupply),
     gasClouds: [],
     cuddledBy: null,
@@ -265,6 +266,10 @@ function clearPushTarget(centre, radius, player, canStand) {
  */
 export function beginPlayCirclePush(encounter, player, { canStand, onMessage } = {}) {
   const circle = encounter?.playCircle;
+  if (circle && player && encounter.playCircleMustExit) {
+    if (distance(player, circle.centre) >= circle.radius + (player.radius ?? 14)) encounter.playCircleMustExit = false;
+    return { started: false };
+  }
   const playingGirls = encounter?.girls.filter(girl => !girl.leftPlayArea && girl.mode === 'playing') ?? [];
   if (!circle || !player || encounter.playCirclePush || encounter.playCircleReleaseRemaining > 0
     || playingGirls.length === 0) return { started: false };
@@ -274,7 +279,7 @@ export function beginPlayCirclePush(encounter, player, { canStand, onMessage } =
     (point, radius) => !canStand || canStand(point, radius, girl.id));
   if (!target) return { started: false };
 
-  const direction = normalise({ x: target.x - circle.centre.x, y: target.y - circle.centre.y });
+  const direction = normalise({ x: target.x - player.x, y: target.y - player.y });
   const speech = PLAY_CIRCLE_PROTESTS[girl.id] ?? 'Go away, Broichan!';
   encounter.playCirclePush = {
     girlId: girl.id,
@@ -284,6 +289,9 @@ export function beginPlayCirclePush(encounter, player, { canStand, onMessage } =
     returnPosition: { x: girl.x, y: girl.y },
     returnFacing: { ...girl.facing },
     blockedFor: 0,
+    approachRoute: null,
+    approachIndex: 0,
+    approachReplanRemaining: 0,
   };
   girl.mode = 'restraining';
   girl.speech = speech;
@@ -310,6 +318,7 @@ function finishPlayCirclePush(encounter, player, girl, push, onMessage) {
 function abortBlockedPlayCirclePush(encounter, player, girl, push, onMessage) {
   encounter.playCirclePush = null;
   encounter.playCircleReleaseRemaining = GIRLS_PROTOTYPE.playCircleReleaseGrace;
+  encounter.playCircleMustExit = true;
   player.velocity = { x: 0, y: 0 };
   girl.playReturnFacing = push.returnFacing;
   girl.speech = 'The way is blocked — go!';
@@ -342,23 +351,35 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
       x: player.x - push.direction.x * contactDistance,
       y: player.y - push.direction.y * contactDistance,
     };
-    const delta = { x: contactPoint.x - girl.x, y: contactPoint.y - girl.y };
+    push.approachReplanRemaining = Math.max(0, push.approachReplanRemaining - dt);
+    if (!push.approachRoute && push.approachReplanRemaining === 0) {
+      // Walk around Broichan to the pushing side. Ignoring his body here
+      // allowed a failed approach to leave the two collision circles overlapped.
+      push.approachRoute = plannedRoute(context, girl, contactPoint);
+      push.approachIndex = 0;
+      push.approachReplanRemaining = GIRLS_PROTOTYPE.routeReplanDelay;
+    }
+    const waypoint = push.approachRoute?.[push.approachIndex];
+    if (!waypoint) return waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context.onMessage);
+    const delta = { x: waypoint.x - girl.x, y: waypoint.y - girl.y };
     const remaining = Math.hypot(delta.x, delta.y);
     const direction = normalise(delta);
     const step = Math.min(remaining, GIRLS_PROTOTYPE.playCircleApproachSpeed * dt);
     const next = { x: girl.x + direction.x * step, y: girl.y + direction.y * step };
     girl.facing = direction;
-    if (canGirlStand(girl, next, encounter, { ...context, ignorePlayerForGirlId: girl.id })) {
+    if (canGirlTraverse(girl, girl, next, encounter, context)) {
       push.blockedFor = 0;
       girl.x = next.x;
       girl.y = next.y;
-      if (remaining <= step + 0.001) {
+      if (remaining <= step + 0.001) push.approachIndex += 1;
+      if (distance(girl, contactPoint) <= 0.001) {
         push.phase = 'pushing';
         girl.facing = { ...push.direction };
         context.onMessage?.(`${girl.label} has hold of Broichan and is pushing him out.`);
       }
       return { active: true, moved: 0 };
     }
+    push.approachRoute = null;
     return waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context.onMessage);
   }
 
@@ -375,9 +396,13 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
     x: nextPlayer.x - direction.x * contactDistance,
     y: nextPlayer.y - direction.y * contactDistance,
   };
-  const playerClear = !context.canPlayerStand
-    || context.canPlayerStand(nextPlayer, player.radius ?? 14, girl.id);
-  const girlClear = canGirlStand(girl, nextGirl, encounter, { ...context, ignorePlayerForGirlId: girl.id });
+  const samples = Math.max(1, Math.ceil(step / 3));
+  const playerClear = Array.from({ length: samples }, (_, index) => {
+    const t = (index + 1) / samples;
+    const point = { x: player.x + (nextPlayer.x - player.x) * t, y: player.y + (nextPlayer.y - player.y) * t };
+    return !context.canPlayerStand || context.canPlayerStand(point, player.radius ?? 14, girl.id);
+  }).every(Boolean);
+  const girlClear = canGirlTraverse(girl, girl, nextGirl, encounter, { ...context, ignorePlayerForGirlId: girl.id });
   if (!playerClear || !girlClear) {
     return waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context.onMessage);
   }
@@ -621,6 +646,15 @@ function canGirlStand(girl, point, encounter, context) {
   if (context.canActorStand && !context.canActorStand(girl, point, { ignoreActorIds: ignoredActorIds })) return false;
   if (context.player && context.ignorePlayerForGirlId !== girl.id
     && distance(point, context.player) < girl.radius + (context.player.radius ?? 14) - 0.001) return false;
+  return true;
+}
+
+function canGirlTraverse(girl, from, to, encounter, context) {
+  const samples = Math.max(1, Math.ceil(distance(from, to) / 3));
+  for (let index = 1; index <= samples; index += 1) {
+    const t = index / samples;
+    if (!canGirlStand(girl, { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }, encounter, context)) return false;
+  }
   return true;
 }
 

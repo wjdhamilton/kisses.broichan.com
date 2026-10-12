@@ -506,6 +506,9 @@ function advanceChecked(game, seconds, fps = 30) {
 }
 
 const normal = await gameHarness('');
+// Imported actor modules otherwise use native Math.random rather than the
+// harness's deterministic generator, making this arrival fixture intermittent.
+normal.run('state.girls.random=Math.random; state.cats.random=Math.random');
 assertActiveCast(normal);
 assert.equal(normal.run('requiredItems().length'), 8,
   'Ordinary play must preserve the original four items and add four cleanable household props.');

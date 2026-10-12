@@ -61,6 +61,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## The girls
 
+- [x] Fix Broichan being jammed after a blocked Lego push: route the approaching girl around his collision body, keep angled contact and paired movement continuous, preserve held movement through release, and prevent repeated grabs until he walks out of the circle. Actual held movement after release and non-overlap are checked at 30/60/120 fps — corrected 12 October 2026.
 - [x] Let Elizabeth, Julia and Lucy occasionally walk to a clear side of an applied chair, sofa or bed, sit briefly, and climb back off during their shared roaming. Skip overturned or cat-occupied furniture, wait for blocked exits, and let Lucy answer a cat call from her seat — completed 30 September 2026. Seat selection and timing are provisional.
 - [x] Make the Lego HUD and T-key hint use the same activity-state rule as the sweep: Lucy counts as having left when she departs the game, even while still physically near the blocks — completed 30 September 2026.
 - [x] Elizabeth, Julia and Lucy's room-tidying changes the item count: they clear 3, 4 and 3 room items respectively before returning to the shared house — completed 14 September 2026. Each then drops a cleanable book and can resume obstructing or cuddling Broichan.

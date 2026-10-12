@@ -172,6 +172,9 @@ function reveal(game, fps = 60) {
   game.key('b'); game.advance(REVEAL_TIME + 0.05, fps); game.keyUp('b');
 }
 function revealFromClearFloor(game) {
+  // The girls remain active while Broichan waits away from James. Finish any
+  // genuine timed cuddle before placing the audience fixture for the real B.
+  if (game.run('Boolean(state.girls.cuddledBy)')) game.until('!state.girls.cuddledBy', 6);
   const scene = game.json('({james:state.james,player:state.player,solids,time:state.animationTime})');
   const candidates = game.json(`(() => {
     const points=[];
