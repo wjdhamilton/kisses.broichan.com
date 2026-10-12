@@ -6,7 +6,7 @@ import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-acti
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=28-nervous-cats";
-import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal } from "./james-recruitment.js?v=21-sofa-return";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal } from "./james-recruitment.js?v=22-work-focus";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=11-sofa-return";
@@ -703,6 +703,7 @@ function newState() {
   } : null;
   if (openingSofaJob && !playOpening) openingSofaJob.restored = true;
   const james = hasFamily || scenario === "james" ? createJames({ ...jamesConfig,
+    ...(hasLivingRoomMission ? { distractionChance: 0.12, distractionAfterFurniture: 3, distractionLimit: 1 } : {}),
     sofaRest,
     ...(playOpening ? { spawn: openingSpawn, startLying: false, opening: {
       entryPoint: openingEntry,

@@ -74,7 +74,7 @@ export function createJames(config = {}) {
     furnitureItemPriority: false,
     furnitureRetryRemaining: new Map(), furnitureDeferredSinceItem: new Set(),
     furnitureRestoreRetryRemaining: 0, lastCompletedWork: null,
-    stuporInterruptions: 0, recoveryCount: 0, distractionCount: 0, pendingDistraction: false,
+    stuporInterruptions: 0, recoveryCount: 0, distractionCount: 0, workDistractionCount: 0, pendingDistraction: false,
     lyingAmount: startsLying ? 1 : 0, getUpRemaining: 0, getUpStart: null,
     getUpDestination: null, getUpBlockedFor: 0, waitingToStand: false,
     moving: false, waitingForPath: false, travelledDistance: 0, route: [], routeTarget: null,
@@ -102,6 +102,15 @@ function randomUnit(james) {
 function randomEvent(james, configuredChance, defaultChance) {
   const chance = Math.min(1, Math.max(0, james.config[configuredChance] ?? defaultChance));
   return randomUnit(james) < chance;
+}
+
+function phoneAfterWork(james, context, forced = false) {
+  // Opening/finished-work sofa phone use does not spend this work budget.
+  // Recovering him with B keeps the budget, so he cannot repeatedly stop.
+  if (!hasUsefulWork(context) || james.workDistractionCount >= (james.config.distractionLimit ?? Infinity)) return false;
+  if (forced) return true;
+  if (james.restoredFurnitureCount < (james.config.distractionAfterFurniture ?? 0)) return false;
+  return randomEvent(james, "distractionChance", JAMES_RECRUITMENT.distractionChance);
 }
 
 function randomPonderOffset(james) {
@@ -646,8 +655,7 @@ function updateFurnitureWork(james, dt, context) {
     if (james.recoveryCount > 0) james.milestones.resumedUsefulHelp = true;
     say(james, `${job.label} back in place.`, context);
     const forcedPhone = james.config.furniturePhoneAfter === james.restoredFurnitureCount;
-    james.pendingDistraction = Boolean(hasUsefulWork(context)) &&
-      (forcedPhone || randomEvent(james, "distractionChance", JAMES_RECRUITMENT.distractionChance));
+    james.pendingDistraction = phoneAfterWork(james, context, forcedPhone);
     james.postStoreRemaining = james.config.postStoreDelay ?? JAMES_RECRUITMENT.postStoreDelay;
     changeMode(james, "after-store");
   } else {
@@ -1003,8 +1011,7 @@ export function updateJames(james, dt, context) {
       clearPendingPonder(james);
       james.milestones.firstItemStored = true;
       say(james, `${item.label} put away.`, context);
-      const moreWork = hasUsefulWork(context);
-      james.pendingDistraction = moreWork && randomEvent(james, "distractionChance", JAMES_RECRUITMENT.distractionChance);
+      james.pendingDistraction = phoneAfterWork(james, context);
       james.postStoreRemaining = james.config.postStoreDelay ?? JAMES_RECRUITMENT.postStoreDelay;
       changeMode(james, "after-store");
     }
@@ -1015,6 +1022,7 @@ export function updateJames(james, dt, context) {
       if (james.pendingDistraction) {
         james.pendingDistraction = false;
         james.distractionCount += 1;
+        james.workDistractionCount += 1;
         changeMode(james, "distracted");
         james.milestones.distracted = true;
         say(james, phoneRemark(james), context, Infinity);

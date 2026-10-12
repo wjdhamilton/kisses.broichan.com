@@ -543,12 +543,16 @@ console.log('James pressure PASS: identical encounter setup with an immediate to
 {
   const ordinaryGame = await gameHarness('');
   const prototypeGame = await gameHarness('?scenario=james');
-  assert.equal(ordinaryGame.run('state.james.config.distractionChance'), 0.4,
-    'Ordinary James must use the tuned phone-distraction roll.');
+  assert.equal(ordinaryGame.run('state.james.config.distractionChance'), 0.12,
+    'Ordinary furniture work must use the reduced phone-distraction roll.');
+  assert.equal(ordinaryGame.run('state.james.config.distractionAfterFurniture'), 3);
+  assert.equal(ordinaryGame.run('state.james.config.distractionLimit'), 1);
+  assert.equal(ordinaryGame.run('state.james.workDistractionCount'), 0,
+    'His initial phone pose must not spend the work interruption budget.');
   assert.equal(prototypeGame.run('state.james.config.distractionChance'), 0.4,
-    'The dedicated James scenario must exercise the same character behavior as ordinary play.');
+    'The dedicated item-helper QA retains its frequent failure inspection tuning.');
 }
-console.log('James integration PASS: ordinary play and the dedicated scenario share the phone-distraction behavior.');
+console.log('James integration PASS: shared phone behavior with bounded ordinary furniture tuning and dedicated item-helper QA tuning.');
 
 
 

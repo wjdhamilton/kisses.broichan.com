@@ -83,6 +83,31 @@ function fixture(jobs, config = {}) {
 }
 console.log('James furniture sequence PASS: physical timed work, nearest-first priority, one configured phone interruption and item work afterwards.');
 
+// A worst-case phone roll must still let Broichan leave: three uninterrupted
+// repairs, at most one interruption, then independent completion after B.
+for (const roll of [0, 0.119, 0.12, 0.999]) {
+  const jobs = Array.from({ length: 6 }, (_, index) => job(`Piece ${index + 1}`, 145 + index * 50, 100));
+  const f = fixture(jobs, { random: () => roll, distractionChance: 0.12,
+    distractionAfterFurniture: 3, distractionLimit: 1, postStoreDelay: 0.15 });
+  f.james.distractionCount = 1; // His earlier sofa phone pose is not a work pause.
+  f.flash();
+  if (roll < 0.12) {
+    f.until(() => f.james.mode === 'distracted');
+    assert.equal(f.james.restoredFurnitureCount, 3, 'The first three repairs need no supervision.');
+    assert.equal(f.james.workDistractionCount, 1);
+    for (let frame = 0; frame < 120; frame += 1) f.step();
+    assert.equal(f.james.restoredFurnitureCount, 3, 'An actual phone pause still needs a visible B.');
+    f.flash();
+  }
+  // The player remains far away throughout every route and useful delivery.
+  f.until(() => f.items[0].state === 'stored');
+  assert.equal(f.james.restoredFurnitureCount, 6);
+  assert.equal(f.james.workDistractionCount, roll < 0.12 ? 1 : 0,
+    'Even a continually bad roll cannot cause a second work interruption.');
+  assert.equal(f.james.distractionCount, 1 + f.james.workDistractionCount);
+}
+console.log('James focus PASS: three uninterrupted repairs, 12% roll boundary, one work pause maximum, B recovery and independent completion away from Broichan.');
+
 // A moving actor and wall both participate in the existing navigation, and
 // another helper can claim a loose object while James is occupied elsewhere.
 {

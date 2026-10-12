@@ -45,6 +45,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## James
 
+- [x] Reduce ordinary furniture-work phone interruptions: three repairs before the first eligible roll, a provisional 12% chance thereafter and at most one work pause, retained after bum-tache recovery. Opening/final sofa phone scenes are separate; Broichan can leave James working. Focused living-room QA still forces one early pause for inspection — tuned 12 October 2026.
 - [x] After James finishes the ordinary living-room furniture, stop his loose-item tidying fallback and let him walk back to the applied grey sofa, shoo perched cats onto clear floor, climb on and play on his phone. Shared QA checks blocked approaches, safe cat landings, Lucy's reservations and stable seated behaviour; bedroom-wing wandering remains a separate stealth-design possibility — completed 12 October 2026.
 - [ ] Replace James's simple greybox appearance with a recognisable likeness in a later character-art pass — recorded 5 September 2026.
 

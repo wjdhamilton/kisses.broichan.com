@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { REVEAL_TIME, FART_EMIT_TIME } from '../src/broichan-actions.js';
+import { REVEAL_TIME, FART_EMIT_TIME, actionPose, startAction } from '../src/broichan-actions.js';
+import { broichanAnchors } from '../src/broichan-renderer.js';
+import { canJamesSeeReveal } from '../src/james-recruitment.js';
 import { entityCollider, circleTouchesSolid } from '../src/collision-geometry.js';
 import { furnitureOrigin } from '../src/furniture-placements.js';
 import { createLivingRoomFurniture, restoreLivingRoomFurniture, LIVING_ROOM_FURNITURE_IDS } from '../src/living-room-furniture.js';
@@ -137,9 +139,9 @@ function installPositionHelpers(game) {
     }
     throw new Error('No safe audience point near James');
   }
-  function parkForMission() {
+  function parkForMission(away=false) {
     clearMovementKeys(); state.player.action=null; state.player.velocity={x:0,y:0};
-    const start=activeLevel.qaSpawns.living;
+    const start=activeLevel.qaSpawns[away?'kitchen':'living'];
     for(let radius=0;radius<200;radius+=20)for(let i=0;i<16;i++){
       const point={x:start.x+Math.cos(i*Math.PI/8)*radius,y:start.y+Math.sin(i*Math.PI/8)*radius};
       if(!canStandAt(point.x,point.y,state.player.radius))continue;
@@ -168,6 +170,29 @@ function installPositionHelpers(game) {
 function reveal(game, fps = 60) {
   game.run('faceJamesForMission()');
   game.key('b'); game.advance(REVEAL_TIME + 0.05, fps); game.keyUp('b');
+}
+function revealFromClearFloor(game) {
+  const scene = game.json('({james:state.james,player:state.player,solids,time:state.animationTime})');
+  const candidates = game.json(`(() => {
+    const points=[];
+    for(const distance of [96,88,80,72,64,56])for(let i=0;i<48;i++) {
+      const angle=Math.atan2(state.james.facing.y,state.james.facing.x)+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/48;
+      const point={x:state.james.x+Math.cos(angle)*distance,y:state.james.y+Math.sin(angle)*distance,
+        facing:{x:-Math.cos(angle),y:-Math.sin(angle)}};
+      if(canStandAt(point.x,point.y,state.player.radius)
+        && state.girls.girls.every(girl=>Math.hypot(point.x-girl.x,point.y-girl.y)>65))points.push(point);
+    }return points;
+  })()`);
+  const audience = candidates.find(point => {
+    const player = { ...scene.player, ...point, action: null };
+    const action = startAction('bumtache', player); action.elapsed = REVEAL_TIME;
+    const anchors = broichanAnchors(player, actionPose(action), scene.time);
+    return canJamesSeeReveal(scene.james, { player, origin: anchors.bum,
+      direction: anchors.bumDirection, solids: scene.solids });
+  });
+  assert.ok(audience, 'The actual repaired geometry must leave a clear, visible audience point.');
+  game.run(`Object.assign(state.player,${JSON.stringify(audience)},{action:null,velocity:{x:0,y:0}})`);
+  game.key('b'); game.advance(REVEAL_TIME + 0.05); game.keyUp('b');
 }
 function audit(game, seconds, fps = 60) {
   const result = game.json(`(() => {
@@ -215,7 +240,7 @@ for (const fps of [30, 60, 120]) {
   game.run('for(const id of state.livingRoomMission.itemIds)storeMissionItem(id)');
   reveal(game, fps);
   assert.equal(game.run('state.james.recruited'), true);
-  game.run('parkForMission(); state.james.config.distractionChance=0; state.james.config.ponderChance=0');
+  game.run('parkForMission(); state.james.config.random=()=>0');
   for(let seconds=0;seconds<45&&game.run('state.james.mode')!=='distracted';seconds++) audit(game,1,fps);
   assert.equal(game.run('state.james.mode'), 'distracted',
     'The first restoration reliably introduces the phone recovery: '
@@ -240,6 +265,8 @@ for (const fps of [30, 60, 120]) {
   assert.ok(game.run('state.cats.cats.every(cat => cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-grey-sofa"))'),
     'James’s sofa returns to the shared preferred pool once the room is righted.');
   assert.equal(game.run('state.james.distractionCount'), 1, 'The first phone event is forced only once.');
+  assert.equal(game.run('state.james.workDistractionCount'), 1,
+    'A forced QA interruption spends the same budget, so even constant bad rolls cannot repeat it.');
   // Put Columbo on the restored sofa through its actual furniture spot.
   // James must clear it himself, without a Lucy call or item fallback.
   assert.equal(game.run(`(() => {
@@ -317,6 +344,8 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.james.mode'), 'distracted');
   assert.equal(game.run('state.james.recruited'), false);
   assert.equal(game.run('state.james.distractionCount'), 1);
+  assert.equal(game.run('state.james.workDistractionCount'), 0,
+    'The opening sofa phone scene is not an interruption of recruited work.');
   assert.equal(game.run('state.james.onSofaPhone'), true,
     'James gets onto the sofa before his first phone distraction.');
   assert.ok(game.run(`circleTouchesSolid(state.james.x,state.james.y,8,
@@ -437,9 +466,20 @@ console.log('Opening input PASS: F locked without pose/gas/supply/facing changes
   game.run('for(const id of state.livingRoomMission.itemIds)storeMissionItem(id); updateMission(0)');
   reveal(game);
   assert.equal(game.run('state.james.recruited'), true);
-  game.run('parkForMission(); state.james.config.distractionChance=0; state.james.config.ponderChance=0; tuning.lornaEnabled=true');
+  game.run('parkForMission(true); state.james.config.random=()=>0; tuning.lornaEnabled=true');
+  assert.ok(game.run('state.player.x > 1200'), 'Broichan waits in the kitchen, outside James’s room.');
+  game.until('state.james.mode === "distracted"', 120);
+  assert.equal(game.run('state.james.restoredFurnitureCount'), 3,
+    'Ordinary James fixes three pieces before even the worst-case roll can interrupt him.');
+  assert.equal(game.run('state.james.workDistractionCount'), 1);
+  revealFromClearFloor(game);
+  assert.equal(game.run('state.james.recoveryCount'), 2,
+    'A real visible B must recover the mid-work phone pause.');
+  game.run('parkForMission(true)');
   game.until('state.status === "mission-cue"', 140);
   assert.equal(game.run('furnitureRemaining()'), 0);
+  assert.equal(game.run('state.james.workDistractionCount'), 1,
+    'Broichan can leave James working without repeated phone supervision.');
   assert.equal(game.run('state.householdSequence.phase'), 'library');
   assert.equal(game.run('state.girls.girls.every(girl=>girl.mode==="playing")'), true,
     'All girls must physically return to the library before the herald.');
