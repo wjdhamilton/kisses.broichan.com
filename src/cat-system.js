@@ -1,4 +1,4 @@
-import { isSightBlocked } from './restricted-wing.js?v=4-layout-refresh-1';
+import { isSightBlocked } from './visibility.js?v=1';
 
 export const CAT_PROTOTYPE = Object.freeze({
   radius: 13,

@@ -1,0 +1,1781 @@
+{
+  "date": "2026-10-12",
+  "baselineCommit": "734730a2527f1f3f92680bb8ac29e48645d6b0bb",
+  "final": "runtime refactor in the commit containing this report",
+  "machine": {
+    "model": "Apple M5 Max",
+    "logicalCPUs": 18,
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v26.8.1"
+  },
+  "method": "Identical sorted 28 verify scripts, separate Node processes, spawn-to-close timings, bounded worker queue; three alternating jobs=1/jobs=3 repeats, before repository edits and after implementation. Wall times include process startup. No concurrent agent tests, profiling or browser smoke during acceptance measurements.",
+  "before": [
+    {
+      "repeat": 1,
+      "workers": 1,
+      "seconds": 35.160311959000005,
+      "checks": [
+        {
+          "file": "verify-broichan-actions.mjs",
+          "seconds": 0.038528875,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-broichan-locomotion.mjs",
+          "seconds": 0.06445162500000001,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-bumtache-direction.mjs",
+          "seconds": 0.04282516699999999,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-camera-zoom.mjs",
+          "seconds": 0.03512912500000002,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-cats.mjs",
+          "seconds": 1.1283933339999999,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-circulation.mjs",
+          "seconds": 0.35304229099999995,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-collision-response.mjs",
+          "seconds": 0.032969292,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-compact-pose-and-taps.mjs",
+          "seconds": 0.046739500000000135,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-crawl-physics.mjs",
+          "seconds": 0.03353274999999985,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-directional-actions.mjs",
+          "seconds": 0.03748241699999994,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-editor.mjs",
+          "seconds": 1.279838375,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-wall-collision.mjs",
+          "seconds": 0.03914374999999973,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-girls-encounter.mjs",
+          "seconds": 2.097773625,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-grandma-pa.mjs",
+          "seconds": 18.952340416,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-hidden-items.mjs",
+          "seconds": 0.0431552499999998,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-recruitment.mjs",
+          "seconds": 0.31462216699999773,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-restoration.mjs",
+          "seconds": 0.07183745799999815,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-layout-collision.mjs",
+          "seconds": 0.036359499999998664,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-living-room-mission.mjs",
+          "seconds": 3.0383607919999993,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-locomotion-mirroring.mjs",
+          "seconds": 0.6919659159999973,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-master-layout.mjs",
+          "seconds": 0.04556483300000036,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-playability-overrides.mjs",
+          "seconds": 0.04187916699999914,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-pressure-model.mjs",
+          "seconds": 0.03603695900000094,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-restricted-bedroom-wing.mjs",
+          "seconds": 1.7457345830000013,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-runtime-layout.mjs",
+          "seconds": 4.492900875000003,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sniff-and-tail.mjs",
+          "seconds": 0.04172899999999936,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sprint-physics.mjs",
+          "seconds": 0.03712020900000061,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-tidy-data.mjs",
+          "seconds": 0.3395162500000006,
+          "exitCode": 0
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "workers": 3,
+      "seconds": 19.992392541999994,
+      "checks": [
+        {
+          "file": "verify-broichan-actions.mjs",
+          "seconds": 0.040081167000003914,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-broichan-locomotion.mjs",
+          "seconds": 0.06583920899999794,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-bumtache-direction.mjs",
+          "seconds": 0.04539308300000266,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-camera-zoom.mjs",
+          "seconds": 0.03417095799999515,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-cats.mjs",
+          "seconds": 1.1553628750000062,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-circulation.mjs",
+          "seconds": 0.38587395799999646,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-collision-response.mjs",
+          "seconds": 0.03257504100000369,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-compact-pose-and-taps.mjs",
+          "seconds": 0.04651391699999658,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-crawl-physics.mjs",
+          "seconds": 0.03486395800000173,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-directional-actions.mjs",
+          "seconds": 0.040439500000000406,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-editor.mjs",
+          "seconds": 1.3247762499999953,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-wall-collision.mjs",
+          "seconds": 0.04173754200000258,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-girls-encounter.mjs",
+          "seconds": 2.1445478750000038,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-grandma-pa.mjs",
+          "seconds": 18.790438125,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-hidden-items.mjs",
+          "seconds": 0.043240832999996204,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-recruitment.mjs",
+          "seconds": 0.3238724999999977,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-restoration.mjs",
+          "seconds": 0.07173920899999939,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-layout-collision.mjs",
+          "seconds": 0.03909116699999868,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-living-room-mission.mjs",
+          "seconds": 3.0403262079999984,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-locomotion-mirroring.mjs",
+          "seconds": 0.701953333999998,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-master-layout.mjs",
+          "seconds": 0.04626854099999764,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-playability-overrides.mjs",
+          "seconds": 0.042680000000000294,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-pressure-model.mjs",
+          "seconds": 0.03318170899999677,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-restricted-bedroom-wing.mjs",
+          "seconds": 1.755118792000001,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-runtime-layout.mjs",
+          "seconds": 4.516202292000002,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sniff-and-tail.mjs",
+          "seconds": 0.04451187499999651,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sprint-physics.mjs",
+          "seconds": 0.03923333399999683,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-tidy-data.mjs",
+          "seconds": 0.37969429200000016,
+          "exitCode": 0
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "workers": 1,
+      "seconds": 34.725421083,
+      "checks": [
+        {
+          "file": "verify-broichan-actions.mjs",
+          "seconds": 0.03954645800000435,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-broichan-locomotion.mjs",
+          "seconds": 0.06218329200000153,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-bumtache-direction.mjs",
+          "seconds": 0.0435415420000063,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-camera-zoom.mjs",
+          "seconds": 0.037875041999999665,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-cats.mjs",
+          "seconds": 1.1288167499999981,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-circulation.mjs",
+          "seconds": 0.3554897920000003,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-collision-response.mjs",
+          "seconds": 0.03349854100000084,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-compact-pose-and-taps.mjs",
+          "seconds": 0.04419400000000314,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-crawl-physics.mjs",
+          "seconds": 0.034420208000003186,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-directional-actions.mjs",
+          "seconds": 0.037585791999998036,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-editor.mjs",
+          "seconds": 1.2830216250000013,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-wall-collision.mjs",
+          "seconds": 0.04050787500000297,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-girls-encounter.mjs",
+          "seconds": 2.0643239170000016,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-grandma-pa.mjs",
+          "seconds": 18.623819083000008,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-hidden-items.mjs",
+          "seconds": 0.044638666000013476,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-recruitment.mjs",
+          "seconds": 0.30589141700000616,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-restoration.mjs",
+          "seconds": 0.06936475000000791,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-layout-collision.mjs",
+          "seconds": 0.0345868749999936,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-living-room-mission.mjs",
+          "seconds": 3.015086458000005,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-locomotion-mirroring.mjs",
+          "seconds": 0.688142875000005,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-master-layout.mjs",
+          "seconds": 0.0460109999999986,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-playability-overrides.mjs",
+          "seconds": 0.041648790999999616,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-pressure-model.mjs",
+          "seconds": 0.03307624999999825,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-restricted-bedroom-wing.mjs",
+          "seconds": 1.7454528329999885,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-runtime-layout.mjs",
+          "seconds": 4.433495834000001,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sniff-and-tail.mjs",
+          "seconds": 0.0457637090000062,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sprint-physics.mjs",
+          "seconds": 0.03811479099999997,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-tidy-data.mjs",
+          "seconds": 0.3545560829999886,
+          "exitCode": 0
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "workers": 3,
+      "seconds": 19.853773167000007,
+      "checks": [
+        {
+          "file": "verify-broichan-actions.mjs",
+          "seconds": 0.039079375000001165,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-broichan-locomotion.mjs",
+          "seconds": 0.06471141699999862,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-bumtache-direction.mjs",
+          "seconds": 0.04616754100000253,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-camera-zoom.mjs",
+          "seconds": 0.03516220799999428,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-cats.mjs",
+          "seconds": 1.141604582999993,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-circulation.mjs",
+          "seconds": 0.3751684580000001,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-collision-response.mjs",
+          "seconds": 0.03310037499999453,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-compact-pose-and-taps.mjs",
+          "seconds": 0.045565000000002326,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-crawl-physics.mjs",
+          "seconds": 0.0344596659999952,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-directional-actions.mjs",
+          "seconds": 0.0395211249999993,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-editor.mjs",
+          "seconds": 1.372974875,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-wall-collision.mjs",
+          "seconds": 0.04040699999999197,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-girls-encounter.mjs",
+          "seconds": 2.1030649580000027,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-grandma-pa.mjs",
+          "seconds": 18.664948833000004,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-hidden-items.mjs",
+          "seconds": 0.04278991600000882,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-recruitment.mjs",
+          "seconds": 0.31816275000000316,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-restoration.mjs",
+          "seconds": 0.07071279099999811,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-layout-collision.mjs",
+          "seconds": 0.0376181660000002,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-living-room-mission.mjs",
+          "seconds": 3.029472750000001,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-locomotion-mirroring.mjs",
+          "seconds": 0.7043385419999977,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-master-layout.mjs",
+          "seconds": 0.04761583300000348,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-playability-overrides.mjs",
+          "seconds": 0.042330042000001414,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-pressure-model.mjs",
+          "seconds": 0.03367062499999884,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-restricted-bedroom-wing.mjs",
+          "seconds": 1.7322858750000014,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-runtime-layout.mjs",
+          "seconds": 4.434024375000008,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sniff-and-tail.mjs",
+          "seconds": 0.04179499999999826,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sprint-physics.mjs",
+          "seconds": 0.03777720899999258,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-tidy-data.mjs",
+          "seconds": 0.36447200000000884,
+          "exitCode": 0
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "workers": 1,
+      "seconds": 35.11445941699999,
+      "checks": [
+        {
+          "file": "verify-broichan-actions.mjs",
+          "seconds": 0.03822591700000339,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-broichan-locomotion.mjs",
+          "seconds": 0.06241341700000339,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-bumtache-direction.mjs",
+          "seconds": 0.041963667000003625,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-camera-zoom.mjs",
+          "seconds": 0.03317024999999558,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-cats.mjs",
+          "seconds": 1.1214328749999987,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-circulation.mjs",
+          "seconds": 0.3445722090000054,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-collision-response.mjs",
+          "seconds": 0.03470145900000352,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-compact-pose-and-taps.mjs",
+          "seconds": 0.04456516699999338,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-crawl-physics.mjs",
+          "seconds": 0.03216400000000431,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-directional-actions.mjs",
+          "seconds": 0.03828991699998733,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-editor.mjs",
+          "seconds": 1.279745959000007,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-wall-collision.mjs",
+          "seconds": 0.03930374999999185,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-girls-encounter.mjs",
+          "seconds": 2.162453084000008,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-grandma-pa.mjs",
+          "seconds": 18.877801833000007,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-hidden-items.mjs",
+          "seconds": 0.04378054199999315,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-recruitment.mjs",
+          "seconds": 0.3238858750000072,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-restoration.mjs",
+          "seconds": 0.07098112499999115,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-layout-collision.mjs",
+          "seconds": 0.03550037500000326,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-living-room-mission.mjs",
+          "seconds": 3.032362458000018,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-locomotion-mirroring.mjs",
+          "seconds": 0.6912546659999934,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-master-layout.mjs",
+          "seconds": 0.04590654200001154,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-playability-overrides.mjs",
+          "seconds": 0.043739624999987424,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-pressure-model.mjs",
+          "seconds": 0.034350124999997206,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-restricted-bedroom-wing.mjs",
+          "seconds": 1.7186700419999834,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-runtime-layout.mjs",
+          "seconds": 4.487501208000001,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sniff-and-tail.mjs",
+          "seconds": 0.04240445800000452,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sprint-physics.mjs",
+          "seconds": 0.03871404199997778,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-tidy-data.mjs",
+          "seconds": 0.35382904099998996,
+          "exitCode": 0
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "workers": 3,
+      "seconds": 20.054146000000006,
+      "checks": [
+        {
+          "file": "verify-broichan-actions.mjs",
+          "seconds": 0.03993812500001513,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-broichan-locomotion.mjs",
+          "seconds": 0.06434645799998544,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-bumtache-direction.mjs",
+          "seconds": 0.046238999999972295,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-camera-zoom.mjs",
+          "seconds": 0.035135041999979875,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-cats.mjs",
+          "seconds": 1.2086098749999947,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-circulation.mjs",
+          "seconds": 0.37241754200001015,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-collision-response.mjs",
+          "seconds": 0.03377091699998709,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-compact-pose-and-taps.mjs",
+          "seconds": 0.048416334000008644,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-crawl-physics.mjs",
+          "seconds": 0.03551716700001271,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-directional-actions.mjs",
+          "seconds": 0.041402584000024945,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-editor.mjs",
+          "seconds": 1.3812734160000109,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-wall-collision.mjs",
+          "seconds": 0.04137079200000153,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-girls-encounter.mjs",
+          "seconds": 2.2103303749999905,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-grandma-pa.mjs",
+          "seconds": 18.79819570899999,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-hidden-items.mjs",
+          "seconds": 0.042672416999994314,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-recruitment.mjs",
+          "seconds": 0.32294670800000314,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-restoration.mjs",
+          "seconds": 0.07232399999999325,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-layout-collision.mjs",
+          "seconds": 0.03576020900000003,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-living-room-mission.mjs",
+          "seconds": 3.052386750000005,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-locomotion-mirroring.mjs",
+          "seconds": 0.7040409170000057,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-master-layout.mjs",
+          "seconds": 0.048870374999998606,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-playability-overrides.mjs",
+          "seconds": 0.04363679099999718,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-pressure-model.mjs",
+          "seconds": 0.03451066699999501,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-restricted-bedroom-wing.mjs",
+          "seconds": 1.7663956659999966,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-runtime-layout.mjs",
+          "seconds": 4.483157500000001,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sniff-and-tail.mjs",
+          "seconds": 0.0428655420000141,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sprint-physics.mjs",
+          "seconds": 0.0411378749999858,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-tidy-data.mjs",
+          "seconds": 0.3730542089999944,
+          "exitCode": 0
+        }
+      ]
+    }
+  ],
+  "after": [
+    {
+      "repeat": 1,
+      "workers": 1,
+      "seconds": 17.683064666000003,
+      "checks": [
+        {
+          "file": "verify-broichan-actions.mjs",
+          "seconds": 0.038297541000000004,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-broichan-locomotion.mjs",
+          "seconds": 0.06334862499999999,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-bumtache-direction.mjs",
+          "seconds": 0.042278374999999986,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-camera-zoom.mjs",
+          "seconds": 0.034375125,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-cats.mjs",
+          "seconds": 1.024301041,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-circulation.mjs",
+          "seconds": 0.3561823750000001,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-collision-response.mjs",
+          "seconds": 0.036042999999999895,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-compact-pose-and-taps.mjs",
+          "seconds": 0.046075792000000095,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-crawl-physics.mjs",
+          "seconds": 0.03337520900000004,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-directional-actions.mjs",
+          "seconds": 0.044787000000000035,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-editor.mjs",
+          "seconds": 1.095894083,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-wall-collision.mjs",
+          "seconds": 0.04195979099999977,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-girls-encounter.mjs",
+          "seconds": 1.0677087500000002,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-grandma-pa.mjs",
+          "seconds": 5.612294875,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-hidden-items.mjs",
+          "seconds": 0.04434612500000003,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-recruitment.mjs",
+          "seconds": 0.32905433399999856,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-restoration.mjs",
+          "seconds": 0.06582599999999911,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-layout-collision.mjs",
+          "seconds": 0.03386833299999853,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-living-room-mission.mjs",
+          "seconds": 1.9536997499999997,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-locomotion-mirroring.mjs",
+          "seconds": 0.7026491249999999,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-master-layout.mjs",
+          "seconds": 0.04630329200000051,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-playability-overrides.mjs",
+          "seconds": 0.0469555419999997,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-pressure-model.mjs",
+          "seconds": 0.034766540999999054,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-restricted-bedroom-wing.mjs",
+          "seconds": 1.498198792000001,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-runtime-layout.mjs",
+          "seconds": 2.980023166000001,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sniff-and-tail.mjs",
+          "seconds": 0.04182241600000271,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sprint-physics.mjs",
+          "seconds": 0.037249707999999375,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-tidy-data.mjs",
+          "seconds": 0.33001774999999905,
+          "exitCode": 0
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "workers": 3,
+      "seconds": 6.781732416999999,
+      "checks": [
+        {
+          "file": "verify-broichan-actions.mjs",
+          "seconds": 0.039723707999997714,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-broichan-locomotion.mjs",
+          "seconds": 0.06557066699999996,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-bumtache-direction.mjs",
+          "seconds": 0.04366100000000006,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-camera-zoom.mjs",
+          "seconds": 0.03810766599999988,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-cats.mjs",
+          "seconds": 1.0365957920000002,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-circulation.mjs",
+          "seconds": 0.3594514170000002,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-collision-response.mjs",
+          "seconds": 0.03321020800000042,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-compact-pose-and-taps.mjs",
+          "seconds": 0.04708629199999996,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-crawl-physics.mjs",
+          "seconds": 0.03378654100000131,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-directional-actions.mjs",
+          "seconds": 0.039262417000001736,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-editor.mjs",
+          "seconds": 1.0844868749999987,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-wall-collision.mjs",
+          "seconds": 0.042511750000001486,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-girls-encounter.mjs",
+          "seconds": 1.0843874170000016,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-grandma-pa.mjs",
+          "seconds": 5.700390750000002,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-hidden-items.mjs",
+          "seconds": 0.04562208300000202,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-recruitment.mjs",
+          "seconds": 0.3528854169999977,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-restoration.mjs",
+          "seconds": 0.07221895799999765,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-layout-collision.mjs",
+          "seconds": 0.03666966700000194,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-living-room-mission.mjs",
+          "seconds": 1.9927826250000034,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-locomotion-mirroring.mjs",
+          "seconds": 0.7078182080000006,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-master-layout.mjs",
+          "seconds": 0.046608875000001715,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-playability-overrides.mjs",
+          "seconds": 0.04442570899999919,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-pressure-model.mjs",
+          "seconds": 0.03456437500000174,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-restricted-bedroom-wing.mjs",
+          "seconds": 1.4968818750000028,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-runtime-layout.mjs",
+          "seconds": 2.966810791,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sniff-and-tail.mjs",
+          "seconds": 0.04335629200000039,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sprint-physics.mjs",
+          "seconds": 0.041398333000001,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-tidy-data.mjs",
+          "seconds": 0.3470637910000005,
+          "exitCode": 0
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "workers": 1,
+      "seconds": 17.53529775,
+      "checks": [
+        {
+          "file": "verify-broichan-actions.mjs",
+          "seconds": 0.04025454099999842,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-broichan-locomotion.mjs",
+          "seconds": 0.06269066699999894,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-bumtache-direction.mjs",
+          "seconds": 0.04108037500000137,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-camera-zoom.mjs",
+          "seconds": 0.034138041999998675,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-cats.mjs",
+          "seconds": 1.015054417000003,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-circulation.mjs",
+          "seconds": 0.3394276250000003,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-collision-response.mjs",
+          "seconds": 0.03345883400000094,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-compact-pose-and-taps.mjs",
+          "seconds": 0.045753166999998936,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-crawl-physics.mjs",
+          "seconds": 0.0358705000000009,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-directional-actions.mjs",
+          "seconds": 0.03892008300000089,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-editor.mjs",
+          "seconds": 1.0604489160000012,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-wall-collision.mjs",
+          "seconds": 0.04300733300000138,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-girls-encounter.mjs",
+          "seconds": 1.0648271249999999,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-grandma-pa.mjs",
+          "seconds": 5.588723042000002,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-hidden-items.mjs",
+          "seconds": 0.04352145899999596,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-recruitment.mjs",
+          "seconds": 0.33354145900000004,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-restoration.mjs",
+          "seconds": 0.06869075000000158,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-layout-collision.mjs",
+          "seconds": 0.03767866700000013,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-living-room-mission.mjs",
+          "seconds": 1.9543952500000015,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-locomotion-mirroring.mjs",
+          "seconds": 0.694757458,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-master-layout.mjs",
+          "seconds": 0.04585408300000563,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-playability-overrides.mjs",
+          "seconds": 0.04185199999999895,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-pressure-model.mjs",
+          "seconds": 0.03628954099999828,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-restricted-bedroom-wing.mjs",
+          "seconds": 1.4646800409999996,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-runtime-layout.mjs",
+          "seconds": 2.950968166999999,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sniff-and-tail.mjs",
+          "seconds": 0.04271662500000093,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sprint-physics.mjs",
+          "seconds": 0.04055108399999881,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-tidy-data.mjs",
+          "seconds": 0.33534354199999505,
+          "exitCode": 0
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "workers": 3,
+      "seconds": 6.778591042,
+      "checks": [
+        {
+          "file": "verify-broichan-actions.mjs",
+          "seconds": 0.0412174159999995,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-broichan-locomotion.mjs",
+          "seconds": 0.06742945900000631,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-bumtache-direction.mjs",
+          "seconds": 0.04551862500000425,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-camera-zoom.mjs",
+          "seconds": 0.03685058299999946,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-cats.mjs",
+          "seconds": 1.0480646659999984,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-circulation.mjs",
+          "seconds": 0.3572562909999979,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-collision-response.mjs",
+          "seconds": 0.03621279099999811,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-compact-pose-and-taps.mjs",
+          "seconds": 0.04783216600000014,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-crawl-physics.mjs",
+          "seconds": 0.03441908400000102,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-directional-actions.mjs",
+          "seconds": 0.04279658299999573,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-editor.mjs",
+          "seconds": 1.0985438330000035,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-wall-collision.mjs",
+          "seconds": 0.04352474999999686,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-girls-encounter.mjs",
+          "seconds": 1.095377999999997,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-grandma-pa.mjs",
+          "seconds": 5.683821667000004,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-hidden-items.mjs",
+          "seconds": 0.04487808300000325,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-recruitment.mjs",
+          "seconds": 0.3546659589999981,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-restoration.mjs",
+          "seconds": 0.07549104100000113,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-layout-collision.mjs",
+          "seconds": 0.03708108300000458,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-living-room-mission.mjs",
+          "seconds": 1.9911782499999973,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-locomotion-mirroring.mjs",
+          "seconds": 0.7142562499999986,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-master-layout.mjs",
+          "seconds": 0.0477083749999947,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-playability-overrides.mjs",
+          "seconds": 0.04364862500000163,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-pressure-model.mjs",
+          "seconds": 0.03480474999999569,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-restricted-bedroom-wing.mjs",
+          "seconds": 1.5205227090000044,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-runtime-layout.mjs",
+          "seconds": 2.9623901660000045,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sniff-and-tail.mjs",
+          "seconds": 0.04454174999999668,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sprint-physics.mjs",
+          "seconds": 0.04124433400000271,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-tidy-data.mjs",
+          "seconds": 0.3452950830000045,
+          "exitCode": 0
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "workers": 1,
+      "seconds": 17.480305333999997,
+      "checks": [
+        {
+          "file": "verify-broichan-actions.mjs",
+          "seconds": 0.03876437499999884,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-broichan-locomotion.mjs",
+          "seconds": 0.062023667000001295,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-bumtache-direction.mjs",
+          "seconds": 0.04222712499999761,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-camera-zoom.mjs",
+          "seconds": 0.03211779100000422,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-cats.mjs",
+          "seconds": 1.0064082500000004,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-circulation.mjs",
+          "seconds": 0.335390542000001,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-collision-response.mjs",
+          "seconds": 0.03385333399999945,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-compact-pose-and-taps.mjs",
+          "seconds": 0.04475904199999786,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-crawl-physics.mjs",
+          "seconds": 0.03378725000000122,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-directional-actions.mjs",
+          "seconds": 0.03888020900000265,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-editor.mjs",
+          "seconds": 1.0471974590000026,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-wall-collision.mjs",
+          "seconds": 0.03939791700000205,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-girls-encounter.mjs",
+          "seconds": 1.035297458999994,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-grandma-pa.mjs",
+          "seconds": 5.5735,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-hidden-items.mjs",
+          "seconds": 0.04247695799999929,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-recruitment.mjs",
+          "seconds": 0.3326547499999942,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-restoration.mjs",
+          "seconds": 0.06835562500000378,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-layout-collision.mjs",
+          "seconds": 0.03674949999999808,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-living-room-mission.mjs",
+          "seconds": 1.9580268749999958,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-locomotion-mirroring.mjs",
+          "seconds": 0.6927854589999988,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-master-layout.mjs",
+          "seconds": 0.04476258300000336,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-playability-overrides.mjs",
+          "seconds": 0.041926290999996126,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-pressure-model.mjs",
+          "seconds": 0.03210216699999728,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-restricted-bedroom-wing.mjs",
+          "seconds": 1.472702916999995,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-runtime-layout.mjs",
+          "seconds": 2.974761083999998,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sniff-and-tail.mjs",
+          "seconds": 0.04464170799999556,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sprint-physics.mjs",
+          "seconds": 0.03942304199999489,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-tidy-data.mjs",
+          "seconds": 0.3345767909999995,
+          "exitCode": 0
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "workers": 3,
+      "seconds": 6.781757041999997,
+      "checks": [
+        {
+          "file": "verify-broichan-actions.mjs",
+          "seconds": 0.041040374999996854,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-broichan-locomotion.mjs",
+          "seconds": 0.06559145900000295,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-bumtache-direction.mjs",
+          "seconds": 0.04465483299999323,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-camera-zoom.mjs",
+          "seconds": 0.03517441599999438,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-cats.mjs",
+          "seconds": 1.0592864580000023,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-circulation.mjs",
+          "seconds": 0.35867566700000314,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-collision-response.mjs",
+          "seconds": 0.03524529200000688,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-compact-pose-and-taps.mjs",
+          "seconds": 0.04745904100000917,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-crawl-physics.mjs",
+          "seconds": 0.035623082999998584,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-directional-actions.mjs",
+          "seconds": 0.03951737499999581,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-editor.mjs",
+          "seconds": 1.1039392079999961,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-furniture-wall-collision.mjs",
+          "seconds": 0.04271683299999859,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-girls-encounter.mjs",
+          "seconds": 1.1036140000000014,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-grandma-pa.mjs",
+          "seconds": 5.676786625000008,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-hidden-items.mjs",
+          "seconds": 0.04314558300000499,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-recruitment.mjs",
+          "seconds": 0.343317750000002,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-james-restoration.mjs",
+          "seconds": 0.0713602499999979,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-layout-collision.mjs",
+          "seconds": 0.036548959000007014,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-living-room-mission.mjs",
+          "seconds": 1.9776575000000012,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-locomotion-mirroring.mjs",
+          "seconds": 0.7105570000000007,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-master-layout.mjs",
+          "seconds": 0.04812774999999965,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-playability-overrides.mjs",
+          "seconds": 0.04462329100001079,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-pressure-model.mjs",
+          "seconds": 0.03567874999999185,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-restricted-bedroom-wing.mjs",
+          "seconds": 1.4978850840000086,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-runtime-layout.mjs",
+          "seconds": 2.9883258339999883,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sniff-and-tail.mjs",
+          "seconds": 0.04479654199999641,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-sprint-physics.mjs",
+          "seconds": 0.04033375000000524,
+          "exitCode": 0
+        },
+        {
+          "file": "verify-tidy-data.mjs",
+          "seconds": 0.3538065000000061,
+          "exitCode": 0
+        }
+      ]
+    }
+  ]
+}

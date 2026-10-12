@@ -1,4 +1,4 @@
-import { circleTouchesSolid } from './collision-geometry.js';
+import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 
 // Real stored work advances the sequence. Hint timers only choose wording.
 export const LIVING_ROOM_GUIDANCE = Object.freeze({ attentionSeconds: 14, clueSeconds: 30, completionSeconds: 7 });

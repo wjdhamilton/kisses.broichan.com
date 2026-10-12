@@ -1,0 +1,252 @@
+import { actionPose, canPerformAction } from './broichan-actions.js?v=11-directional-return';
+import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=38-modular-behaviours';
+import { floorCats, blockingCats } from './cat-system.js?v=12-shared-visibility';
+import { familyActors, rugItemsRemaining } from './family-system.js?v=7-shared-visibility';
+import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=5-shared-geometry';
+import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
+
+// Presentation reads the current game; it never owns simulation state.
+export function createGameHud(runtime) {
+  const {
+    scenario, tuning, missionStrip, missionTitle, missionHint, missionHintButton, actionButtons,
+    controlsPanel, characterReadout, familyReadout, girlsReadout, catsReadout, jamesReadout,
+    toleranceValue, toleranceTitle, woodFrictionValue, woodFrictionInput, toleranceFill, toleranceNote,
+    debugTimerToggle, progressValue, cameraZoomOutput, statusText, carriedIndicator, carriedName,
+    carriedIconContext, carriedIcon, dropButton, jamesPressureMode, requiredItems, completedItems,
+    girlsRemainingItems, furnitureRemaining, playerControlLocked, drawCarriedItemIcon,
+  } = runtime;
+
+  function updateHud() {
+    const { state, editingFurniture } = runtime;
+    const mission = state.livingRoomMission;
+    const nextMission = householdMissionText(state.householdSequence, {
+      legoRemaining: legoRemaining(state.girls), playingGirls: girlsBlockingLegoSweep(state.girls),
+      parentsArrived: Boolean(state.family?.pa.arrived && state.family?.grandma.arrived),
+    });
+    missionStrip.hidden = !mission || editingFurniture || !['playing', 'mission-cue'].includes(state.status)
+      || (!nextMission && mission.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
+    if (mission) {
+      const title = nextMission?.title ?? livingRoomMissionText(mission, state.furnitureRestoration.jobs);
+      const hint = nextMission?.hint ?? mission.hint;
+      if (missionTitle.textContent !== title) missionTitle.textContent = title;
+      if (missionHint.textContent !== hint) missionHint.textContent = hint;
+      missionHintButton.hidden = nextMission ? state.householdSequence.phase !== 'library' : mission.complete;
+      missionStrip.dataset.phase = nextMission ? state.householdSequence.phase : mission.phase;
+      missionStrip.dataset.complete = String(!nextMission && mission.complete);
+      missionStrip.dataset.hintLevel = String(nextMission ? state.householdSequence.hintLevel : mission.hintLevel);
+    }
+    const actionBlocked = editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
+    const fartEnabled = girlsFartAvailable(state.girls);
+    for (const button of actionButtons) {
+      const fartUnavailable = button.dataset.dogAction === "fart" && (!fartEnabled || state.girls.fartSupply <= 0);
+      const heldByCharacter = Boolean(state.girls?.cuddledBy) || girlsRestrainingPlayer(state.girls);
+      const cuddleBlocked = heldByCharacter && button.dataset.dogAction !== "fart";
+      button.hidden = button.dataset.dogAction === "fart" && !fartEnabled;
+      button.disabled = actionBlocked || fartUnavailable || cuddleBlocked;
+      button.setAttribute("aria-pressed", String(state.player.action?.kind === button.dataset.dogAction));
+    }
+    if (scenario === "character") {
+      characterReadout.hidden = false;
+      const pose = actionPose(state.player.action);
+      characterReadout.textContent = `Character practice · timer frozen: ${state.debugTimerFrozen ? "yes" : "no"} · ${pose.kind} · (${Math.round(state.player.x)}, ${Math.round(state.player.y)})`;
+    }
+    updateJamesHud();
+    updateGirlsHud();
+    updateCatsHud();
+    updateFamilyHud();
+    const catQa = scenario === 'cats';
+    const total = catQa ? (state.cats?.requiredCatIds.length ?? 0) : state.originalItemCount;
+    const complete = catQa ? (state.cats?.handledCatIds.length ?? 0)
+      : total - girlsRemainingItems();
+    toleranceValue.textContent = tuning.lornaEnabled ? `${Math.ceil(state.tolerance)}%` : "OFF";
+    toleranceTitle.textContent = tuning.lornaEnabled ? "Lorna’s window of tolerance" : `Practice · wood friction ${tuning.woodFriction.toFixed(2)}×`;
+    woodFrictionValue.textContent = `${tuning.woodFriction.toFixed(2)}×`;
+    woodFrictionInput.setAttribute("aria-valuetext", `${tuning.woodFriction.toFixed(2)} times original wood friction`);
+    toleranceFill.style.width = `${Math.max(0, state.tolerance)}%`;
+    toleranceNote.textContent = `${state.debugTimerFrozen ? "DEBUG — timer frozen. " : ""}Tolerance drain: ${state.toleranceDrainRate.toFixed(1)}%/s · ${total - complete} ${catQa ? 'cats await Lucy' : 'items remain'}`;
+    if (state.family) toleranceNote.textContent += ` · rug ${state.family.hoover.mode === 'finished' ? 'clean' : 'needs hoovering'}`;
+    if (state.family?.grandma.mode === 'chatting') toleranceNote.textContent += ' · Grandma is keeping the visitors talking';
+    if (!tuning.lornaEnabled) toleranceNote.textContent = state.family
+      ? 'Practice — tolerance drain and the taxi deadline are paused. Lorna is busy cooking; the household keeps moving.'
+      : 'Lorna off — free practice. Patrol, forced returns and tolerance countdown are disabled.';
+    debugTimerToggle.disabled = !tuning.lornaEnabled;
+    debugTimerToggle.classList.toggle("is-frozen", state.debugTimerFrozen);
+    debugTimerToggle.setAttribute("aria-pressed", String(state.debugTimerFrozen));
+    debugTimerToggle.textContent = state.debugTimerFrozen
+      ? "Debug: resume tolerance timer"
+      : "Debug: freeze tolerance timer";
+    const furnitureCount = state.furnitureRestoration?.jobs.length ?? 0;
+    progressValue.textContent = `${complete + furnitureCount - furnitureRemaining()} / ${total + furnitureCount}`;
+    cameraZoomOutput.value = `${Math.round(clampCameraZoom(state.cameraZoom) * 100)}%`;
+    cameraZoomOutput.textContent = cameraZoomOutput.value;
+    statusText.textContent = state.message;
+    const carriedItem = state.looseItems.find((item) => item.id === state.player.carryingId);
+    carriedIndicator.classList.toggle("is-empty", !carriedItem);
+    carriedIndicator.setAttribute("aria-label", carriedItem ? `Held item: ${carriedItem.label}` : "Held item: empty");
+    if (carriedItem) {
+      carriedName.textContent = carriedItem.label;
+      if (carriedIndicator.dataset.itemId !== carriedItem.id) {
+        drawCarriedItemIcon(carriedItem);
+        carriedIndicator.dataset.itemId = carriedItem.id;
+      }
+    } else {
+      carriedName.textContent = "";
+      carriedIconContext.clearRect(0, 0, carriedIcon.width, carriedIcon.height);
+      delete carriedIndicator.dataset.itemId;
+    }
+    dropButton.disabled = state.status !== "playing" || !controlsPanel.hidden || playerControlLocked() || !state.player.carryingId;
+  }
+
+  function updateFamilyHud() {
+    const { state } = runtime;
+    const family = state.family;
+    familyReadout.hidden = !family;
+    if (!family) return;
+    const { pa, grandma, hoover } = family;
+    const rugCount = rugItemsRemaining(family, state.looseItems).length;
+    familyReadout.textContent = `GRANDMA & PA · Lorna’s parents\n${pa.arrived
+      ? `Pa: ${pa.waitingForRoute ? 'waiting for a clear route' : pa.mode}${pa.recruited ? '' : ' — face him and press B'}`
+      : 'Grandma and Pa are in the lobby'} · rug: ${rugCount} loose items · hoover: ${hoover.mode}\nGrandma: ${grandma.mode}${grandma.mode === 'helping-lorna' && !grandma.calledForGuests ? ' — face her in the kitchen and press B' : ''} · ${family.granny.arrived ? 'Granny and Grandpa have arrived by airport taxi' : 'Granny and Grandpa are coming by airport taxi'}\nLorna is stirring a saucepan for the visitors. ${family.attackRemaining > 0 ? 'Broichan is attacking the hoover — useful time is being lost!' : hoover.mode === 'warning' || hoover.mode === 'operating' ? 'Keep Broichan away from the operating hoover!' : ''}`;
+    familyReadout.dataset.paMode = pa.mode;
+    familyReadout.dataset.paRecruited = String(pa.recruited);
+    familyReadout.dataset.grandmaMode = grandma.mode;
+    familyReadout.dataset.grandmaCalled = String(grandma.calledForGuests);
+    familyReadout.dataset.hoover = hoover.mode;
+    familyReadout.dataset.reprieveUsed = String(family.reprieveUsed);
+    familyReadout.dataset.attackCount = String(family.attackCount);
+    familyReadout.dataset.actorPositions = JSON.stringify(familyActors(family).map(actor => ({ id: actor.id, x: actor.x, y: actor.y })));
+  }
+
+  function updateGirlsHud() {
+    const { state } = runtime;
+    const encounter = state.girls;
+    girlsReadout.hidden = !encounter;
+    if (!encounter) return;
+    const modes = Object.fromEntries(encounter.girls.map(girl => [girl.id, girl.mode]));
+    const cuddle = encounter.cuddledBy
+      ? ` · ${encounter.girls.find(girl => girl.id === encounter.cuddledBy)?.label ?? encounter.cuddledBy} is cuddling Broichan`
+      : "";
+    const restraint = encounter.playCirclePush
+      ? ` · ${encounter.girls.find(girl => girl.id === encounter.playCirclePush.girlId)?.label ?? 'A girl'} is pushing Broichan out`
+      : '';
+    const lucy = encounter.girls.find(girl => girl.id === 'lucy');
+    const targetCatId = encounter.lucyCall?.targetCatId ?? lucy?.catTask?.targetCatId
+      ?? lucy?.carriedToRoomCatId ?? '';
+    const targetCatLabel = state.cats?.cats.find(cat => cat.id === targetCatId)?.label ?? targetCatId;
+    const activityLabel = girl => ({
+      'roaming-to-destination': `roaming to ${girl.roamTargetLabel ?? 'another room'}`,
+      'approaching-couch': 'heading for the couch',
+      'couch-flipping': 'forward-flipping over the couch',
+      'couch-sitting': 'sitting on the couch',
+      'couch-standing-up': 'getting up from the couch',
+    })[girl.mode] ?? girl.mode;
+    const title = encounter.config.hudTitle ?? 'THE GIRLS';
+    const summary = encounter.config.id === 'cats'
+      ? `${state.cats?.handledCatIds.length ?? 0} / ${state.cats?.requiredCatIds.length ?? 0} cats helped`
+      : `${girlsBlockingLegoSweep(encounter)} still playing with Lego · ${legoRemaining(encounter)} Lego · ${roomItemsRemaining(encounter)} room items · ${requiredItems().length - completedItems().length} dropped items`;
+    girlsReadout.textContent = `${title}\n${encounter.girls.map(girl => `${girl.label}: ${girl.waitingForRoute ? "waiting for a clear route" : activityLabel(girl)}${girl.roomItemsRemaining ? ` (${girl.roomItemsRemaining} room items)` : ''}`).join(" · ")}\n${summary}${targetCatId ? ` · Lucy target: ${targetCatLabel}` : ''}${cuddle}${restraint}`;
+    girlsReadout.dataset.girlIds = encounter.girls.map(girl => girl.id).join(",");
+    girlsReadout.dataset.modes = JSON.stringify(modes);
+    girlsReadout.dataset.cuddledBy = encounter.cuddledBy ?? "";
+    girlsReadout.dataset.restrainedBy = encounter.playCirclePush?.girlId ?? '';
+    girlsReadout.dataset.girlsRemaining = String(girlsBlockingLegoSweep(encounter));
+    girlsReadout.dataset.legoRemaining = String(legoRemaining(encounter));
+    girlsReadout.dataset.roomItemsRemaining = String(roomItemsRemaining(encounter));
+    girlsReadout.dataset.droppedItemsRemaining = String(requiredItems().length - completedItems().length);
+    girlsReadout.dataset.complete = String(encounter.complete);
+    girlsReadout.dataset.lucyTargetCatId = targetCatId;
+    girlsReadout.dataset.lucyCall = encounter.lucyCall ? String(encounter.lucyCall.elapsed) : '';
+  }
+
+  function updateCatsHud() {
+    const { state } = runtime;
+    const system = state.cats;
+    catsReadout.hidden = !system;
+    if (!system) return;
+    const lucy = state.girls?.girls.find(girl => girl.id === 'lucy');
+    const targetCatId = state.girls?.lucyCall?.targetCatId ?? lucy?.catTask?.targetCatId
+      ?? lucy?.carriedToRoomCatId ?? '';
+    const targetCatLabel = system.cats.find(cat => cat.id === targetCatId)?.label ?? targetCatId;
+    const houseCatHelper = state.girls?.config.id === 'house-cats';
+    const unsettledCats = system.cats.some(cat => cat.mode !== 'cuddling-in-room');
+    const modes = Object.fromEntries(system.cats.map(cat => [cat.id, cat.mode]));
+    const positions = Object.fromEntries(system.cats.map(cat => [cat.id, {
+      x: Math.round(cat.x), y: Math.round(cat.y), waiting: cat.waitingForRoute,
+      blockedBy: cat.blockedById ?? '', surface: cat.surface,
+      furnitureId: cat.mode === 'cuddling-in-room'
+        ? cat.cuddleFurnitureSpot?.furnitureId ?? ''
+        : cat.surface === 'furniture'
+        ? cat.furnitureRestSpots?.[cat.activeFurnitureSpotIndex]?.furnitureId ?? cat.cuddleFurnitureSpot?.furnitureId ?? ''
+        : cat.routeTarget?.kind === 'furniture-return' ? cat.routeTarget.furnitureId : '',
+    }]));
+    const lucyActivity = state.girls?.lucyCall
+      ? 'listening for Broichan'
+      : lucy?.carriedToRoomCatId
+        ? 'taking the cat to her room'
+      : ({
+        'going-to-cat': 'coming to the cat',
+        'collecting-cat': 'picking up the cat',
+        'carrying-cat': 'carrying the cat to her room',
+      })[lucy?.mode] ?? lucy?.mode;
+    const helperLine = houseCatHelper
+      ? `\nLucy: ${lucyActivity}${targetCatLabel ? ` · helping ${targetCatLabel}` : ''}${targetCatId ? '' : unsettledCats
+        ? legoRemaining(state.girls) > 0
+          ? ['packed', 'gathering'].includes(state.girls.legoStage)
+            ? ' · Lucy will help with cats after the library task.'
+            : ' · Lucy is with the Lego; clear it before calling her to a cat.'
+          : ' · Hold Space near a cat to snort and whine for Lucy.'
+        : ' · All three cats have been helped.'}`
+      : targetCatId ? `\nLucy target: ${targetCatLabel}` : '';
+    catsReadout.textContent = `CATS\n${system.cats.map(cat => `${cat.label}: ${cat.waitingForRoute
+      ? 'waiting for a clear route' : cat.mode === 'cuddling-in-room' ? 'cuddling with Lucy'
+        : cat.surface === 'furniture' ? `resting on ${cat.furnitureRestSpots?.[cat.activeFurnitureSpotIndex]?.label ?? 'furniture'}`
+          : cat.mode === 'returning-to-furniture'
+            ? `finding ${cat.furnitureRestSpots?.[cat.routeTarget?.furnitureSpotIndex]?.label ?? 'a perch'}`
+            : cat.mode}`).join(' · ')}${helperLine}`;
+    catsReadout.dataset.catIds = system.cats.map(cat => cat.id).join(',');
+    catsReadout.dataset.modes = JSON.stringify(modes);
+    catsReadout.dataset.positions = JSON.stringify(positions);
+    catsReadout.dataset.lucyTargetCatId = targetCatId;
+    catsReadout.dataset.groundedCats = String(floorCats(system).length);
+    catsReadout.dataset.perchedBlockers = String(blockingCats(system).length);
+    catsReadout.dataset.settled = String(system.cats.filter(cat => cat.mode === 'cuddling-in-room').length);
+  }
+
+  function updateJamesHud() {
+    const { state, jamesEncounter } = runtime;
+    const james = state.james;
+    jamesReadout.hidden = !james;
+    if (!james) return;
+    const hints = {
+      lounging: "James is lying on the sofa, feet to the west. Face him and flash B to activate him.",
+      "getting-up": james.waitingToStand
+        ? "James is waiting for Broichan to move before getting off the sofa."
+        : "The bum-tache worked. James is getting off the sofa to help.",
+      obstruct: "James is in the way. Face him, press B, and wait for the light.",
+      reaction: james.speech,
+      seeking: "James is choosing something to put away. Don't block his route.",
+      pondering: "James is stuck pondering. Approach, face him and flash B to get him moving.",
+      storing: "He’s putting it away. Leave the passage clear.",
+      "after-store": "That item is away. James pauses before choosing what to do next.",
+      distracted: "He’s stopped to look at his phone! Face him and flash B again.",
+      idle: "James is looking for more loose items to put away.",
+    };
+    jamesReadout.textContent = `JAMES · ${james.completedCount} put away\n${hints[james.mode] ?? james.speech}`;
+    if (scenario === "james") {
+      jamesReadout.textContent += `\n${jamesEncounter.label}${jamesPressureMode ? " · TIME PRESSURE" : ""} · Recruit → leave him working → watch for stuck pondering or phone use`;
+    }
+    if (state.status === "success") {
+      jamesReadout.textContent = `JAMES · ${james.completedCount} put away\nEverything is stored. Press R to play again.`;
+    }
+    // Read-only, DOM-visible encounter telemetry for the dedicated play check.
+    jamesReadout.dataset.mode = james.mode;
+    jamesReadout.dataset.completed = String(james.completedCount);
+    jamesReadout.dataset.playerX = String(Math.round(state.player.x));
+    jamesReadout.dataset.playerY = String(Math.round(state.player.y));
+    jamesReadout.dataset.jamesX = String(Math.round(james.x));
+    jamesReadout.dataset.jamesY = String(Math.round(james.y));
+    jamesReadout.dataset.milestones = JSON.stringify(james.milestones);
+  }
+
+  return { updateHud, updateFamilyHud, updateGirlsHud, updateCatsHud, updateJamesHud };
+}

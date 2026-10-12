@@ -1,5 +1,5 @@
-import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=9-nervous-passing';
-import { catOccludingFurniture } from './cat-occlusion.js?v=3-nervous-cats';
+import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=12-shared-visibility';
+import { catOccludingFurniture } from './cat-occlusion.js?v=4-shared-geometry';
 
 export function catVisualSignature(cat) {
   return `${cat.coat}|${cat.secondaryCoat}|${cat.marking}|${cat.markingStyle}`;

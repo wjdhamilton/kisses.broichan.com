@@ -1,0 +1,748 @@
+{
+  "sampledSelfTime": {
+    "baseline": [
+      {
+        "function": "(anonymous) src/game.js:296",
+        "selfMilliseconds": 6762.952000000027
+      },
+      {
+        "function": "hitsSolid src/game.js:295",
+        "selfMilliseconds": 2225.8350000000078
+      },
+      {
+        "function": "rectangleOffset src/collision-geometry.js:50",
+        "selfMilliseconds": 2124.4700000000034
+      },
+      {
+        "function": "circleTouchesSolid src/collision-geometry.js:58",
+        "selfMilliseconds": 1658.892000000003
+      },
+      {
+        "function": "localPoint src/collision-geometry.js:24",
+        "selfMilliseconds": 1172.2599999999989
+      },
+      {
+        "function": "floorActors src/game.js:307",
+        "selfMilliseconds": 982.5559999999978
+      },
+      {
+        "function": "updateHooverPosition src/family-system.js:277",
+        "selfMilliseconds": 401.04699999999923
+      },
+      {
+        "function": "canAutonomousStand src/game.js:337",
+        "selfMilliseconds": 338.8339999999995
+      },
+      {
+        "function": "staticActorStand src/game.js:326",
+        "selfMilliseconds": 307.2689999999998
+      },
+      {
+        "function": "(anonymous) src/game.js:321",
+        "selfMilliseconds": 290.1879999999999
+      },
+      {
+        "function": "(garbage collector) :0",
+        "selfMilliseconds": 251.3929999999998
+      },
+      {
+        "function": "(program) :0",
+        "selfMilliseconds": 211.0499999999998
+      },
+      {
+        "function": "dynamicBlockerAt src/game.js:319",
+        "selfMilliseconds": 155.91899999999993
+      },
+      {
+        "function": "familyActors src/family-system.js:58",
+        "selfMilliseconds": 138.12500000000006
+      },
+      {
+        "function": "(anonymous) src/game.js:359",
+        "selfMilliseconds": 119.36300000000003
+      },
+      {
+        "function": "findForcedReturnRoute src/restricted-wing.js:187",
+        "selfMilliseconds": 111.71600000000002
+      },
+      {
+        "function": "traverseClear src/family-system.js:71",
+        "selfMilliseconds": 98.08800000000005
+      },
+      {
+        "function": "walkable src/game.js:359",
+        "selfMilliseconds": 85.216
+      },
+      {
+        "function": "walkable src/james-recruitment.js:294",
+        "selfMilliseconds": 85.14800000000002
+      },
+      {
+        "function": "standClear src/family-system.js:62",
+        "selfMilliseconds": 72.058
+      },
+      {
+        "function": "routeCoordinates src/restricted-wing.js:152",
+        "selfMilliseconds": 71.85600000000001
+      },
+      {
+        "function": "updatePa src/family-system.js:289",
+        "selfMilliseconds": 71.44399999999999
+      },
+      {
+        "function": "clearPoint src/living-room-furniture.js:51",
+        "selfMilliseconds": 67.81700000000001
+      },
+      {
+        "function": "(anonymous) src/living-room-furniture.js:53",
+        "selfMilliseconds": 66.942
+      },
+      {
+        "function": "(anonymous) src/family-system.js:59",
+        "selfMilliseconds": 52.596999999999994
+      },
+      {
+        "function": "moveTo src/family-system.js:140",
+        "selfMilliseconds": 52.166
+      },
+      {
+        "function": "update src/game.js:1751",
+        "selfMilliseconds": 49.442
+      },
+      {
+        "function": "context.canStand file:///private/tmp/kisses-refactor-baseline/before/scripts/verify-grandma-pa.mjs:210",
+        "selfMilliseconds": 42.47700000000002
+      },
+      {
+        "function": "floorMaterialAt src/game.js:1431",
+        "selfMilliseconds": 41.882000000000005
+      },
+      {
+        "function": "isCatGrounded src/cat-system.js:159",
+        "selfMilliseconds": 41.48100000000001
+      },
+      {
+        "function": "canAutonomousTraverse src/game.js:341",
+        "selfMilliseconds": 37.601
+      },
+      {
+        "function": "requiredItems src/game.js:791",
+        "selfMilliseconds": 33.95100000000001
+      },
+      {
+        "function": "distance src/family-system.js:13",
+        "selfMilliseconds": 33.757000000000005
+      },
+      {
+        "function": "(anonymous) verification-input.js:1",
+        "selfMilliseconds": 33.281000000000006
+      },
+      {
+        "function": "sweepTailGeometry src/broichan-renderer.js:176",
+        "selfMilliseconds": 30.631
+      }
+    ],
+    "final": [
+      {
+        "function": "floorActors src/game.js:249",
+        "selfMilliseconds": 945.9649999999974
+      },
+      {
+        "function": "staticActorStand src/game.js:268",
+        "selfMilliseconds": 327.4839999999996
+      },
+      {
+        "function": "updateHooverPosition src/family-system.js:277",
+        "selfMilliseconds": 313.5719999999996
+      },
+      {
+        "function": "canAutonomousStand src/game.js:280",
+        "selfMilliseconds": 306.44499999999965
+      },
+      {
+        "function": "(anonymous) src/game.js:263",
+        "selfMilliseconds": 263.9959999999997
+      },
+      {
+        "function": "hitsSolid src/collision-world.js:128",
+        "selfMilliseconds": 254.93199999999982
+      },
+      {
+        "function": "dynamicBlockerAt src/game.js:261",
+        "selfMilliseconds": 183.59999999999985
+      },
+      {
+        "function": "candidateIndices src/collision-world.js:100",
+        "selfMilliseconds": 145.11599999999999
+      },
+      {
+        "function": "(anonymous) src/game.js:302",
+        "selfMilliseconds": 137.55100000000002
+      },
+      {
+        "function": "familyActors src/family-system.js:58",
+        "selfMilliseconds": 133.47600000000003
+      },
+      {
+        "function": "(garbage collector) :0",
+        "selfMilliseconds": 118.10800000000005
+      },
+      {
+        "function": "boundsPadding src/collision-world.js:8",
+        "selfMilliseconds": 116.17
+      },
+      {
+        "function": "findForcedReturnRoute src/restricted-wing.js:147",
+        "selfMilliseconds": 105.50900000000004
+      },
+      {
+        "function": "(program) :0",
+        "selfMilliseconds": 104.72699999999998
+      },
+      {
+        "function": "traverseClear src/family-system.js:71",
+        "selfMilliseconds": 96.29899999999999
+      },
+      {
+        "function": "walkable src/game.js:302",
+        "selfMilliseconds": 92.27200000000003
+      },
+      {
+        "function": "syncSolids src/runtime-world.js:40",
+        "selfMilliseconds": 88.25399999999998
+      },
+      {
+        "function": "walkable src/james-recruitment.js:294",
+        "selfMilliseconds": 75.26099999999998
+      },
+      {
+        "function": "standClear src/family-system.js:62",
+        "selfMilliseconds": 74.554
+      },
+      {
+        "function": "(anonymous) src/living-room-furniture.js:53",
+        "selfMilliseconds": 70.87300000000002
+      },
+      {
+        "function": "routeCoordinates src/restricted-wing.js:112",
+        "selfMilliseconds": 68.28100000000002
+      },
+      {
+        "function": "hitsSolid src/game.js:240",
+        "selfMilliseconds": 67.86300000000001
+      },
+      {
+        "function": "updatePa src/family-system.js:289",
+        "selfMilliseconds": 58.948
+      },
+      {
+        "function": "circleTouchesRectangle src/collision-geometry.js:58",
+        "selfMilliseconds": 53.056000000000004
+      },
+      {
+        "function": "(anonymous) src/family-system.js:59",
+        "selfMilliseconds": 52.623999999999995
+      },
+      {
+        "function": "circleTouchesSolid src/collision-geometry.js:64",
+        "selfMilliseconds": 49.454
+      },
+      {
+        "function": "moveTo src/family-system.js:140",
+        "selfMilliseconds": 49.049000000000014
+      },
+      {
+        "function": "update src/game.js:1681",
+        "selfMilliseconds": 48.341
+      },
+      {
+        "function": "(anonymous) verification-input.js:1",
+        "selfMilliseconds": 46.512999999999984
+      },
+      {
+        "function": "clearPoint src/living-room-furniture.js:51",
+        "selfMilliseconds": 44.303000000000004
+      },
+      {
+        "function": "sweepTailGeometry src/broichan-renderer.js:176",
+        "selfMilliseconds": 42.370000000000005
+      },
+      {
+        "function": "context.canStand file:///Users/jameshamilton/other_projects/kisses.broichan.com/scripts/verify-grandma-pa.mjs:210",
+        "selfMilliseconds": 41.477000000000004
+      },
+      {
+        "function": "requiredItems src/game.js:729",
+        "selfMilliseconds": 37.76
+      },
+      {
+        "function": "floorMaterialAt src/game.js:1361",
+        "selfMilliseconds": 36.299
+      },
+      {
+        "function": "distance src/family-system.js:13",
+        "selfMilliseconds": 31.28900000000001
+      }
+    ]
+  },
+  "instrumentedPhasesMilliseconds": {
+    "baseline": [
+      {
+        "label": "vm.createContext",
+        "calls": 17,
+        "ms": 4.929624999999135
+      },
+      {
+        "label": "game initialization (cached compilation)",
+        "calls": 17,
+        "ms": 235.19991100000027
+      },
+      {
+        "label": "other VM calls",
+        "calls": 542,
+        "ms": 48.08857700000078
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 1200; frame += 1) { ",
+        "calls": 1,
+        "ms": 33.649791999999934
+      },
+      {
+        "label": "simulation JSON.stringify((() => { let failure=null, sawCatOuting=false; ",
+        "calls": 134,
+        "ms": 5684.323041999998
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(38.5 * 30); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 58.00016599999992
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(1 * 30); for (let frame = 0; frame ",
+        "calls": 6,
+        "ms": 22.23158299999932
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 3600; frame += 1) { ",
+        "calls": 1,
+        "ms": 125.72595799999999
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 240; frame += 1) { ",
+        "calls": 1,
+        "ms": 0.08229199999993853
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(2 * 60); for (let frame = 0; frame ",
+        "calls": 1,
+        "ms": 0.009000000000014552
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.13 * 60); for (let frame = 0; fra",
+        "calls": 2,
+        "ms": 0.6122490000004746
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.15 * 60); for (let frame = 0; fra",
+        "calls": 2,
+        "ms": 79.34287599999993
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.3 * 60); for (let frame = 0; fram",
+        "calls": 3,
+        "ms": 72.24195800000007
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.36 * 60); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 2.2525830000004134
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 540; frame += 1) { ",
+        "calls": 1,
+        "ms": 30.59191699999974
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.03333333333333333 * 30); for (let",
+        "calls": 2,
+        "ms": 31.476833000000624
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 1080; frame += 1) { ",
+        "calls": 1,
+        "ms": 54.129249999999956
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.016666666666666666 * 60); for (le",
+        "calls": 2,
+        "ms": 32.39366599999994
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(1 * 60); for (let frame = 0; frame ",
+        "calls": 5,
+        "ms": 14.839292000002388
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 2160; frame += 1) { ",
+        "calls": 1,
+        "ms": 110.15437499999916
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.008333333333333333 * 120); for (l",
+        "calls": 2,
+        "ms": 31.83391599999959
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(1 * 120); for (let frame = 0; frame",
+        "calls": 4,
+        "ms": 22.722666999998182
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.31 * 30); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 43.120584000000235
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(100 * 30); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 2267.025124999999
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(10 * 30); for (let frame = 0; frame",
+        "calls": 2,
+        "ms": 169.6357079999998
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.4 * 30); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 3.613792000000103
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.5 * 30); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 4.413916999999856
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.31 * 60); for (let frame = 0; fra",
+        "calls": 3,
+        "ms": 123.61487399999896
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(100 * 60); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 2355.6056659999995
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(10 * 60); for (let frame = 0; frame",
+        "calls": 2,
+        "ms": 200.14729199999965
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.4 * 60); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 3.8889170000002196
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.5 * 60); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 4.79766699999891
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.31 * 120); for (let frame = 0; fr",
+        "calls": 1,
+        "ms": 45.232874999999694
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(100 * 120); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 4105.030334000001
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(10 * 120); for (let frame = 0; fram",
+        "calls": 2,
+        "ms": 354.213832999998
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.4 * 120); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 6.932209000002331
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.5 * 120); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 7.936832999999751
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 1050; frame += 1) { ",
+        "calls": 1,
+        "ms": 668.1827499999999
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 2700; frame += 1) { ",
+        "calls": 1,
+        "ms": 1445.7124999999978
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 600; frame += 1) { ",
+        "calls": 1,
+        "ms": 133.80637500000012
+      }
+    ],
+    "final": [
+      {
+        "label": "vm.createContext",
+        "calls": 17,
+        "ms": 4.724040000000059
+      },
+      {
+        "label": "game initialization (cached compilation)",
+        "calls": 17,
+        "ms": 163.74166700000018
+      },
+      {
+        "label": "other VM calls",
+        "calls": 542,
+        "ms": 33.14961599999924
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 1200; frame += 1) { ",
+        "calls": 1,
+        "ms": 42.758083000000056
+      },
+      {
+        "label": "simulation JSON.stringify((() => { let failure=null, sawCatOuting=false; ",
+        "calls": 134,
+        "ms": 1579.4386209999993
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(38.5 * 30); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 49.58541700000001
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(1 * 30); for (let frame = 0; frame ",
+        "calls": 6,
+        "ms": 10.581124999999247
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 3600; frame += 1) { ",
+        "calls": 1,
+        "ms": 70.42449999999997
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 240; frame += 1) { ",
+        "calls": 1,
+        "ms": 0.1834999999999809
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(2 * 60); for (let frame = 0; frame ",
+        "calls": 1,
+        "ms": 0.010499999999979082
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.13 * 60); for (let frame = 0; fra",
+        "calls": 2,
+        "ms": 0.6790419999997539
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.15 * 60); for (let frame = 0; fra",
+        "calls": 2,
+        "ms": 22.934541999999965
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.3 * 60); for (let frame = 0; fram",
+        "calls": 3,
+        "ms": 21.80033400000002
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.36 * 60); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 1.5417079999999714
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 540; frame += 1) { ",
+        "calls": 1,
+        "ms": 22.562374999999975
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.03333333333333333 * 30); for (let",
+        "calls": 2,
+        "ms": 9.534416999999848
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 1080; frame += 1) { ",
+        "calls": 1,
+        "ms": 38.23774999999978
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.016666666666666666 * 60); for (le",
+        "calls": 2,
+        "ms": 10.08224999999993
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(1 * 60); for (let frame = 0; frame ",
+        "calls": 5,
+        "ms": 7.3540820000002896
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 2160; frame += 1) { ",
+        "calls": 1,
+        "ms": 76.050209
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.008333333333333333 * 120); for (l",
+        "calls": 2,
+        "ms": 8.874332999999751
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(1 * 120); for (let frame = 0; frame",
+        "calls": 4,
+        "ms": 10.383374999999432
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.31 * 30); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 10.930917000000136
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(100 * 30); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 551.904333
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(10 * 30); for (let frame = 0; frame",
+        "calls": 2,
+        "ms": 48.107416000000285
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.4 * 30); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 1.0625829999999041
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.5 * 30); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 1.3673330000001442
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.31 * 60); for (let frame = 0; fra",
+        "calls": 3,
+        "ms": 30.14070799999945
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(100 * 60); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 570.236958
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(10 * 60); for (let frame = 0; frame",
+        "calls": 2,
+        "ms": 59.63512499999979
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.4 * 60); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 1.1255000000001019
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.5 * 60); for (let frame = 0; fram",
+        "calls": 1,
+        "ms": 1.4049159999999574
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.31 * 120); for (let frame = 0; fr",
+        "calls": 1,
+        "ms": 11.505583000000115
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(100 * 120); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 1008.5462920000004
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(10 * 120); for (let frame = 0; fram",
+        "calls": 2,
+        "ms": 106.02016699999967
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.4 * 120); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 1.9785830000000715
+      },
+      {
+        "label": "simulation { const frames = Math.ceil(0.5 * 120); for (let frame = 0; fra",
+        "calls": 1,
+        "ms": 2.3204579999992347
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 1050; frame += 1) { ",
+        "calls": 1,
+        "ms": 164.94987500000025
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 2700; frame += 1) { ",
+        "calls": 1,
+        "ms": 335.36279099999956
+      },
+      {
+        "label": "simulation (() => { for (let frame = 0; frame < 600; frame += 1) { ",
+        "calls": 1,
+        "ms": 34.04058299999997
+      }
+    ]
+  },
+  "startupAndSetup": {
+    "startupMilliseconds": [
+      35.663291,
+      31.970208,
+      32.605875,
+      31.75133299999999,
+      30.47758299999998,
+      30.47716600000001,
+      29.56899999999999,
+      30.261749999999978,
+      29.749415999999997,
+      28.848791000000006
+    ],
+    "setupMilliseconds": {
+      "before": [
+        38.942499999999995,
+        7.1407500000000255,
+        6.570499999999981,
+        6.484708000000012,
+        6.417790999999966,
+        6.343416999999988,
+        5.375,
+        5.511041999999975,
+        5.236041,
+        5.5193329999999605,
+        5.196083999999985,
+        6.198791999999969,
+        5.613166999999976,
+        5.087666000000013,
+        5.261374999999987,
+        4.987915999999984,
+        4.938791999999978
+      ],
+      "after": [
+        32.80374999999998,
+        2.933290999999997,
+        3.463124999999991,
+        2.5165419999999585,
+        2.3342499999999973,
+        2.2523329999999646,
+        3.2022079999999846,
+        2.2919579999999655,
+        2.1737919999999917,
+        2.1614580000000387,
+        2.0393750000000637,
+        2.3115830000000415,
+        2.338624999999979,
+        2.2353329999999687,
+        2.290124999999989,
+        2.1866249999999354,
+        3.2761659999999893
+      ]
+    }
+  }
+}

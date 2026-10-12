@@ -1,30 +1,28 @@
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=2-shared-geometry';
+import { createGameHud } from './game-hud.js?v=2-shared-geometry';
+import { mountGameInput } from './game-input.js?v=1';
+import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=1';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=113-cat-preferences";
 import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=114-exact-accepted-export";
 import { mountFurnitureEditor } from "./furniture-editor.js?v=113-cat-preferences";
-import { entityCollider, circleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=1";
+import { entityCollider, circleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=2-prepared-colliders";
 import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-actions";
-import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
+import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
-import { drawBroichanBody, drawBroichanGlory, broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=28-nervous-cats";
-import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal } from "./james-recruitment.js?v=22-work-focus";
+import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=28-nervous-cats";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal } from "./james-recruitment.js?v=23-shared-visibility";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { drawJames } from "./james-renderer.js?v=11-sofa-return";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=37-safe-push";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=38-modular-behaviours";
 import { girlsScenario } from "./girls-scenario.js?v=22-three-second-cuddles";
-import { drawGirlsEncounter } from "./girls-renderer.js?v=23-sofa-claim";
-import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=11-sofa-shoo";
+import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=12-shared-visibility";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
-import { drawCats } from "./cat-renderer.js?v=7-girl-seating";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=6-practice-taxi";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=7-shared-visibility";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=5-library-arrival";
-import { drawFamily } from "./family-renderer.js?v=2-kitchen-help";
-import { createLornaHousehold, drawLornaHousehold } from "./lorna-household.js?v=1";
-import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=4-crawl-clear-opening";
-import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=2-opening-sofa";
-import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, livingRoomMissionText, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, householdMissionText, HOUSEHOLD_SEQUENCE, LIVING_ROOM_GUIDANCE } from "./living-room-mission.js?v=4-staged-lego";
-import { drawKissesEnding } from "./kisses-ending.js?v=1";
-import { seededCatRandom } from "./cat-system.js?v=11-sofa-shoo";
+import { createLornaHousehold } from "./lorna-household.js?v=1";
+import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
+import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE } from "./living-room-mission.js?v=5-shared-geometry";
+import { seededCatRandom } from "./cat-system.js?v=12-shared-visibility";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
@@ -32,28 +30,9 @@ import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=
 import { LEVEL_DATA } from "./level-data.js?v=124-library-window-end";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
 import { toleranceForState } from "./pressure-model.js?v=3-bounded-reprieve";
-import {
-  DIRECT_IMPACT_BOUNCE_SECONDS,
-  DIRECT_IMPACT_RECOVERY_SECONDS,
-  IMPACT_RESPONSE_MIN_SPEED,
-  collisionResponse,
-} from "./collision-response.js?v=65-impact-1";
-import {
-  crawlDepth,
-  crawlSpeedAtDepth,
-  furnitureDepthRange,
-  inwardDistanceFromEntry,
-  nextCrawlMotion,
-} from "./crawl-physics.js?v=69-consistent-controls-1";
-import {
-  beginRestrictedReturn,
-  detectionAt,
-  findForcedReturnRoute,
-  initialWatcherState,
-  isPlayerControlLocked,
-  nextWatcherPatrolStep,
-  nextForcedReturnStep,
-} from "./restricted-wing.js?v=4-layout-refresh-1";
+import { DIRECT_IMPACT_BOUNCE_SECONDS, DIRECT_IMPACT_RECOVERY_SECONDS, IMPACT_RESPONSE_MIN_SPEED, collisionResponse,  } from "./collision-response.js?v=65-impact-1";
+import { crawlDepth, crawlSpeedAtDepth, furnitureDepthRange, inwardDistanceFromEntry, nextCrawlMotion,  } from "./crawl-physics.js?v=69-consistent-controls-1";
+import { beginRestrictedReturn, detectionAt, findForcedReturnRoute, initialWatcherState, isPlayerControlLocked, nextWatcherPatrolStep, nextForcedReturnStep,  } from "./restricted-wing.js?v=5-shared-visibility";
 
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
@@ -104,11 +83,13 @@ let { layers } = activeLevel;
 const { world } = LEVEL_DATA;
 let editingFurniture = false;
 let editorUI = null;
-let furniture = furnitureWithPlayabilityOverrides(layers.furniture);
-let furnitureById = new Map(furniture.map((entity) => [entity.id, entity]));
-let fixedFixtures = furnitureWithPlayabilityOverrides(layers.fixedFixtures);
-let fixturesById = new Map(fixedFixtures.map((entity) => [entity.id, entity]));
-let concealmentById = new Map(layers.concealmentZones.map((zone) => [zone.id, zone]));
+const runtimeWorld = createRuntimeWorld(layers);
+let { furniture, furnitureById, fixedFixtures, fixturesById, concealmentById, solids } = runtimeWorld.geometry;
+function refreshRuntimeWorld(nextFurniture = furniture, nextFixedFixtures = fixedFixtures) {
+  ({ furniture, furnitureById, fixedFixtures, fixturesById, concealmentById, solids } = runtimeWorld.rebuild(layers, {
+    furniture: nextFurniture, fixedFixtures: nextFixedFixtures,
+  }));
+}
 const restrictedRegions = layers.restrictedRegions ?? [];
 const watchers = layers.detectionGeometry?.watchers ?? [];
 const query = new URLSearchParams(window.location.search);
@@ -146,16 +127,6 @@ function saveTuning() {
   try { window.localStorage?.setItem(TUNING_STORAGE_KEY, JSON.stringify(tuning)); } catch { /* Session-only fallback. */ }
 }
 
-const MATERIALS = {
-  carpet: "#a9a7a2",
-  oak: "#c99f68",
-  "herringbone-oak": "#b88a58",
-  brick: "#a66d57",
-  "dark-brick": "#624750",
-  slate: "#65717b",
-  "bathroom-tile": "#e6ebee",
-};
-
 // Keep roughly one living-room footprint on screen. The camera only moves
 // when Broichan leaves its central dead zone, so nearby activity stays legible
 // without pinning him rigidly to the centre of the view.
@@ -165,40 +136,14 @@ const CAMERA_BASE_EDGE_MARGIN = 92;
 const CAMERA_DEAD_ZONE_SCALE = 0.6;
 const SWEEP_BACKWARD_SPEED = 100;
 
-const SHAPES = {
-  wall: "#ffffff",
-  fixture: "#7b8791",
-  storage: "#9c8059",
-  furniture: "#b7bcc0",
-  bed: "#c6d4df",
-  dogBed: "#e79aa6",
-  chair: "#8792a0",
-  counter: "#d2cbc2",
-};
-
 function clonePoint(value) {
   return { x: value.x, y: value.y };
 }
 
 function makeSolids() {
-  const geometry = layers.collisionGeometry;
-  const solids = geometry.structuralSolids.map((shape, index) => ({ id: `wall-${index}`, type: "rect", ...shape }));
-  for (const id of geometry.closedFixtureIds) {
-    const shape = entityCollider(fixturesById.get(id));
-    if (shape) solids.push({ id, ...shape });
-  }
-  for (const item of furniture.filter(entity => entity.collides)) {
-    const id = item.id;
-    const shape = entityCollider(item);
-    if (shape) solids.push({ id, ...shape });
-  }
-  return solids;
+  return makeWorldSolids(layers, furniture, fixturesById);
 }
-
-let solids = makeSolids();
-// Cache only exact navigation-grid samples. Actors remain live obstacles;
-// applying furniture clears the cache before any new routes are planned.
-const navigationStaticCache = new Map();
+const navigationStaticCache = runtimeWorld.navigationStaticCache;
 const walkableFloorRegions = [
   ...layers.collisionGeometry.walkableRegions,
   ...layers.collisionGeometry.doorwayBridges.map(bridge => bridge.rect),
@@ -293,10 +238,7 @@ function buildCatsConfig(restoration = null) {
 }
 
 function hitsSolid(x, y, radius, ignoredSolidIds = new Set()) {
-  return solids.some((solid) => (
-    !ignoredSolidIds.has(solid.id) &&
-    circleTouchesSolid(x, y, radius, solid)
-  ));
+  return runtimeWorld.hitsSolid(solids, x, y, radius, ignoredSolidIds);
 }
 
 function actorId(actor) {
@@ -324,6 +266,7 @@ function dynamicBlockerAt(actor, point, { ignoreActorIds = [] } = {}) {
 }
 
 function staticActorStand(actor, point) {
+  runtimeWorld.syncSolids(solids);
   const radius = actor.radius ?? 14;
   const onGrid = point.x % 3 === 0 && point.y % 3 === 0;
   const key = onGrid ? `${radius}:${point.x}:${point.y}` : null;
@@ -543,10 +486,7 @@ function nearbyClearPoint(preferred, isClear) {
 
 function newState() {
   // Runtime battle damage is rebuilt from the accepted applied homes on restart.
-  furniture = furnitureWithPlayabilityOverrides(layers.furniture);
-  furnitureById = new Map(furniture.map(item => [item.id, item]));
-  solids = makeSolids();
-  navigationStaticCache.clear();
+  refreshRuntimeWorld(furnitureWithPlayabilityOverrides(layers.furniture));
   const config = scenarioConfig();
   const familyConfig = hasFamily ? familyScenario(scenario === 'grandma-pa' ? 'qa' : scenario === 'living-room' ? 'living-room' : 'normal', activeLevel) : null;
   const family = familyConfig ? createFamily(familyConfig) : null;
@@ -601,9 +541,7 @@ function newState() {
     ],
   }) : null;
   if (furnitureRestoration) {
-    furniture = furnitureRestoration.runtimeFurniture;
-    furnitureById = new Map(furniture.map(item => [item.id, item]));
-    solids = makeSolids();
+    refreshRuntimeWorld(furnitureRestoration.runtimeFurniture);
   }
   activeCatsConfig = buildCatsConfig(furnitureRestoration);
   const furnitureCount = furnitureRestoration?.jobs.length ?? 0;
@@ -823,10 +761,7 @@ function restoreMissionFurniture(job, james) {
     actors: floorActors(), items: state.looseItems, solids,
     isFloorClear: (x, y, radius) => hasFloorAt(x, y, radius),
   })) return false;
-  furniture = state.furnitureRestoration.runtimeFurniture;
-  furnitureById = new Map(furniture.map(item => [item.id, item]));
-  solids = makeSolids();
-  navigationStaticCache.clear();
+  refreshRuntimeWorld(state.furnitureRestoration.runtimeFurniture);
   // Restored pieces return to the same shared cat preference pool. Append
   // newly available spots so a cat already travelling keeps its spot index.
   activeCatsConfig = buildCatsConfig(state.furnitureRestoration);
@@ -947,13 +882,8 @@ function ensurePlaytestSpawn() {
 function applyFurnitureLayout(placements) {
   activeLevel = applyFurniturePlacements(LEVEL_DATA, placements);
   layers = activeLevel.layers;
-  furniture = furnitureWithPlayabilityOverrides(layers.furniture);
-  fixedFixtures = furnitureWithPlayabilityOverrides(layers.fixedFixtures);
-  furnitureById = new Map(furniture.map(item => [item.id, item]));
-  fixturesById = new Map(fixedFixtures.map(item => [item.id, item]));
-  concealmentById = new Map(layers.concealmentZones.map(zone => [zone.id, zone]));
-  solids = makeSolids();
-  navigationStaticCache.clear();
+  refreshRuntimeWorld(furnitureWithPlayabilityOverrides(layers.furniture),
+    furnitureWithPlayabilityOverrides(layers.fixedFixtures));
   jamesEncounter = placeJamesEncounter(jamesScenario(jamesPosition), LEVEL_DATA, placements);
   jamesConfig = scenario === 'james' ? jamesEncounter : placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, placements);
   girlsConfig = buildGirlsConfig(!scenario ? 'houseOpening' : hasNormalLucy ? 'houseCats' : scenario === 'cats' ? 'cats' : girlsPosition);
@@ -1941,232 +1871,19 @@ function update(dt) {
   }
 }
 
-function updateHud() {
-  const mission = state.livingRoomMission;
-  const nextMission = householdMissionText(state.householdSequence, {
-    legoRemaining: legoRemaining(state.girls), playingGirls: girlsBlockingLegoSweep(state.girls),
-    parentsArrived: Boolean(state.family?.pa.arrived && state.family?.grandma.arrived),
-  });
-  missionStrip.hidden = !mission || editingFurniture || !['playing', 'mission-cue'].includes(state.status)
-    || (!nextMission && mission.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
-  if (mission) {
-    const title = nextMission?.title ?? livingRoomMissionText(mission, state.furnitureRestoration.jobs);
-    const hint = nextMission?.hint ?? mission.hint;
-    if (missionTitle.textContent !== title) missionTitle.textContent = title;
-    if (missionHint.textContent !== hint) missionHint.textContent = hint;
-    missionHintButton.hidden = nextMission ? state.householdSequence.phase !== 'library' : mission.complete;
-    missionStrip.dataset.phase = nextMission ? state.householdSequence.phase : mission.phase;
-    missionStrip.dataset.complete = String(!nextMission && mission.complete);
-    missionStrip.dataset.hintLevel = String(nextMission ? state.householdSequence.hintLevel : mission.hintLevel);
-  }
-  const actionBlocked = editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
-  const fartEnabled = girlsFartAvailable(state.girls);
-  for (const button of actionButtons) {
-    const fartUnavailable = button.dataset.dogAction === "fart" && (!fartEnabled || state.girls.fartSupply <= 0);
-    const heldByCharacter = Boolean(state.girls?.cuddledBy) || girlsRestrainingPlayer(state.girls);
-    const cuddleBlocked = heldByCharacter && button.dataset.dogAction !== "fart";
-    button.hidden = button.dataset.dogAction === "fart" && !fartEnabled;
-    button.disabled = actionBlocked || fartUnavailable || cuddleBlocked;
-    button.setAttribute("aria-pressed", String(state.player.action?.kind === button.dataset.dogAction));
-  }
-  if (scenario === "character") {
-    characterReadout.hidden = false;
-    const pose = actionPose(state.player.action);
-    characterReadout.textContent = `Character practice · timer frozen: ${state.debugTimerFrozen ? "yes" : "no"} · ${pose.kind} · (${Math.round(state.player.x)}, ${Math.round(state.player.y)})`;
-  }
-  updateJamesHud();
-  updateGirlsHud();
-  updateCatsHud();
-  updateFamilyHud();
-  const catQa = scenario === 'cats';
-  const total = catQa ? (state.cats?.requiredCatIds.length ?? 0) : state.originalItemCount;
-  const complete = catQa ? (state.cats?.handledCatIds.length ?? 0)
-    : total - girlsRemainingItems();
-  toleranceValue.textContent = tuning.lornaEnabled ? `${Math.ceil(state.tolerance)}%` : "OFF";
-  toleranceTitle.textContent = tuning.lornaEnabled ? "Lorna’s window of tolerance" : `Practice · wood friction ${tuning.woodFriction.toFixed(2)}×`;
-  woodFrictionValue.textContent = `${tuning.woodFriction.toFixed(2)}×`;
-  woodFrictionInput.setAttribute("aria-valuetext", `${tuning.woodFriction.toFixed(2)} times original wood friction`);
-  toleranceFill.style.width = `${Math.max(0, state.tolerance)}%`;
-  toleranceNote.textContent = `${state.debugTimerFrozen ? "DEBUG — timer frozen. " : ""}Tolerance drain: ${state.toleranceDrainRate.toFixed(1)}%/s · ${total - complete} ${catQa ? 'cats await Lucy' : 'items remain'}`;
-  if (state.family) toleranceNote.textContent += ` · rug ${state.family.hoover.mode === 'finished' ? 'clean' : 'needs hoovering'}`;
-  if (state.family?.grandma.mode === 'chatting') toleranceNote.textContent += ' · Grandma is keeping the visitors talking';
-  if (!tuning.lornaEnabled) toleranceNote.textContent = state.family
-    ? 'Practice — tolerance drain and the taxi deadline are paused. Lorna is busy cooking; the household keeps moving.'
-    : 'Lorna off — free practice. Patrol, forced returns and tolerance countdown are disabled.';
-  debugTimerToggle.disabled = !tuning.lornaEnabled;
-  debugTimerToggle.classList.toggle("is-frozen", state.debugTimerFrozen);
-  debugTimerToggle.setAttribute("aria-pressed", String(state.debugTimerFrozen));
-  debugTimerToggle.textContent = state.debugTimerFrozen
-    ? "Debug: resume tolerance timer"
-    : "Debug: freeze tolerance timer";
-  const furnitureCount = state.furnitureRestoration?.jobs.length ?? 0;
-  progressValue.textContent = `${complete + furnitureCount - furnitureRemaining()} / ${total + furnitureCount}`;
-  cameraZoomOutput.value = `${Math.round(clampCameraZoom(state.cameraZoom) * 100)}%`;
-  cameraZoomOutput.textContent = cameraZoomOutput.value;
-  statusText.textContent = state.message;
-  const carriedItem = state.looseItems.find((item) => item.id === state.player.carryingId);
-  carriedIndicator.classList.toggle("is-empty", !carriedItem);
-  carriedIndicator.setAttribute("aria-label", carriedItem ? `Held item: ${carriedItem.label}` : "Held item: empty");
-  if (carriedItem) {
-    carriedName.textContent = carriedItem.label;
-    if (carriedIndicator.dataset.itemId !== carriedItem.id) {
-      drawCarriedItemIcon(carriedItem);
-      carriedIndicator.dataset.itemId = carriedItem.id;
-    }
-  } else {
-    carriedName.textContent = "";
-    carriedIconContext.clearRect(0, 0, carriedIcon.width, carriedIcon.height);
-    delete carriedIndicator.dataset.itemId;
-  }
-  dropButton.disabled = state.status !== "playing" || !controlsPanel.hidden || playerControlLocked() || !state.player.carryingId;
-}
-
-function updateFamilyHud() {
-  const family = state.family;
-  familyReadout.hidden = !family;
-  if (!family) return;
-  const { pa, grandma, hoover } = family;
-  const rugCount = rugItemsRemaining(family, state.looseItems).length;
-  familyReadout.textContent = `GRANDMA & PA · Lorna’s parents\n${pa.arrived
-    ? `Pa: ${pa.waitingForRoute ? 'waiting for a clear route' : pa.mode}${pa.recruited ? '' : ' — face him and press B'}`
-    : 'Grandma and Pa are in the lobby'} · rug: ${rugCount} loose items · hoover: ${hoover.mode}\nGrandma: ${grandma.mode}${grandma.mode === 'helping-lorna' && !grandma.calledForGuests ? ' — face her in the kitchen and press B' : ''} · ${family.granny.arrived ? 'Granny and Grandpa have arrived by airport taxi' : 'Granny and Grandpa are coming by airport taxi'}\nLorna is stirring a saucepan for the visitors. ${family.attackRemaining > 0 ? 'Broichan is attacking the hoover — useful time is being lost!' : hoover.mode === 'warning' || hoover.mode === 'operating' ? 'Keep Broichan away from the operating hoover!' : ''}`;
-  familyReadout.dataset.paMode = pa.mode;
-  familyReadout.dataset.paRecruited = String(pa.recruited);
-  familyReadout.dataset.grandmaMode = grandma.mode;
-  familyReadout.dataset.grandmaCalled = String(grandma.calledForGuests);
-  familyReadout.dataset.hoover = hoover.mode;
-  familyReadout.dataset.reprieveUsed = String(family.reprieveUsed);
-  familyReadout.dataset.attackCount = String(family.attackCount);
-  familyReadout.dataset.actorPositions = JSON.stringify(familyActors(family).map(actor => ({ id: actor.id, x: actor.x, y: actor.y })));
-}
-
-function updateGirlsHud() {
-  const encounter = state.girls;
-  girlsReadout.hidden = !encounter;
-  if (!encounter) return;
-  const modes = Object.fromEntries(encounter.girls.map(girl => [girl.id, girl.mode]));
-  const cuddle = encounter.cuddledBy
-    ? ` · ${encounter.girls.find(girl => girl.id === encounter.cuddledBy)?.label ?? encounter.cuddledBy} is cuddling Broichan`
-    : "";
-  const restraint = encounter.playCirclePush
-    ? ` · ${encounter.girls.find(girl => girl.id === encounter.playCirclePush.girlId)?.label ?? 'A girl'} is pushing Broichan out`
-    : '';
-  const lucy = encounter.girls.find(girl => girl.id === 'lucy');
-  const targetCatId = encounter.lucyCall?.targetCatId ?? lucy?.catTask?.targetCatId
-    ?? lucy?.carriedToRoomCatId ?? '';
-  const targetCatLabel = state.cats?.cats.find(cat => cat.id === targetCatId)?.label ?? targetCatId;
-  const activityLabel = girl => ({
-    'roaming-to-destination': `roaming to ${girl.roamTargetLabel ?? 'another room'}`,
-    'approaching-couch': 'heading for the couch',
-    'couch-flipping': 'forward-flipping over the couch',
-    'couch-sitting': 'sitting on the couch',
-    'couch-standing-up': 'getting up from the couch',
-  })[girl.mode] ?? girl.mode;
-  const title = encounter.config.hudTitle ?? 'THE GIRLS';
-  const summary = encounter.config.id === 'cats'
-    ? `${state.cats?.handledCatIds.length ?? 0} / ${state.cats?.requiredCatIds.length ?? 0} cats helped`
-    : `${girlsBlockingLegoSweep(encounter)} still playing with Lego · ${legoRemaining(encounter)} Lego · ${roomItemsRemaining(encounter)} room items · ${requiredItems().length - completedItems().length} dropped items`;
-  girlsReadout.textContent = `${title}\n${encounter.girls.map(girl => `${girl.label}: ${girl.waitingForRoute ? "waiting for a clear route" : activityLabel(girl)}${girl.roomItemsRemaining ? ` (${girl.roomItemsRemaining} room items)` : ''}`).join(" · ")}\n${summary}${targetCatId ? ` · Lucy target: ${targetCatLabel}` : ''}${cuddle}${restraint}`;
-  girlsReadout.dataset.girlIds = encounter.girls.map(girl => girl.id).join(",");
-  girlsReadout.dataset.modes = JSON.stringify(modes);
-  girlsReadout.dataset.cuddledBy = encounter.cuddledBy ?? "";
-  girlsReadout.dataset.restrainedBy = encounter.playCirclePush?.girlId ?? '';
-  girlsReadout.dataset.girlsRemaining = String(girlsBlockingLegoSweep(encounter));
-  girlsReadout.dataset.legoRemaining = String(legoRemaining(encounter));
-  girlsReadout.dataset.roomItemsRemaining = String(roomItemsRemaining(encounter));
-  girlsReadout.dataset.droppedItemsRemaining = String(requiredItems().length - completedItems().length);
-  girlsReadout.dataset.complete = String(encounter.complete);
-  girlsReadout.dataset.lucyTargetCatId = targetCatId;
-  girlsReadout.dataset.lucyCall = encounter.lucyCall ? String(encounter.lucyCall.elapsed) : '';
-}
-
-function updateCatsHud() {
-  const system = state.cats;
-  catsReadout.hidden = !system;
-  if (!system) return;
-  const lucy = state.girls?.girls.find(girl => girl.id === 'lucy');
-  const targetCatId = state.girls?.lucyCall?.targetCatId ?? lucy?.catTask?.targetCatId
-    ?? lucy?.carriedToRoomCatId ?? '';
-  const targetCatLabel = system.cats.find(cat => cat.id === targetCatId)?.label ?? targetCatId;
-  const houseCatHelper = state.girls?.config.id === 'house-cats';
-  const unsettledCats = system.cats.some(cat => cat.mode !== 'cuddling-in-room');
-  const modes = Object.fromEntries(system.cats.map(cat => [cat.id, cat.mode]));
-  const positions = Object.fromEntries(system.cats.map(cat => [cat.id, {
-    x: Math.round(cat.x), y: Math.round(cat.y), waiting: cat.waitingForRoute,
-    blockedBy: cat.blockedById ?? '', surface: cat.surface,
-    furnitureId: cat.mode === 'cuddling-in-room'
-      ? cat.cuddleFurnitureSpot?.furnitureId ?? ''
-      : cat.surface === 'furniture'
-      ? cat.furnitureRestSpots?.[cat.activeFurnitureSpotIndex]?.furnitureId ?? cat.cuddleFurnitureSpot?.furnitureId ?? ''
-      : cat.routeTarget?.kind === 'furniture-return' ? cat.routeTarget.furnitureId : '',
-  }]));
-  const lucyActivity = state.girls?.lucyCall
-    ? 'listening for Broichan'
-    : lucy?.carriedToRoomCatId
-      ? 'taking the cat to her room'
-    : ({
-      'going-to-cat': 'coming to the cat',
-      'collecting-cat': 'picking up the cat',
-      'carrying-cat': 'carrying the cat to her room',
-    })[lucy?.mode] ?? lucy?.mode;
-  const helperLine = houseCatHelper
-    ? `\nLucy: ${lucyActivity}${targetCatLabel ? ` · helping ${targetCatLabel}` : ''}${targetCatId ? '' : unsettledCats
-      ? legoRemaining(state.girls) > 0
-        ? ['packed', 'gathering'].includes(state.girls.legoStage)
-          ? ' · Lucy will help with cats after the library task.'
-          : ' · Lucy is with the Lego; clear it before calling her to a cat.'
-        : ' · Hold Space near a cat to snort and whine for Lucy.'
-      : ' · All three cats have been helped.'}`
-    : targetCatId ? `\nLucy target: ${targetCatLabel}` : '';
-  catsReadout.textContent = `CATS\n${system.cats.map(cat => `${cat.label}: ${cat.waitingForRoute
-    ? 'waiting for a clear route' : cat.mode === 'cuddling-in-room' ? 'cuddling with Lucy'
-      : cat.surface === 'furniture' ? `resting on ${cat.furnitureRestSpots?.[cat.activeFurnitureSpotIndex]?.label ?? 'furniture'}`
-        : cat.mode === 'returning-to-furniture'
-          ? `finding ${cat.furnitureRestSpots?.[cat.routeTarget?.furnitureSpotIndex]?.label ?? 'a perch'}`
-          : cat.mode}`).join(' · ')}${helperLine}`;
-  catsReadout.dataset.catIds = system.cats.map(cat => cat.id).join(',');
-  catsReadout.dataset.modes = JSON.stringify(modes);
-  catsReadout.dataset.positions = JSON.stringify(positions);
-  catsReadout.dataset.lucyTargetCatId = targetCatId;
-  catsReadout.dataset.groundedCats = String(floorCats(system).length);
-  catsReadout.dataset.perchedBlockers = String(blockingCats(system).length);
-  catsReadout.dataset.settled = String(system.cats.filter(cat => cat.mode === 'cuddling-in-room').length);
-}
-
-function updateJamesHud() {
-  const james = state.james;
-  jamesReadout.hidden = !james;
-  if (!james) return;
-  const hints = {
-    lounging: "James is lying on the sofa, feet to the west. Face him and flash B to activate him.",
-    "getting-up": james.waitingToStand
-      ? "James is waiting for Broichan to move before getting off the sofa."
-      : "The bum-tache worked. James is getting off the sofa to help.",
-    obstruct: "James is in the way. Face him, press B, and wait for the light.",
-    reaction: james.speech,
-    seeking: "James is choosing something to put away. Don't block his route.",
-    pondering: "James is stuck pondering. Approach, face him and flash B to get him moving.",
-    storing: "He’s putting it away. Leave the passage clear.",
-    "after-store": "That item is away. James pauses before choosing what to do next.",
-    distracted: "He’s stopped to look at his phone! Face him and flash B again.",
-    idle: "James is looking for more loose items to put away.",
-  };
-  jamesReadout.textContent = `JAMES · ${james.completedCount} put away\n${hints[james.mode] ?? james.speech}`;
-  if (scenario === "james") {
-    jamesReadout.textContent += `\n${jamesEncounter.label}${jamesPressureMode ? " · TIME PRESSURE" : ""} · Recruit → leave him working → watch for stuck pondering or phone use`;
-  }
-  if (state.status === "success") {
-    jamesReadout.textContent = `JAMES · ${james.completedCount} put away\nEverything is stored. Press R to play again.`;
-  }
-  // Read-only, DOM-visible encounter telemetry for the dedicated play check.
-  jamesReadout.dataset.mode = james.mode;
-  jamesReadout.dataset.completed = String(james.completedCount);
-  jamesReadout.dataset.playerX = String(Math.round(state.player.x));
-  jamesReadout.dataset.playerY = String(Math.round(state.player.y));
-  jamesReadout.dataset.jamesX = String(Math.round(james.x));
-  jamesReadout.dataset.jamesY = String(Math.round(james.y));
-  jamesReadout.dataset.milestones = JSON.stringify(james.milestones);
-}
+const { updateHud, updateFamilyHud, updateGirlsHud, updateCatsHud, updateJamesHud } = createGameHud({
+  scenario, tuning, missionStrip, missionTitle, missionHint, missionHintButton,
+  actionButtons, controlsPanel, characterReadout, familyReadout, girlsReadout,
+  catsReadout, jamesReadout, toleranceValue, toleranceTitle, woodFrictionValue,
+  woodFrictionInput, toleranceFill, toleranceNote, debugTimerToggle, progressValue,
+  cameraZoomOutput, statusText, carriedIndicator, carriedName, carriedIconContext,
+  carriedIcon, dropButton, jamesPressureMode, requiredItems, completedItems,
+  girlsRemainingItems, furnitureRemaining, playerControlLocked,
+  drawCarriedItemIcon: (...args) => drawCarriedItemIcon(...args),
+  get state() { return state; },
+  get editingFurniture() { return editingFurniture; },
+  get jamesEncounter() { return jamesEncounter; },
+});
 
 function canvasMetrics() {
   const bounds = canvas.getBoundingClientRect();
@@ -2251,559 +1968,25 @@ function setCameraZoom(nextZoom) {
   cameraZoomOutput.textContent = cameraZoomOutput.value;
 }
 
-function withWorldTransform(metrics, view) {
-  context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
-  context.translate(view.offsetX, view.offsetY);
-  context.scale(view.scale, view.scale);
-}
-
-function fillRectShape(shape, fill, stroke = null, lineWidth = 2) {
-  if (!shape.rect && !shape.circle && !shape.ellipse) return;
-  context.save();
-  if (shape.rotationDegrees) {
-    const centerX = shape.rect ? shape.rect.x + shape.rect.width / 2 : (shape.circle ?? shape.ellipse).x;
-    const centerY = shape.rect ? shape.rect.y + shape.rect.height / 2 : (shape.circle ?? shape.ellipse).y;
-    context.translate(centerX, centerY);
-    context.rotate(shape.rotationDegrees * Math.PI / 180);
-    context.translate(-centerX, -centerY);
-  }
-  context.beginPath();
-  if (shape.rect && shape.outline==='triangle') {
-    const r=shape.rect;
-    context.moveTo(r.x,r.y);context.lineTo(r.x+r.width,r.y);context.lineTo(r.x+r.width/2,r.y+r.height);context.closePath();
-  }
-  else if (shape.rect) context.rect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
-  else if (shape.circle) context.arc(shape.circle.x, shape.circle.y, shape.circle.radius, 0, Math.PI * 2);
-  else if (shape.ellipse) context.ellipse(shape.ellipse.x, shape.ellipse.y, shape.ellipse.radiusX, shape.ellipse.radiusY, 0, 0, Math.PI * 2);
-  context.fillStyle = fill;
-  context.fill();
-  if (stroke) {
-    context.strokeStyle = stroke;
-    context.lineWidth = lineWidth;
-    context.stroke();
-  }
-  if (shape.circle?.neckRadius) {
-    context.beginPath();context.arc(shape.circle.x,shape.circle.y,shape.circle.neckRadius,0,Math.PI*2);context.stroke();
-  }
-  context.restore();
-}
-
-function drawFloor(zone) {
-  context.fillStyle = MATERIALS[zone.material] || "#7f8992";
-  context.fillRect(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height);
-  context.fillStyle = "rgba(255,255,255,0.05)";
-  const firstGridX = Math.ceil(zone.rect.x / GRID_SIZE) * GRID_SIZE;
-  const firstGridY = Math.ceil(zone.rect.y / GRID_SIZE) * GRID_SIZE;
-  for (let x = firstGridX; x < zone.rect.x + zone.rect.width; x += GRID_SIZE) context.fillRect(x, zone.rect.y, 1, zone.rect.height);
-  for (let y = firstGridY; y < zone.rect.y + zone.rect.height; y += GRID_SIZE) context.fillRect(zone.rect.x, y, zone.rect.width, 1);
-}
-
-function drawWalls() {
-  context.fillStyle = SHAPES.wall;
-  for (const wall of layers.architecture.wallSegments) context.fillRect(wall.rect.x, wall.rect.y, wall.rect.width, wall.rect.height);
-  for (const column of layers.architecture.columns) context.fillRect(column.rect.x, column.rect.y, column.rect.width, column.rect.height);
-}
-
-function drawWindowsAndDoors() {
-  for (const window of layers.architecture.windows) {
-    context.fillStyle = "#a7d7ee";
-    context.fillRect(window.rect.x, window.rect.y, window.rect.width, window.rect.height);
-    context.strokeStyle = "#344b60";
-    context.lineWidth = 2;
-    context.strokeRect(window.rect.x, window.rect.y, window.rect.width, window.rect.height);
-  }
-  context.strokeStyle = "#68a5e7";
-  context.lineWidth = 2;
-  for (const door of layers.architecture.doors) {
-    const portal = door.portal;
-    context.strokeRect(portal.x + 1, portal.y + 1, Math.max(1, portal.width - 2), Math.max(1, portal.height - 2));
-    context.fillStyle = "#68a5e7";
-    context.beginPath();
-    context.arc(door.hinge.x, door.hinge.y, 3, 0, Math.PI * 2);
-    context.fill();
-  }
-}
-
-function fixtureColor(fixture) {
-  if (fixture.kind === "storage" || fixture.kind === "bookcase" || fixture.kind === "shelf" || fixture.kind === "cupboard") return SHAPES.storage;
-  if (fixture.kind === "counter" || fixture.kind === "sink") return SHAPES.counter;
-  if (fixture.kind === "bath" || fixture.kind === "bathroom" || fixture.kind === "shower" || fixture.kind === "toilet") return "#d4dce1";
-  if (fixture.kind === "drying-rack") return "#e8eef4";
-  if (fixture.kind === "stove") return "#404952";
-  return SHAPES.fixture;
-}
-
-function furnitureColor(item) {
-  if (item.kind === "dog-bed") return SHAPES.dogBed;
-  if (item.kind === "bed") return SHAPES.bed;
-  if (item.kind === "sofa" || item.kind === "chair" || item.kind === "ottoman") return SHAPES.chair;
-  if (item.kind === "table" || item.kind === "tables" || item.kind === "desk") return "#a78365";
-  if (item.kind === "rug") return "#74677a";
-  return SHAPES.furniture;
-}
-
-// Simple overhead symbols keep sanitary fittings and wall-mounted storage
-// recognisable while using the same footprints as collision and the audit.
-function drawFixtureDetail(fixture) {
-  const r=fixture.rect;
-  if (!r) return;
-  context.save();
-  if (fixture.rotationDegrees) {
-    context.translate(r.x + r.width / 2, r.y + r.height / 2);
-    context.rotate(fixture.rotationDegrees * Math.PI / 180);
-    context.translate(-r.x - r.width / 2, -r.y - r.height / 2);
-  }
-  context.translate(r.x,r.y);
-  const w=r.width,h=r.height;
-  context.strokeStyle="#536879";
-  context.fillStyle="#f1f6f8";
-  context.lineWidth=1.5;
-  const line=(x1,y1,x2,y2)=>{context.beginPath();context.moveTo(x1,y1);context.lineTo(x2,y2);context.stroke();};
-  const oval=(x,y,rx,ry)=>{context.beginPath();context.ellipse(x,y,rx,ry,0,0,Math.PI*2);context.fill();context.stroke();};
-  if(fixture.kind==='toilet' && fixture.cistern==='north') {
-    context.fillRect(w*.08,0,w*.84,h*.25);context.strokeRect(w*.08,0,w*.84,h*.25);
-    oval(w/2,h*.62,w*.40,h*.33);
-    context.beginPath();context.ellipse(w/2,h*.62,w*.23,h*.18,0,0,Math.PI*2);context.stroke();
-  } else if(fixture.kind==='toilet') {
-    const cisternEast=/^(lucy|master|bathroom)/.test(fixture.id);
-    context.fillRect(cisternEast?w*.76:0,h*.08,w*.24,h*.84);
-    context.strokeRect(cisternEast?w*.76:0,h*.08,w*.24,h*.84);
-    oval(cisternEast?w*.39:w*.61,h/2,w*.33,h*.40);
-    context.beginPath();context.ellipse(cisternEast?w*.39:w*.61,h/2,w*.18,h*.23,0,0,Math.PI*2);context.stroke();
-  } else if(fixture.kind==='sink') {
-    oval(w/2,h/2,w*.34,h*.32);
-    line(w*.78,h*.35,w*.78,h*.65);
-    line(w*.78,h/2,w*.65,h/2);
-  } else if(fixture.kind==='bath') {
-    context.beginPath();context.roundRect(w*.07,h*.12,w*.86,h*.76,Math.min(w,h)*.28);context.fill();context.stroke();
-    oval(w*.13,h/2,2,2);
-  } else if(fixture.kind==='shower') {
-    context.strokeRect(3,3,w-6,h-6);
-    line(3,3,w-3,h-3);line(w-3,3,3,h-3);
-    oval(w/2,h/2,3,3);
-  } else if(fixture.kind==='drying-rack') {
-    context.strokeRect(2,2,w-4,h-4);
-    for(let x=7;x<w-3;x+=7)line(x,3,x,h-3);
-  } else if(fixture.kind==='coat-hooks') {
-    line(0,3,w,3);
-    for(let x=6;x<w;x+=12){line(x,3,x,h*.55);context.beginPath();context.arc(x+3,h*.55,3,0,Math.PI);context.stroke();}
-  } else if(fixture.kind==='towel-rail') {
-    line(2,0,2,h);line(w-2,0,w-2,h);
-    for(let y=5;y<h;y+=9)line(2,y,w-2,y);
-  } else if(fixture.kind==='counter'||fixture.kind==='cupboard'||fixture.builtIn) {
-    if(w>h){for(let x=38;x<w;x+=38)line(x,2,x,h-2);}
-    else {for(let y=38;y<h;y+=38)line(2,y,w-2,y);}
-    if(fixture.worktopFeature==='sink') {
-      oval(w/2,h/2,Math.min(w*.22,14),Math.min(h*.22,14));
-      line(w*.5,h*.25,w*.5,h*.4);
-    } else if(fixture.worktopFeature==='hob') {
-      const hw=Math.min(w-8,40),hh=Math.min(h-8,42),hx=(w-hw)/2,hy=(h-hh)/2;
-      context.fillStyle='#2b343d';context.fillRect(hx,hy,hw,hh);
-      context.strokeStyle='#cad3da';
-      for(const x of [.27,.73])for(const y of [.27,.73]){
-        context.beginPath();context.arc(hx+hw*x,hy+hh*y,Math.min(hw,hh)*.16,0,Math.PI*2);context.stroke();
-      }
-    }
-  }
-  context.restore();
-}
-
-function drawStaticEntities(renderFurniture = furniture, renderFixtures = fixedFixtures) {
-  for (const item of renderFurniture.filter(e=>e.kind==="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
-  for (const fixture of renderFixtures.filter(e=>e.visible!==false).sort((a,b)=>(a.kind==="shower"?-1:0)-(b.kind==="shower"?-1:0))) {
-    context.save();
-    if (fixture.areaOnly) context.globalAlpha=0.25;
-    if (!['coat-hooks','towel-rail','drying-rack'].includes(fixture.kind)) {
-      fillRectShape(fixture, fixtureColor(fixture), "#394652", 2);
-    }
-    drawFixtureDetail(fixture);
-    context.restore();
-    if (fixture.kind === "stairs") {
-      const r=fixture.rect;
-      context.strokeStyle="#657584";
-      context.lineWidth=1;
-      context.beginPath();
-      // 90 cm tread depth; the remaining enclosure depth is its two guards.
-      const inset=(r.height-fixture.flightDepthCm*0.75)/2;
-      for(let i=1;i<12;i++){
-        const x=r.x+i*r.width/12;
-        context.moveTo(x,r.y+inset);context.lineTo(x,r.y+r.height-inset);
-      }
-      context.stroke();
-    }
-  }
-  for (const item of renderFurniture.filter(e=>e.kind!=="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
-}
-
-function drawConcealmentZones() {
-  for (const zone of layers.concealmentZones) {
-    const items = concealedItemsIn(zone);
-    const isHideZone = Boolean(zone.allowsHiding);
-    if (!isHideZone && !items.some((item) => item.state === "revealed")) continue;
-    const furniture = furnitureById.get(zone.furnitureId);
-    if (!furniture?.rect) continue;
-
-    const r = furniture.rect, cx = r.x + r.width / 2, cy = r.y + r.height / 2;
-    const angle = (furniture.rotationDegrees ?? 0) * Math.PI / 180;
-    context.save();
-    context.translate(cx, cy); context.rotate(angle); context.translate(-cx, -cy);
-    context.beginPath(); context.rect(r.x, r.y, r.width, r.height); context.clip();
-    context.translate(cx, cy); context.rotate(-angle); context.translate(-cx, -cy);
-    fillRectShape({ rect: zone.traversalRect, rotationDegrees: zone.traversalRect.rotationDegrees },
-      isHideZone ? "rgba(26, 93, 88, 0.62)" : "rgba(19, 33, 43, 0.62)");
-    context.restore();
-
-    const pulse = 0.5 + Math.sin(performance.now() / 230) * 0.15;
-    context.save();
-    context.setLineDash([5, 4]);
-    context.strokeStyle = isHideZone ? `rgba(129, 241, 204, ${pulse})` : `rgba(112, 209, 244, ${pulse})`;
-    context.lineWidth = 2;
-    if (zone.entryRegion) {
-      fillRectShape({ rect: zone.entryRegion, rotationDegrees: zone.entryRegion.rotationDegrees }, 'transparent', context.strokeStyle);
-    } else {
-      context.beginPath();
-      context.arc(zone.entryPoint.x, zone.entryPoint.y, zone.entryRadius, 0, Math.PI * 2);
-      context.stroke();
-    }
-    context.restore();
-    context.fillStyle = isHideZone ? "#c6ffe9" : "#d6f5ff";
-    context.font = "800 9px system-ui, sans-serif";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    const labelX = zone.entryRegion ? zone.entryRegion.x + zone.entryRegion.width / 2 : zone.entryPoint.x;
-    const labelY = zone.entryRegion ? zone.entryRegion.y - 9 : zone.entryPoint.y + zone.entryRadius + 10;
-    context.fillText(isHideZone ? "SPACE • HIDE" : "SPACE • CRAWL", labelX, labelY);
-  }
-}
-
-function drawLabels(view, renderedFurnitureById = furnitureById) {
-  const labelSize = Math.max(11, 15 / view.scale * 0.62);
-  context.font = `800 ${labelSize}px system-ui, sans-serif`;
-  context.fillStyle = "rgba(20, 31, 42, 0.8)";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  for (const zone of layers.architecture.floorZones) {
-    if (zone.rect.width < 130 || zone.rect.height < 90) continue;
-    if (editingFurniture && context.measureText(zone.label).width > zone.rect.width - 8) continue;
-    context.fillText(zone.label, zone.rect.x + zone.rect.width / 2, zone.rect.y + 20);
-  }
-  const bed = renderedFurnitureById.get("broichan-bed");
-  context.font = `800 ${labelSize * 0.8}px system-ui, sans-serif`;
-  context.fillStyle = "#782f42";
-  context.fillText("BROICHAN'S BED", bed.rect.x + 20, bed.rect.y + 64);
-}
-
-function drawRestrictedWing() {
-  if (!tuning.lornaEnabled || state.lorna) return;
-  for (const region of restrictedRegions) {
-    if (region.shape.type !== "rect") continue;
-    context.save();
-    context.fillStyle = "rgba(213, 94, 75, 0.075)";
-    context.fillRect(region.shape.x, region.shape.y, region.shape.width, region.shape.height);
-    context.strokeStyle = "rgba(255, 158, 118, 0.72)";
-    context.lineWidth = 2;
-    context.setLineDash([8, 6]);
-    context.strokeRect(region.shape.x, region.shape.y, region.shape.width, region.shape.height);
-    context.setLineDash([]);
-    context.font = "800 12px system-ui, sans-serif";
-    context.fillStyle = "rgba(255, 218, 194, 0.92)";
-    context.textAlign = "center";
-    context.fillText("RESTRICTED BEDROOM WING", region.shape.x + region.shape.width / 2, region.shape.y + region.shape.height - 18);
-    const boundary = region.permittedBoundary;
-    context.strokeStyle = "#ffd080";
-    context.lineWidth = 4;
-    context.beginPath();
-    context.moveTo(boundary.portal.x, boundary.portal.y);
-    context.lineTo(boundary.portal.x + boundary.portal.width, boundary.portal.y);
-    context.stroke();
-    context.restore();
-  }
-  for (const watcher of watchers) {
-    const watcherState = state.watcherStates[watcher.id];
-    if (!watcherState) continue;
-    context.save();
-    const coneHalfAngle = watcher.sight.fieldOfViewRadians / 2;
-    const nearRange = 150;
-    context.fillStyle = "rgba(255, 213, 93, 0.18)";
-    context.strokeStyle = "rgba(255, 227, 130, 0.84)";
-    context.lineWidth = 2;
-    context.beginPath();
-    context.moveTo(watcherState.position.x, watcherState.position.y);
-    context.arc(
-      watcherState.position.x,
-      watcherState.position.y,
-      nearRange,
-      Math.atan2(watcherState.facing.y, watcherState.facing.x) - coneHalfAngle,
-      Math.atan2(watcherState.facing.y, watcherState.facing.x) + coneHalfAngle,
-    );
-    context.closePath();
-    context.fill();
-    context.stroke();
-    context.setLineDash([8, 5]);
-    context.beginPath();
-    context.moveTo(watcherState.position.x, watcherState.position.y);
-    context.lineTo(
-      watcherState.position.x + watcherState.facing.x * watcher.sight.range,
-      watcherState.position.y + watcherState.facing.y * watcher.sight.range,
-    );
-    context.stroke();
-    context.setLineDash([]);
-    context.fillStyle = "#fff0ae";
-    context.beginPath();
-    context.arc(watcherState.position.x, watcherState.position.y, 10, 0, Math.PI * 2);
-    context.fill();
-    context.font = "800 10px system-ui, sans-serif";
-    context.textAlign = "left";
-    context.fillText("LORNA • PATROL", watcherState.position.x + 14, watcherState.position.y + 4);
-    context.restore();
-  }
-}
-
-function drawStorageDestination(destination) {
-  const isActive = [state.player.carryingId, state.james?.carryingId].some(id =>
-    id && state.looseItems.find(item => item.id === id)?.correctStorageId === destination.id);
-  const wasRejected = state.lastRejectedDestinationId === destination.id;
-  context.save();
-  context.translate(destination.position.x, destination.position.y);
-  context.strokeStyle = wasRejected ? "#ff7278" : isActive ? "#f1f8b5" : "#8ee089";
-  context.fillStyle = wasRejected ? "rgba(220, 63, 77, 0.45)" : isActive ? "rgba(188, 229, 107, 0.4)" : "rgba(91, 184, 103, 0.26)";
-  context.lineWidth = 3;
-  context.beginPath();
-  context.arc(0, 0, destination.radius, 0, Math.PI * 2);
-  context.fill();
-  context.stroke();
-  context.fillStyle = "#eaf9e3";
-  context.font = "800 9px system-ui, sans-serif";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(wasRejected ? "WRONG" : destination.shortLabel, 0, 1);
-  context.restore();
-}
-
-function drawItemToken(item, compact = false, renderContext = context) {
-  const size = compact ? 8 : item.radius;
-  renderContext.fillStyle = item.color;
-  renderContext.strokeStyle = "#1b607f";
-  renderContext.lineWidth = 2;
-  renderContext.beginPath();
-  if (item.type === "mug") {
-    renderContext.arc(-1, 0, size * 0.68, 0, Math.PI * 2);
-    renderContext.fill();
-    renderContext.stroke();
-    renderContext.beginPath();
-    renderContext.arc(size * 0.62, 0, size * 0.42, -Math.PI / 2, Math.PI / 2);
-    renderContext.stroke();
-  } else if (item.type === "shoe") {
-    renderContext.moveTo(-size * 0.92, -size * 0.68);
-    renderContext.lineTo(-size * 0.18, -size * 0.58);
-    renderContext.lineTo(size * 0.14, size * 0.05);
-    renderContext.lineTo(size * 0.92, size * 0.24);
-    renderContext.quadraticCurveTo(size * 1.08, size * 0.62, size * 0.58, size * 0.72);
-    renderContext.lineTo(-size * 0.7, size * 0.55);
-    renderContext.closePath();
-    renderContext.fill();
-    renderContext.stroke();
-  } else if (item.type === "towel") {
-    renderContext.rect(-size * 0.82, -size * 0.82, size * 1.64, size * 1.64);
-    renderContext.fill();
-    renderContext.stroke();
-    renderContext.beginPath();
-    renderContext.moveTo(-size * 0.65, size * 0.35);
-    renderContext.lineTo(size * 0.65, size * 0.35);
-    renderContext.stroke();
-  } else {
-    const height = item.type === "book" ? size * 1.4 : size * 1.15;
-    renderContext.rect(-size, -height / 2, size * 2, height);
-    renderContext.fill();
-    renderContext.stroke();
-    if (item.type === "book") {
-      renderContext.beginPath();
-      renderContext.moveTo(0, -height / 2);
-      renderContext.lineTo(0, height / 2);
-      renderContext.stroke();
-    }
-  }
-}
-
-function drawCarriedItemIcon(item) {
-  const width = carriedIcon.width;
-  const height = carriedIcon.height;
-  carriedIconContext.setTransform(1, 0, 0, 1, 0, 0);
-  carriedIconContext.clearRect(0, 0, width, height);
-  carriedIconContext.save();
-  carriedIconContext.translate(width / 2, height / 2);
-  carriedIconContext.scale(1.45, 1.45);
-  drawItemToken(item, false, carriedIconContext);
-  carriedIconContext.restore();
-}
-
-function drawLooseItem(item) {
-  if (item.state === "stored" || item.state === "carried" || item.state === "hidden") return;
-  context.save();
-  context.translate(item.position.x, item.position.y);
-  context.rotate(Math.PI / 8);
-  if (item.state === "revealed") {
-    context.globalAlpha = 0.84;
-    context.strokeStyle = "#75d9ff";
-    context.lineWidth = 2;
-    context.setLineDash([4, 3]);
-    context.beginPath();
-    context.arc(0, 0, item.radius + 8, 0, Math.PI * 2);
-    context.stroke();
-    context.setLineDash([]);
-  }
-  drawItemToken(item);
-  context.restore();
-}
-
-function drawSniffPulse() {
-  if (state.sniffPulse <= 0) return;
-  const progress = 1 - state.sniffPulse / 0.65;
-  context.save();
-  context.strokeStyle = `rgba(132, 224, 255, ${0.7 * (1 - progress)})`;
-  context.lineWidth = 3;
-  context.beginPath();
-  context.arc(state.player.x, state.player.y, 28 + progress * 82, 0, Math.PI * 2);
-  context.stroke();
-  context.restore();
-}
-
-function drawStunStars(player) {
-  if (player.impactRecovery <= 0) return;
-  const phase = performance.now() / 210;
-  context.save();
-  context.fillStyle = "#ffe06a";
-  context.strokeStyle = "#805b18";
-  context.lineWidth = 1.2;
-  for (let starIndex = 0; starIndex < 3; starIndex += 1) {
-    const angle = phase + starIndex * (Math.PI * 2 / 3);
-    const starX = player.x + Math.cos(angle) * 25;
-    const starY = player.y - 19 + Math.sin(angle) * 7;
-    context.beginPath();
-    for (let pointIndex = 0; pointIndex < 10; pointIndex += 1) {
-      const pointAngle = -Math.PI / 2 + pointIndex * Math.PI / 5 + angle * 0.25;
-      const radius = pointIndex % 2 === 0 ? 5 : 2.2;
-      const x = starX + Math.cos(pointAngle) * radius;
-      const y = starY + Math.sin(pointAngle) * radius;
-      if (pointIndex === 0) context.moveTo(x, y);
-      else context.lineTo(x, y);
-    }
-    context.closePath();
-    context.fill();
-    context.stroke();
-  }
-  context.restore();
-}
-
-function drawBroichan() {
-  const { player } = state;
-  const isCrawling = Boolean(player.crawlSpaceId);
-  const pose = actionPose(player.action);
-  context.save();
-  if (state.family?.attackRemaining > 0) {
-    // A small braced, shaking attack pose; the physical body stays collision-safe.
-    context.translate(Math.sin(state.animationTime * 33) * 1.5, Math.cos(state.animationTime * 29));
-  }
-  drawBroichanGlory(context, { player, pose, time: state.animationTime });
-  const anchors = drawBroichanBody(context, { player, pose, time: state.animationTime });
-
-  const carried = state.looseItems.find((item) => item.id === player.carryingId);
-  if (carried) {
-    const carriedPose = playerCarriedItemPose();
-    context.save();
-    context.translate(carriedPose.position.x, carriedPose.position.y);
-    context.rotate(Math.atan2(carriedPose.direction.y, carriedPose.direction.x));
-    drawItemToken(carried, true);
-    context.restore();
-  }
-
-  context.restore();
-  drawStunStars(player);
-
-  context.fillStyle = "#f2f8fb";
-  context.font = "700 12px system-ui, sans-serif";
-  context.textAlign = "center";
-  const playerLabel = state.family?.attackRemaining > 0
-    ? "BROICHAN • ATTACKING HOOVER"
-    : player.impactRecovery > 0
-    ? "BROICHAN • STUNNED"
-    : player.forcedReturn ? "BROICHAN • RETURNING" : isCrawling ? "BROICHAN • CRAWLING"
-      : pose.kind === "bumtache" ? "BUM-TACHE!" : pose.kind === "sweep" ? "TAIL SWEEP"
-        : pose.kind === "fart" ? "FART!" : "BROICHAN";
-  const labelHeight = pose.kind === "bumtache" ? 48 : player.impactRecovery > 0 ? 38 : 28;
-  context.fillText(playerLabel, player.x, player.y - labelHeight);
-}
-
-function drawOverlay(metrics) {
-  context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
-  if (state.status === 'opening') {
-    context.fillStyle = 'rgba(20, 28, 35, 0.75)';
-    context.fillRect(metrics.width / 2 - 90, 12, 180, 25);
-    context.fillStyle = '#f6f2db';
-    context.textAlign = 'center';
-    context.font = '700 13px system-ui, sans-serif';
-    context.fillText('A MOMENT EARLIER', metrics.width / 2, 29);
-    return;
-  }
-  if (state.status === "playing" || state.status === 'mission-cue') return;
-  if (state.ending?.kind === 'kisses') {
-    drawKissesEnding(context, metrics.width, metrics.height, state.ending.elapsed);
-    return;
-  }
-  context.fillStyle = "rgba(8, 13, 19, 0.64)";
-  context.fillRect(0, 0, metrics.width, metrics.height);
-  context.textAlign = "center";
-  context.fillStyle = state.status === "success" ? "#d7f5be" : "#ffd3d6";
-  context.font = "800 26px system-ui, sans-serif";
-  context.fillText(state.status === "success"
-    ? scenario === "james" ? "EVERYTHING PUT AWAY" : scenario === "girls" ? "LEGO TIDIED"
-      : scenario === 'cats' ? 'ALL CATS HELPED' : "HOUSE READY"
-    : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
-  context.fillStyle = "#f0f5f9";
-  context.font = "500 15px system-ui, sans-serif";
-  context.fillText("Press R or Restart to try again.", metrics.width / 2, metrics.height / 2 + 18);
-}
-
-function draw() {
-  const metrics = canvasMetrics();
-  const view = viewFor(metrics);
-  context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
-  context.clearRect(0, 0, metrics.width, metrics.height);
-  context.fillStyle = "#2a333b";
-  context.fillRect(0, 0, metrics.width, metrics.height);
-  withWorldTransform(metrics, view);
-  for (const zone of layers.architecture.floorZones) drawFloor(zone);
-  for (const transition of layers.architecture.floorTransitions) drawFloor(transition);
-  drawWalls();
-  drawWindowsAndDoors();
-  if (editingFurniture) {
-    const draftItems = new Map(placementStore.items().map(item => [item.id, item]));
-    drawStaticEntities(layers.furniture.map(item => draftItems.get(item.id) ?? item),
-      layers.fixedFixtures.map(item => draftItems.get(item.id) ?? item));
-    drawLabels(view, draftItems);
-    editorUI?.draw(context);
-    return;
-  }
-  drawStaticEntities();
-  if (state.furnitureRestoration) drawLivingRoomFurniture(context, { set: state.furnitureRestoration, time: state.animationTime });
-  drawConcealmentZones();
-  drawRestrictedWing();
-  drawLabels(view);
-  for (const destination of layers.storageDestinations) drawStorageDestination(destination);
-  for (const item of state.looseItems) drawLooseItem(item);
-  if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime,
-    solids, furnitureItems: [...furniture, ...fixedFixtures] });
-  if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
-    drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
-  if (state.cats) drawCats(context, { system: state.cats, time: state.animationTime,
-    furnitureItems: [...furniture, ...fixedFixtures] });
-  if (state.lorna) drawLornaHousehold(context, { lorna: state.lorna, time: state.animationTime });
-  if (state.family) drawFamily(context, { family: state.family, time: state.animationTime, items: state.looseItems,
-    drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
-  drawBroichan();
-  drawSniffPulse();
-  drawOverlay(metrics);
-}
+const {
+  withWorldTransform, fillRectShape, drawFloor, drawWalls, drawWindowsAndDoors,
+  fixtureColor, furnitureColor, drawFixtureDetail, drawStaticEntities,
+  drawConcealmentZones, drawLabels, drawRestrictedWing, drawStorageDestination,
+  drawItemToken, drawCarriedItemIcon, drawLooseItem, drawSniffPulse, drawStunStars,
+  drawBroichan, drawOverlay, draw,
+} = createSceneRenderer({
+  context, carriedIcon, carriedIconContext, performance, scenario, tuning,
+  restrictedRegions, watchers, placementStore, canvasMetrics, viewFor,
+  concealedItemsIn, playerCarriedItemPose,
+  get state() { return state; },
+  get layers() { return layers; },
+  get furniture() { return furniture; },
+  get fixedFixtures() { return fixedFixtures; },
+  get furnitureById() { return furnitureById; },
+  get editingFurniture() { return editingFurniture; },
+  get editorUI() { return editorUI; },
+  get solids() { return solids; },
+});
 
 function frame(timestamp) {
   if (state.lastTimestamp === null) state.lastTimestamp = timestamp;
@@ -2972,132 +2155,18 @@ function toggleInfoPanels() {
   infoToggle.setAttribute('aria-label', showing ? 'Hide character details' : 'Show character details');
 }
 
-window.addEventListener("keydown", (event) => {
-  if (editingFurniture) return;
-  // During play, Space always belongs to Broichan, including when the help
-  // button still has keyboard focus. Suppress the browser's button click.
-  if (event.code === "Space" && controlsPanel.hidden) {
-    event.preventDefault();
-    heldKeys.add('space');
-    if (!event.repeat) useDogAction();
-    return;
-  }
-  // Native form keys are appropriate only while the settings are visible.
-  if (!controlsPanel.hidden && ((["INPUT", "SELECT", "TEXTAREA"].includes(event.target?.tagName) &&
-       !["h", "escape"].includes(event.key.toLowerCase())) ||
-      (event.code === "Space" && event.target?.tagName === "BUTTON"))) return;
-  if (event.altKey || event.ctrlKey || event.metaKey) return;
-  const actionKind = { b: "bumtache", t: "sweep", f: "fart" }[event.key.toLowerCase()];
-  if (actionKind) {
-    event.preventDefault();
-    if (!event.repeat) performCharacterAction(actionKind, { held: actionKind === "sweep" });
-    return;
-  }
-  const key = normaliseKey(event.key);
-  if (event.key === "Shift") {
-    event.preventDefault();
-    heldKeys.add("shift");
-    for (const press of movementPresses.values()) press.eligible = false;
-  }
-  if (key) {
-    event.preventDefault();
-    beginMovementPress(key);
-  }
-  if (event.key.toLowerCase() === "r") {
-    event.preventDefault();
-    resetGame();
-  }
-  if (event.key.toLowerCase() === "q") {
-    event.preventDefault();
-    if (!event.repeat) dropCarriedItem();
-  }
-  if (event.code === "Space") {
-    event.preventDefault();
-    if (!event.repeat) useDogAction();
-  }
-  if (event.key.toLowerCase() === "h") {
-    event.preventDefault();
-    if (!event.repeat) setControlsOpen(controlsPanel.hidden);
-  }
-  if (event.key.toLowerCase() === "i") {
-    event.preventDefault();
-    if (!event.repeat) toggleInfoPanels();
-  }
-  if (event.key === "Escape") setControlsOpen(false);
+mountGameInput({
+  window, document, canvas, controlsPanel, heldKeys, movementPresses, actionButtons,
+  soundToggle, restartButton, dropButton, debugTimerToggle, woodFrictionInput, tuning,
+  jamesToleranceSecondsInput, lornaEnabledInput, controlsToggle, controlsClose,
+  infoToggle, missionHintButton, useDogAction, performCharacterAction, normaliseKey,
+  beginMovementPress, resetGame, dropCarriedItem, setControlsOpen, toggleInfoPanels,
+  endMovementPress, cancelCharacterAction, setCameraZoom, clearMovementKeys,
+  cancelTapSteps, choir, broichanCall, toggleCharacterSound, toggleDebugTimer,
+  saveTuning, updateHud, setJamesToleranceSeconds, setLornaEnabled, requestMissionHint,
+  get state() { return state; },
+  get editingFurniture() { return editingFurniture; },
 });
-
-window.addEventListener("keyup", (event) => {
-  if (editingFurniture) return;
-  if (event.code === "Space" && controlsPanel.hidden) {
-    event.preventDefault();
-    heldKeys.delete('space');
-  }
-  if (event.key.toLowerCase() === "t" && state.player.action?.kind === "sweep" && state.player.action.held) {
-    event.preventDefault();
-    cancelCharacterAction();
-  }
-  const key = normaliseKey(event.key);
-  if (event.key === "Shift") heldKeys.delete("shift");
-  if (key) {
-    endMovementPress(key);
-  }
-});
-
-canvas.addEventListener("wheel", (event) => {
-  if (editingFurniture || !controlsPanel.hidden) return;
-  event.preventDefault();
-  setCameraZoom(cameraZoomFromScroll(state.cameraZoom, event.deltaY));
-}, { passive: false });
-
-window.addEventListener("blur", () => {
-  if (editingFurniture) return;
-  clearMovementKeys();
-  cancelTapSteps();
-  cancelCharacterAction();
-  choir.stop();
-  broichanCall.stop();
-});
-for (const button of actionButtons) {
-  button.addEventListener("click", () => {
-    performCharacterAction(button.dataset.dogAction);
-    button.blur();
-  });
-}
-soundToggle.addEventListener("click", toggleCharacterSound);
-restartButton.addEventListener("click", resetGame);
-dropButton.addEventListener("click", dropCarriedItem);
-debugTimerToggle.addEventListener("click", toggleDebugTimer);
-woodFrictionInput.addEventListener("input", () => {
-  const value = Number(woodFrictionInput.value);
-  if (!Number.isFinite(value)) return;
-  tuning.woodFriction = Math.max(0.25, Math.min(6, value));
-  saveTuning();
-  updateHud();
-});
-jamesToleranceSecondsInput.addEventListener("change", () => setJamesToleranceSeconds(Number(jamesToleranceSecondsInput.value)));
-lornaEnabledInput.addEventListener("change", () => setLornaEnabled(lornaEnabledInput.checked));
-controlsToggle.addEventListener("click", () => setControlsOpen(controlsPanel.hidden));
-controlsClose.addEventListener("click", () => setControlsOpen(false));
-infoToggle.addEventListener("click", toggleInfoPanels);
-missionHintButton.addEventListener("click", requestMissionHint);
-
-for (const button of document.querySelectorAll(".move-button")) {
-  const key = button.dataset.key;
-  const press = (event) => {
-    event.preventDefault();
-    beginMovementPress(key);
-    button.setPointerCapture?.(event.pointerId);
-  };
-  const release = (event) => {
-    event.preventDefault();
-    endMovementPress(key, event.type === "pointerup");
-  };
-  button.addEventListener("pointerdown", press);
-  button.addEventListener("pointerup", release);
-  button.addEventListener("pointercancel", release);
-  button.addEventListener("pointerleave", release);
-  // Pointer controls share immediate walking and release-only tap detection.
-}
 
 ensurePlaytestSpawn();
 // Offline engine regressions provide a minimal DOM; browser UI mounts in the real document.

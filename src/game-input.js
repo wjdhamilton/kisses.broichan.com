@@ -1,0 +1,142 @@
+import { cameraZoomFromScroll } from './camera-zoom.js?v=2-player-centred';
+
+// Bind browser controls once; getters keep reset/layout state live.
+export function mountGameInput(runtime) {
+  const {
+    window, document, canvas, controlsPanel, heldKeys, movementPresses, actionButtons, soundToggle,
+    restartButton, dropButton, debugTimerToggle, woodFrictionInput, tuning, jamesToleranceSecondsInput,
+    lornaEnabledInput, controlsToggle, controlsClose, infoToggle, missionHintButton, useDogAction,
+    performCharacterAction, normaliseKey, beginMovementPress, resetGame, dropCarriedItem,
+    setControlsOpen, toggleInfoPanels, endMovementPress, cancelCharacterAction, setCameraZoom,
+    clearMovementKeys, cancelTapSteps, choir, broichanCall, toggleCharacterSound, toggleDebugTimer,
+    saveTuning, updateHud, setJamesToleranceSeconds, setLornaEnabled, requestMissionHint,
+  } = runtime;
+
+  window.addEventListener("keydown", (event) => {
+    if (runtime.editingFurniture) return;
+    // During play, Space always belongs to Broichan, including when the help
+    // button still has keyboard focus. Suppress the browser's button click.
+    if (event.code === "Space" && controlsPanel.hidden) {
+      event.preventDefault();
+      heldKeys.add('space');
+      if (!event.repeat) useDogAction();
+      return;
+    }
+    // Native form keys are appropriate only while the settings are visible.
+    if (!controlsPanel.hidden && ((["INPUT", "SELECT", "TEXTAREA"].includes(event.target?.tagName) &&
+         !["h", "escape"].includes(event.key.toLowerCase())) ||
+        (event.code === "Space" && event.target?.tagName === "BUTTON"))) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const actionKind = { b: "bumtache", t: "sweep", f: "fart" }[event.key.toLowerCase()];
+    if (actionKind) {
+      event.preventDefault();
+      if (!event.repeat) performCharacterAction(actionKind, { held: actionKind === "sweep" });
+      return;
+    }
+    const key = normaliseKey(event.key);
+    if (event.key === "Shift") {
+      event.preventDefault();
+      heldKeys.add("shift");
+      for (const press of movementPresses.values()) press.eligible = false;
+    }
+    if (key) {
+      event.preventDefault();
+      beginMovementPress(key);
+    }
+    if (event.key.toLowerCase() === "r") {
+      event.preventDefault();
+      resetGame();
+    }
+    if (event.key.toLowerCase() === "q") {
+      event.preventDefault();
+      if (!event.repeat) dropCarriedItem();
+    }
+    if (event.code === "Space") {
+      event.preventDefault();
+      if (!event.repeat) useDogAction();
+    }
+    if (event.key.toLowerCase() === "h") {
+      event.preventDefault();
+      if (!event.repeat) setControlsOpen(controlsPanel.hidden);
+    }
+    if (event.key.toLowerCase() === "i") {
+      event.preventDefault();
+      if (!event.repeat) toggleInfoPanels();
+    }
+    if (event.key === "Escape") setControlsOpen(false);
+  });
+
+  window.addEventListener("keyup", (event) => {
+    if (runtime.editingFurniture) return;
+    if (event.code === "Space" && controlsPanel.hidden) {
+      event.preventDefault();
+      heldKeys.delete('space');
+    }
+    if (event.key.toLowerCase() === "t" && runtime.state.player.action?.kind === "sweep" && runtime.state.player.action.held) {
+      event.preventDefault();
+      cancelCharacterAction();
+    }
+    const key = normaliseKey(event.key);
+    if (event.key === "Shift") heldKeys.delete("shift");
+    if (key) {
+      endMovementPress(key);
+    }
+  });
+
+  canvas.addEventListener("wheel", (event) => {
+    if (runtime.editingFurniture || !controlsPanel.hidden) return;
+    event.preventDefault();
+    setCameraZoom(cameraZoomFromScroll(runtime.state.cameraZoom, event.deltaY));
+  }, { passive: false });
+
+  window.addEventListener("blur", () => {
+    if (runtime.editingFurniture) return;
+    clearMovementKeys();
+    cancelTapSteps();
+    cancelCharacterAction();
+    choir.stop();
+    broichanCall.stop();
+  });
+  for (const button of actionButtons) {
+    button.addEventListener("click", () => {
+      performCharacterAction(button.dataset.dogAction);
+      button.blur();
+    });
+  }
+  soundToggle.addEventListener("click", toggleCharacterSound);
+  restartButton.addEventListener("click", resetGame);
+  dropButton.addEventListener("click", dropCarriedItem);
+  debugTimerToggle.addEventListener("click", toggleDebugTimer);
+  woodFrictionInput.addEventListener("input", () => {
+    const value = Number(woodFrictionInput.value);
+    if (!Number.isFinite(value)) return;
+    tuning.woodFriction = Math.max(0.25, Math.min(6, value));
+    saveTuning();
+    updateHud();
+  });
+  jamesToleranceSecondsInput.addEventListener("change", () => setJamesToleranceSeconds(Number(jamesToleranceSecondsInput.value)));
+  lornaEnabledInput.addEventListener("change", () => setLornaEnabled(lornaEnabledInput.checked));
+  controlsToggle.addEventListener("click", () => setControlsOpen(controlsPanel.hidden));
+  controlsClose.addEventListener("click", () => setControlsOpen(false));
+  infoToggle.addEventListener("click", toggleInfoPanels);
+  missionHintButton.addEventListener("click", requestMissionHint);
+
+  for (const button of document.querySelectorAll(".move-button")) {
+    const key = button.dataset.key;
+    const press = (event) => {
+      event.preventDefault();
+      beginMovementPress(key);
+      button.setPointerCapture?.(event.pointerId);
+    };
+    const release = (event) => {
+      event.preventDefault();
+      endMovementPress(key, event.type === "pointerup");
+    };
+    button.addEventListener("pointerdown", press);
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("pointerleave", release);
+    // Pointer controls share immediate walking and release-only tap detection.
+  }
+
+}

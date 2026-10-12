@@ -1,8 +1,8 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=36-sofa-claim';
-import { circleTouchesSolid } from './collision-geometry.js?v=1';
-import { isSightBlocked } from './restricted-wing.js?v=4-layout-refresh-1';
-import { addFurniturePath } from './cat-renderer.js?v=7-girl-seating';
-import { furnitureVisualLayer } from './cat-occlusion.js?v=3-nervous-cats';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=38-modular-behaviours';
+import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
+import { isSightBlocked } from './visibility.js?v=1';
+import { addFurniturePath } from './cat-renderer.js?v=8-shared-geometry';
+import { furnitureVisualLayer } from './cat-occlusion.js?v=4-shared-geometry';
 import { furnitureBounds } from './furniture-placements.js?v=113-cat-preferences';
 
 export const GIRL_PALETTES = Object.freeze({

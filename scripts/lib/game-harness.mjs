@@ -4,10 +4,10 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 // Cache only immutable loading/compilation, never a running game or its state.
-let loadedGame;
-function loadGame() {
-  return loadedGame ??= (async () => {
-    const gameUrl = new URL('../../src/game.js', import.meta.url);
+const loadedGames = new Map();
+function loadGame(gameUrl) {
+  if (loadedGames.has(gameUrl.href)) return loadedGames.get(gameUrl.href);
+  const loadedGame = (async () => {
     const original = readFileSync(gameUrl, 'utf8');
     const importPattern = /^import\s+([\s\S]*?)\s+from\s+["']([^"']+)["'];\n/gm;
     const bindings = {};
@@ -24,6 +24,8 @@ function loadGame() {
     const source = original.replace(importPattern, match => '\n'.repeat(match.split('\n').length - 1));
     return { bindings: Object.freeze(bindings), script: new vm.Script(source, { filename: fileURLToPath(gameUrl) }) };
   })();
+  loadedGames.set(gameUrl.href, loadedGame);
+  return loadedGame;
 }
 
 // A compiled input can execute in many contexts; its results and globals cannot.
@@ -41,17 +43,20 @@ function inputScript(source) {
 export async function gameHarness(search = '', {
   random = () => 0.9, seed = 1, storage = null,
   drawing = new Proxy({}, { get: () => () => {} }),
+  gameUrl = new URL('../../src/game.js', import.meta.url),
 } = {}) {
   assert.ok(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Harness seed must be an unsigned 32-bit integer.');
-  const { bindings, script } = await loadGame();
+  const { bindings, script } = await loadGame(gameUrl);
   const elements = new Map();
   const listeners = new Map();
   const element = id => {
     if (!elements.has(id)) elements.set(id, {
       hidden: true, style: {}, dataset: {}, attributes: {}, textContent: '', value: '', disabled: false,
-      classList: { values: new Set(), toggle(name) {
-        if (this.values.has(name)) { this.values.delete(name); return false; }
-        this.values.add(name); return true;
+      classList: { values: new Set(), toggle(name, force) {
+        const present = force === undefined ? !this.values.has(name) : Boolean(force);
+        if (present) this.values.add(name);
+        else this.values.delete(name);
+        return present;
       }, contains(name) { return this.values.has(name); } },
       setAttribute(name, value) { this.attributes[name] = String(value); }, focus() {}, blur() {},
       listeners: {},

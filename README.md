@@ -138,14 +138,19 @@ node scripts/run-verification.mjs scripts/verify-runtime-layout.mjs
 
 Focused names are exact; repeated names run once and unknown names fail. `--jobs N` sets the concurrency bound. Each check reports elapsed time including process startup; the summary distinguishes wall time from the sum of overlapping check times. Failures show grouped output, other selected checks still finish, and any failed check gives exit status 1 (invalid arguments give 2). Direct `node scripts/verify-…mjs` commands still work.
 
-The checks use isolated process state and read repository files without writing shared artifacts. The shared real-game harness caches immutable compilation while constructing fresh games, DOM fixtures and actor random streams. Explicit QA seeds and scripted random rolls remain authoritative. Runner and harness regressions can be checked separately:
+The checks use isolated process state and read repository files without writing shared artifacts. The shared real-game harness caches immutable compilation while constructing fresh games, DOM fixtures and actor random streams. Explicit QA seeds and scripted random rolls remain authoritative. Supplemental runner, harness and refactor regressions can be checked separately:
 
 ```sh
 node scripts/tests/run-verification.test.mjs
 node scripts/tests/game-harness.test.mjs
+node scripts/tests/collision-world.test.mjs
+node scripts/tests/presentation.test.mjs
+node scripts/tests/refactor-equivalence.test.mjs 734730a
 ```
 
 On 12 October, fresh repeated measurements on the same checkout/machine improved the median full run from 66.5 to 36.4 seconds sequentially and from 38.6 to 21.6 seconds with three workers. All 28 checks, their behavioral assertions and frame-rate coverage remain. See [verification performance](docs/verification-performance.md) for per-script timings, profiling, reproducibility and remaining bottlenecks.
+
+The subsequent runtime refactor separates drawing, HUD and browser input from `src/game.js`, divides the girls' optional behaviours into focused modules, and shares visibility and furniture/world rebuilds. Static collision queries use a conservative spatial index with the original exact geometry calculations; moving actors are still checked live. Fresh before/after medians were 35.1 → 17.5 seconds sequentially and 20.0 → 6.8 seconds with three workers. All existing checks remain unchanged. See [runtime refactor performance and preservation evidence](docs/refactor-performance.md) for measurements, module responsibilities and cache invalidation rules. The differential trace command needs Git, tar and the pre-refactor commit `734730a` available locally; it compares actual old/new game modules, state, HUD and drawing at 30/60/120 fps.
 
 Locomotion validation: `node scripts/verify-broichan-locomotion.mjs` checks the four states, completely still sitting/stationary crouching, distinct Walk/Gallop joint motion, frame-independent distance timing, action priority and carried-mouth attachments. Existing B direction/action and tap tests also pass.
 

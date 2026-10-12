@@ -1,7 +1,7 @@
 import { claimItem, ownsItem, storeItem } from './item-ownership.js?v=2-item-bounds';
-import { canJamesSeeReveal } from './james-recruitment.js';
-import { circleTouchesSolid } from './collision-geometry.js';
-import { isSightBlocked } from './restricted-wing.js';
+import { canJamesSeeReveal } from './james-recruitment.js?v=23-shared-visibility';
+import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
+import { isSightBlocked } from './visibility.js?v=1';
 
 export const FAMILY_PROTOTYPE = Object.freeze({
   radius: 17, paSpeed: 82, visitorSpeed: 70, reprieveSeconds: 15,

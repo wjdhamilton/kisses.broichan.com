@@ -1,6 +1,6 @@
-import { circleTouchesSolid, localPoint } from "./collision-geometry.js?v=1";
+import { circleTouchesSolid, localPoint } from "./collision-geometry.js?v=2-prepared-colliders";
 import { BUMTACHE_LIGHT, bumtacheLightHitsCircle } from "./bumtache-light.js?v=1";
-import { isSightBlocked } from "./restricted-wing.js?v=1";
+import { isSightBlocked } from "./visibility.js?v=1";
 import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 
 export const JAMES_RECRUITMENT = Object.freeze({

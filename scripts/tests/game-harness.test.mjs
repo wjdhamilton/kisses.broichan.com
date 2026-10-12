@@ -21,6 +21,10 @@ assert.equal(first.run(input), 2);
 first.run('setControlsOpen(true)');
 assert.equal(first.element('#controls-panel').hidden, false);
 assert.equal(second.element('#controls-panel').hidden, true);
+second.run('updateHud(); updateHud()');
+assert.equal(second.element('#carried-indicator').classList.contains('is-empty'), true,
+  'Repeated HUD updates preserve native forced classList.toggle semantics.');
+assert.equal(second.element('#debug-timer-toggle').classList.contains('is-frozen'), second.run('state.debugTimerFrozen'));
 
 const rolls = game => game.json('({girls:Array.from({length:8},()=>state.girls.random()),cats:Array.from({length:8},()=>state.cats.random())})');
 const firstRolls = rolls(first);

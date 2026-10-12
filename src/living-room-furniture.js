@@ -1,4 +1,4 @@
-import { entityCollider, circleTouchesSolid } from './collision-geometry.js';
+import { entityCollider, circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { furnitureBounds, furnitureOrigin, positionedFurniture } from './furniture-placements.js';
 
 // These pieces have no crawl spaces. Cats avoid damaged pieces until James
