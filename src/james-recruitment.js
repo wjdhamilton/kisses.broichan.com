@@ -895,12 +895,11 @@ export function updateJames(james, dt, context) {
         changeMode(james, "distracted");
         james.milestones.distracted = true;
         say(james, phoneRemark(james), context, Infinity);
-        lookAtBroichan(james, context);
       } else changeMode(james, "seeking");
     }
   } else if (james.mode === "distracted") {
-    // The phone holds his attention indefinitely until another visible reveal.
-    lookAtBroichan(james, context);
+    // His phone holds both his attention and pose. Only a visible reveal
+    // makes him look up; ordinary player movement must not swivel his body.
   }
   syncCarriedItem(james, context);
 }

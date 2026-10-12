@@ -210,6 +210,30 @@ function fixture(overrides = {}) {
 }
 console.log('James visibility PASS: rendered head cone, standing/sofa gaze, thin walls, circles and true rotated furniture.');
 
+// Phone use must not turn James's rendered body as Broichan circles him.
+for (const seated of [false, true]) {
+  const { james, player, context, step } = fixture();
+  Object.assign(james, { mode: 'distracted', onSofaPhone: seated,
+    lyingAmount: seated ? 1 : 0, opening: seated ? { sofaId: 'phone-sofa' } : null });
+  const phoneFacing = { ...james.facing };
+  for (let i = 0; i < 16; i++) {
+    Object.assign(player, point(james.x + Math.cos(i * Math.PI / 8) * 60,
+      james.y + Math.sin(i * Math.PI / 8) * 60));
+    for (let frame = 0; frame < 30; frame++) step();
+    assert.deepEqual(james.facing, phoneFacing, `${seated ? 'Seated' : 'Standing'} phone use tracks Broichan.`);
+    assert.equal(james.mode, 'distracted');
+  }
+  assert.equal(recruitment.reactJamesToReveal(james, { ...context,
+    origin: point(150, 100), direction: point(-1, 0) }), null,
+    'Walking behind James cannot turn him to see an otherwise invisible reveal.');
+  assert.ok(recruitment.reactJamesToReveal(james, { ...context,
+    origin: point(50, 100), direction: point(1, 0) }),
+    'A genuine visible reveal must still interrupt his phone.');
+  assert.equal(james.mode, 'reaction');
+  assert.equal(james.recoveryCount, 1);
+}
+console.log('James phone gaze PASS: stable seated/standing pose while Broichan circles, rear reveal rejected, visible reveal interrupts.');
+
 {
   const { james, player, context, step, until } = fixture({
     spawn: point(100, 100), standPoint: point(100, 140),
