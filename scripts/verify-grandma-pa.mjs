@@ -837,8 +837,63 @@ assert.equal(appliedWalkability.after, false, 'Navigation must reject the newly 
 assert.equal(appliedWalkability.familyReset, true);
 console.log('Grandma/Pa furniture PASS: applied-rug dependent routes and static navigation cache invalidation after a real sofa move.');
 
-// The actual game ends at the taxi arrival, and tidying early is only a
-// prerequisite: it must not finish play before the visitors appear.
+// Pressure-free play must still win on completion. Check the shared ordinary
+// and family QA paths, including work omitted by the visible loose-item count.
+for (const fps of [30, 60, 120]) {
+  for (const search of ['', '?scenario=grandma-pa']) {
+    const practiceWin = await gameHarness(search);
+    practiceWin.run('setLornaEnabled(false)');
+    if (!search) practiceWin.until('state.status === "playing"', 18, fps);
+    practiceWin.run(`
+      for(const item of requiredItems()) item.state='stored';
+      state.girls.legoStage='tipping';advanceLegoTip(state.girls,1);
+      for(const block of state.girls.lego) block.tidy=true;
+      for(const girl of state.girls.girls) {girl.roomItemsRemaining=0;girl.messDropRemaining=0;}
+      for(const job of state.furnitureRestoration?.jobs ?? []) job.restored=true;
+      state.family.hoover.mode='finished';
+    `);
+    const pendingWork = [
+      ["requiredItems()[0].state='loose'", "requiredItems()[0].state='stored'", 'loose props'],
+      ['state.girls.lego[0].tidy=false', 'state.girls.lego[0].tidy=true', 'Lego'],
+      ['state.girls.girls[0].roomItemsRemaining=1', 'state.girls.girls[0].roomItemsRemaining=0', 'room chores'],
+      ["state.family.hoover.mode='warning'", "state.family.hoover.mode='finished'", 'hoovering'],
+    ];
+    if (!search) pendingWork.push([
+      'state.furnitureRestoration.jobs[0].restored=false',
+      'state.furnitureRestoration.jobs[0].restored=true', 'furniture',
+    ]);
+    for (const [unfinished, finished, label] of pendingWork) {
+      practiceWin.run(unfinished);
+      assert.equal(practiceWin.run('checkCompletion()'), false, `Practice must still require ${label}.`);
+      assert.equal(practiceWin.run('state.status'), 'playing');
+      practiceWin.run(finished);
+    }
+    const tolerance = practiceWin.run('state.tolerance');
+    const taxiTime = practiceWin.run('state.family.visitorElapsed');
+    practiceWin.key('d');
+    practiceWin.advance(1 / fps, fps);
+    assert.equal(practiceWin.run('state.status'), 'success', 'A fully tidy practice house wins on its next update.');
+    assert.equal(practiceWin.run('state.ending.kind'), 'kisses');
+    assert.equal(practiceWin.run('state.family.granny.arrived||state.family.grandpa.arrived'), false,
+      'Practice victory does not need or force a taxi arrival.');
+    assert.match(practiceWin.run('state.message'), /^The house is tidy!/);
+    assert.doesNotMatch(practiceWin.run('state.message'), /Granny and Grandpa arrive/);
+    assert.equal(practiceWin.run('heldKeys.size'), 0, 'Victory stops held movement.');
+    practiceWin.run('state.ending.elapsed=2');
+    practiceWin.advance(1, fps);
+    near(practiceWin.run('state.family.visitorElapsed'), taxiTime, 'The practice taxi remains paused at victory');
+    near(practiceWin.run('state.tolerance'), tolerance, 'Practice victory does not spend pressure');
+    assert.equal(practiceWin.run('state.ending.elapsed'), 2, 'Later simulation updates must not restart the ending.');
+    practiceWin.keyUp('d');
+    practiceWin.key('r'); practiceWin.keyUp('r');
+    assert.equal(practiceWin.run('state.ending'), undefined, 'Restart clears the victory overlay.');
+    assert.equal(practiceWin.run('remainingObjectives()>0'), true);
+  }
+}
+console.log('Practice victory PASS: ordinary and family QA win without guests only after every prop, Lego block, room chore, furniture repair and hoover task is complete, with restart at 30/60/120 fps.');
+
+// With pressure enabled, tidying early is a prerequisite: it must not finish
+// play before the visitors appear. Debug freezing preserves that rule.
 for (const fps of [30, 60, 120]) {
   const practice = await gameHarness('?scenario=grandma-pa');
   practice.run('setLornaEnabled(false)');
@@ -889,6 +944,10 @@ tidyArrival.run(`(() => {
   update(1/60);
 })()`);
 assert.equal(tidyArrival.run('state.status'), 'playing', 'A tidy house still waits for the guests.');
+tidyArrival.run('state.debugTimerFrozen=true');
+tidyArrival.advance(1);
+assert.equal(tidyArrival.run('state.status'), 'playing', 'Debug freeze is not pressure-free practice.');
+tidyArrival.run('state.debugTimerFrozen=false');
 tidyArrival.run(`(() => {
   state.family.config.granny.arrivalSeconds=0;
   state.family.config.grandpa.arrivalSeconds=0;

@@ -1701,6 +1701,10 @@ function checkCompletion() {
       : "The girls are tidying their rooms, Dusky is with Lucy, and every Lego block is in the provisional tub. Press R to replay.");
     return true;
   }
+  if (state.family && !tuning.lornaEnabled && houseIsTidy()) {
+    startKissesEnding(false);
+    return true;
+  }
   if (houseIsTidy() && !state.family) {
     state.status = "success";
     cancelTapSteps();
@@ -1720,7 +1724,7 @@ function houseIsTidy() {
     && (!state.family || state.family.hoover.mode === 'finished') && furnitureRemaining() === 0;
 }
 
-function startKissesEnding() {
+function startKissesEnding(guestsArrived = true) {
   state.status = 'success';
   state.ending = { kind: 'kisses', elapsed: 0 };
   cancelTapSteps();
@@ -1728,7 +1732,9 @@ function startKissesEnding() {
   state.player.action = null;
   choir.stop();
   broichanCall.stop();
-  setMessage('The house is tidy as Granny and Grandpa arrive! Lorna and Broichan exchange a wild flurry of kisses.');
+  setMessage(guestsArrived
+    ? 'The house is tidy as Granny and Grandpa arrive! Lorna and Broichan exchange a wild flurry of kisses.'
+    : 'The house is tidy! Lorna and Broichan exchange a wild flurry of kisses.');
 }
 
 function fail(reason) {
