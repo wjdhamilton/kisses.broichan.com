@@ -424,9 +424,9 @@ for (const fps of [30, 60, 120]) {
   game.key('f'); game.keyUp('f'); game.key('b'); game.keyUp('b');
   assert.equal(game.run('state.player.action'), null, 'Neither F nor B escapes the early cuddle.');
   assert.doesNotMatch(game.run('state.message'), /Fart to wriggle free/);
-  game.key('d'); game.advance(4.5, fps); game.keyUp('d');
+  game.key('d'); game.advance(2.5, fps); game.keyUp('d');
   assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'), player,
-    'The five-second cuddle actually costs movement time.');
+    'The three-second cuddle actually costs movement time.');
   assert.ok(game.run('state.girls.cuddledBy'));
   game.run('setControlsOpen(true)'); game.advance(10, fps);
   assert.ok(game.run('state.girls.cuddledBy'), 'Opening Controls pauses the cuddle rather than charging real time.');
@@ -443,7 +443,7 @@ for (const fps of [30, 60, 120]) {
   assert.ok(game.run(`Math.hypot(state.player.x-${player.x},state.player.y-${player.y})`) > 0,
     'Release must give Broichan a real opportunity to get away.');
 }
-console.log('Opening input PASS: F locked without pose/gas/supply/facing changes, real roaming cuddle, movement/action lock, Controls pause and five-second escape at 30/60/120 fps.');
+console.log('Opening input PASS: F locked without pose/gas/supply/facing changes, real roaming cuddle, movement/action lock, Controls pause and three-second escape at 30/60/120 fps.');
 
 // Ordinary play advances from real stored props and autonomous furniture work
 // to the shared F/T library interaction, then the physical lobby arrivals.

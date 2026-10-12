@@ -11,7 +11,7 @@ import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=11-sofa-return";
 import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=37-safe-push";
-import { girlsScenario } from "./girls-scenario.js?v=21-early-cuddles";
+import { girlsScenario } from "./girls-scenario.js?v=22-three-second-cuddles";
 import { drawGirlsEncounter } from "./girls-renderer.js?v=23-sofa-claim";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=11-sofa-shoo";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
@@ -1856,7 +1856,7 @@ function update(dt) {
       onLucyCallCancelled: () => setMessage('Broichan stops before Lucy hears him. Hold Space near the cat to call her.'),
       onGirlDropsMess: addGirlMess,
       onCuddleStarted: (girl, seconds) => {
-        if (seconds !== null) setMessage(`${girl.label} caught Broichan for a five-second cuddle! Dodge the girls while tidying.`);
+        if (seconds !== null) setMessage(`${girl.label} caught Broichan for a three-second cuddle! Dodge the girls while tidying.`);
       },
       onCuddleReleased: () => setMessage('Cuddle over! Broichan has a moment to get away.'),
     });
@@ -2907,7 +2907,7 @@ function performCharacterAction(kind, { held = false } = {}) {
   if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden) return;
   if (state.girls?.cuddledBy && kind !== "fart") {
     setMessage(state.girls.cuddleRemaining !== null
-      ? 'Broichan is caught in a five-second cuddle. She’ll let him go soon.'
+      ? 'Broichan is caught in a three-second cuddle. She’ll let him go soon.'
       : 'Broichan is held in the cuddle. Fart to wriggle free.');
     return;
   }
@@ -2921,7 +2921,7 @@ function performCharacterAction(kind, { held = false } = {}) {
   }
   if (kind === "fart" && !girlsFartAvailable(state.girls)) {
     setMessage(state.girls?.cuddledBy
-      ? 'Broichan is caught in a five-second cuddle. She’ll let him go soon.'
+      ? 'Broichan is caught in a three-second cuddle. She’ll let him go soon.'
       : 'Farting becomes available when the girls get the Lego out.');
     return;
   }

@@ -68,8 +68,8 @@ for (const fps of [30, 60, 120]) for (const id of ids) {
   opening.fartSupply = 0;
   assert.equal(tryStartCuddle(opening, player, id), true, 'A timed cuddle remains escapable with no fart supply.');
   const position = { x: girl.x, y: girl.y };
-  for (let frame = 0; frame < fps * 5 - 1; frame++) updateGirls(opening, 1 / fps, { playerBusy: true });
-  assert.equal(opening.cuddledBy, id, 'The opening cuddle must last the full five seconds.');
+  for (let frame = 0; frame < fps * 3 - 1; frame++) updateGirls(opening, 1 / fps, { playerBusy: true });
+  assert.equal(opening.cuddledBy, id, 'The opening cuddle must last the full three seconds.');
   assert.deepEqual({ x: girl.x, y: girl.y }, position, 'A cuddling girl stays physically in place.');
   requestGirlsLego(opening);
   assert.equal(opening.cuddledBy, id, 'Completing furniture must not shorten an existing cuddle.');
@@ -93,7 +93,7 @@ for (const fps of [30, 60, 120]) for (const id of ids) {
     solids: [{ type: 'rect', x: girl.x + 13, y: girl.y - 20, width: 3, height: 40 }],
   }), false, 'Girls cannot catch Broichan through a wall.');
 }
-console.log('Opening cuddle PASS: locked shared farting, roaming contact, five-second release at 30/60/120 fps, stage transition, distance/wall avoidance and release grace.');
+console.log('Opening cuddle PASS: locked shared farting, roaming contact, three-second release at 30/60/120 fps, stage transition, distance/wall avoidance and release grace.');
 
 for (const fps of [30, 60, 120]) {
   const staged = createGirlsEncounter({ ...girlsScenario('houseOpening'), cuddleEnabled: false });
