@@ -67,7 +67,7 @@ export function createJames(config = {}) {
     opening, onSofaPhone: false,
     reactionRemaining: 0, reactionKind: null, resumeMode: null,
     ponderRemaining: 0, pendingPonder: false, ponderAtTravelledDistance: Infinity,
-    postStoreRemaining: 0, completedCount: 0, recruitmentCount: 0,
+    postStoreRemaining: 0, completedCount: 0, recruitmentCount: 0, recruitmentRefusals: 0,
     targetFurnitureId: null, restoredFurnitureCount: 0, furnitureBlockedRemaining: 0,
     furnitureItemPriority: false,
     furnitureRetryRemaining: new Map(), furnitureDeferredSinceItem: new Set(),
@@ -190,6 +190,11 @@ function playerOccupies(james, point, context) {
 // continuously during the light. Other useful activity is left uninterrupted.
 export function reactJamesToReveal(james, context) {
   if (!["lounging", "obstruct", "pondering", "distracted"].includes(james.mode) || !canJamesSeeReveal(james, context)) return null;
+  if (!james.recruited && context.recruitmentBlocked) {
+    james.recruitmentRefusals += 1;
+    say(james, context.recruitmentBlocked, context, 4);
+    return context.recruitmentBlocked;
+  }
   // The lounging pose keeps a fixed head-east/feet-west body orientation and
   // models his gaze back towards his feet separately. Turning the whole body
   // towards the source here would visibly swap his head and feet on the sofa.

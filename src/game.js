@@ -6,7 +6,7 @@ import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-acti
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=28-nervous-cats";
-import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal } from "./james-recruitment.js?v=16-sofa-phone";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal } from "./james-recruitment.js?v=17-rug-prerequisite";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=10-sofa-phone";
@@ -16,13 +16,13 @@ import { drawGirlsEncounter } from "./girls-renderer.js?v=20-furniture-seating";
 import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=9-nervous-passing";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
 import { drawCats } from "./cat-renderer.js?v=7-girl-seating";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=4-entrance-delay";
-import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=4-entrance-delay";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=5-mission-arrivals";
+import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=5-library-arrival";
 import { drawFamily } from "./family-renderer.js?v=2-kitchen-help";
 import { createLornaHousehold, drawLornaHousehold } from "./lorna-household.js?v=1";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=4-crawl-clear-opening";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=2-opening-sofa";
-import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from "./living-room-mission.js?v=2-phone-opening";
+import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, livingRoomMissionText, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, householdMissionText, HOUSEHOLD_SEQUENCE, LIVING_ROOM_GUIDANCE } from "./living-room-mission.js?v=3-rug-library-sequence";
 import { drawKissesEnding } from "./kisses-ending.js?v=1";
 import { seededCatRandom } from "./cat-system.js?v=9-nervous-passing";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
@@ -467,7 +467,7 @@ function playerControlLocked() {
 function scenarioConfig() {
   const pressure = activeLevel.pressure;
   if (hasFamily) {
-    const familyConfig = familyScenario(scenario === 'grandma-pa' ? 'qa' : 'normal', activeLevel);
+    const familyConfig = familyScenario(scenario === 'grandma-pa' ? 'qa' : scenario === 'living-room' ? 'living-room' : 'normal', activeLevel);
     return { time: pressure.pressureHorizonSeconds, threshold: 30,
       fullLoadSeconds: familyConfig.fullLoadSeconds,
       label: hasLivingRoomMission ? 'The cats drove out the fox-demon. Help put the living room right.' : familyConfig.instruction };
@@ -534,7 +534,7 @@ function newState() {
   solids = makeSolids();
   navigationStaticCache.clear();
   const config = scenarioConfig();
-  const familyConfig = hasFamily ? familyScenario(scenario === 'grandma-pa' ? 'qa' : 'normal', activeLevel) : null;
+  const familyConfig = hasFamily ? familyScenario(scenario === 'grandma-pa' ? 'qa' : scenario === 'living-room' ? 'living-room' : 'normal', activeLevel) : null;
   const family = familyConfig ? createFamily(familyConfig) : null;
   const girls = hasFocusedGirlsObjectives || hasNormalLucy ? createGirlsEncounter(girlsConfig) : null;
   if (girls && (scenario === 'grandma-pa' || scenario === 'living-room')) girls.random = seededCatRandom(9347);
@@ -709,6 +709,7 @@ function newState() {
   });
   const livingRoomMission = furnitureRestoration ? createLivingRoomMission({
     items: looseItems, room: layers.architecture.floorZones.find(zone => zone.id === 'living-room').rect,
+    rug: familyConfig.rug,
   }) : null;
   updateLivingRoomMission(livingRoomMission, 0, { james, player, jobs: furnitureRestoration?.jobs ?? [], items: looseItems });
   const openingCamera = playOpening ? {
@@ -718,6 +719,8 @@ function newState() {
     player,
     furnitureRestoration,
     livingRoomMission,
+    householdSequence: !scenario ? createHouseholdSequence() : null,
+    cameraCue: null,
     camera: clonePoint(openingCamera ?? playerSpawn),
     cameraStart: clonePoint(openingCamera ?? playerSpawn),
     cameraZoom: 1,
@@ -821,10 +824,27 @@ function updateMission(dt) {
     jobs: state.furnitureRestoration?.jobs ?? [], items: state.looseItems,
   });
   if (mission?.complete && !wasComplete) setMessage('Living room put right! Furniture restored and the loose clutter put away.');
+  const cue = updateHouseholdSequence(state.householdSequence, {
+    livingRoom: mission, legoRemaining: legoRemaining(state.girls),
+  });
+  if (cue === 'library') {
+    state.cameraCue = { elapsed: 0, from: clonePoint(state.camera),
+      target: clonePoint(state.girls.config.playCircle.centre) };
+    state.status = 'mission-cue';
+    clearMovementKeys();
+    cancelTapSteps();
+    state.player.action = null;
+    state.player.velocity = { x: 0, y: 0 };
+    choir.stop();
+    broichanCall.stop();
+    setMessage(HOUSEHOLD_SEQUENCE.libraryPrompt);
+  }
 }
 
 function requestMissionHint() {
-  requestLivingRoomHint(state.livingRoomMission);
+  if (state.householdSequence?.phase === 'library') {
+    state.householdSequence.hintLevel = Math.min(2, state.householdSequence.hintLevel + 1);
+  } else requestLivingRoomHint(state.livingRoomMission);
   updateMission(0);
   updateHud();
   canvas.focus?.({ preventScroll: true });
@@ -1101,6 +1121,7 @@ function updatePlayer(dt) {
     const reaction = state.james && reactJamesToReveal(state.james, {
       origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
       furnitureJobs: state.furnitureRestoration?.jobs,
+      recruitmentBlocked: jamesRecruitmentBlock(state.livingRoomMission, state.looseItems),
     });
     const paReaction = state.family && reactPaToReveal(state.family, {
       origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
@@ -1695,6 +1716,16 @@ function fail(reason) {
 
 function update(dt) {
   if (editingFurniture || !controlsPanel.hidden) return;
+  if (state.status === 'mission-cue') {
+    state.cameraCue.elapsed += dt;
+    if (state.cameraCue.elapsed >= HOUSEHOLD_SEQUENCE.panSeconds * 2 + HOUSEHOLD_SEQUENCE.holdSeconds) {
+      state.camera = clonePoint(state.cameraCue.from);
+      state.cameraCue = null;
+      state.status = 'playing';
+      clearMovementKeys();
+    }
+    return;
+  }
   if (state.status === 'opening') {
     state.animationTime += dt;
     updateJamesOpening(state.james, dt, {
@@ -1823,12 +1854,14 @@ function update(dt) {
   }
 
   updateMission(dt);
+  if (state.status === 'mission-cue') return;
   const timerRunning = tuning.lornaEnabled && !state.debugTimerFrozen;
   const familyStep = state.family ? updateFamily(state.family, dt, {
     player: state.player, items: state.looseItems, destinations: layers.storageDestinations, solids,
     canStand: canAutonomousStand, canTraverse: canAutonomousTraverse,
     planRoute: planActorRoute, blockerAt: dynamicBlockerAt,
     pressureRunning: timerRunning,
+    arrivalTriggers: { 'library-cleared': Boolean(state.householdSequence?.parentsReady) },
     isHouseTidy: houseIsTidy,
     playerBusy: Boolean(state.player.forcedReturn || state.girls?.cuddledBy || girlsRestrainingPlayer(state.girls)),
     onMessage: setMessage,
@@ -1868,16 +1901,21 @@ function update(dt) {
 
 function updateHud() {
   const mission = state.livingRoomMission;
-  missionStrip.hidden = !mission || editingFurniture || state.status !== 'playing'
-    || (mission.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
+  const nextMission = householdMissionText(state.householdSequence, {
+    legoRemaining: legoRemaining(state.girls), playingGirls: girlsBlockingLegoSweep(state.girls),
+    parentsArrived: Boolean(state.family?.pa.arrived && state.family?.grandma.arrived),
+  });
+  missionStrip.hidden = !mission || editingFurniture || !['playing', 'mission-cue'].includes(state.status)
+    || (!nextMission && mission.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
   if (mission) {
-    const title = livingRoomMissionText(mission, state.furnitureRestoration.jobs);
+    const title = nextMission?.title ?? livingRoomMissionText(mission, state.furnitureRestoration.jobs);
+    const hint = nextMission?.hint ?? mission.hint;
     if (missionTitle.textContent !== title) missionTitle.textContent = title;
-    if (missionHint.textContent !== mission.hint) missionHint.textContent = mission.hint;
-    missionHintButton.hidden = mission.complete;
-    missionStrip.dataset.phase = mission.phase;
-    missionStrip.dataset.complete = String(mission.complete);
-    missionStrip.dataset.hintLevel = String(mission.hintLevel);
+    if (missionHint.textContent !== hint) missionHint.textContent = hint;
+    missionHintButton.hidden = nextMission ? state.householdSequence.phase !== 'library' : mission.complete;
+    missionStrip.dataset.phase = nextMission ? state.householdSequence.phase : mission.phase;
+    missionStrip.dataset.complete = String(!nextMission && mission.complete);
+    missionStrip.dataset.hintLevel = String(nextMission ? state.householdSequence.hintLevel : mission.hintLevel);
   }
   const actionBlocked = editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
   const fartEnabled = Boolean(state.girls && state.girls.config.fartEnabled !== false);
@@ -2107,6 +2145,17 @@ function viewFor(metrics) {
   const visibleHeight = metrics.height / scale;
   const halfWidth = visibleWidth / 2;
   const halfHeight = visibleHeight / 2;
+  if (state.cameraCue) {
+    const { from, target, elapsed } = state.cameraCue;
+    const pan = HOUSEHOLD_SEQUENCE.panSeconds;
+    const t = elapsed < pan ? elapsed / pan
+      : elapsed < pan + HOUSEHOLD_SEQUENCE.holdSeconds ? 1
+        : Math.max(0, 1 - (elapsed - pan - HOUSEHOLD_SEQUENCE.holdSeconds) / pan);
+    const eased = t * t * (3 - 2 * t);
+    const x = from.x + (target.x - from.x) * eased;
+    const y = from.y + (target.y - from.y) * eased;
+    return { scale, offsetX: metrics.width / 2 - x * scale, offsetY: metrics.height / 2 - y * scale };
+  }
   if (state.status === 'opening' && state.openingCamera) {
     const { x, y } = state.openingCamera;
     return { scale, offsetX: metrics.width / 2 - x * scale,
@@ -2652,7 +2701,7 @@ function drawOverlay(metrics) {
     context.fillText('A MOMENT EARLIER', metrics.width / 2, 29);
     return;
   }
-  if (state.status === "playing") return;
+  if (state.status === "playing" || state.status === 'mission-cue') return;
   if (state.ending?.kind === 'kisses') {
     drawKissesEnding(context, metrics.width, metrics.height, state.ending.elapsed);
     return;

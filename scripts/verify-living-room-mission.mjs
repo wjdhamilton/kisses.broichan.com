@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { REVEAL_TIME } from '../src/broichan-actions.js';
+import { REVEAL_TIME, FART_EMIT_TIME } from '../src/broichan-actions.js';
 import { entityCollider, circleTouchesSolid } from '../src/collision-geometry.js';
 import { furnitureOrigin } from '../src/furniture-placements.js';
 import { createLivingRoomFurniture, restoreLivingRoomFurniture, LIVING_ROOM_FURNITURE_IDS } from '../src/living-room-furniture.js';
@@ -31,6 +31,12 @@ assert.deepEqual(LIVING_ROOM_FURNITURE_IDS, [
   assert.match(mission.hint, /cats.*fox-demon/);
   assert.doesNotMatch(mission.hint, /press B|bum-tache/i);
   updateLivingRoomMission(mission, 15, context);
+  assert.equal(mission.phase, 'rug', 'Rug storage is the first task, even when James is nearby.');
+  requestLivingRoomHint(mission); updateLivingRoomMission(mission, 0, context);
+  assert.match(mission.hint, /pick it up/);
+  items[0].state = 'stored';
+  updateLivingRoomMission(mission, 15, context);
+  assert.equal(mission.phase, 'notice');
   assert.match(mission.hint, /attention/);
   context.player = { x: 1000, y: 1000 };
   updateLivingRoomMission(mission, 90, context);
@@ -204,6 +210,10 @@ for (const fps of [30, 60, 120]) {
   game.key('b'); game.advance(REVEAL_TIME - 0.025, fps);
   assert.equal(game.run('state.james.recruited'), false, 'A key press without its reveal is insufficient.');
   game.advance(0.075, fps); game.keyUp('b');
+  assert.equal(game.run('state.james.recruited'), false, 'A visible early reveal gets a refusal while the rug is messy.');
+  assert.match(game.run('state.james.speech'), /rug.*mess/);
+  game.run('for(const id of state.livingRoomMission.itemIds)storeMissionItem(id)');
+  reveal(game, fps);
   assert.equal(game.run('state.james.recruited'), true);
   game.run('parkForMission(); state.james.config.distractionChance=0; state.james.config.ponderChance=0');
   for(let seconds=0;seconds<45&&game.run('state.james.mode')!=='distracted';seconds++) audit(game,1,fps);
@@ -216,9 +226,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.player.carryingId'), null, 'Furniture work never borrows Broichan’s inventory.');
   const stayed = game.run('state.james.restoredFurnitureCount'); audit(game, 3, fps);
   assert.equal(game.run('state.james.restoredFurnitureCount'), stayed, 'Phone distraction does not recover by timeout.');
-  // The player clears the visible opening props while James handles six
-  // pieces. Loose props can otherwise block their swept restoration areas.
-  game.run('for(const id of state.livingRoomMission.itemIds)storeMissionItem(id)');
+  // The opening props are already stored; a second reveal recovers his phone.
   reveal(game, fps);
   assert.equal(game.run('state.james.recoveryCount'), 1);
   game.run('parkForMission()');
@@ -286,12 +294,18 @@ for (const fps of [30, 60, 120]) {
     'The seated James is visibly on the restored sofa.');
   assert.equal(game.run('floorActors().some(actor=>actor.id==="james")'), false,
     'A seated James cannot block Broichan’s floor route or sofa crawl entrance.');
-  assert.equal(game.run('state.livingRoomMission.phase'), 'phone');
+  assert.equal(game.run('state.livingRoomMission.phase'), 'rug');
   assert.equal(game.run('state.tolerance'), initialTolerance,
     'The pre-play scene cannot use up the three-minute tolerance window.');
   assert.equal(game.run('remainingObjectives()'), 27,
     'Righting the sofa does not count as one of Broichan’s six remaining pieces.');
   installPositionHelpers(game);
+  reveal(game, fps);
+  assert.equal(game.run('state.james.recruited'), false);
+  assert.equal(game.run('state.james.onSofaPhone'), true);
+  assert.match(game.run('state.james.speech'), /rug.*mess/);
+  game.run('for(const id of state.livingRoomMission.itemIds)storeMissionItem(id); updateMission(0)');
+  assert.equal(game.run('state.livingRoomMission.phase'), 'notice');
   reveal(game, fps);
   assert.equal(game.run('state.james.recruited'), true,
     'A visible bum-tache must draw James away from the opening phone pause.');
@@ -311,6 +325,100 @@ for (const fps of [30, 60, 120]) {
     'James should try another safe sofa side if Broichan blocks his first work point.');
 }
 console.log('Living-room opening PASS: walk-in, spoken reaction, safe sofa repair, blocked-route recovery, phone trap, recruitment and pressure-free control handoff.');
+
+// Ordinary play advances from real stored props and autonomous furniture work
+// to the shared F/T library interaction, then the physical lobby arrivals.
+{
+  const game = await gameHarness('');
+  game.until('state.status === "playing"', 20);
+  installPositionHelpers(game);
+  assert.equal(game.run('state.livingRoomMission.itemIds.length'), 5);
+  assert.ok(game.run('state.livingRoomMission.itemIds.includes("house-slipper")'));
+  assert.match(game.element('#mission-title').textContent, /Clear the rug/);
+  const movedId = game.run('state.livingRoomMission.itemIds[0]');
+  game.run(`state.looseItems.find(item=>item.id===${JSON.stringify(movedId)}).position={...state.girls.config.playCircle.centre}`);
+  assert.match(game.run('jamesRecruitmentBlock(state.livingRoomMission,state.looseItems)'), /rug.*mess/,
+    'Dropping clutter off the rug must not count as putting it away.');
+  game.run('for(const id of state.livingRoomMission.itemIds)storeMissionItem(id); updateMission(0)');
+  reveal(game);
+  assert.equal(game.run('state.james.recruited'), true);
+  game.run('parkForMission(); state.james.config.distractionChance=0; state.james.config.ponderChance=0; tuning.lornaEnabled=true');
+  game.until('state.status === "mission-cue"', 140);
+  assert.equal(game.run('furnitureRemaining()'), 0);
+  assert.equal(game.run('state.householdSequence.phase'), 'library');
+  assert.equal(game.run('state.family.pa.arrived||state.family.grandma.arrived'), false);
+  game.run('updateHud()');
+  assert.match(game.element('#mission-hint').textContent, /Get the girls out.*sweep/);
+  const beforeCue = game.json('({player:{x:state.player.x,y:state.player.y},tolerance:state.tolerance,familyElapsed:state.family.elapsed,girls:state.girls.girls})');
+  game.advance(1);
+  const view = game.json('viewFor({width:1000,height:800,ratio:1})');
+  const focus = game.json('state.girls.config.playCircle.centre');
+  near(focus.x * view.scale + view.offsetX, 500, 'Camera pan centres the library horizontally');
+  near(focus.y * view.scale + view.offsetY, 400, 'Camera pan centres the library vertically');
+  game.key('w'); game.advance(0.5); game.keyUp('w');
+  assert.deepEqual(game.json('({player:{x:state.player.x,y:state.player.y},tolerance:state.tolerance,familyElapsed:state.family.elapsed,girls:state.girls.girls})'), beforeCue,
+    'The bounded camera cue pauses world motion and pressure without teleporting Broichan.');
+  game.until('state.status === "playing"', 3);
+  assert.equal(game.run('state.cameraCue'), null);
+  game.advance(1 / 60);
+  assert.ok(game.run('state.tolerance') < beforeCue.tolerance, 'The same pressure meter resumes after the cue.');
+  game.run('Object.assign(state.player,state.girls.config.playerSpawn,{facing:{...state.girls.config.playerFacing},velocity:{x:0,y:0},action:null})');
+  game.key('f'); game.advance(FART_EMIT_TIME + 0.04); game.keyUp('f');
+  assert.equal(game.run('state.girls.girls.every(girl=>girl.mode==="reacting")'), true);
+  game.until('girlsBlockingLegoSweep(state.girls)===0', 18);
+  // Position the test player at collision-clear tail contacts. Every Lego
+  // piece keeps its original position and reaches the tub through real T.
+  for (const id of game.json('state.girls.lego.map(piece=>piece.id)')) {
+    if (game.run(`state.girls.lego.find(piece=>piece.id===${JSON.stringify(id)}).tidy`)) continue;
+    let finished = false;
+    for (let attempt=0;attempt<8 && !finished;attempt++) {
+      game.run(`clearMovementKeys(); state.player.action=null;state.player.velocity={x:0,y:0};
+        state.player.facing={x:Math.cos(${attempt}*Math.PI/4),y:Math.sin(${attempt}*Math.PI/4)};`);
+      game.key('t'); game.advance(0.4);
+      finished = game.run(`(() => {
+        const piece=state.girls.lego.find(piece=>piece.id===${JSON.stringify(id)});
+        let blocked=0;
+        for(let frame=0;frame<12*60&&!piece.tidy;frame++){
+          const tail=sweepTailGeometry(state.player,actionPose(state.player.action),state.animationTime);
+          const point=tail.arc.slice(2).map(tip=>({x:piece.x-(tip.x-state.player.x),y:piece.y-(tip.y-state.player.y)}))
+            .find(point=>canStandAt(point.x,point.y,state.player.radius));
+          if(point){Object.assign(state.player,point);blocked=0;}else if(++blocked>30)break;
+          update(1/60);
+          if(state.status!=='playing')throw new Error('Sequence ended before Lego completion: '+state.status);
+          if(state.player.action?.kind!=='sweep')break;
+        }
+        return piece.tidy;
+      })()`);
+      game.keyUp('t'); game.advance(0.2);
+    }
+    assert.equal(finished, true, `The real tail must be able to sweep ${id} into its tub.`);
+  }
+  assert.equal(game.run('legoRemaining(state.girls)'), 0);
+  assert.equal(game.run('state.householdSequence.parentsReady'), true);
+  game.until('state.family.pa.arrived&&state.family.grandma.arrived', 8);
+  assert.equal(game.run('state.householdSequence.phase'), 'family');
+  assert.ok(game.run('state.family.elapsed<180'), 'This scripted sequence must fit before the taxi deadline.');
+  assert.equal(game.run('state.householdSequence.libraryCueShown'), true);
+  game.run('updateMission(0)');
+  assert.equal(game.run('state.cameraCue'), null, 'Completed work cannot replay the library pan.');
+  game.key('r');
+  assert.equal(game.run('state.householdSequence.libraryCueShown'), false);
+  assert.equal(game.run('state.householdSequence.parentsReady'), false);
+  assert.equal(game.run('state.livingRoomMission.phase'), 'rug');
+}
+console.log('Household sequence PASS: stored rug prerequisite, real B/furniture/F/T progression, bounded library pan, resumed pressure, one-shot collision-safe parent arrivals and reset.');
+
+{
+  const early = await gameHarness('');
+  early.until('state.status === "playing"', 20);
+  early.run(`state.girls.lego.forEach(piece=>{piece.tidy=true});updateMission(0)`);
+  assert.equal(early.run('state.householdSequence.parentsReady'), false,
+    'Early Lego work cannot bypass the unfinished living-room task.');
+  early.run(`for(const item of state.looseItems)if(state.livingRoomMission.itemIds.includes(item.id))item.state='stored';
+    for(const job of state.furnitureRestoration.jobs)if(!restoreMissionFurniture(job,state.james))throw new Error('Blocked early-work fixture');updateMission(0)`);
+  assert.equal(early.run('state.householdSequence.parentsReady'), true);
+  assert.equal(early.run('state.cameraCue'), null, 'Already-cleared Lego skips its inspection cue without being reset.');
+}
 
 // Live pressure accounts for each restoration once and never refunds time.
 {

@@ -43,8 +43,10 @@ function drawingContext() {
   assert.match(normal.granny.relation, /James/);
   assert.match(normal.grandpa.relation, /James/);
   assert.equal(qa.pa.arrivalSeconds, 0);
-  assert.equal(normal.pa.arrivalSeconds, 40);
-  assert.equal(normal.grandma.arrivalSeconds, 40);
+  assert.equal(normal.pa.arrivalSeconds, 0);
+  assert.equal(normal.grandma.arrivalSeconds, 0);
+  assert.equal(normal.pa.arrivalTrigger, 'library-cleared');
+  assert.equal(normal.grandma.arrivalTrigger, 'library-cleared');
   assert.equal(normal.granny.arrivalSeconds, 180);
   assert.equal(qa.granny.arrivalSeconds, 85);
   assert.equal(createHouseholdClutter(normal).length, 4);
@@ -507,7 +509,7 @@ assert.equal(normal.run('remainingObjectives()'), 27,
 assert.equal(normal.run('state.girls.girls.every(girl=>girl.mode==="playing" && girl.x===girlsConfig.girls.find(config=>config.id===girl.id).spawn.x && girl.y===girlsConfig.girls.find(config=>config.id===girl.id).spawn.y)'), true,
   'All three girls begin seated around Lego in the library.');
 assert.equal(normal.run('state.girls.lego.length'), 12);
-assert.equal(normal.run('rugItemsRemaining(state.family,state.looseItems).length'), 4,
+assert.equal(normal.run('rugItemsRemaining(state.family,state.looseItems).length'), 5,
   'Ordinary Pa must have useful real rug work, not only a scenario-specific implementation.');
 normal.until('state.status === "playing"', 20);
 normal.run('tuning.lornaEnabled=true');
@@ -519,10 +521,16 @@ normal.run('state.timeLeft=0');
 advanceChecked(normal, 0.1);
 assert.equal(normal.run('state.status'), 'playing', 'An elapsed arrival horizon must not become a second failure clock.');
 normal.advance(38.5, 30);
-assert.equal(normal.run('state.family.pa.arrived'), false, 'Ordinary Pa waits for the forty-second entrance cue.');
+assert.equal(normal.run('state.family.pa.arrived'), false, 'Ordinary Pa waits for the library task.');
 normal.advance(1, 30);
+assert.equal(normal.run('state.family.pa.arrived||state.family.grandma.arrived'), false,
+  'Elapsed time alone cannot bring the parents in before the library task.');
+normal.run(`for(const id of state.livingRoomMission.itemIds)state.looseItems.find(item=>item.id===id).state='stored';
+  for(const job of state.furnitureRestoration.jobs)if(!restoreMissionFurniture(job,state.james))throw new Error('Blocked family-arrival fixture');
+  state.girls.lego.forEach(piece=>{piece.tidy=true});updateMission(0)`);
+advanceChecked(normal, 1);
 assert.equal(normal.run('state.family.pa.arrived&&state.family.grandma.arrived'), true,
-  'Both parents physically appear at the later ordinary-play cue.');
+  'Both parents physically appear when living-room and library work is complete.');
 
 const qa = await gameHarness('?scenario=grandma-pa');
 qa.run('state.family.config.endsOnGuestArrival=false');
@@ -874,4 +882,4 @@ entranceDelay.until('state.family.granny.arrived&&state.family.grandpa.arrived',
 assert.equal(entranceDelay.run('state.status'), 'failure', 'Untidy guests enter after the single delay.');
 near(entranceDelay.run('state.family.reprieveUsed'), 15,
   'The actual game charges at most one fifteen-second tolerance reprieve.', 1e-6);
-console.log('Grandma/Pa arrival PASS: forty-second ordinary parent cue and real kitchen call delay the QA taxi once without pressure drain.');
+console.log('Grandma/Pa arrival PASS: ordinary mission-triggered parent cue and real kitchen call delay the QA taxi once without pressure drain.');

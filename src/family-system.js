@@ -96,6 +96,7 @@ function changeMode(actor, mode) {
 
 function arrive(family, actor, context) {
   const config = family.config[actor.id] ?? {};
+  if (config.arrivalTrigger && !context.arrivalTriggers?.[config.arrivalTrigger]) return;
   const delay = family.arrivalDelayArmed && ['granny', 'grandpa'].includes(actor.id)
     ? Math.min(15, Math.max(0, family.config.reprieveSeconds ?? FAMILY_PROTOTYPE.reprieveSeconds)) : 0;
   if (family.elapsed < (config.arrivalSeconds ?? 0) + delay) return;

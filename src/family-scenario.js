@@ -6,6 +6,7 @@ import { furnitureLocalPoint } from './furniture-placements.js';
 // the accepted architecture. The inspection route runs the ordinary actors.
 export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
   const qa = kind === 'grandma-pa' || kind === 'qa';
+  const missionArrival = kind === 'ordinary' || kind === 'normal';
   const rug = appliedLevel.layers.furniture.find(item => item.id === 'living-rug');
   if (!rug) throw new Error('Grandma and Pa need the applied living-room rug.');
   const onRug = (u, v) => furnitureLocalPoint(rug, { u, v });
@@ -17,14 +18,16 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
     instruction: 'Call Pa with B in the east lobby. He clears the rug and hoovers; keep Broichan clear. Grandma goes to Lorna in the kitchen: call her there with B before the taxi arrives to delay the guests briefly. Tidy before Granny and Grandpa enter.',
     rug: { ...rug.rect, rotationDegrees: rug.rotationDegrees ?? 0 },
     pa: {
-      id: 'pa', label: 'Pa', relation: "Lorna’s father", arrivalSeconds: qa ? 0 : 40,
+      id: 'pa', label: 'Pa', relation: "Lorna’s father", arrivalSeconds: qa || missionArrival ? 0 : 40,
+      arrivalTrigger: missionArrival ? 'library-cleared' : null,
       spawn: p(1171, 971),
       spawnFallbacks: [p(1150, 972), p(1130, 989)],
       // He holds at the east entrance until a real bum-tache reveal calls him.
       waitPoint: p(1171, 971), facing: { x: -1, y: 0 },
     },
     grandma: {
-      id: 'grandma', label: 'Grandma', relation: "Lorna’s mother", arrivalSeconds: qa ? 0 : 40,
+      id: 'grandma', label: 'Grandma', relation: "Lorna’s mother", arrivalSeconds: qa || missionArrival ? 0 : 40,
+      arrivalTrigger: missionArrival ? 'library-cleared' : null,
       spawn: p(1152, 992), spawnFallbacks: [p(1127, 990), p(1147, 966)],
       // The west side of the lobby stays reachable after the taxi guests
       // occupy the east entrance; she can chat without blocking their doorway.
@@ -56,7 +59,8 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
       onRug(0.20, 0.61), onRug(0.20, 0.80), onRug(0.67, 0.80)],
     itemPlacements: [onRug(0.29, 0.53), onRug(0.57, 0.73)],
     // Extra loose household mess is scenario configuration, not furniture.
-    clutterPlacements: [onRug(0.18, 0.72), p(450, 1100), p(650, 1050), p(750, 1130)],
+    clutterPlacements: [onRug(0.18, 0.72), p(450, 1100), p(650, 1050),
+      missionArrival ? onRug(0.46, 0.86) : p(750, 1130)],
     playerSpawn: qa ? p(1170, 1010) : onRug(0.28, 1.10),
     playerFacing: { x: 0, y: -1 },
   };
