@@ -43,6 +43,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## James
 
+- [ ] After James finishes the furniture, stop his loose-item tidying fallback. Choose whether he returns to the sofa and plays on his phone or wanders the bedroom wing in anticipation of the stealth challenge — recorded 12 October 2026; behaviour choice remains provisional.
 - [ ] Replace James's simple greybox appearance with a recognisable likeness in a later character-art pass — recorded 5 September 2026.
 
 ## Grandma, Pa and the shared household
