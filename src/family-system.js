@@ -33,7 +33,7 @@ function createActor(id, config = {}) {
 
 export function createFamily(config = {}) {
   const family = {
-    config, elapsed: 0,
+    config, elapsed: 0, visitorElapsed: 0,
     ...Object.fromEntries(ids.map(id => [id, createActor(id, config[id])])),
     hoover: { mode: 'off', warningRemaining: 0, pathIndex: 0, progress: 0,
       position: null, completedCount: 0, attackCount: 0 },
@@ -99,7 +99,9 @@ function arrive(family, actor, context) {
   if (config.arrivalTrigger && !context.arrivalTriggers?.[config.arrivalTrigger]) return;
   const delay = family.arrivalDelayArmed && ['granny', 'grandpa'].includes(actor.id)
     ? Math.min(15, Math.max(0, family.config.reprieveSeconds ?? FAMILY_PROTOTYPE.reprieveSeconds)) : 0;
-  if (family.elapsed < (config.arrivalSeconds ?? 0) + delay) return;
+  const guest = ['granny', 'grandpa'].includes(actor.id);
+  if (guest && context.pressureRunning === false) return;
+  if ((guest ? family.visitorElapsed : family.elapsed) < (config.arrivalSeconds ?? 0) + delay) return;
   const desired = config.spawn ?? point(actor);
   // Only author-approved entry points are considered. An occupied doorway
   // delays arrival; it never creates an overlapping actor or a teleport inland.
@@ -233,7 +235,7 @@ export function reactGrandmaToReveal(family, context) {
   const firstGuest = Math.min(family.config.granny?.arrivalSeconds ?? 0,
     family.config.grandpa?.arrivalSeconds ?? 0);
   family.arrivalDelayArmed = family.config.endsOnGuestArrival !== false
-    && family.elapsed < firstGuest && !family.granny.arrived && !family.grandpa.arrived;
+    && family.visitorElapsed < firstGuest && !family.granny.arrived && !family.grandpa.arrived;
   family.milestones.grandmaCalled = true;
   grandma.facing = normalise({ x: context.origin.x - grandma.x, y: context.origin.y - grandma.y });
   const message = 'I’ll greet Granny and Grandpa when their taxi arrives.';
@@ -409,7 +411,7 @@ function updateVisitors(family, dt, context) {
   family.milestones.guestsArrived = guestsHere;
   const firstGuest = Math.min(family.config.granny?.arrivalSeconds ?? 0,
     family.config.grandpa?.arrivalSeconds ?? 0);
-  if (family.arrivalDelayArmed && !family.reprieveStarted && family.elapsed >= firstGuest) {
+  if (family.arrivalDelayArmed && !family.reprieveStarted && family.visitorElapsed >= firstGuest) {
     family.reprieveStarted = true;
     family.milestones.grandmaChat = true;
     say(grandma, 'I’ll keep them talking at the entrance for a moment!', context, 15);
@@ -424,7 +426,7 @@ function updateVisitors(family, dt, context) {
     say(grandma, 'How was your flight? Come and tell me everything!', context, 15);
   }
   let reprieveSeconds = 0;
-  if (family.reprieveStarted && !family.conversationComplete) {
+  if (family.reprieveStarted && !family.conversationComplete && context.pressureRunning !== false) {
     reprieveSeconds = Math.min(dt, family.reprieveRemaining);
     family.reprieveRemaining = Math.max(0, family.reprieveRemaining - reprieveSeconds);
     family.reprieveUsed += reprieveSeconds;
@@ -447,6 +449,7 @@ function updateFamilyStep(family, dt, context) {
     hooverCompleted: false, guestsArrivedNow: false, houseTidyAtArrival: false };
   if (!family || !Number.isFinite(dt) || dt <= 0) return result;
   family.elapsed += dt;
+  if (context.pressureRunning !== false) family.visitorElapsed += dt;
   family.attackRemaining = Math.max(0, family.attackRemaining - dt);
   const previousCompletions = family.hoover.completedCount;
   const guestsWereHere = family.granny.arrived && family.grandpa.arrived;
@@ -483,9 +486,9 @@ function updateFamilyStep(family, dt, context) {
   return result;
 }
 
-// Keep arrival, the single conversation and the reaction lock on the same
-// simulation clock even when a test or a recovered browser frame supplies a
-// large delta. Pa still uses exactly the same shared physical route checks.
+// Substep physical work and arrival checks even on recovered large frames.
+// The taxi and its bounded reprieve use active pressure time; household work
+// continues in practice and while the pressure timer is explicitly frozen.
 export function updateFamily(family, dt, context = {}) {
   const result = { reprieveSeconds: 0, attackStarted: false, attackSeconds: 0, hooverActive: false,
     hooverCompleted: false, guestsArrivedNow: false, houseTidyAtArrival: false };

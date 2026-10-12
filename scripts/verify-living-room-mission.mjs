@@ -338,6 +338,51 @@ for (const fps of [30, 60, 120]) {
 }
 console.log('Living-room opening PASS: walk-in, spoken reaction, safe sofa repair, blocked-route recovery, phone trap, recruitment and pressure-free control handoff.');
 
+for (const fps of [30, 60, 120]) {
+  const game = await gameHarness('');
+  game.until('state.status==="playing"', 20, fps);
+  const supply = game.run('state.girls.fartSupply');
+  const facing = game.json('state.player.facing');
+  game.key('f');
+  assert.match(game.run('state.message'), /Lego out/);
+  game.advance(1, fps); game.keyUp('f');
+  assert.equal(game.run('state.player.action'), null, 'Early F must not even start a fart pose.');
+  assert.equal(game.run('state.girls.gasClouds.length'), 0);
+  assert.equal(game.run('state.girls.fartSupply'), supply);
+  assert.deepEqual(game.json('state.player.facing'), facing);
+  assert.equal(game.run(`(() => {
+    for(const girl of state.girls.girls)for(let i=0;i<32;i++) {
+      const angle=i*Math.PI/16, point={x:girl.x+Math.cos(angle)*29,y:girl.y+Math.sin(angle)*29};
+      if(!canStandAt(point.x,point.y,state.player.radius))continue;
+      Object.assign(state.player,point,{velocity:{x:0,y:0},action:null,impactRecovery:0});
+      girl.mode='mischief';update(0);return Boolean(state.girls.cuddledBy);
+    }return false;
+  })()`), true, 'A real collision-clear encounter with a roaming girl must begin a cuddle.');
+  const player = game.json('({x:state.player.x,y:state.player.y})');
+  game.key('f'); game.keyUp('f'); game.key('b'); game.keyUp('b');
+  assert.equal(game.run('state.player.action'), null, 'Neither F nor B escapes the early cuddle.');
+  assert.doesNotMatch(game.run('state.message'), /Fart to wriggle free/);
+  game.key('d'); game.advance(4.5, fps); game.keyUp('d');
+  assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'), player,
+    'The five-second cuddle actually costs movement time.');
+  assert.ok(game.run('state.girls.cuddledBy'));
+  game.run('setControlsOpen(true)'); game.advance(10, fps);
+  assert.ok(game.run('state.girls.cuddledBy'), 'Opening Controls pauses the cuddle rather than charging real time.');
+  game.run('setControlsOpen(false)'); game.advance(0.5, fps);
+  assert.equal(game.run('state.girls.cuddledBy'), null);
+  const escape = game.run(`(() => {
+    for(const [key,x,y] of [['d',1,0],['a',-1,0],['w',0,-1],['s',0,1]]) {
+      const target={x:state.player.x+x*20,y:state.player.y+y*20};
+      if(canPlayerTraverse(state.player,target,state.player.radius))return key;
+    }return null;
+  })()`);
+  assert.ok(escape, 'The collision-valid cuddle fixture needs a clear escape direction.');
+  game.key(escape); game.advance(0.25, fps); game.keyUp(escape);
+  assert.ok(game.run(`Math.hypot(state.player.x-${player.x},state.player.y-${player.y})`) > 0,
+    'Release must give Broichan a real opportunity to get away.');
+}
+console.log('Opening input PASS: F locked without pose/gas/supply/facing changes, real roaming cuddle, movement/action lock, Controls pause and five-second escape at 30/60/120 fps.');
+
 // Ordinary play advances from real stored props and autonomous furniture work
 // to the shared F/T library interaction, then the physical lobby arrivals.
 {

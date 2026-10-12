@@ -29,6 +29,7 @@ export const GIRLS_PROTOTYPE = Object.freeze({
   fartDuration: 1.8,
   reactionDuration: 0.7,
   cuddleRange: 31,
+  cuddleReleaseGrace: 1,
   legoRadius: 6,
   sweepSpeed: 45,
   messDropMinDistance: 24,
@@ -136,6 +137,9 @@ export function createGirlsEncounter(config) {
     fartSupply: config.unlimitedFarts ? Infinity : (config.fartSupply ?? GIRLS_PROTOTYPE.fartSupply),
     gasClouds: [],
     cuddledBy: null,
+    cuddleRemaining: null,
+    cuddleResumeMode: null,
+    cuddleReleaseRemaining: 0,
     cuddleReleasedCount: 0,
     lucyCall: null,
     messCreatedCount: 0,
@@ -169,17 +173,17 @@ export function legoRemaining(encounter) {
 export function requestGirlsLego(encounter) {
   if (!encounter || encounter.legoStage !== 'packed') return false;
   encounter.legoStage = 'gathering';
-  if (encounter.cuddledBy) {
-    const girl = girlById(encounter, encounter.cuddledBy);
-    if (girl?.mode === 'cuddling') girl.mode = 'mischief';
-    encounter.cuddledBy = null;
-  }
   return true;
+}
+
+export function girlsFartAvailable(encounter) {
+  return Boolean(encounter && encounter.config.fartEnabled !== false
+    && (!encounter.config.legoInitiallyPacked || encounter.legoStage === 'out'));
 }
 
 function gatherForLego(girl, encounter, context) {
   if (encounter.legoStage !== 'gathering'
-    || ['going-to-lego', 'waiting-for-lego', 'reacting'].includes(girl.mode)) return;
+    || ['going-to-lego', 'waiting-for-lego', 'reacting', 'cuddling'].includes(girl.mode)) return;
   // Finish real furniture exits before planning from floor level.
   if (girl.seat && ['climbing-onto-seat', 'seated-on-furniture', 'climbing-off-seat'].includes(girl.mode)) {
     girl.seat.remaining = 0;
@@ -546,11 +550,17 @@ function beginReaction(encounter, girl, message) {
   girl.waitingForRoute = false;
   if (encounter.cuddledBy === girl.id) {
     encounter.cuddledBy = null;
+    encounter.cuddleRemaining = null;
+    encounter.cuddleResumeMode = null;
     encounter.cuddleReleasedCount += 1;
   }
 }
 
 export function emitFart(encounter, { origin, direction, solids = [], cats = null, onMessage } = {}) {
+  if (!girlsFartAvailable(encounter)) {
+    onMessage?.('Farting becomes available when the girls get the Lego out.');
+    return { emitted: false, affected: [] };
+  }
   if (!encounter || encounter.fartSupply <= 0) {
     onMessage?.('Broichan has no farts left. Press R to retry the prototype.');
     return { emitted: false, affected: [] };
@@ -581,18 +591,25 @@ export function emitFart(encounter, { origin, direction, solids = [], cats = nul
   return { emitted: true, affected };
 }
 
-export function tryStartCuddle(encounter, player, girlId = encounter?.config.cuddleGirlId) {
-  if (!encounter?.config.cuddleEnabled || encounter.cuddledBy || encounter.fartSupply <= 0
+export function tryStartCuddle(encounter, player, girlId = encounter?.config.cuddleGirlId, context = {}) {
+  const timedCuddle = encounter?.legoStage === 'packed' && encounter.config.preLegoCuddleSeconds > 0;
+  if (!encounter?.config.cuddleEnabled || encounter.cuddledBy || encounter.cuddleReleaseRemaining > 0
+    || (!timedCuddle && (encounter.fartSupply <= 0 || !girlsFartAvailable(encounter)))
     || !player || player.impactRecovery > 0) return false;
-  const eligibleModes = encounter.config.cuddleOnlyAfterRoomTidy ? ['mischief'] : ['playing', 'mischief'];
+  const eligibleModes = timedCuddle ? ['mischief', 'roaming-to-destination', 'approaching-seat', 'approaching-couch']
+    : encounter.config.cuddleOnlyAfterRoomTidy ? ['mischief'] : ['playing', 'mischief'];
   const girl = girlById(encounter, girlId) ?? encounter.girls
     .filter(candidate => eligibleModes.includes(candidate.mode))
     .sort((left, right) => distance(left, player) - distance(right, player))[0];
-  if (!girl || !eligibleModes.includes(girl.mode) || distance(girl, player) > GIRLS_PROTOTYPE.cuddleRange) return false;
+  if (!girl || !eligibleModes.includes(girl.mode) || distance(girl, player) > GIRLS_PROTOTYPE.cuddleRange
+    || isSightBlocked(player, girl, context.solids ?? [])) return false;
+  encounter.cuddleResumeMode = girl.mode;
+  encounter.cuddleRemaining = timedCuddle ? encounter.config.preLegoCuddleSeconds : null;
   girl.mode = 'cuddling';
   girl.speech = 'Cuddle time!';
   girl.speechRemaining = Infinity;
   encounter.cuddledBy = girl.id;
+  context.onCuddleStarted?.(girl, encounter.cuddleRemaining);
   return true;
 }
 
@@ -1194,6 +1211,24 @@ function advanceGirlRoute(girl, encounter, dt, context) {
 
 export function updateGirls(encounter, dt, context = {}) {
   if (!encounter) return;
+  encounter.cuddleReleaseRemaining = Math.max(0, encounter.cuddleReleaseRemaining - dt);
+  if (encounter.cuddledBy && encounter.cuddleRemaining !== null) {
+    encounter.cuddleRemaining = Math.max(0, encounter.cuddleRemaining - dt);
+    if (encounter.cuddleRemaining < 1e-8) {
+      const girl = girlById(encounter, encounter.cuddledBy);
+      if (girl) {
+        girl.mode = encounter.cuddleResumeMode ?? 'mischief';
+        girl.speech = 'Off you go!';
+        girl.speechRemaining = 1;
+      }
+      encounter.cuddledBy = null;
+      encounter.cuddleRemaining = null;
+      encounter.cuddleResumeMode = null;
+      encounter.cuddleReleasedCount += 1;
+      encounter.cuddleReleaseRemaining = GIRLS_PROTOTYPE.cuddleReleaseGrace;
+      context.onCuddleReleased?.(girl);
+    }
+  }
   encounter.playCircleReleaseRemaining = Math.max(0, (encounter.playCircleReleaseRemaining ?? 0) - dt);
   for (const cloud of encounter.gasClouds) cloud.age += dt;
   encounter.gasClouds = encounter.gasClouds.filter(cloud => cloud.age < cloud.duration);
@@ -1351,7 +1386,7 @@ export function updateGirls(encounter, dt, context = {}) {
   }
   advanceLegoTip(encounter, dt);
   if (encounter.config.cuddleEnabled && encounter.legoStage !== 'gathering' && !encounter.cuddledBy && !context.playerBusy) {
-    tryStartCuddle(encounter, context.player, encounter.config.cuddleGirlId);
+    tryStartCuddle(encounter, context.player, encounter.config.cuddleGirlId, context);
   }
   refreshCompletion(encounter, context.cats);
 }

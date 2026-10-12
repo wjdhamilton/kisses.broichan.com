@@ -1,4 +1,4 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=34-staged-lego';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=35-early-cuddles';
 import { circleTouchesSolid } from './collision-geometry.js?v=1';
 import { isSightBlocked } from './restricted-wing.js?v=4-layout-refresh-1';
 import { addFurniturePath } from './cat-renderer.js?v=7-girl-seating';

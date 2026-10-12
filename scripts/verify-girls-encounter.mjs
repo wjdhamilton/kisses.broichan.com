@@ -13,6 +13,7 @@ import {
   requestGirlsLego,
   advanceLegoTip,
   emitFart,
+  girlsFartAvailable,
   gasTouchesGirl,
   gasVisibleDistance,
   girlById,
@@ -51,6 +52,47 @@ assert.deepEqual(Object.keys(GIRL_FUTURE_TRAITS), ids);
 assert.deepEqual([GIRLS_PROTOTYPE.messDropMinDistance, GIRLS_PROTOTYPE.messDropMaxDistance], [24, 48],
   'Returned girls should create their wandering mess after roughly half the previous travel distance.');
 assert.equal(girlsScenario('missing'), GIRLS_SCENARIOS.reading);
+
+// Opening cuddles cost bounded playing time, without the later fart escape.
+for (const fps of [30, 60, 120]) for (const id of ids) {
+  const opening = createGirlsEncounter(girlsScenario('houseOpening'));
+  const girl = girlById(opening, id);
+  girl.mode = 'roaming-to-destination';
+  const player = { x: girl.x + 29, y: girl.y, radius: 14, impactRecovery: 0 };
+  assert.equal(girlsFartAvailable(opening), false);
+  const before = JSON.stringify({ supply: opening.fartSupply, girls: opening.girls, gas: opening.gasClouds });
+  assert.equal(emitFart(opening, { origin: player, direction: { x: -1, y: 0 } }).emitted, false);
+  assert.equal(JSON.stringify({ supply: opening.fartSupply, girls: opening.girls, gas: opening.gasClouds }), before,
+    'Locked farting cannot consume supply, move a girl or create gas.');
+  opening.fartSupply = 0;
+  assert.equal(tryStartCuddle(opening, player, id), true, 'A timed cuddle remains escapable with no fart supply.');
+  const position = { x: girl.x, y: girl.y };
+  for (let frame = 0; frame < fps * 5 - 1; frame++) updateGirls(opening, 1 / fps, { playerBusy: true });
+  assert.equal(opening.cuddledBy, id, 'The opening cuddle must last the full five seconds.');
+  assert.deepEqual({ x: girl.x, y: girl.y }, position, 'A cuddling girl stays physically in place.');
+  requestGirlsLego(opening);
+  assert.equal(opening.cuddledBy, id, 'Completing furniture must not shorten an existing cuddle.');
+  updateGirls(opening, 1 / fps, { playerBusy: true, planRoute: () => null });
+  assert.equal(opening.cuddledBy, null);
+  assert.equal(opening.cuddleReleasedCount, 1);
+  assert.equal(girlsFartAvailable(opening), false, 'Gathering is still before Lego play.');
+  girl.mode = 'mischief'; opening.legoStage = 'packed';
+  assert.equal(tryStartCuddle(opening, player, id), false, 'Release grace prevents immediate recapture.');
+  opening.legoStage = 'tipping';
+  assert.equal(girlsFartAvailable(opening), false);
+  opening.legoStage = 'out';
+  assert.equal(girlsFartAvailable(opening), true);
+}
+{
+  const opening = createGirlsEncounter(girlsScenario('houseOpening'));
+  const girl = opening.girls[0];
+  assert.equal(tryStartCuddle(opening, { x: girl.x + 80, y: girl.y }, girl.id), false,
+    'Keeping distance avoids the opening cuddle.');
+  assert.equal(tryStartCuddle(opening, { x: girl.x + 29, y: girl.y }, girl.id, {
+    solids: [{ type: 'rect', x: girl.x + 13, y: girl.y - 20, width: 3, height: 40 }],
+  }), false, 'Girls cannot catch Broichan through a wall.');
+}
+console.log('Opening cuddle PASS: locked shared farting, roaming contact, five-second release at 30/60/120 fps, stage transition, distance/wall avoidance and release grace.');
 
 for (const fps of [30, 60, 120]) {
   const staged = createGirlsEncounter({ ...girlsScenario('houseOpening'), cuddleEnabled: false });
@@ -1182,6 +1224,8 @@ assert.deepEqual(catsScenarioTrace(), firstCatsScenarioTrace,
 // the Lego, then use the real F input and accepted house route.
 const columboFartGame = await gameHarness('');
 finishOrdinaryOpening(columboFartGame);
+columboFartGame.run('requestGirlsLego(state.girls); for(let frame=0;frame<60*60&&state.girls.legoStage!=="out";frame++)update(1/60)');
+assert.equal(columboFartGame.run('state.girls.legoStage'), 'out', 'The real F regression requires the Lego activity to have started.');
 const columboFartState = columboFartGame.run('state');
 const columboAtLego = columboFartState.cats.cats.find(cat => cat.id === 'ginger-cat');
 columboAtLego.mode = 'carried';
@@ -1392,7 +1436,7 @@ assert.equal(normalCompletionGame.run('state.status'), 'mission-cue');
 normalCompletionGame.run('for(let frame=0;frame<4*60&&state.status==="mission-cue";frame++)update(1/60)');
 assert.equal(normalCompletionGame.run('state.status'), 'playing');
 normalCompletionGame.run("state.looseItems.filter(item=>item.required).forEach(item=>{item.state='stored'});state.girls.lego.forEach(piece=>{piece.tidy=true})");
-normalCompletionGame.run("state.family.config.granny.arrivalSeconds=0; state.family.config.grandpa.arrivalSeconds=0; update(1/60)");
+normalCompletionGame.run("setLornaEnabled(true); state.family.config.granny.arrivalSeconds=0; state.family.config.grandpa.arrivalSeconds=0; update(1/60)");
 assert.equal(normalCompletionGame.run('state.status'), 'success',
   'A tidy house must win as both taxi guests appear, without requiring every cat to be moved.');
 assert.equal(normalCompletionGame.run("state.cats.cats.every(cat=>cat.mode!=='cuddling-in-room')"), true);

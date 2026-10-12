@@ -433,11 +433,20 @@ for (const fps of [30, 60, 120]) {
   assert.equal(test.family.arrivalDelayArmed, true);
   test.until(() => test.family.reprieveStarted, 5, fps);
   assert.equal(test.family.granny.arrived, false, 'Grandma must keep the taxi guests outside during the delay.');
+  const pausedChat = { time: test.family.visitorElapsed, used: test.family.reprieveUsed,
+    remaining: test.family.reprieveRemaining };
+  test.context.pressureRunning = false;
+  test.advance(20, fps);
+  near(test.family.visitorElapsed, pausedChat.time, 'Practice pauses a pending taxi during Grandma’s chat');
+  near(test.family.reprieveUsed, pausedChat.used, 'Practice cannot spend Grandma’s pressure protection');
+  near(test.family.reprieveRemaining, pausedChat.remaining, 'Practice preserves the remaining bounded reprieve');
+  assert.equal(test.family.granny.arrived || test.family.grandpa.arrived, false);
+  test.context.pressureRunning = true;
   test.advance(14, fps);
   assert.equal(test.family.granny.arrived, false);
   test.until(() => test.family.granny.arrived && test.family.grandpa.arrived, 3, fps);
   near(test.family.reprieveUsed, 15, 'Pre-entry conversation protects exactly the bounded tolerance period', 1e-6);
-  assert.ok(test.family.elapsed >= 19, 'An early call postpones entry by fifteen seconds.');
+  assert.ok(test.family.visitorElapsed >= 19, 'An early call postpones entry by fifteen seconds of active pressure.');
   assert.equal(reactGrandmaToReveal(test.family, call), null, 'A later call cannot repeat the delay.');
 }
 {
@@ -827,6 +836,35 @@ console.log('Grandma/Pa furniture PASS: applied-rug dependent routes and static 
 
 // The actual game ends at the taxi arrival, and tidying early is only a
 // prerequisite: it must not finish play before the visitors appear.
+for (const fps of [30, 60, 120]) {
+  const practice = await gameHarness('?scenario=grandma-pa');
+  practice.run('setLornaEnabled(false)');
+  practice.advance(1, fps);
+  practice.key('b'); practice.advance(REVEAL_TIME + 0.05, fps); practice.keyUp('b');
+  assert.equal(practice.run('state.family.pa.recruited'), true);
+  practice.advance(100, fps);
+  assert.equal(practice.run('state.status'), 'playing', 'Practice cannot fail at the former taxi deadline.');
+  assert.equal(practice.run('state.family.granny.arrived||state.family.grandpa.arrived'), false);
+  near(practice.run('state.family.visitorElapsed'), 0, 'Practice must not bank time against a later taxi deadline');
+  near(practice.run('state.tolerance'), 100, 'Practice must not drain pressure');
+  assert.equal(practice.run('state.family.hoover.mode'), 'finished', 'Pa still works and hoovers in practice.');
+  practice.run('setLornaEnabled(true); state.debugTimerFrozen=true');
+  practice.advance(10, fps);
+  near(practice.run('state.family.visitorElapsed'), 0, 'The debug timer freeze also freezes the taxi');
+  practice.run('state.debugTimerFrozen=false');
+  practice.advance(1, fps);
+  near(practice.run('state.family.visitorElapsed'), 1, 'Enabling pressure starts from the saved taxi time', 1e-6);
+  practice.run('setLornaEnabled(false)'); practice.advance(10, fps);
+  near(practice.run('state.family.visitorElapsed'), 1, 'Toggling pressure off preserves its remaining taxi time', 1e-6);
+  practice.run('state.family.config.granny.arrivalSeconds=1.5;state.family.config.grandpa.arrivalSeconds=1.8;setLornaEnabled(true)');
+  practice.advance(0.4, fps);
+  assert.equal(practice.run('state.status'), 'playing');
+  assert.equal(practice.run('state.family.granny.arrived'), false, 'Re-enabling pressure must not cause immediate overdue arrival.');
+  practice.advance(0.5, fps);
+  assert.equal(practice.run('state.status'), 'failure', 'An untidy house still loses when the active taxi deadline actually arrives.');
+}
+console.log('Family practice PASS: pressure-off and debug freeze pause taxi deadlines without stopping Pa, preserving time through toggles and retaining active-pressure loss at 30/60/120 fps.');
+
 const unfinishedArrival = await gameHarness('?scenario=grandma-pa');
 unfinishedArrival.run(`(() => {
   state.family.config.pa.arrivalSeconds=1000;

@@ -10,13 +10,13 @@ import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJ
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { drawJames } from "./james-renderer.js?v=10-sofa-phone";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=34-staged-lego";
-import { girlsScenario } from "./girls-scenario.js?v=20-staged-lego";
-import { drawGirlsEncounter } from "./girls-renderer.js?v=21-staged-lego";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=35-early-cuddles";
+import { girlsScenario } from "./girls-scenario.js?v=21-early-cuddles";
+import { drawGirlsEncounter } from "./girls-renderer.js?v=22-early-cuddles";
 import { CAT_PROTOTYPE, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=10-staged-lego-hints";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
 import { drawCats } from "./cat-renderer.js?v=7-girl-seating";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=5-mission-arrivals";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=6-practice-taxi";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=5-library-arrival";
 import { drawFamily } from "./family-renderer.js?v=2-kitchen-help";
 import { createLornaHousehold, drawLornaHousehold } from "./lorna-household.js?v=1";
@@ -1109,7 +1109,7 @@ function updatePlayer(dt) {
   const fartTriggered = previousAction?.kind === 'fart' && previousAction.release === null
     && previousAction.elapsed < FART_EMIT_TIME
     && previousAction.elapsed + (waitingToSniff ? 0 : dt) >= FART_EMIT_TIME;
-  if (fartTriggered && state.girls?.config.fartEnabled !== false) {
+  if (fartTriggered && girlsFartAvailable(state.girls)) {
     const anchors = broichanAnchors(state.player, actionPose(state.player.action), state.animationTime);
     emitFart(state.girls, {
       origin: anchors.bum,
@@ -1827,6 +1827,10 @@ function update(dt) {
       onLucyRouteBlocked: () => setMessage('Lucy heard Broichan, but cannot find a clear route to the selected cat yet.'),
       onLucyCallCancelled: () => setMessage('Broichan stops before Lucy hears him. Hold Space near the cat to call her.'),
       onGirlDropsMess: addGirlMess,
+      onCuddleStarted: (girl, seconds) => {
+        if (seconds !== null) setMessage(`${girl.label} caught Broichan for a five-second cuddle! Dodge the girls while tidying.`);
+      },
+      onCuddleReleased: () => setMessage('Cuddle over! Broichan has a moment to get away.'),
     });
     if (state.girls.cuddledBy || girlsRestrainingPlayer(state.girls)) {
       clearMovementKeys();
@@ -1882,8 +1886,8 @@ function update(dt) {
   }
   if (familyStep?.guestsArrivedNow && state.family.config.endsOnGuestArrival !== false) {
     if (familyStep.houseTidyAtArrival) startKissesEnding();
-    else fail('Granny and Grandpa have arrived by taxi before the house was tidy. Game over.');
-    return;
+    else if (timerRunning) fail('Granny and Grandpa have arrived by taxi before the house was tidy. Game over.');
+    if (state.status !== 'playing') return;
   }
   if (checkCompletion()) return;
   if (timerRunning) state.timeLeft = Math.max(0, state.timeLeft - dt);
@@ -1925,7 +1929,7 @@ function updateHud() {
     missionStrip.dataset.hintLevel = String(nextMission ? state.householdSequence.hintLevel : mission.hintLevel);
   }
   const actionBlocked = editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
-  const fartEnabled = Boolean(state.girls && state.girls.config.fartEnabled !== false);
+  const fartEnabled = girlsFartAvailable(state.girls);
   for (const button of actionButtons) {
     const fartUnavailable = button.dataset.dogAction === "fart" && (!fartEnabled || state.girls.fartSupply <= 0);
     const heldByCharacter = Boolean(state.girls?.cuddledBy) || girlsRestrainingPlayer(state.girls);
@@ -1956,7 +1960,7 @@ function updateHud() {
   if (state.family) toleranceNote.textContent += ` · rug ${state.family.hoover.mode === 'finished' ? 'clean' : 'needs hoovering'}`;
   if (state.family?.grandma.mode === 'chatting') toleranceNote.textContent += ' · Grandma is keeping the visitors talking';
   if (!tuning.lornaEnabled) toleranceNote.textContent = state.family
-    ? 'Practice — tolerance drain is off. Lorna is busy cooking; the household keeps moving.'
+    ? 'Practice — tolerance drain and the taxi deadline are paused. Lorna is busy cooking; the household keeps moving.'
     : 'Lorna off — free practice. Patrol, forced returns and tolerance countdown are disabled.';
   debugTimerToggle.disabled = !tuning.lornaEnabled;
   debugTimerToggle.classList.toggle("is-frozen", state.debugTimerFrozen);
@@ -2827,7 +2831,7 @@ function setLornaEnabled(enabled) {
   if (!enabled && state.status === "failure") state.status = "playing";
   saveTuning();
   setMessage(state.family
-    ? enabled ? 'Tolerance pressure enabled. Lorna remains busy cooking.' : 'Practice: tolerance pressure is off. Lorna remains busy cooking.'
+    ? enabled ? 'Tolerance pressure and the taxi deadline resume. Lorna remains busy cooking.' : 'Practice: tolerance pressure and the taxi deadline are paused. Lorna remains busy cooking.'
     : enabled ? "Lorna enabled. Patrol and tolerance rules restored." : "Lorna off. Free practice — adjust wood friction in Controls.");
   updateHud();
 }
@@ -2871,7 +2875,9 @@ function performCharacterAction(kind, { held = false } = {}) {
   }
   if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden) return;
   if (state.girls?.cuddledBy && kind !== "fart") {
-    setMessage("Broichan is held in the cuddle. Fart to wriggle free.");
+    setMessage(state.girls.cuddleRemaining !== null
+      ? 'Broichan is caught in a five-second cuddle. She’ll let him go soon.'
+      : 'Broichan is held in the cuddle. Fart to wriggle free.');
     return;
   }
   if (girlsRestrainingPlayer(state.girls) && kind !== 'fart') {
@@ -2882,8 +2888,10 @@ function performCharacterAction(kind, { held = false } = {}) {
     setMessage(state.player.crawlSpaceId ? "Broichan needs to come out before striking a pose." : "Let Broichan get back on his paws first.");
     return;
   }
-  if (kind === "fart" && (!state.girls || state.girls.config.fartEnabled === false)) {
-    setMessage("Farting is introduced in the girls’ reading-room encounter.");
+  if (kind === "fart" && !girlsFartAvailable(state.girls)) {
+    setMessage(state.girls?.cuddledBy
+      ? 'Broichan is caught in a five-second cuddle. She’ll let him go soon.'
+      : 'Farting becomes available when the girls get the Lego out.');
     return;
   }
   if (kind === "fart" && state.girls.fartSupply <= 0) {
