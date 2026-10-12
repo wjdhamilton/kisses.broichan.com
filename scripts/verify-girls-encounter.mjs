@@ -1028,6 +1028,11 @@ async function gameHarness(search = '?scenario=girls') {
   return { run, key, keyUp, element };
 }
 
+function finishOrdinaryOpening(game) {
+  game.run('for(let frame=0;frame<20*60&&state.status==="opening";frame++)update(1/60)');
+  assert.equal(game.run('state.status'), 'playing');
+}
+
 const departedGuidanceGame = await gameHarness();
 assert.equal(departedGuidanceGame.run('state.girls.girls.every(g=>g.mode==="playing")'), true);
 departedGuidanceGame.run(`for (const girl of state.girls.girls) {
@@ -1124,6 +1129,7 @@ assert.deepEqual(catsScenarioTrace(), firstCatsScenarioTrace,
 // Reproduce the ordinary-play failure with Columbo already collected beside
 // the Lego, then use the real F input and accepted house route.
 const columboFartGame = await gameHarness('');
+finishOrdinaryOpening(columboFartGame);
 const columboFartState = columboFartGame.run('state');
 const columboAtLego = columboFartState.cats.cats.find(cat => cat.id === 'ginger-cat');
 columboAtLego.mode = 'carried';
@@ -1157,6 +1163,7 @@ assert.equal(columboFartGame.run("state.girls.girls.find(girl => girl.id === 'lu
 assert.equal(columboFartGame.run('state.status'), 'playing');
 
 const normalGame = await gameHarness('');
+finishOrdinaryOpening(normalGame);
 normalGame.run('updateHud()');
 assert.equal(normalGame.run('state.girls.config.id'), 'house-cats',
   'Ordinary play must instantiate Lucy as the cat helper.');
@@ -1306,6 +1313,7 @@ assert.equal(normalGame.run('completedItems().length'), 0,
   'Cat collection must not silently complete ordinary loose items.');
 
 const normalCompletionGame = await gameHarness('');
+finishOrdinaryOpening(normalCompletionGame);
 normalCompletionGame.run(`state.looseItems.filter(item=>item.required).forEach(item=>{item.state='stored'}); checkCompletion()`);
 assert.equal(normalCompletionGame.run('state.status'), 'playing',
   'Putting away the loose items must still leave the dirty rug for Pa.');

@@ -509,6 +509,7 @@ assert.equal(normal.run('state.girls.girls.every(girl=>girl.mode==="playing" && 
 assert.equal(normal.run('state.girls.lego.length'), 12);
 assert.equal(normal.run('rugItemsRemaining(state.family,state.looseItems).length'), 4,
   'Ordinary Pa must have useful real rug work, not only a scenario-specific implementation.');
+normal.until('state.status === "playing"', 20);
 normal.run('tuning.lornaEnabled=true');
 advanceChecked(normal, 1);
 assert.equal(normal.run('state.family.pa.arrived'), false,

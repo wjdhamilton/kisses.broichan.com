@@ -254,11 +254,71 @@ for (const fps of [30, 60, 120]) {
 }
 console.log('Living-room runtime PASS: all-cast QA, real reveal timing, forced first phone and B recovery, collision-safe autonomous furniture work, inventory ownership, stage completion and reset at 30/60/120 fps.');
 
+// Ordinary play starts with a brief physical James scene before Broichan has
+// control. Its sofa is an opening beat, not a seventh player furniture job.
+for (const fps of [30, 60, 120]) {
+  const game = await gameHarness('');
+  assert.equal(game.run('state.status'), 'opening');
+  assert.equal(game.run('state.james.mode'), 'opening');
+  assert.equal(game.run('state.james.recruited'), false);
+  assert.equal(game.run('state.furnitureRestoration.openingSofaJob.restored'), false);
+  assert.equal(game.run('furnitureRemaining()'), 6);
+  assert.equal(game.run('remainingObjectives()'), 27);
+  const initialTolerance = game.run('state.tolerance');
+  const initialPlayer = game.json('({x:state.player.x,y:state.player.y})');
+  game.key('b'); game.key('w');
+  game.advance(0.3, fps);
+  assert.equal(game.run('state.james.recruited'), false, 'A pre-play B key cannot skip James’s scene.');
+  assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'), initialPlayer,
+    'Broichan remains still while James enters.');
+  game.until('state.james.speech === "What a mess!"', 7, fps);
+  assert.equal(game.run('state.james.opening.phase'), 'remark');
+  assert.equal(game.run('state.tolerance'), initialTolerance);
+  game.until('state.status === "playing"', 18, fps);
+  assert.equal(game.run('state.furnitureRestoration.openingSofaJob.restored'), true);
+  assert.equal(game.run('state.james.mode'), 'distracted');
+  assert.equal(game.run('state.james.recruited'), false);
+  assert.equal(game.run('state.james.distractionCount'), 1);
+  assert.equal(game.run('state.james.onSofaPhone'), true,
+    'James gets onto the sofa before his first phone distraction.');
+  assert.ok(game.run(`circleTouchesSolid(state.james.x,state.james.y,8,
+    solids.find(solid=>solid.id==='living-grey-sofa'))`),
+    'The seated James is visibly on the restored sofa.');
+  assert.equal(game.run('floorActors().some(actor=>actor.id==="james")'), false,
+    'A seated James cannot block Broichan’s floor route or sofa crawl entrance.');
+  assert.equal(game.run('state.livingRoomMission.phase'), 'phone');
+  assert.equal(game.run('state.tolerance'), initialTolerance,
+    'The pre-play scene cannot use up the three-minute tolerance window.');
+  assert.equal(game.run('remainingObjectives()'), 27,
+    'Righting the sofa does not count as one of Broichan’s six remaining pieces.');
+  installPositionHelpers(game);
+  reveal(game, fps);
+  assert.equal(game.run('state.james.recruited'), true,
+    'A visible bum-tache must draw James away from the opening phone pause.');
+  game.run('parkForMission()');
+  game.until('state.james.mode === "seeking" || state.james.mode === "approaching-furniture"', 5, fps);
+  assert.equal(game.run('state.james.onSofaPhone'), false,
+    'After recruitment James climbs down to the floor to help.');
+  assert.ok(game.run('!hitsSolid(state.james.x,state.james.y,state.james.radius)'),
+    'The sofa landing remains collision clear.');
+}
+{
+  const game = await gameHarness('');
+  game.run('Object.assign(state.player,state.furnitureRestoration.openingSofaJob.position)');
+  game.until('state.status === "playing"', 25);
+  assert.equal(game.run('state.furnitureRestoration.openingSofaJob.restored'), true);
+  assert.ok(game.run('state.james.opening.approachIndex') > 0,
+    'James should try another safe sofa side if Broichan blocks his first work point.');
+}
+console.log('Living-room opening PASS: walk-in, spoken reaction, safe sofa repair, blocked-route recovery, phone trap, recruitment and pressure-free control handoff.');
+
 // Live pressure accounts for each restoration once and never refunds time.
 {
   const game = await gameHarness('');
   const originalWork = game.run('remainingObjectives()');
   game.run('state.tolerance=70; state.debugTimerFrozen=false; tuning.lornaEnabled=true');
+  game.until('state.status === "playing"', 18);
+  near(game.run('state.tolerance'), 70, 'The opening does not drain tolerance.');
   game.advance(1 / 60);
   near(game.run('state.tolerance'), 70 - 100 / game.run('state.toleranceFullLoadSeconds') / 60,
     'Full aftermath pressure includes all original work');

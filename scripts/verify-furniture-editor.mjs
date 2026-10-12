@@ -411,12 +411,17 @@ assert.equal(run('furnitureById.get("living-grey-sofa").rect.y'), base('living-g
 const oldSolids = run('solids');
 run('applyFurnitureLayout(placementStore.apply()); setFurnitureEditing(false);');
 assert.notEqual(run('solids'), oldSolids, 'Apply must invalidate the navigation collision cache');
-assert.equal(run('state.james.y'), JAMES_ENCOUNTER.spawn.y + 80);
 assert.equal(run('state.james.config.standPoint.y'), JAMES_ENCOUNTER.standPoint.y + 80);
+assert.equal(run('state.furnitureRestoration.openingSofaJob.homeEntity.rect.y'), sofaMove.y,
+  'The opening sofa repair must follow the applied sofa home.');
+assert.ok(run('!hitsSolid(state.james.x,state.james.y,state.james.radius)'),
+  'James must enter at a collision-clear point after the sofa moves.');
 assert.equal(run('furnitureById.get("living-grey-sofa").rect.y'), sofaMove.y);
 const sofaSolid = run('solids.find(s => s.id === "living-grey-sofa")');
 assert.ok(circleTouchesSolid(sofaMove.x + 90, sofaMove.y + 33.75, 12, sofaSolid));
 assert.equal(circleTouchesSolid(base('living-grey-sofa').rect.x + 90, base('living-grey-sofa').rect.y + 33.75, 12, sofaSolid), false);
+run('for(let frame=0;frame<25*60&&state.status==="opening";frame++)update(1/60)');
+assert.equal(run('state.status'), 'playing', 'The opening should complete after an applied sofa move.');
 // A nearby cat can consume the first Space with Lucy's call. The next two
 // actions still reveal the shoe and enter the moved sofa as normal.
 run(`Object.assign(state.player, concealmentById.get('living-grey-sofa-under').entryPoint);
@@ -427,12 +432,14 @@ assert.equal(run('state.player.carryingId'), 'loose-shoe', 'Moved hidden shoe mu
 assert.equal(run('state.player.crawlSpaceId'), null, 'Moved sofa exit must work');
 
 run(`placementStore.replace(${JSON.stringify({ 'lucy-daybed': moved('lucy-daybed', -20, -45) })}); applyFurnitureLayout(placementStore.apply());
+  for(let frame=0;frame<25*60&&state.status==="opening";frame++)update(1/60);
   Object.assign(state.player, activeLevel.qaSpawns.hide); useDogAction();`);
 assert.equal(run('state.player.crawlSpaceId'), 'lucy-daybed-under');
 run('beginMovementPress("s"); for(let i=0;i<30;i++) update(1/120); endMovementPress("s"); beginMovementPress("w"); for(let i=0;i<120;i++) update(1/120); endMovementPress("w");');
 assert.equal(run('state.player.crawlSpaceId'), null, 'Moved Lucy bed entrance must allow return');
 
 run(`placementStore.replace(${JSON.stringify({ 'library-bookcase': moved('library-bookcase', 0, -20) })}); applyFurnitureLayout(placementStore.apply());
+  for(let frame=0;frame<25*60&&state.status==="opening";frame++)update(1/60);
   const destination = layers.storageDestinations.find(d => d.id === 'library-bookcase-storage');
   const book = state.looseItems.find(i => i.id === 'loose-paperback');
   claimItem(state.player, book, 'player');
@@ -443,19 +450,22 @@ run('draw(); resetGame();');
 assert.equal(run('fixturesById.get("library-bookcase").rect.y'), base('library-bookcase').rect.y - 20, 'Restart retains applied placements');
 const entry = LEVEL_DATA.layers.concealmentZones[0].entryPoint;
 run(`placementStore.replace({'reading-chair':{x:${entry.x-28.125},y:${entry.y-28.125}}}); applyFurnitureLayout(placementStore.apply());
+  for(let frame=0;frame<25*60&&state.status==="opening";frame++)update(1/60);
   Object.assign(state.player, concealmentById.get('living-grey-sofa-under').entryPoint); useDogAction(); useDogAction();`);
 assert.equal(run('state.player.crawlSpaceId'), null, 'An obstructed relocated crawl entrance must not teleport into other furniture');
 assert.match(run('state.message'), /blocked/);
 run(`placementStore.replace({'living-grey-sofa':{...${JSON.stringify(furnitureOrigin(base('living-grey-sofa')))},rotationDegrees:90}});
   applyFurnitureLayout(placementStore.apply());
+  for(let frame=0;frame<25*60&&state.status==="opening";frame++)update(1/60);
   Object.assign(state.player, concealmentById.get('living-grey-sofa-under').entryPoint); useDogAction(); useDogAction();`);
 assert.equal(run('state.player.crawlSpaceId'), 'living-grey-sofa-under', 'Rotated sofa entrance is usable');
-assert.ok(Math.abs(run('state.james.facing.y') - 1) < 1e-8, 'James lies along the rotated sofa');
+assert.ok(Math.abs(run('state.james.config.facing.y') - 1) < 1e-8, 'James’s applied-sofa reference follows the rotated sofa');
 run('beginMovementPress("d"); for(let i=0;i<360;i++) update(1/120); endMovementPress("d");');
 assert.equal(run('state.player.carryingId'), 'loose-shoe', 'Rotated hidden shoe remains retrievable');
 assert.equal(run('state.player.crawlSpaceId'), null, 'Rotated sofa can be crossed and exited');
 run(`placementStore.replace({'lucy-daybed':{...${JSON.stringify(furnitureOrigin(base('lucy-daybed')))},rotationDegrees:90},
   'lucy-pull-out-desk':${JSON.stringify(moved('lucy-pull-out-desk', 0, -120))}}); applyFurnitureLayout(placementStore.apply());
+  for(let frame=0;frame<25*60&&state.status==="opening";frame++)update(1/60);
   Object.assign(state.player, activeLevel.qaSpawns.hide); useDogAction();`);
 assert.equal(run('state.player.crawlSpaceId'), 'lucy-daybed-under', 'Rotated Lucy bed entrance works');
 run('beginMovementPress("a"); for(let i=0;i<30;i++) update(1/120); endMovementPress("a"); beginMovementPress("d"); for(let i=0;i<180;i++) update(1/120); endMovementPress("d");');

@@ -6,10 +6,10 @@ import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-acti
 import { GRID_SIZE, TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
 import { drawBroichanBody, drawBroichanGlory, broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=28-nervous-cats";
-import { createJames, updateJames, reactJamesToReveal } from "./james-recruitment.js?v=14-sofa-cat-recovery";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal } from "./james-recruitment.js?v=16-sofa-phone";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { drawJames } from "./james-renderer.js?v=8-furniture-work";
+import { drawJames } from "./james-renderer.js?v=10-sofa-phone";
 import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, emitFart, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=33-furniture-seating";
 import { girlsScenario } from "./girls-scenario.js?v=19-lego-cat-gate";
 import { drawGirlsEncounter } from "./girls-renderer.js?v=20-furniture-seating";
@@ -20,9 +20,9 @@ import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandma
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=4-entrance-delay";
 import { drawFamily } from "./family-renderer.js?v=2-kitchen-help";
 import { createLornaHousehold, drawLornaHousehold } from "./lorna-household.js?v=1";
-import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=2-six-pieces";
-import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=1";
-import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from "./living-room-mission.js?v=1";
+import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=4-crawl-clear-opening";
+import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=2-opening-sofa";
+import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from "./living-room-mission.js?v=2-phone-opening";
 import { drawKissesEnding } from "./kisses-ending.js?v=1";
 import { seededCatRandom } from "./cat-system.js?v=9-nervous-passing";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
@@ -307,7 +307,7 @@ function actorId(actor) {
 function floorActors() {
   const actors = [];
   if (state?.player) actors.push({ ...state.player, id: 'player' });
-  if (state?.james && state.james.mode !== 'lounging') actors.push(state.james);
+  if (state?.james && state.james.mode !== 'lounging' && !state.james.onSofaPhone) actors.push(state.james);
   actors.push(...(state?.girls?.girls ?? []).filter(girl =>
     !['seated-on-furniture', 'climbing-onto-seat', 'climbing-off-seat'].includes(girl.mode)));
   actors.push(...floorCats(state?.cats));
@@ -408,7 +408,7 @@ function canStandAt(x, y, radius, { ignoredGirlId = null, ignoredActorIds = [] }
     : new Set();
   const james = state?.james;
   const ignored = new Set(ignoredActorIds);
-  const jamesAtFloorLevel = james && james.mode !== "lounging";
+  const jamesAtFloorLevel = james && james.mode !== "lounging" && !james.onSofaPhone;
   const blockedByJames = jamesAtFloorLevel && !ignored.has(james.id)
     && Math.hypot(x - james.x, y - james.y) < radius + james.radius;
   const blockedByGirl = state?.girls?.girls.some(girl => girl.id !== ignoredGirlId
@@ -575,6 +575,9 @@ function newState() {
   }
   const furnitureRestoration = hasLivingRoomMission ? createLivingRoomFurniture({
     furniture, solids,
+    openingSofa: !scenario,
+    openingCrawlZone: !scenario ? layers.concealmentZones.find(zone =>
+      zone.furnitureId === 'living-grey-sofa')?.traversalRect : null,
     isFloorClear: (x, y, radius) => hasFloorAt(x, y, radius),
     protectedPoints: [
       { ...playerSpawn, radius: layers.collisionGeometry.playerRadius },
@@ -629,8 +632,57 @@ function newState() {
     locomotion: { state:"sit", phase:0, sit:1, crouch:0, run:0, moving:false },
     catGlance: null,
   };
+  const livingRoom = layers.architecture.floorZones.find(zone => zone.id === 'living-room').rect;
+  const sofa = furnitureById.get('living-grey-sofa');
+  const openingSofaJob = furnitureRestoration?.openingSofaJob;
+  let openingPropsClear = true;
+  if (openingSofaJob) {
+    // An applied sofa move can put a loose opening prop under its footprint.
+    // Keep the actual item and objective, but place it on nearby clear floor
+    // before the non-interactive sofa repair so James cannot stall forever.
+    const sofaSolid = entityCollider(sofa);
+    const crawlEntry = layers.concealmentZones.find(zone => zone.furnitureId === sofa.id)?.entryPoint;
+    const moved = [];
+    for (const item of looseItems.filter(candidate => ['loose', 'revealed'].includes(candidate.state)
+      && circleTouchesSolid(candidate.position.x, candidate.position.y, candidate.radius ?? 8, sofaSolid))) {
+      const radius = item.radius ?? 8;
+      const target = nearbyClearPoint(item.position, point =>
+        point.x >= livingRoom.x + radius && point.x <= livingRoom.x + livingRoom.width - radius
+        && point.y >= livingRoom.y + radius && point.y <= livingRoom.y + livingRoom.height - radius
+        && hasFloorAt(point.x, point.y, radius) && !hitsSolid(point.x, point.y, radius)
+        && (!crawlEntry || Math.hypot(point.x - crawlEntry.x, point.y - crawlEntry.y) >= radius + 45)
+        && looseItems.every(other => other === item || !['loose', 'revealed'].includes(other.state)
+          || Math.hypot(point.x - other.position.x, point.y - other.position.y) >= radius + (other.radius ?? 8))
+        && [player, ...(girls?.girls ?? [])].every(actor =>
+          Math.hypot(point.x - actor.x, point.y - actor.y) >= radius + actor.radius));
+      if (!target) { openingPropsClear = false; break; }
+      moved.push({ item, position: item.position });
+      item.position = target;
+    }
+    if (!openingPropsClear) for (const { item, position } of moved) item.position = position;
+  }
+  const openingY = sofa?.rect ? sofa.rect.y - 40 : livingRoom.y + 45;
+  const openingClear = point => hasFloorAt(point.x, point.y, JAMES_RECRUITMENT.radius)
+    && !hitsSolid(point.x, point.y, JAMES_RECRUITMENT.radius)
+    && [player, ...(girls?.girls ?? [])].every(actor =>
+      Math.hypot(point.x - actor.x, point.y - actor.y) >= JAMES_RECRUITMENT.radius + actor.radius)
+    && looseItems.every(item => !['loose', 'revealed'].includes(item.state)
+      || Math.hypot(point.x - item.position.x, point.y - item.position.y)
+        >= JAMES_RECRUITMENT.radius + (item.radius ?? 8));
+  const openingSpawn = openingSofaJob?.position ? nearbyClearPoint({
+    x: livingRoom.x + livingRoom.width + 18, y: openingY,
+  }, openingClear) : null;
+  const openingEntry = openingSpawn ? nearbyClearPoint({
+    x: livingRoom.x + livingRoom.width - 52, y: openingY,
+  }, openingClear) : null;
+  const playOpening = Boolean(openingPropsClear && openingSofaJob?.position && openingSpawn && openingEntry);
+  if (openingSofaJob && !playOpening) openingSofaJob.restored = true;
   const james = hasFamily || scenario === "james" ? createJames({ ...jamesConfig,
-    furniturePhoneAfter: hasLivingRoomMission ? 1 : undefined,
+    ...(playOpening ? { spawn: openingSpawn, startLying: false, opening: {
+      entryPoint: openingEntry,
+      messFocus: { x: livingRoom.x + livingRoom.width * 0.48, y: livingRoom.y + livingRoom.height * 0.58 },
+    } } : {}),
+    furniturePhoneAfter: scenario === 'living-room' ? 1 : undefined,
     furnitureFallbackRadius: hasLivingRoomMission ? 250 : undefined,
     preferredItemIds: scenario === "james" ? ["james-atlas", "james-paperback"] : undefined,
     random: (scenario === 'grandma-pa' || scenario === 'living-room') ? seededCatRandom(2543) : Math.random,
@@ -659,15 +711,19 @@ function newState() {
     items: looseItems, room: layers.architecture.floorZones.find(zone => zone.id === 'living-room').rect,
   }) : null;
   updateLivingRoomMission(livingRoomMission, 0, { james, player, jobs: furnitureRestoration?.jobs ?? [], items: looseItems });
+  const openingCamera = playOpening ? {
+    x: livingRoom.x + livingRoom.width * 0.55, y: livingRoom.y + livingRoom.height * 0.48,
+  } : null;
   return {
     player,
     furnitureRestoration,
     livingRoomMission,
-    camera: clonePoint(playerSpawn),
-    cameraStart: clonePoint(playerSpawn),
+    camera: clonePoint(openingCamera ?? playerSpawn),
+    cameraStart: clonePoint(openingCamera ?? playerSpawn),
     cameraZoom: 1,
     looseItems,
     james,
+    openingCamera,
     girls,
     cats,
     family,
@@ -680,8 +736,8 @@ function newState() {
     toleranceFullLoadSeconds: initialTolerance.fullLoadSeconds,
     toleranceDrainRate: initialTolerance.drainRate,
     tolerance: initialTolerance.tolerance,
-    status: "playing",
-    message: config.label,
+    status: playOpening ? 'opening' : "playing",
+    message: playOpening ? 'A moment before Broichan begins…' : config.label,
     lastRejectedDestinationId: null,
     pickupBlockedId: null,
     sniffPulse: 0,
@@ -1638,7 +1694,25 @@ function fail(reason) {
 }
 
 function update(dt) {
-  if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden) return;
+  if (editingFurniture || !controlsPanel.hidden) return;
+  if (state.status === 'opening') {
+    state.animationTime += dt;
+    updateJamesOpening(state.james, dt, {
+      openingSofaJob: state.furnitureRestoration?.openingSofaJob,
+      restoreFurniture: restoreMissionFurniture,
+      player: state.player, solids, bounds: jamesConfig.navigation.bounds,
+      dynamicActors: floorActors().filter(actor => actor.id !== 'james' && actor.id !== 'player'),
+      isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
+      onMessage: setMessage,
+    });
+    if (state.james.opening?.complete) {
+      state.status = 'playing';
+      clearMovementKeys();
+      updateMission(0);
+    }
+    return;
+  }
+  if (state.status !== "playing") return;
   state.animationTime += dt;
   state.sniffPulse = Math.max(0, state.sniffPulse - dt);
   updateWatchers(dt);
@@ -2033,6 +2107,11 @@ function viewFor(metrics) {
   const visibleHeight = metrics.height / scale;
   const halfWidth = visibleWidth / 2;
   const halfHeight = visibleHeight / 2;
+  if (state.status === 'opening' && state.openingCamera) {
+    const { x, y } = state.openingCamera;
+    return { scale, offsetX: metrics.width / 2 - x * scale,
+      offsetY: metrics.height / 2 - y * scale };
+  }
   const playerIsAtStart = Math.hypot(state.player.x - state.cameraStart.x, state.player.y - state.cameraStart.y) < 0.001;
   if (playerIsAtStart || Math.abs(zoom - 1) > 0.001) {
     state.camera = clonePoint(state.player);
@@ -2564,6 +2643,15 @@ function drawBroichan() {
 
 function drawOverlay(metrics) {
   context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
+  if (state.status === 'opening') {
+    context.fillStyle = 'rgba(20, 28, 35, 0.75)';
+    context.fillRect(metrics.width / 2 - 90, 12, 180, 25);
+    context.fillStyle = '#f6f2db';
+    context.textAlign = 'center';
+    context.font = '700 13px system-ui, sans-serif';
+    context.fillText('A MOMENT EARLIER', metrics.width / 2, 29);
+    return;
+  }
   if (state.status === "playing") return;
   if (state.ending?.kind === 'kisses') {
     drawKissesEnding(context, metrics.width, metrics.height, state.ending.elapsed);

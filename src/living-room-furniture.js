@@ -53,7 +53,7 @@ function clearPoint(point, radius, solids, isFloorClear) {
     && !solids.some(solid => circleTouchesSolid(point.x, point.y, radius, solid));
 }
 
-function workPoint(home, mess, solids, isFloorClear) {
+function workPoints(home, mess, solids, isFloorClear) {
   const sweep = envelope(home, mess);
   const cx = sweep.x + sweep.width / 2, cy = sweep.y + sweep.height / 2;
   const candidates = [
@@ -68,8 +68,10 @@ function workPoint(home, mess, solids, isFloorClear) {
   ];
   // Reserving the complete sweep also keeps the working helper out of the
   // restoration area, even when the job approach stops a few units short.
-  return candidates.find(point => clearPoint(point, WORK_RADIUS, [...solids, sweep], isFloorClear));
+  return candidates.filter(point => clearPoint(point, WORK_RADIUS, [...solids, sweep], isFloorClear));
 }
+
+const workPoint = (home, mess, solids, isFloorClear) => workPoints(home, mess, solids, isFloorClear)[0];
 
 function preservesCirculation(home, mess, solids, isFloorClear) {
   // A small flood-fill checks that an overturned table cannot seal a passage
@@ -129,8 +131,9 @@ function protectedFits(mess, protectedPoints) {
   });
 }
 
-export function createLivingRoomFurniture({ furniture, solids = [], isFloorClear = () => true, protectedPoints = [] }) {
-  const set = { jobs: [], runtimeFurniture: [...furniture] };
+export function createLivingRoomFurniture({ furniture, solids = [], isFloorClear = () => true, protectedPoints = [],
+  openingSofa = false, openingCrawlZone = null }) {
+  const set = { jobs: [], runtimeFurniture: [...furniture], openingSofaJob: null };
   const offsets = [[25, -12], [-28, -12], [24, 20], [-24, 22], [0, -28], [30, 0], [-30, 0], [0, 28]];
   for (const id of LIVING_ROOM_FURNITURE_IDS) {
     const homeEntity = furniture.find(item => item.id === id);
@@ -164,11 +167,35 @@ export function createLivingRoomFurniture({ furniture, solids = [], isFloorClear
     set.jobs.push(job);
     set.runtimeFurniture = set.runtimeFurniture.map(item => item.id === id ? messEntity : item);
   }
+  if (openingSofa) {
+    const sofa = furniture.find(item => item.id === 'living-grey-sofa');
+    if (sofa) {
+      // The accepted sofa footprint and its crawl-space geometry stay put.
+      // Its visible underside is righted in the pre-play moment, not counted
+      // as one of the six furniture jobs left for the player and James.
+      const obstacles = otherSolids(set.runtimeFurniture, solids, sofa.id);
+      const sofaCentre = centre(sofa);
+      const side = point => point.x > sofaCentre.x + 30 ? 0
+        : point.x < sofaCentre.x - 30 ? 1 : point.y < sofaCentre.y ? 2 : 3;
+      // James will use one of these points to right the sofa, climb on, and
+      // later descend when recruited. Keep the crawl entrance and exit clear.
+      const approaches = workPoints(sofa, sofa, obstacles, isFloorClear)
+        .filter(point => !openingCrawlZone || !circleTouchesSolid(point.x, point.y, WORK_RADIUS + 12,
+          { type: 'rect', ...openingCrawlZone }))
+        .sort((a, b) => side(a) - side(b));
+      set.openingSofaJob = {
+        id: sofa.id, label: sofa.label, position: approaches[0] ?? null,
+        alternatePositions: approaches, focusPoint: centre(sofa), restored: false,
+        workSeconds: 1.8, progress: 0, homeEntity: sofa, messEntity: { ...sofa },
+        needsApproach: approaches.length === 0,
+      };
+    }
+  }
   return set;
 }
 
 export function restoreLivingRoomFurniture(set, job, { actors = [], items = [], solids = [], isFloorClear = () => true } = {}) {
-  if (!set?.jobs.includes(job) || job.restored) return false;
+  if (!(set?.jobs.includes(job) || set?.openingSofaJob === job) || job.restored) return false;
   const sweep = envelope(job.homeEntity, job.messEntity);
   const obstacles = otherSolids(set.runtimeFurniture, solids, job.id);
   // Non-colliding original tables can legitimately nest in the user's saved

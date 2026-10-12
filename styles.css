@@ -704,7 +704,7 @@ body { overflow: hidden; background: #101720; }
   position: absolute;
   z-index: 2;
   top: 110px;
-  left: 12px;
+  right: 12px;
   width: min(390px, calc(100% - 100px));
   padding: 8px 11px;
   border-left: 3px solid #e0bd73;

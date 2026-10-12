@@ -29,7 +29,7 @@ export function updateLivingRoomMission(mission, dt, { james, player, jobs, item
   const remainingItems = mission.itemIds.filter(id => items.find(item => item.id === id)?.state !== 'stored').length;
   const distracted = james?.mode === 'distracted';
   const phase = remainingFurniture + remainingItems === 0 ? 'complete'
-    : !james?.recruited ? 'notice' : distracted ? 'phone' : james.mode === 'pondering' ? 'ponder' : 'working';
+    : distracted ? 'phone' : !james?.recruited ? 'notice' : james.mode === 'pondering' ? 'ponder' : 'working';
   if (phase !== mission.phase) {
     mission.phase = phase;
     mission.hintLevel = 0;
@@ -57,7 +57,9 @@ export function updateLivingRoomMission(mission, dt, { james, player, jobs, item
     if (mission.hintLevel >= 2) mission.hint = 'Face James in clear view and press B. Stay still until he sees the bum-tache.';
   } else if (phase === 'phone' || phase === 'ponder') {
     mission.distractionSeconds += dt;
-    mission.hint = phase === 'phone' ? 'James has found his phone. You’ve caught his attention before…'
+    mission.hint = phase === 'phone' ? james.recruited
+      ? 'James has found his phone. You’ve caught his attention before…'
+      : 'James has righted the sofa, then found his phone. Could Broichan catch his eye?'
       : 'James has stopped to ponder. He could use another reminder.';
     if (mission.hintLevel >= 1) mission.hint = 'Show James the glorious rear view again, where he can see it.';
     if (mission.hintLevel >= 2) mission.hint = 'Face James and press B again. Let the reveal finish.';

@@ -89,7 +89,7 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
   const reacting = james.reactionRemaining > 0;
   const pondering = james.mode === "pondering";
   const distracted = james.mode === "distracted";
-  const restoring = james.mode === "restoring";
+  const restoring = james.mode === "restoring" || james.opening?.phase === 'righting-sofa';
   const carried = items.find((item) => item.id === james.carryingId);
   const walk = james.moving ? Math.sin((james.travelledDistance ?? 0) / 6) : 0;
   const angle = facingAngle(james);
@@ -99,8 +99,10 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
   ctx.filter = "none";
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  const lying = (james.lyingAmount ?? 0) > 0.45;
-  ellipse(ctx, james.x, james.y + 4, lying ? 26 : 19, lying ? 10 : 14, "rgba(26,34,44,0.22)");
+  const seated = james.onSofaPhone && (james.lyingAmount ?? 0) > 0.45;
+  const lying = (james.lyingAmount ?? 0) > 0.45 && !james.onSofaPhone;
+  ellipse(ctx, james.x, james.y + 4, lying ? 26 : seated ? 16 : 19,
+    lying ? 10 : seated ? 12 : 14, "rgba(26,34,44,0.22)");
 
   if (reacting) {
     ctx.strokeStyle = "#ffdf68";
@@ -138,6 +140,33 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     skinEllipse(ctx, 7, 0, 2.2, 2.4);
     ellipse(ctx, 9.5, -4, 0.8, 0.9, "#29323a");
     ellipse(ctx, 9.5, 4, 0.8, 0.9, "#29323a");
+    ctx.restore();
+  } else if (seated) {
+    // A compact seated silhouette sits visibly on top of the sofa, with the
+    // phone appearing only once he has finished climbing onto it.
+    line(ctx, [[-5, -6], [-9, -11], [-2, -15]], "#485360", 6);
+    line(ctx, [[-5, 6], [-9, 11], [-2, 15]], "#485360", 6);
+    ellipse(ctx, -2, -15, 4.5, 3, "#27313c", "#18242d");
+    ellipse(ctx, -2, 15, 4.5, 3, "#27313c", "#18242d");
+    ellipse(ctx, -1, 0, 10.5, 11, "#6a91b0", "#334e68");
+    line(ctx, [[1, -9], [10, -10], [15, -4]], "#496f8d", 5);
+    line(ctx, [[1, 9], [10, 10], [15, 4]], "#496f8d", 5);
+    skinEllipse(ctx, 15, -4, 3, 3);
+    skinEllipse(ctx, 15, 4, 3, 3);
+    skinEllipse(ctx, 7, 0, 7.8, 7);
+    ellipse(ctx, 4, 0, 5.6, 6.5, "#66564b");
+    skinEllipse(ctx, 14, 0, 2.2, 2.4);
+    if (distracted) {
+      ctx.fillStyle = "#17232d";
+      ctx.strokeStyle = "#0d151b";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(12, -6, 11, 12, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#78c7e8";
+      ctx.fillRect(15, -4, 5, 8);
+    }
     ctx.restore();
   } else {
   // Shoes and trouser legs advance out of phase, underneath a blue shirt.
@@ -219,7 +248,12 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     ctx.strokeText("?", james.x + 25, questionY);
     ctx.fillText("?", james.x + 25, questionY);
   }
-  const activity = james.waitingToStand ? "WAITING TO GET UP" :
+  const activity = james.opening && !james.opening.complete && james.opening.phase !== 'phone'
+    ? james.opening.phase === 'righting-sofa' ? 'RIGHTING SOFA'
+      : james.opening.phase === 'climbing-on-sofa' ? 'GETTING ON SOFA'
+      : james.opening.phase === 'approaching-sofa' ? 'TO THE SOFA'
+        : james.opening.phase === 'entering' ? 'COMING IN' : 'LOOKING AT THE MESS'
+    : james.waitingToStand ? "WAITING TO GET UP" :
     james.mode === "seeking" && james.targetFurnitureId ? "TO THE FURNITURE" :
       james.mode === "after-store" && james.lastCompletedWork === "furniture" ? "FURNITURE RIGHTED" :
         LABELS[james.mode] ?? "HELPING";

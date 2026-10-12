@@ -21,7 +21,7 @@ function atEntity(ctx, entity) {
 // upward legs distinguish a toppled piece without any new texture assets.
 export function drawLivingRoomFurniture(ctx, { set, time = 0 } = {}) {
   if (!set) return;
-  for (const job of set.jobs) {
+  for (const job of [set.openingSofaJob, ...set.jobs].filter(Boolean)) {
     const entity = job.restored ? job.homeEntity : job.messEntity;
     ctx.save(); atEntity(ctx, entity);
     if (job.restored) {
