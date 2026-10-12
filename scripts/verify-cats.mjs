@@ -15,6 +15,7 @@ import {
   requiredCatsSettled,
   requiredCatsHandled,
   seededCatRandom,
+  shooCatsFromFurniture,
   updateCats,
 } from '../src/cat-system.js';
 import {
@@ -1179,6 +1180,28 @@ assert.equal(rugGameTrace.intrusions, 0,
   'Ordinary game update must not count a rug cat as a perched-cat intrusion.');
 assert.equal(rugGameTrace.blocked, false);
 assert.equal(rugGameTrace.status, 'playing');
+
+{
+  const system = createCatSystem(normalCatsConfig);
+  const cat = system.cats.find(cat => cat.surface === 'furniture');
+  assert.ok(cat);
+  const spot = activeCatFurnitureSpot(cat);
+  const before = {x:cat.x,y:cat.y,surface:cat.surface};
+  assert.equal(shooCatsFromFurniture(system,spot.furnitureId,{canStand:()=>false}),false);
+  assert.deepEqual({x:cat.x,y:cat.y,surface:cat.surface},before,'Shooing waits if no safe floor landing exists.');
+  cat.reservedByLucy=true;
+  assert.equal(shooCatsFromFurniture(system,spot.furnitureId,{canStand:()=>true}),false);
+  assert.deepEqual({x:cat.x,y:cat.y,surface:cat.surface},before,'James cannot steal Lucy’s cat reservation.');
+  cat.reservedByLucy=false;
+  const handled = requiredCatsHandled(system);
+  assert.equal(shooCatsFromFurniture(system,spot.furnitureId,{canStand:()=>true}),true);
+  assert.equal(cat.surface,'floor');
+  assert.equal(cat.mode,'resting');
+  assert.equal(cat.shooCount,1);
+  assert.equal(activeCatFurnitureSpot(cat),null);
+  assert.equal(requiredCatsHandled(system),handled,'Shooing cannot award Lucy collection credit.');
+}
+console.log('Cat shooing PASS: clear floor landing, blocked landing wait, Lucy ownership preserved and no collection credit.');
 
 console.log(
   'Cats PASS: three distinct shared-pool characters, collision-safe anchors and access, majority furniture rest, ' +

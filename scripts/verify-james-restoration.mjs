@@ -34,6 +34,7 @@ function fixture(jobs, config = {}) {
     assert.ok(Math.hypot(james.x - before.x, james.y - before.y) <= 105 / 60 + 0.001,
       'Working James must never teleport.');
     for (const solid of context.solids) {
+      if (james.onSofaPhone && solid.id === james.sofaRest?.sofaId) continue;
       assert.equal(circleTouchesSolid(james.x, james.y, james.radius - 0.001, solid), false,
         'Working James must not pass through furniture or walls.');
     }
@@ -239,3 +240,30 @@ console.log('James occupied-hands PASS: recovery preserves item ownership and de
   assert.ok(hands.some(hand => hand.x === 23 && hand.y === 10));
 }
 console.log('James furniture drawing PASS: braced hands and furniture-specific activity label.');
+
+{
+  const done = { ...job('Done', 145, 100), restored: true };
+  const sofa = { sofaId: 'sofa', seatPoint: point(350, 230), seatFacing: point(0, 1),
+    exitCandidates: [point(350, 280), point(280, 230)] };
+  const f = fixture([done], { sofaRest: sofa });
+  f.context.solids = [{ id:'sofa',type:'rect',x:300,y:200,width:100,height:60 }];
+  f.james.recruited = true;
+  assert.equal(claimItem(f.james, f.items[0], 'james'), true);
+  f.james.mode = 'pondering';
+  f.until(() => f.items[0].state === 'stored');
+  assert.equal(f.james.completedCount, 1, 'A final furniture change cannot abandon an already-owned delivery.');
+  f.context.dynamicActors = sofa.exitCandidates.map((point,index)=>({ ...point,id:`block-${index}`,radius:17 }));
+  for(let frame=0;frame<120;frame++) f.step();
+  assert.equal(f.james.sofaRest.complete, false, 'Blocked sofa approaches must not teleport James into his seat.');
+  assert.equal(f.james.waitingForPath, true);
+  f.context.dynamicActors = [];
+  f.until(() => f.james.sofaRest.complete);
+  assert.equal(f.james.mode, 'distracted');
+  assert.equal(f.james.onSofaPhone, true);
+  assert.deepEqual(point(f.james.x,f.james.y), sofa.seatPoint);
+  f.items.push({ ...f.items[0],id:'later',state:'loose',ownerId:null,position:point(420,300) });
+  for(let frame=0;frame<180;frame++) f.step();
+  assert.equal(f.items[1].state, 'loose', 'Later clutter must not restart James’s item fallback.');
+  assert.equal(f.james.completedCount, 1);
+}
+console.log('James sofa return PASS: finish owned delivery, wait at blocked approaches, recover physically, climb onto the sofa and leave later clutter for Broichan.');

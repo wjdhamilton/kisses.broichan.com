@@ -240,6 +240,36 @@ for (const fps of [30, 60, 120]) {
   assert.ok(game.run('state.cats.cats.every(cat => cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-grey-sofa"))'),
     'James’s sofa returns to the shared preferred pool once the room is righted.');
   assert.equal(game.run('state.james.distractionCount'), 1, 'The first phone event is forced only once.');
+  // Put Columbo on the restored sofa through its actual furniture spot.
+  // James must clear it himself, without a Lucy call or item fallback.
+  assert.equal(game.run(`(() => {
+    const cat=state.cats.cats.find(cat=>cat.id==='ginger-cat');
+    const index=cat.furnitureRestSpots.findIndex(spot=>spot.furnitureId==='living-grey-sofa');
+    if(index<0)return false;
+    cat.activeFurnitureSpotIndex=index;cat.activeAccessIndex=0;
+    Object.assign(cat,cat.furnitureRestSpots[index].accessPoints[0],
+      {surface:'furniture',furnitureContext:'rest',mode:'resting',activityTimer:1000,
+        route:[],routeTarget:null,reservedByLucy:false,callAttention:false});
+    return true;
+  })()`), true);
+  const completedItems = game.run('state.james.completedCount');
+  for(let seconds=0;seconds<30&&!game.run('state.james.sofaRest.complete');seconds++) audit(game,1,fps);
+  assert.equal(game.run('state.james.sofaRest.complete'), true, 'After real repairs James must physically climb back on the sofa.');
+  assert.equal(game.run('state.james.onSofaPhone'), true);
+  assert.equal(game.run('state.james.mode'), 'distracted');
+  assert.equal(game.run('state.james.lyingAmount'), 1);
+  assert.equal(game.run('state.cats.cats.find(cat=>cat.id==="ginger-cat").shooCount'), 1,
+    'James must shoo the perched cat before taking his seat.');
+  assert.equal(game.run('state.cats.cats.every(cat=>activeCatFurnitureSpot(cat)?.furnitureId!=="living-grey-sofa")'), true);
+  assert.equal(game.run('state.james.completedCount'), completedItems, 'Furniture completion stops further loose-item work.');
+  const phonePose = game.json('({x:state.james.x,y:state.james.y,facing:state.james.facing})');
+  reveal(game,fps); game.run('parkForMission()'); audit(game,5,fps);
+  assert.equal(game.run('state.james.sofaRest.complete'), true, 'A later B cannot restart item work after completed repairs.');
+  assert.deepEqual(game.json('({x:state.james.x,y:state.james.y,facing:state.james.facing})'), phonePose,
+    'Seated phone James keeps his pose instead of tracking Broichan.');
+  assert.equal(game.run('state.james.completedCount'), completedItems);
+  assert.equal(game.run('state.cats.cats.every(cat=>activeCatFurnitureSpot(cat)?.furnitureId!=="living-grey-sofa")'), true,
+    'Cats cannot immediately reclaim James’s occupied sofa.');
   assert.equal(game.run('state.james.milestones.resumedUsefulHelp'), true);
   for(const job of game.json('state.furnitureRestoration.jobs')) {
     assert.deepEqual(game.json(`furnitureById.get(${JSON.stringify(job.id)})`), job.homeEntity);

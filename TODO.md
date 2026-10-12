@@ -45,7 +45,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## James
 
-- [ ] After James finishes the furniture, stop his loose-item tidying fallback. Choose whether he returns to the sofa and plays on his phone or wanders the bedroom wing in anticipation of the stealth challenge — recorded 12 October 2026; behaviour choice remains provisional.
+- [x] After James finishes the ordinary living-room furniture, stop his loose-item tidying fallback and let him walk back to the applied grey sofa, shoo perched cats onto clear floor, climb on and play on his phone. Shared QA checks blocked approaches, safe cat landings, Lucy's reservations and stable seated behaviour; bedroom-wing wandering remains a separate stealth-design possibility — completed 12 October 2026.
 - [ ] Replace James's simple greybox appearance with a recognisable likeness in a later character-art pass — recorded 5 September 2026.
 
 ## Grandma, Pa and the shared household

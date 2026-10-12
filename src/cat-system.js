@@ -1,3 +1,5 @@
+import { isSightBlocked } from './restricted-wing.js?v=4-layout-refresh-1';
+
 export const CAT_PROTOTYPE = Object.freeze({
   radius: 13,
   nervousRadius: 76,
@@ -800,6 +802,32 @@ function reactToPlayer(cat, system, context, dt) {
     return true;
   }
   return false;
+}
+
+// Raised cats already keep a checked floor access point separately from their
+// drawn perch. Shooing uses those authored get-down points, never an inland
+// teleport or a Lucy collection credit, then resumes shared furniture seeking.
+export function shooCatsFromFurniture(system, furnitureId, context = {}) {
+  const cats = system?.cats.filter(cat => cat.surface === 'furniture'
+    && activeCatFurnitureSpot(cat)?.furnitureId === furnitureId) ?? [];
+  for (const cat of cats) {
+    if (cat.reservedByLucy || cat.callAttention || cat.mode === 'being-collected') return false;
+    const spot = activeCatFurnitureSpot(cat);
+    const landing = [{ x: cat.x, y: cat.y }, ...spot.accessPoints].find(point =>
+      context.canStand?.(cat, point) && !isSightBlocked(cat, point,
+        (context.solids ?? []).filter(solid => solid.id !== furnitureId)));
+    if (!landing) return false;
+    cat.x = landing.x; cat.y = landing.y;
+    cat.surface = 'floor'; cat.furnitureContext = null;
+    cat.mode = 'resting'; cat.activityTimer = 0;
+    cat.route = []; cat.routeIndex = 0; cat.routeTarget = null;
+    cat.waitingForRoute = false; cat.replanRemaining = 0; cat.blockedFor = 0; cat.blockedById = null;
+    cat.fleeingFromPlayer = false;
+    cat.speech = 'Mrrp!'; cat.speechRemaining = 1.2;
+    cat.shooCount = (cat.shooCount ?? 0) + 1;
+    context.onShoo?.(cat);
+  }
+  return true;
 }
 
 export function updateCats(system, dt, context = {}) {

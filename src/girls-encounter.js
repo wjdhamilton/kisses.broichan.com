@@ -17,7 +17,7 @@ import {
   reserveCatForLucy,
   settleCatWithLucy,
   syncCarriedCat,
-} from './cat-system.js?v=9-nervous-passing';
+} from './cat-system.js?v=11-sofa-shoo';
 
 export const GIRLS_PROTOTYPE = Object.freeze({
   girlRadius: 14,
@@ -768,6 +768,7 @@ function plannedRoute(context, girl, target, options = {}) {
 function beginCouchAcrobatics(girl, encounter, context) {
   const couch = encounter.config.couchAcrobatics;
   if (!couch || !(couch.girlIds ?? ['julia']).includes(girl.id)) return false;
+  if (context.seatAvailable?.(couch.furnitureId) === false) return false;
   if (randomUnit(encounter) >= (couch.chance ?? 0.24)) return false;
   const route = plannedRoute(context, girl, couch.approach);
   if (!route) return false;

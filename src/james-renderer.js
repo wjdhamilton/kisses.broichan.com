@@ -257,7 +257,8 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     james.mode === "seeking" && james.targetFurnitureId ? "TO THE FURNITURE" :
       james.mode === "after-store" && james.lastCompletedWork === "furniture" ? "FURNITURE RIGHTED" :
         LABELS[james.mode] ?? "HELPING";
-  const label = `JAMES · ${activity}`;
+  const label = `JAMES · ${james.mode === 'returning-to-sofa' ? 'BACK TO THE SOFA'
+    : james.mode === 'climbing-onto-sofa' ? 'CLIMBING ON' : activity}`;
   ctx.font = "800 10px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

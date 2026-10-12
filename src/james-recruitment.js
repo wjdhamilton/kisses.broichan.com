@@ -65,6 +65,8 @@ export function createJames(config = {}) {
     mode: opening ? "opening" : startsLying ? "lounging" : "obstruct", recruited: false, carryingId: null, targetItemId: null,
     speech: opening ? "" : startsLying ? "Just lying here…" : "Just standing here…", speechRemaining: opening ? 0 : 4,
     opening, onSofaPhone: false,
+    sofaRest: config.sofaRest ? { ...config.sofaRest, returnStarted: false, complete: false,
+      approachIndex: 0, blockedSeconds: 0, climbRemaining: 0 } : null,
     reactionRemaining: 0, reactionKind: null, resumeMode: null,
     ponderRemaining: 0, pendingPonder: false, ponderAtTravelledDistance: Infinity,
     postStoreRemaining: 0, completedCount: 0, recruitmentCount: 0, recruitmentRefusals: 0,
@@ -84,6 +86,12 @@ export function createJames(config = {}) {
     },
     config: { ...config, spawn: { ...spawn } },
   };
+}
+
+function sofaPose(james) { return james.sofaRest ?? james.opening; }
+
+function furnitureFinished(context) {
+  return context.furnitureJobs?.length > 0 && context.furnitureJobs.every(job => job.restored);
 }
 
 function randomUnit(james) {
@@ -130,7 +138,7 @@ export function canJamesSeeReveal(james, { origin, direction, player, solids = [
     : bodyFacing;
   const towardsSource = normalise({ x: origin.x - head.x, y: origin.y - head.y });
   if (gaze.x * towardsSource.x + gaze.y * towardsSource.y < 0) return false;
-  const sofaId = james.onSofaPhone ? james.opening?.sofaId
+  const sofaId = james.onSofaPhone ? sofaPose(james)?.sofaId
     : james.mode === "lounging" ? james.config.lyingOnSolidId : null;
   const visibleSolids = sofaId
     ? solids.filter((solid) => solid.id !== sofaId)
@@ -174,13 +182,14 @@ function beginGettingUp(james, context) {
   changeMode(james, "getting-up");
   james.getUpRemaining = james.config.getUpDuration ?? JAMES_RECRUITMENT.getUpDuration;
   james.getUpStart = { x: james.x, y: james.y };
-  james.getUpDestination = james.onSofaPhone ? { ...james.opening.offSofaPoint } : null;
-  if (james.onSofaPhone && james.opening.exitCandidates) {
-    const obstacles = (context.solids ?? []).filter(solid => solid.id !== james.opening.sofaId);
+  const sofa = sofaPose(james);
+  james.getUpDestination = james.onSofaPhone ? { ...sofa.offSofaPoint } : null;
+  if (james.onSofaPhone && sofa.exitCandidates) {
+    const obstacles = (context.solids ?? []).filter(solid => solid.id !== sofa.sofaId);
     const jobs = (context.furnitureJobs ?? []).filter(job => !job.restored && hasFurnitureWorkPoint(job));
     const cost = point => distance(james, point) + (jobs.length
       ? Math.min(...jobs.map(job => distance(point, job.position))) : 0);
-    const landing = [...james.opening.exitCandidates].sort((a, b) => cost(a) - cost(b))
+    const landing = [...sofa.exitCandidates].sort((a, b) => cost(a) - cost(b))
       .find(point => walkable(james, context, point) && Array.from({ length: 24 }, (_, index) => {
         const progress = (index + 1) / 24;
         const sample = { x: james.x + (point.x - james.x) * progress,
@@ -205,6 +214,10 @@ function playerOccupies(james, point, context) {
 // continuously during the light. Other useful activity is left uninterrupted.
 export function reactJamesToReveal(james, context) {
   if (!["lounging", "obstruct", "pondering", "distracted"].includes(james.mode) || !canJamesSeeReveal(james, context)) return null;
+  if (james.sofaRest?.complete && furnitureFinished(context)) {
+    say(james, "Furniture's sorted. I'm having a sit down.", context);
+    return james.speech;
+  }
   if (!james.recruited && context.recruitmentBlocked) {
     james.recruitmentRefusals += 1;
     say(james, context.recruitmentBlocked, context, 4);
@@ -504,7 +517,7 @@ function moveTo(james, target, reach, dt, context) {
 function lookAtBroichan(james, context) {
   const player = context.player;
   const visibleSolids = james.onSofaPhone
-    ? (context.solids ?? []).filter(solid => solid.id !== james.opening?.sofaId)
+    ? (context.solids ?? []).filter(solid => solid.id !== sofaPose(james)?.sofaId)
     : context.solids ?? [];
   if (player && !player.crawlSpaceId && distance(james, player) <= JAMES_RECRUITMENT.attentionRange &&
       !isSightBlocked(james, player, visibleSolids)) {
@@ -539,6 +552,7 @@ function hasUsefulWork(context) {
 
 function eligibleLooseItem(james, item, context) {
   if (item.state !== "loose" || item.ownerId != null || !destinationFor(item, context)) return false;
+  if (james.sofaRest && furnitureFinished(context)) return false;
   const radius = james.config.furnitureFallbackRadius;
   if (!Number.isFinite(radius) || !context.furnitureJobs?.some(job => !job.restored)) return true;
   // During a furniture-focused mission, clear nearby blockers but do not
@@ -649,6 +663,90 @@ function updateFurnitureWork(james, dt, context) {
   return true;
 }
 
+function sofaClimbClear(james, sofa, from, to, context) {
+  // The climb ignores its host sofa, but must not replace the floor planner's
+  // incremental search/cache with that temporary geometry on every frame.
+  const navigation = navigationStates.get(james);
+  try {
+    return traversable(james, { ...context,
+      solids: (context.solids ?? []).filter(solid => solid.id !== sofa.sofaId),
+      player: context.player?.crawlSpaceId ? null : context.player,
+    }, from, to);
+  } finally {
+    if (navigation) navigationStates.set(james, navigation);
+    else navigationStates.delete(james);
+  }
+}
+
+function beginSofaClimb(james, sofa) {
+  sofa.climbRemaining = 0.75;
+  sofa.offSofaPoint = { x: james.x, y: james.y };
+  james.onSofaPhone = true;
+  if (james.sofaRest) james.sofaRest.offSofaPoint = { ...sofa.offSofaPoint };
+}
+
+function advanceSofaClimb(james, sofa, dt, context) {
+  const remaining = Math.max(0, sofa.climbRemaining - dt);
+  const progress = 1 - remaining / 0.75;
+  const next = { x: sofa.offSofaPoint.x + (sofa.seatPoint.x - sofa.offSofaPoint.x) * progress,
+    y: sofa.offSofaPoint.y + (sofa.seatPoint.y - sofa.offSofaPoint.y) * progress };
+  if (context.sofaAvailable?.(sofa.sofaId) === false || !sofaClimbClear(james, sofa, james, next, context)) {
+    james.waitingForPath = true;
+    return false;
+  }
+  james.waitingForPath = false;
+  sofa.climbRemaining = remaining;
+  james.x = next.x; james.y = next.y;
+  james.lyingAmount = progress;
+  james.moving = remaining > 0;
+  if (remaining > 0) return false;
+  james.facing = { ...(sofa.seatFacing ?? { x: 0, y: 1 }) };
+  james.distractionCount += 1;
+  james.milestones.distracted = true;
+  changeMode(james, 'distracted');
+  say(james, phoneRemark(james), context, Infinity);
+  return true;
+}
+
+function updateSofaReturn(james, dt, context) {
+  const sofa = james.sofaRest;
+  if (!sofa.returnStarted) {
+    sofa.returnStarted = true;
+    james.targetFurnitureId = null;
+    james.targetItemId = null;
+    james.pendingDistraction = false;
+    clearPendingPonder(james);
+    changeMode(james, 'returning-to-sofa');
+    say(james, "Furniture's sorted. Back to my phone!", context);
+  }
+  if (james.mode === 'climbing-onto-sofa') {
+    if (advanceSofaClimb(james, sofa, dt, context)) sofa.complete = true;
+    return;
+  }
+  const candidates = sofa.exitCandidates.filter(point => walkable(james, context, point)
+    && sofaClimbClear(james, sofa, point, sofa.seatPoint, context));
+  if (!sofa.approach || !candidates.some(point => distance(point, sofa.approach) < 0.001)) {
+    sofa.approach = candidates.sort((a, b) => distance(james, a) - distance(james, b))[0];
+  }
+  if (!sofa.approach) { james.waitingForPath = true; return; }
+  const reachedSofa = moveTo(james, sofa.approach, 1, dt, context);
+  if (reachedSofa && context.clearSofa?.(sofa.sofaId) !== false
+    && context.sofaAvailable?.(sofa.sofaId) !== false
+    && sofaClimbClear(james, sofa, james, sofa.seatPoint, context)) {
+    changeMode(james, 'climbing-onto-sofa');
+    beginSofaClimb(james, sofa);
+    return;
+  }
+  james.waitingForPath = !james.moving;
+  sofa.blockedSeconds = james.moving ? 0 : sofa.blockedSeconds + dt;
+  if (sofa.blockedSeconds >= 2.5) {
+    const index = candidates.findIndex(point => distance(point, sofa.approach) < 0.001);
+    sofa.approach = candidates[(index + 1) % candidates.length];
+    james.route = []; james.routeTarget = null; james.replanRemaining = 0;
+    sofa.blockedSeconds = 0;
+  }
+}
+
 // A short, pressure-free ordinary-play prologue. James uses the same physical
 // route planner and the world's collision-checked furniture restoration as
 // his later autonomous work; this does not recruit him or claim an item.
@@ -677,11 +775,25 @@ export function updateJamesOpening(james, dt, context) {
   } else if (opening.phase === 'approaching-sofa') {
     const job = context.openingSofaJob;
     if (!job?.position) return;
-    const reachedSofa = moveTo(james, job.position, 3, dt, context);
+    const safeApproaches = (job.alternatePositions ?? [job.position]).filter(point =>
+      sofaClimbClear(james, { sofaId: job.id }, point, job.focusPoint, context));
+    if (!safeApproaches.length) {
+      james.waitingForPath = true;
+      if (james.speech !== 'The sofa approach is blocked. Give me some room.' || james.speechRemaining <= 0)
+        say(james, 'The sofa approach is blocked. Give me some room.', context);
+      return;
+    }
+    if (!safeApproaches.some(point => distance(point, job.position) < 0.001)) {
+      job.position = safeApproaches.sort((a,b)=>distance(james,a)-distance(james,b))[0];
+      opening.approachIndex = job.alternatePositions?.indexOf(job.position) ?? 0;
+      james.route = []; james.routeTarget = null;
+    }
+    const reachedSofa = moveTo(james, job.position, 0.5, dt, context);
     opening.blockedSeconds = james.moving || reachedSofa ? 0 : opening.blockedSeconds + dt;
-    if (opening.blockedSeconds >= 2.5 && job.alternatePositions?.length > 1) {
-      opening.approachIndex = (opening.approachIndex + 1) % job.alternatePositions.length;
-      job.position = job.alternatePositions[opening.approachIndex];
+    if (opening.blockedSeconds >= 2.5 && safeApproaches.length > 1) {
+      const index = safeApproaches.findIndex(point => distance(point, job.position) < 0.001);
+      job.position = safeApproaches[(index + 1) % safeApproaches.length];
+      opening.approachIndex = job.alternatePositions?.indexOf(job.position) ?? 0;
       opening.blockedSeconds = 0;
       james.route = [];
       james.routeTarget = null;
@@ -696,26 +808,13 @@ export function updateJamesOpening(james, dt, context) {
     job.progress = Math.min(1, job.progress + dt / Math.max(0.01, job.workSeconds));
     if (job.progress < 1 || !context.restoreFurniture?.(job, james)) return;
     opening.phase = 'climbing-on-sofa';
-    opening.climbRemaining = 0.75;
-    opening.offSofaPoint = { x: james.x, y: james.y };
     opening.seatPoint = { ...job.focusPoint };
     opening.sofaId = job.id;
-    james.onSofaPhone = true;
+    beginSofaClimb(james, opening);
   } else if (opening.phase === 'climbing-on-sofa') {
-    opening.climbRemaining = Math.max(0, opening.climbRemaining - dt);
-    const progress = 1 - opening.climbRemaining / 0.75;
-    james.x = opening.offSofaPoint.x + (opening.seatPoint.x - opening.offSofaPoint.x) * progress;
-    james.y = opening.offSofaPoint.y + (opening.seatPoint.y - opening.offSofaPoint.y) * progress;
-    james.lyingAmount = progress;
-    james.moving = opening.climbRemaining > 0;
-    if (opening.climbRemaining > 0) return;
-    james.facing = { x: 0, y: 1 };
+    if (!advanceSofaClimb(james, opening, dt, context)) return;
     opening.phase = 'phone';
     opening.pauseRemaining = 0.8;
-    james.distractionCount += 1;
-    james.milestones.distracted = true;
-    changeMode(james, 'distracted');
-    say(james, phoneRemark(james), context, Infinity);
   } else if (opening.phase === 'phone') {
     opening.pauseRemaining = Math.max(0, opening.pauseRemaining - dt);
     if (opening.pauseRemaining === 0) opening.complete = true;
@@ -731,11 +830,20 @@ export function updateJames(james, dt, context) {
     if (remaining <= dt) james.furnitureRetryRemaining.delete(id);
     else james.furnitureRetryRemaining.set(id, remaining - dt);
   }
+  if (james.sofaRest && james.recruited && furnitureFinished(context)) {
+    // Finish an already-owned delivery before sitting, without claiming any
+    // new loose items after the repairs or abandoning an ownership lease.
+    if (!james.carryingId) {
+      if (!james.sofaRest.complete) updateSofaReturn(james, dt, context);
+      return;
+    }
+    if (james.mode === 'pondering') { clearPendingPonder(james); changeMode(james, 'storing'); }
+  }
   if (james.mode === "lounging") {
     // He stays put until a visible bum-tache recruits him.
   } else if (james.mode === "getting-up") {
     const duration = james.config.getUpDuration ?? JAMES_RECRUITMENT.getUpDuration;
-    const normalDestination = james.onSofaPhone ? james.opening.offSofaPoint
+    const normalDestination = james.onSofaPhone ? sofaPose(james).offSofaPoint
       : james.config.standPoint ?? james.config.spawn;
     let destination = james.getUpDestination ?? normalDestination;
     const nextRemaining = Math.max(0, james.getUpRemaining - dt);
