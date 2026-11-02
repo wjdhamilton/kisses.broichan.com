@@ -1,10 +1,10 @@
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=11-directional-return";
 import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=28-nervous-cats";
-import { drawJames } from "./james-renderer.js?v=11-sofa-return";
+import { drawJames } from "./james-renderer.js?v=12-bedroom-watch";
 import { drawGirlsEncounter } from "./girls-renderer.js?v=25-shared-geometry";
 import { drawCats } from "./cat-renderer.js?v=8-shared-geometry";
-import { drawFamily } from "./family-renderer.js?v=2-kitchen-help";
+import { drawFamily } from "./family-renderer.js?v=3-retrieval-wait";
 import { drawLornaHousehold } from "./lorna-household.js?v=1";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=2-opening-sofa";
 import { drawKissesEnding } from "./kisses-ending.js?v=1";
@@ -378,10 +378,14 @@ export function createSceneRenderer(runtime) {
   function drawItemToken(item, compact = false, renderContext = context) {
     const size = compact ? 8 : item.radius;
     renderContext.fillStyle = item.color;
-    renderContext.strokeStyle = "#1b607f";
+    renderContext.strokeStyle = item.appearance?.outline ?? "#1b607f";
     renderContext.lineWidth = 2;
     renderContext.beginPath();
-    if (item.type === "mug") {
+    if (item.appearance?.shape === 'box') {
+      const width = size * item.appearance.width, height = size * item.appearance.height;
+      renderContext.rect(-width / 2, -height / 2, width, height);
+      renderContext.fill(); renderContext.stroke();
+    } else if (item.type === "mug") {
       renderContext.arc(-1, 0, size * 0.68, 0, Math.PI * 2);
       renderContext.fill();
       renderContext.stroke();
@@ -588,7 +592,7 @@ export function createSceneRenderer(runtime) {
     drawConcealmentZones();
     drawRestrictedWing();
     drawLabels(view);
-    for (const destination of layers.storageDestinations) drawStorageDestination(destination);
+    for (const destination of runtime.activeStorageDestinations?.() ?? layers.storageDestinations) drawStorageDestination(destination);
     for (const item of state.looseItems) drawLooseItem(item);
     if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime,
       solids, furnitureItems: [...furniture, ...fixedFixtures] });

@@ -331,7 +331,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.james.recruited'), false);
   assert.equal(game.run('state.furnitureRestoration.openingSofaJob.restored'), false);
   assert.equal(game.run('furnitureRemaining()'), 6);
-  assert.equal(game.run('remainingObjectives()'), 27);
+  assert.equal(game.run('remainingObjectives()'), 28);
   const initialTolerance = game.run('state.tolerance');
   const initialPlayer = game.json('({x:state.player.x,y:state.player.y})');
   game.key('b'); game.key('w');
@@ -359,8 +359,8 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.livingRoomMission.phase'), 'rug');
   assert.equal(game.run('state.tolerance'), initialTolerance,
     'The pre-play scene cannot use up the three-minute tolerance window.');
-  assert.equal(game.run('remainingObjectives()'), 27,
-    'Righting the sofa does not count as one of Broichan’s six remaining pieces.');
+  assert.equal(game.run('remainingObjectives()'), 28,
+    'Righting the sofa leaves six furniture jobs and the later retrieval in the shared objective.');
   installPositionHelpers(game);
   reveal(game, fps);
   assert.equal(game.run('state.james.recruited'), false);

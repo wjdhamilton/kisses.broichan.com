@@ -1,8 +1,9 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=11-directional-return';
 import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=38-modular-behaviours';
 import { floorCats, blockingCats } from './cat-system.js?v=12-shared-visibility';
-import { familyActors, rugItemsRemaining } from './family-system.js?v=7-shared-visibility';
+import { familyActors, rugItemsRemaining } from './family-system.js?v=8-retrieval-gate';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=5-shared-geometry';
+import { bedroomMissionText } from './bedroom-stealth.js?v=1';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
 // Presentation reads the current game; it never owns simulation state.
@@ -19,21 +20,31 @@ export function createGameHud(runtime) {
   function updateHud() {
     const { state, editingFurniture } = runtime;
     const mission = state.livingRoomMission;
-    const nextMission = householdMissionText(state.householdSequence, {
+    const nextMission = bedroomMissionText(state.bedroomStealth, state.player) ?? householdMissionText(state.householdSequence, {
       legoRemaining: legoRemaining(state.girls), playingGirls: girlsBlockingLegoSweep(state.girls),
       parentsArrived: Boolean(state.family?.pa.arrived && state.family?.grandma.arrived),
     });
-    missionStrip.hidden = !mission || editingFurniture || !['playing', 'mission-cue'].includes(state.status)
-      || (!nextMission && mission.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
-    if (mission) {
-      const title = nextMission?.title ?? livingRoomMissionText(mission, state.furnitureRestoration.jobs);
-      const hint = nextMission?.hint ?? mission.hint;
+    const inspectionCue = scenario === 'stealth' && !nextMission ? {
+      title: state.bedroomStealth.config.dialogue.title,
+      hint: state.bedroomStealth.config.dialogue.inspectionCue,
+    } : null;
+    const displayMission = nextMission ?? inspectionCue;
+    missionStrip.hidden = (!mission && !displayMission) || editingFurniture || !['playing', 'mission-cue'].includes(state.status)
+      || (!displayMission && mission?.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
+    if (mission || displayMission) {
+      const title = displayMission?.title ?? livingRoomMissionText(mission, state.furnitureRestoration.jobs);
+      const hint = displayMission?.hint ?? mission.hint;
       if (missionTitle.textContent !== title) missionTitle.textContent = title;
       if (missionHint.textContent !== hint) missionHint.textContent = hint;
-      missionHintButton.hidden = nextMission ? state.householdSequence.phase !== 'library' : mission.complete;
-      missionStrip.dataset.phase = nextMission ? state.householdSequence.phase : mission.phase;
-      missionStrip.dataset.complete = String(!nextMission && mission.complete);
-      missionStrip.dataset.hintLevel = String(nextMission ? state.householdSequence.hintLevel : mission.hintLevel);
+      missionHintButton.hidden = displayMission ? state.householdSequence?.phase !== 'library' || Boolean(state.bedroomStealth && state.bedroomStealth.phase !== 'waiting-for-pa') : mission.complete;
+      missionStrip.dataset.phase = state.bedroomStealth && state.bedroomStealth.phase !== 'waiting-for-pa' ? state.bedroomStealth.phase : displayMission ? (state.householdSequence?.phase ?? 'waiting-for-pa') : mission.phase;
+      missionStrip.dataset.complete = String(state.bedroomStealth?.phase === 'delivered' || (!displayMission && mission?.complete));
+      missionStrip.dataset.hintLevel = String(displayMission ? state.householdSequence?.hintLevel ?? 0 : mission.hintLevel);
+    }
+    if (state.bedroomStealth) {
+      missionStrip.dataset.retrieval = JSON.stringify({ phase: state.bedroomStealth.phase,
+        detections: state.bedroomStealth.detections, returns: state.bedroomStealth.returns,
+        item: state.looseItems.find(item => item.id === state.bedroomStealth.config.item.id) });
     }
     const actionBlocked = editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
     const fartEnabled = girlsFartAvailable(state.girls);
@@ -229,6 +240,9 @@ export function createGameHud(runtime) {
       storing: "He’s putting it away. Leave the passage clear.",
       "after-store": "That item is away. James pauses before choosing what to do next.",
       distracted: "He’s stopped to look at his phone! Face him and flash B again.",
+      'to-bedroom-wing': 'James is walking to his watch point; his gaze follows his actual movement.',
+      'watching-bedroom-wing': 'James is watching along his visible facing. Wait for him to turn; Space hides under Lucy’s bed.',
+      'intervening-bedroom-wing': 'James is sending Broichan back through the permitted doorway.',
       idle: "James is looking for more loose items to put away.",
     };
     jamesReadout.textContent = `JAMES · ${james.completedCount} put away\n${hints[james.mode] ?? james.speech}`;
@@ -240,6 +254,8 @@ export function createGameHud(runtime) {
     }
     // Read-only, DOM-visible encounter telemetry for the dedicated play check.
     jamesReadout.dataset.mode = james.mode;
+    jamesReadout.dataset.facing = JSON.stringify(james.facing);
+    jamesReadout.dataset.bedroomWatch = JSON.stringify(james.bedroomWatch ?? null);
     jamesReadout.dataset.completed = String(james.completedCount);
     jamesReadout.dataset.playerX = String(Math.round(state.player.x));
     jamesReadout.dataset.playerY = String(Math.round(state.player.y));

@@ -510,14 +510,20 @@ const normal = await gameHarness('');
 // harness's deterministic generator, making this arrival fixture intermittent.
 normal.run('state.girls.random=Math.random; state.cats.random=Math.random');
 assertActiveCast(normal);
-assert.equal(normal.run('requiredItems().length'), 8,
-  'Ordinary play must preserve the original four items and add four cleanable household props.');
-assert.equal(normal.run('state.originalItemCount'), 20,
-  'Ordinary play includes twelve library Lego blocks and eight loose items.');
+assert.deepEqual(normal.json('requiredItems().filter(item=>!item.playerOnly).map(item=>item.id).sort()'),
+  ['house-atlas', 'house-slipper', 'house-storybook', 'house-teacup',
+    'loose-hand-towel', 'loose-mug', 'loose-paperback', 'loose-shoe'],
+  'Ordinary play preserves all eight original and household props.');
+assert.equal(normal.run('requiredItems().length'), 9,
+  'The later retrieval contributes one additional required object.');
+assert.equal(normal.run('requiredItems().find(item=>item.playerOnly).state'), 'misplaced',
+  'Pa’s retrieval starts dormant rather than bypassing the opening missions.');
+assert.equal(normal.run('state.originalItemCount'), 21,
+  'Ordinary play includes twelve library blocks, eight household props and the retrieval object.');
 assert.equal(normal.run('state.furnitureRestoration.jobs.length'), 6,
   'Ordinary play adds six furniture restoration jobs to the existing household cast.');
-assert.equal(normal.run('remainingObjectives()'), 27,
-  'The eight loose items, twelve library blocks, rug and six furniture jobs enter the same pressure system.');
+assert.equal(normal.run('remainingObjectives()'), 28,
+  'The nine required props, twelve library blocks, rug and six furniture jobs enter the same pressure system.');
 assert.equal(normal.run('state.girls.girls.every(girl=>girl.mode==="mischief")'), true,
   'All three girls begin roaming with the Lego packed away.');
 assert.equal(normal.run('state.girls.legoStage'), 'packed');

@@ -1,7 +1,7 @@
 import { circleTouchesSolid, localPoint } from "./collision-geometry.js?v=2-prepared-colliders";
 import { BUMTACHE_LIGHT, bumtacheLightHitsCircle } from "./bumtache-light.js?v=1";
 import { isSightBlocked } from "./visibility.js?v=1";
-import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=2-item-bounds";
+import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=3-player-only";
 
 export const JAMES_RECRUITMENT = Object.freeze({
   radius: 17,
@@ -64,7 +64,7 @@ export function createJames(config = {}) {
     facing: normalise(config.facing ?? { x: 1, y: 0 }),
     mode: opening ? "opening" : startsLying ? "lounging" : "obstruct", recruited: false, carryingId: null, targetItemId: null,
     speech: opening ? "" : startsLying ? "Just lying here…" : "Just standing here…", speechRemaining: opening ? 0 : 4,
-    opening, onSofaPhone: false,
+    opening, onSofaPhone: false, bedroomWatch: null,
     sofaRest: config.sofaRest ? { ...config.sofaRest, returnStarted: false, complete: false,
       approachIndex: 0, blockedSeconds: 0, climbRemaining: 0 } : null,
     reactionRemaining: 0, reactionKind: null, resumeMode: null,
@@ -89,6 +89,106 @@ export function createJames(config = {}) {
 }
 
 function sofaPose(james) { return james.sofaRest ?? james.opening; }
+
+// Duty is requested by the household mission, not by an invisible second
+// actor. A pending request lets James finish his physical sofa return first.
+export function requestJamesBedroomWatch(james, config) {
+  if (!james || james.bedroomWatch || !config?.waypoints?.length) return false;
+  james.bedroomWatch = {
+    config, started: false, waypointIndex: 0, dwellRemaining: 0,
+    blockedSeconds: 0, interventions: 0, lastSeen: null,
+  };
+  return true;
+}
+
+export function isJamesWatchingBedrooms(james) {
+  return Boolean(james?.bedroomWatch?.started
+    && ['to-bedroom-wing', 'watching-bedroom-wing'].includes(james.mode)
+    && !james.onSofaPhone);
+}
+
+export function reactJamesToBedroomSighting(james, position) {
+  if (!isJamesWatchingBedrooms(james)) return false;
+  const duty = james.bedroomWatch;
+  // This is the sighting's position, never Broichan's live position through
+  // the walls. The normal navigation/collision tests govern the intervention.
+  duty.lastSeen = { x: position.x, y: position.y };
+  duty.interventions += 1;
+  duty.blockedSeconds = 0;
+  changeMode(james, 'intervening-bedroom-wing');
+  say(james, duty.config.dialogue?.boundary ?? "Broichan! Out of the bedrooms.", null, 4);
+  return true;
+}
+
+export function finishJamesBedroomReturn(james) {
+  if (!james?.bedroomWatch?.lastSeen) return false;
+  james.bedroomWatch.lastSeen = null;
+  james.bedroomWatch.blockedSeconds = 0;
+  changeMode(james, 'to-bedroom-wing');
+  return true;
+}
+
+function updateBedroomWatch(james, dt, context) {
+  const duty = james.bedroomWatch;
+  if (!duty) return false;
+  if (james.sofaRest && !james.sofaRest.complete) return false;
+  if (!duty.started) {
+    duty.started = true;
+    james.targetItemId = null;
+    james.targetFurnitureId = null;
+    james.pendingDistraction = false;
+    clearPendingPonder(james);
+    say(james, duty.config.dialogue?.start ?? "I'll keep an eye on the bedroom wing.", context);
+    if (james.onSofaPhone || james.lyingAmount > 0) beginGettingUp(james, context);
+    else changeMode(james, 'to-bedroom-wing');
+  }
+  // Reuse the existing checked climb down, including occupied-landing waits.
+  if (james.mode === 'getting-up') return false;
+  const waypoint = duty.config.waypoints[duty.waypointIndex];
+  const speedScale = (duty.config.speed ?? JAMES_RECRUITMENT.speed)
+    / (james.config.speed ?? JAMES_RECRUITMENT.speed);
+  if (duty.lastSeen) {
+    const reach = duty.config.interventionReach ?? 56;
+    if (moveTo(james, duty.lastSeen, reach, dt * speedScale, context)) {
+      james.facing = normalise({ x: duty.lastSeen.x - james.x, y: duty.lastSeen.y - james.y });
+    }
+    return true;
+  }
+  if (james.mode === 'watching-bedroom-wing') {
+    // Watch an authored direction. Looking at a dog elsewhere in the house
+    // would both reveal hidden information and make the visible gaze untrue.
+    james.facing = normalise(waypoint.facing);
+    duty.dwellRemaining = Math.max(0, duty.dwellRemaining - dt);
+    if (duty.dwellRemaining === 0) {
+      duty.waypointIndex = (duty.waypointIndex + 1) % duty.config.waypoints.length;
+      changeMode(james, 'to-bedroom-wing');
+    }
+    return true;
+  }
+  if (james.mode !== 'to-bedroom-wing') changeMode(james, 'to-bedroom-wing');
+  const hadSearch = Boolean(navigationStates.get(james)?.search);
+  if (moveTo(james, waypoint.position, 2, dt * speedScale, context)) {
+    duty.blockedSeconds = 0;
+    duty.dwellRemaining = waypoint.dwellSeconds ?? duty.config.dwellSeconds ?? 3;
+    james.facing = normalise(waypoint.facing);
+    changeMode(james, 'watching-bedroom-wing');
+  } else {
+    // A browser may spend several frames on the bounded route search. That
+    // search is progress, not a blocked route: changing watch points here
+    // would repeatedly discard it before it could finish on a slower frame.
+    const searching = Boolean(navigationStates.get(james)?.search);
+    const searchFailed = hadSearch && !searching && !james.route.length && !james.moving;
+    duty.blockedSeconds = james.moving ? 0 : searching ? duty.blockedSeconds
+      : searchFailed ? (duty.config.blockedRetrySeconds ?? 2.5) : duty.blockedSeconds + dt;
+    if (duty.blockedSeconds >= (duty.config.blockedRetrySeconds ?? 2.5)) {
+      // A temporarily occupied watch point need not strand the whole route.
+      duty.waypointIndex = (duty.waypointIndex + 1) % duty.config.waypoints.length;
+      duty.blockedSeconds = 0;
+      changeMode(james, 'to-bedroom-wing');
+    }
+  }
+  return true;
+}
 
 function furnitureFinished(context) {
   return context.furnitureJobs?.length > 0 && context.furnitureJobs.every(job => job.restored);
@@ -192,24 +292,24 @@ function beginGettingUp(james, context) {
   james.getUpRemaining = james.config.getUpDuration ?? JAMES_RECRUITMENT.getUpDuration;
   james.getUpStart = { x: james.x, y: james.y };
   const sofa = sofaPose(james);
-  james.getUpDestination = james.onSofaPhone ? { ...sofa.offSofaPoint } : null;
+  const finitePoint = point => Number.isFinite(point?.x) && Number.isFinite(point?.y);
+  const fallback = sofa?.offSofaPoint ?? sofa?.exitCandidates?.find(finitePoint);
+  james.getUpDestination = james.onSofaPhone && finitePoint(fallback) ? { ...fallback } : null;
   if (james.onSofaPhone && sofa.exitCandidates) {
-    const obstacles = (context.solids ?? []).filter(solid => solid.id !== sofa.sofaId);
     const jobs = (context.furnitureJobs ?? []).filter(job => !job.restored && hasFurnitureWorkPoint(job));
     const cost = point => distance(james, point) + (jobs.length
       ? Math.min(...jobs.map(job => distance(point, job.position))) : 0);
-    const landing = [...sofa.exitCandidates].sort((a, b) => cost(a) - cost(b))
-      .find(point => walkable(james, context, point) && Array.from({ length: 24 }, (_, index) => {
-        const progress = (index + 1) / 24;
-        const sample = { x: james.x + (point.x - james.x) * progress,
-          y: james.y + (point.y - james.y) * progress };
-        return !obstacles.some(solid => circleTouchesSolid(sample.x, sample.y, james.radius, solid))
-          && !playerOccupies(james, sample, context);
-      }).every(Boolean));
+    const landing = [...sofa.exitCandidates].filter(finitePoint).sort((a, b) => cost(a) - cost(b))
+      .find(point => walkable(james, context, point) && getUpClimbClear(james, james, point, context));
     if (landing) james.getUpDestination = { ...landing };
   }
   james.getUpBlockedFor = 0;
   james.waitingToStand = false;
+}
+
+function getUpClimbClear(james, from, to, context) {
+  const sofaId = james.onSofaPhone ? sofaPose(james)?.sofaId : james.config.lyingOnSolidId;
+  return sofaClimbClear(james, { sofaId }, from, to, context);
 }
 
 function playerOccupies(james, point, context) {
@@ -222,6 +322,11 @@ function playerOccupies(james, point, context) {
 // Called once at the existing bum-tache reveal moment, not on B key-down or
 // continuously during the light. Other useful activity is left uninterrupted.
 export function reactJamesToReveal(james, context) {
+  if (james.bedroomWatch?.started) {
+    if (!canJamesSeeReveal(james, context)) return null;
+    say(james, james.bedroomWatch.config.dialogue?.reveal ?? "The bedrooms are still out of bounds, Broichan.", context);
+    return james.speech;
+  }
   if (!["lounging", "obstruct", "pondering", "distracted"].includes(james.mode) || !canJamesSeeReveal(james, context)) return null;
   if (james.sofaRest?.complete && furnitureFinished(context)) {
     say(james, "Furniture's sorted. I'm having a sit down.", context);
@@ -556,11 +661,11 @@ function syncCarriedItem(james, context) {
 
 function hasUsefulWork(context) {
   return context.furnitureJobs?.some(job => !job.restored) || context.items.some(item =>
-    item.state === "loose" && item.ownerId == null && destinationFor(item, context));
+    !item.playerOnly && item.state === "loose" && item.ownerId == null && destinationFor(item, context));
 }
 
 function eligibleLooseItem(james, item, context) {
-  if (item.state !== "loose" || item.ownerId != null || !destinationFor(item, context)) return false;
+  if (item.playerOnly || item.state !== "loose" || item.ownerId != null || !destinationFor(item, context)) return false;
   if (james.sofaRest && furnitureFinished(context)) return false;
   const radius = james.config.furnitureFallbackRadius;
   if (!Number.isFinite(radius) || !context.furnitureJobs?.some(job => !job.restored)) return true;
@@ -842,11 +947,12 @@ export function updateJames(james, dt, context) {
     // Finish an already-owned delivery before sitting, without claiming any
     // new loose items after the repairs or abandoning an ownership lease.
     if (!james.carryingId) {
-      if (!james.sofaRest.complete) updateSofaReturn(james, dt, context);
-      return;
+      if (!james.sofaRest.complete) { updateSofaReturn(james, dt, context); return; }
+      if (!james.bedroomWatch) return;
     }
     if (james.mode === 'pondering') { clearPendingPonder(james); changeMode(james, 'storing'); }
   }
+  if (james.bedroomWatch && !james.carryingId && updateBedroomWatch(james, dt, context)) return;
   if (james.mode === "lounging") {
     // He stays put until a visible bum-tache recruits him.
   } else if (james.mode === "getting-up") {
@@ -854,6 +960,15 @@ export function updateJames(james, dt, context) {
     const normalDestination = james.onSofaPhone ? sofaPose(james).offSofaPoint
       : james.config.standPoint ?? james.config.spawn;
     let destination = james.getUpDestination ?? normalDestination;
+    if (!Number.isFinite(destination?.x) || !Number.isFinite(destination?.y)) {
+      // An inspection start may have no previously recorded climb-down point.
+      // Keep the seated body finite and retry when an authored exit clears.
+      const candidate = sofaPose(james)?.exitCandidates?.find(point =>
+        Number.isFinite(point?.x) && Number.isFinite(point?.y)
+          && walkable(james, context, point) && getUpClimbClear(james, james, point, context));
+      if (candidate) destination = james.getUpDestination = { ...candidate };
+      else { james.waitingToStand = true; return; }
+    }
     const nextRemaining = Math.max(0, james.getUpRemaining - dt);
     const progress = duration > 0 ? 1 - nextRemaining / duration : 1;
     const nextPosition = {
@@ -861,7 +976,7 @@ export function updateJames(james, dt, context) {
       y: james.getUpStart.y + (destination.y - james.getUpStart.y) * progress,
     };
     const landingOccupied = james.lyingAmount >= 0.999 && playerOccupies(james, destination, context);
-    if (landingOccupied || playerOccupies(james, nextPosition, context)) {
+    if (landingOccupied || !getUpClimbClear(james, james, nextPosition, context)) {
       james.getUpBlockedFor += dt;
       // A cat or other autonomous actor can settle on the sofa landing for
       // longer than a useful wait. Keep Broichan's deliberate block, but
@@ -870,14 +985,11 @@ export function updateJames(james, dt, context) {
         distance(destination, context.player) < james.radius + (context.player.radius ?? 14)
         || distance(nextPosition, context.player) < james.radius + (context.player.radius ?? 14));
       if (!playerBlocks && james.lyingAmount >= 0.999 && james.getUpBlockedFor >= 3) {
+        const base = normalDestination ?? destination;
         const alternate = [36, -36, 54, -54, 72, -72].map(offset => ({
-          x: normalDestination.x + offset, y: normalDestination.y,
+          x: base.x + offset, y: base.y,
         })).find(point => walkable(james, context, point)
-          && Array.from({ length: 12 }, (_, index) => (index + 1) / 12).every(progress =>
-            !playerOccupies(james, {
-              x: james.getUpStart.x + (point.x - james.getUpStart.x) * progress,
-              y: james.getUpStart.y + (point.y - james.getUpStart.y) * progress,
-            }, context)));
+          && getUpClimbClear(james, james.getUpStart, point, context));
         if (alternate) {
           james.getUpDestination = alternate;
           james.getUpBlockedFor = 0;
@@ -901,7 +1013,7 @@ export function updateJames(james, dt, context) {
       james.lyingAmount = 0;
       james.onSofaPhone = false;
       james.waitingToStand = false;
-      changeMode(james, james.recruited ? "seeking" : "obstruct");
+      changeMode(james, james.bedroomWatch?.started ? 'to-bedroom-wing' : james.recruited ? "seeking" : "obstruct");
     }
   } else if (james.mode === "obstruct") {
     lookAtBroichan(james, context);
@@ -930,7 +1042,7 @@ export function updateJames(james, dt, context) {
     }
   } else if (james.mode === "seeking" || james.mode === "idle" || james.mode === "restoring") {
     if (updateFurnitureWork(james, dt, context)) return;
-    let target = context.items.find((item) => item.id === james.targetItemId && item.state === "loose" && item.ownerId == null);
+    let target = context.items.find((item) => item.id === james.targetItemId && eligibleLooseItem(james, item, context));
     if (!target) {
       const preference = (item) => {
         const index = james.config.preferredItemIds?.indexOf(item.id) ?? -1;

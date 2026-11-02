@@ -85,7 +85,7 @@ function speech(context, actor) {
 
 const PA_LABELS = {
   arriving: 'ARRIVING', waiting: 'B TO GET ATTENTION', reaction: 'RIGHT, I CAN HELP',
-  seeking: 'CLEARING THE RUG', storing: 'PUTTING AWAY', 'after-store': 'ITEM AWAY',
+  'waiting-for-object': 'WAITING FOR THE OBJECT', seeking: 'CLEARING THE RUG', storing: 'PUTTING AWAY', 'after-store': 'ITEM AWAY',
   warning: 'HOOVER STARTING', hoovering: 'HOOVERING', finished: 'RUG FINISHED',
 };
 

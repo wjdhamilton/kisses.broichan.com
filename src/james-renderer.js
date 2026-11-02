@@ -82,6 +82,9 @@ const LABELS = {
   "after-store": "ITEM AWAY",
   distracted: "ON HIS PHONE",
   idle: "HELPED!",
+  'to-bedroom-wing': 'TO WATCH THE WING',
+  'watching-bedroom-wing': 'WATCHING THE WING',
+  'intervening-bedroom-wing': 'OUT OF THE BEDROOMS!',
 };
 
 export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
@@ -194,6 +197,13 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     ctx.fill();
     skinEllipse(ctx, 17, -5, 3, 3);
     skinEllipse(ctx, 17, 5, 3, 3);
+  } else if (james.mode === 'intervening-bedroom-wing') {
+    // An open hand makes the intervention visible alongside his actual walk
+    // and boundary line, without adding a separate guard or patrol graphic.
+    line(ctx, [[1, -10], [13, -13], [23, -10]], "#496f8d", 5);
+    line(ctx, [[1, 10], [4 - walk * 3, 15]], "#496f8d", 5);
+    skinEllipse(ctx, 23, -10, 4, 5);
+    skinEllipse(ctx, 4 - walk * 3, 15, 3, 3);
   } else if (restoring) {
     // Two forward hands and planted feet read as effort at the game's
     // overhead scale; the world still owns the actual furniture movement.

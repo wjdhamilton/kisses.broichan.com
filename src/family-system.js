@@ -1,5 +1,5 @@
-import { claimItem, ownsItem, storeItem } from './item-ownership.js?v=2-item-bounds';
-import { canJamesSeeReveal } from './james-recruitment.js?v=23-shared-visibility';
+import { claimItem, ownsItem, storeItem } from './item-ownership.js?v=3-player-only';
+import { canJamesSeeReveal } from './james-recruitment.js?v=24-bedroom-watch';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 
@@ -222,7 +222,8 @@ export function reactPaToReveal(family, context) {
     changeMode(family.grandma, 'to-kitchen');
     say(family.grandma, 'I’ll help Lorna while you get on with that.', context);
   }
-  const message = 'Right, I’ll clear that rug and give it a hoover.';
+  const message = family.config.retrieval?.dialogue?.request
+    ?? 'Right, I’ll clear that rug and give it a hoover.';
   say(pa, message, context);
   return message;
 }
@@ -249,6 +250,14 @@ export function rugItemsRemaining(family, items = []) {
   const solid = { ...rug, type: rug.rotationDegrees ? 'rotated-rect' : 'rect' };
   return items.filter(item => ['loose', 'revealed'].includes(item.state) && item.ownerId == null
     && circleTouchesSolid(item.position.x, item.position.y, item.radius ?? 1, solid));
+}
+
+// Delivery uses the ordinary shared item storage transition. A missing or
+// merely carried object cannot release Pa's hoover, and legacy setups without
+// a retrieval retain their existing rug-only prerequisite.
+export function paRetrievalReady(family, items = []) {
+  const itemId = family?.config.retrieval?.itemId;
+  return !itemId || items.some(item => item.id === itemId && item.state === 'stored');
 }
 
 function destinationFor(item, context) {
@@ -305,18 +314,40 @@ function updatePa(family, dt, context) {
     return;
   }
   const rugItems = rugItemsRemaining(family, context.items);
+  const workItems = rugItems.filter(item => !item.playerOnly);
+  const retrievalReady = paRetrievalReady(family, context.items);
+  if (family.config.retrieval && retrievalReady && !family.milestones.retrievalDelivered) {
+    family.milestones.retrievalDelivered = true;
+    const message = family.config.retrieval.dialogue?.delivered;
+    if (message) say(pa, message, context);
+  }
+  if (pa.mode === 'waiting-for-object') {
+    if (retrievalReady || workItems.length) changeMode(pa, 'seeking');
+    else {
+      // Pa stays a physical, reachable recipient while Broichan is away. A
+      // newly dropped rug prop interrupts this wait through the same work loop.
+      const destination = family.config.pa?.waitPoint ?? family.config.pa?.spawn ?? point(pa);
+      moveTo(family, pa, destination, dt, context, speed);
+      updateHooverPosition(family, context);
+      return;
+    }
+  }
   if (rugItems.length && ['warning', 'hoovering', 'finished'].includes(pa.mode)) {
     resetHoover(family);
     say(pa, 'Something’s back on the rug. I’ll clear it first.', context);
   }
   if (pa.mode === 'seeking') {
-    let target = rugItems.find(item => item.id === pa.targetItemId);
+    let target = workItems.find(item => item.id === pa.targetItemId);
     if (!target) {
-      target = rugItems.filter(item => destinationFor(item, context) && (pa.deferredItems[item.id] ?? 0) <= family.elapsed)
+      target = workItems.filter(item => destinationFor(item, context) && (pa.deferredItems[item.id] ?? 0) <= family.elapsed)
         .sort((a, b) => distance(pa, a.position) - distance(pa, b.position) || a.id.localeCompare(b.id))[0];
       pa.targetItemId = target?.id ?? null;
     }
-    if (!target && !rugItems.length && !pa.carryingId) {
+    if (!target && !workItems.length && !pa.carryingId && !retrievalReady) {
+      changeMode(pa, 'waiting-for-object');
+      const message = family.config.retrieval?.dialogue?.waiting;
+      if (message) say(pa, message, context);
+    } else if (!target && !rugItems.length && !pa.carryingId && retrievalReady) {
       family.milestones.rugCleared = true;
       changeMode(pa, 'warning');
       family.hoover.mode = 'warning';

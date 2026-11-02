@@ -1261,17 +1261,23 @@ assert.equal(normalGame.run('state.girls.girls[0].id'), 'lucy');
 assert.equal(normalGame.run('state.cats.cats.length'), 3);
 assert.equal(normalGame.run('state.cats.requiredCatIds.length'), 3,
   'All three normal-game cats must be callable.');
-assert.equal(normalGame.run('requiredItems().length'), 8,
-  'Four extra household items must join the original four loose items.');
-assert.equal(normalGame.run('state.originalItemCount'), 20,
-  'Ordinary play must count the twelve library Lego blocks and eight loose items.');
+assert.deepEqual(normalGame.json('requiredItems().filter(item=>!item.playerOnly).map(item=>item.id).sort()'),
+  ['house-atlas', 'house-slipper', 'house-storybook', 'house-teacup',
+    'loose-hand-towel', 'loose-mug', 'loose-paperback', 'loose-shoe'],
+  'The original four loose items and all four household props remain required.');
+assert.equal(normalGame.run('requiredItems().length'), 9,
+  'The bedroom retrieval adds one required object to the eight existing props.');
+assert.equal(normalGame.run('requiredItems().find(item=>item.playerOnly).state'), 'misplaced',
+  'The later retrieval cannot be picked up before Pa requests it.');
+assert.equal(normalGame.run('state.originalItemCount'), 21,
+  'Ordinary play counts twelve Lego blocks, eight household props and the retrieval object.');
 assert.equal(normalGame.run('state.girls.girls.every(girl=>girl.mode==="mischief")'), true,
   'The girls begin roaming in ordinary play.');
 assert.equal(normalGame.run('state.girls.legoStage'), 'packed');
 assert.equal(normalGame.run('legoRemaining(state.girls)'), 12);
 assert.equal(normalGame.run('furnitureRemaining()'), 6,
   'The living-room aftermath joins ordinary play while the library task remains active.');
-assert.equal(normalGame.element('#progress-value').textContent, '0 / 26');
+assert.equal(normalGame.element('#progress-value').textContent, '0 / 27');
 assert.equal(normalGame.element('#girls-readout').hidden, false,
   'Detailed girl status stays available when the player opens character details.');
 assert.equal(normalGame.element('#info-toggle').attributes['aria-pressed'], undefined);

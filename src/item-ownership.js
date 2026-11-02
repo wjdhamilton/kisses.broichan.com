@@ -2,6 +2,7 @@
 // one owner, and completing it consumes that ownership once.
 export function claimItem(actor, item, ownerId) {
   if (!actor || !item || !ownerId || actor.carryingId || item.ownerId != null) return false;
+  if (item.playerOnly && ownerId !== 'player') return false;
   if (item.state !== "loose" && item.state !== "revealed") return false;
   item.state = "carried";
   item.ownerId = ownerId;
