@@ -1,7 +1,7 @@
 // Provisional story/tuning data. Replacing the prop or its joke requires no
 // changes to carrying, ownership, navigation, sight or Pa's hoover machinery.
 export function bedroomStealthConfig(level) {
-  const hide = level.layers.concealmentZones.find(zone => zone.id === 'lucy-daybed-under');
+  const objectRoom = level.layers.architecture.floorZones.find(zone => zone.id === 'elizabeth-bedroom').rect;
   const door = level.layers.architecture.doors.find(candidate => candidate.id === 'lucy-bedroom-door').portal;
   const corridor = level.layers.architecture.floorZones.find(zone => zone.id === 'bedroom-corridor').rect;
   const region = level.layers.restrictedRegions.find(candidate => candidate.id === 'bedroom-wing');
@@ -10,9 +10,9 @@ export function bedroomStealthConfig(level) {
     item: {
       id: 'bedroom-misplaced-object', label: 'Misplaced object', type: 'placeholder',
       color: '#a8adb2', radius: 9, appearance: { shape: 'box', width: 1.8, height: 1.3, outline: '#525b63' },
-      // Clear floor north of Lucy's hiding entrance; the extended desk stays
-      // to its east. This deliberately uses the existing room and corridor.
-      position: { x: hide.entryPoint.x, y: hide.entryRegion.y - 35 },
+      // Provisional clear floor in Elizabeth's room, beyond Julia's doorway.
+      // Room-relative placement stays independent of future bed/desk edits.
+      position: { x: objectRoom.x + objectRoom.width * 0.6, y: objectRoom.y + objectRoom.height * 0.4 },
       correctStorageId: 'pa-retrieval', playerOnly: true,
     },
     destination: { id: 'pa-retrieval', actorId: 'pa', offset: { x: 0, y: 0 },
@@ -22,6 +22,7 @@ export function bedroomStealthConfig(level) {
     watch: {
       speed: 125, blockedRetrySeconds: 2.5, interventionReach: 48,
       sight: { range: 480, fieldOfViewRadians: 1.75 },
+      sightDisplay: { fill: 'rgba(255, 210, 85, 0.24)', edge: 'rgba(255, 225, 140, 0.85)' },
       waypoints: [
         { position: { x: corridor.x + corridor.width - 25, y: door.y + door.height + 42 }, facing: { x: 0, y: -1 }, dwellSeconds: 2.4 },
         { position: { x: door.x + door.width + 66, y: door.y + door.height / 2 }, facing: { x: 1, y: 0 }, dwellSeconds: 2.8 },
@@ -33,14 +34,16 @@ export function bedroomStealthConfig(level) {
       },
     },
     dialogue: {
-      request: 'Before I hoover, bring me the misplaced object from beside Lucy’s bed. I can clear the rug while I wait.',
+      request: 'Before I hoover, bring me the misplaced object from Elizabeth’s bedroom. I can clear the rug while I wait.',
       waiting: 'I still need that misplaced object before I switch the hoover on.',
       delivered: 'Thank you! Now I can finish the rug and hoover.',
       title: 'Fetch Pa’s misplaced object',
       inspectionCue: 'Catch Pa’s eye with B to begin the retrieval inspection. James will leave his sofa and watch the wing.',
-      cue: 'Fetch the object from the bedroom wing, north of Lucy’s bed. Avoid James’s gaze; Space hides under the bed. Bring it to Pa.',
+      cue: 'Fetch the object from Elizabeth’s bedroom, further up the wing. Stay out of James’s yellow sight cone; Space hides under Lucy’s bed. Bring it to Pa.',
       carrying: 'Take the misplaced object back to Pa. Keep out of James’s gaze; Q drops it on clear floor.',
-      returning: 'James has spotted Broichan. Run back through the permitted doorway, then try again. Anything in his mouth stays with him.',
+      recover: 'Sneak back to where the object was dropped, pick it up again and bring it to Pa. Avoid James’s yellow sight cone.',
+      caughtWithItem: 'James spotted Broichan! He drops what was in his mouth and runs back through the doorway. Sneak back for it.',
+      returning: 'James has spotted Broichan. He drops anything in his mouth and runs back through the permitted doorway. Sneak back for the object.',
       completeTitle: 'Object delivered to Pa ✓',
       complete: 'Pa can hoover once the rug is clear. Tidy the other household clutter while he works; Grandma can help with the visitors.',
     },
@@ -53,7 +56,7 @@ export function bedroomStealthConfig(level) {
 }
 
 export function createBedroomStealth(config) {
-  return { config, phase: 'waiting-for-pa', detections: 0, returns: 0, deliveries: 0 };
+  return { config, phase: 'waiting-for-pa', detections: 0, returns: 0, deliveries: 0, objectDropped: false };
 }
 
 export function createRetrievalItem(config) {
@@ -76,5 +79,6 @@ export function bedroomMissionText(mission, player) {
   return { title: mission.phase === 'delivered' ? dialogue.completeTitle : dialogue.title,
     hint: player.forcedReturn?.returnData.watcherId === 'james' ? dialogue.returning
       : mission.phase === 'delivered' ? dialogue.complete
-        : player.carryingId === mission.config.item.id ? dialogue.carrying : dialogue.cue };
+        : player.carryingId === mission.config.item.id ? dialogue.carrying
+          : mission.objectDropped ? dialogue.recover : dialogue.cue };
 }

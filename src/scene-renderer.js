@@ -2,6 +2,8 @@ import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=11-directional-return";
 import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=28-nervous-cats";
 import { drawJames } from "./james-renderer.js?v=12-bedroom-watch";
+import { isJamesWatchingBedrooms } from './james-recruitment.js?v=24-bedroom-watch';
+import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter } from "./girls-renderer.js?v=25-shared-geometry";
 import { drawCats } from "./cat-renderer.js?v=8-shared-geometry";
 import { drawFamily } from "./family-renderer.js?v=3-retrieval-wait";
@@ -353,6 +355,37 @@ export function createSceneRenderer(runtime) {
     }
   }
 
+  function drawJamesSight() {
+    const { state, solids } = runtime;
+    const mission = state.bedroomStealth;
+    if (!mission || !isJamesWatchingBedrooms(state.james)) return;
+    const region = restrictedRegions.find(candidate => candidate.id === mission.config.regionId);
+    const points = sightFieldPolygon({ origin: state.james, facing: state.james.facing,
+      sight: mission.config.watch.sight, occluders: solids });
+    if (!region || points.length < 2) return;
+    context.save();
+    // Only the restricted part of the cone can trigger a boundary return.
+    context.beginPath();
+    if (region.shape.type === 'rect') {
+      context.rect(region.shape.x, region.shape.y, region.shape.width, region.shape.height);
+    } else {
+      region.shape.points.forEach((point, index) => index === 0
+        ? context.moveTo(point.x, point.y) : context.lineTo(point.x, point.y));
+      context.closePath();
+    }
+    context.clip();
+    context.beginPath();
+    context.moveTo(state.james.x, state.james.y);
+    for (const point of points) context.lineTo(point.x, point.y);
+    context.closePath();
+    context.fillStyle = mission.config.watch.sightDisplay.fill;
+    context.strokeStyle = mission.config.watch.sightDisplay.edge;
+    context.lineWidth = 1.5;
+    context.fill();
+    context.stroke();
+    context.restore();
+  }
+
   function drawStorageDestination(destination) {
     const { state } = runtime;
     const isActive = [state.player.carryingId, state.james?.carryingId].some(id =>
@@ -591,6 +624,7 @@ export function createSceneRenderer(runtime) {
     if (state.furnitureRestoration) drawLivingRoomFurniture(context, { set: state.furnitureRestoration, time: state.animationTime });
     drawConcealmentZones();
     drawRestrictedWing();
+    drawJamesSight();
     drawLabels(view);
     for (const destination of runtime.activeStorageDestinations?.() ?? layers.storageDestinations) drawStorageDestination(destination);
     for (const item of state.looseItems) drawLooseItem(item);
@@ -611,7 +645,7 @@ export function createSceneRenderer(runtime) {
   return {
     withWorldTransform, fillRectShape, drawFloor, drawWalls,
     drawWindowsAndDoors, fixtureColor, furnitureColor, drawFixtureDetail,
-    drawStaticEntities, drawConcealmentZones, drawLabels, drawRestrictedWing,
+    drawStaticEntities, drawConcealmentZones, drawLabels, drawRestrictedWing, drawJamesSight,
     drawStorageDestination, drawItemToken, drawCarriedItemIcon, drawLooseItem,
     drawSniffPulse, drawStunStars, drawBroichan, drawOverlay,
     draw,

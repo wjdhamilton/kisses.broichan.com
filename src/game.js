@@ -1,5 +1,5 @@
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=3-bedroom-stealth';
-import { createGameHud } from './game-hud.js?v=3-bedroom-stealth';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=4-sight-field';
+import { createGameHud } from './game-hud.js?v=4-elizabeth-object';
 import { mountGameInput } from './game-input.js?v=1';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=1';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=113-cat-preferences";
@@ -19,7 +19,7 @@ import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingC
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=8-retrieval-gate";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=5-library-arrival";
-import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination } from './bedroom-stealth.js?v=1';
+import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination } from './bedroom-stealth.js?v=2-elizabeth-object';
 import { isSightBlocked } from './visibility.js?v=1';
 import { createLornaHousehold } from "./lorna-household.js?v=1";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
@@ -34,7 +34,7 @@ import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, ne
 import { toleranceForState } from "./pressure-model.js?v=3-bounded-reprieve";
 import { DIRECT_IMPACT_BOUNCE_SECONDS, DIRECT_IMPACT_RECOVERY_SECONDS, IMPACT_RESPONSE_MIN_SPEED, collisionResponse,  } from "./collision-response.js?v=65-impact-1";
 import { crawlDepth, crawlSpeedAtDepth, furnitureDepthRange, inwardDistanceFromEntry, nextCrawlMotion,  } from "./crawl-physics.js?v=69-consistent-controls-1";
-import { beginRestrictedReturn, detectionAt, findForcedReturnRoute, initialWatcherState, isPlayerControlLocked, nextWatcherPatrolStep, nextForcedReturnStep,  } from "./restricted-wing.js?v=5-shared-visibility";
+import { beginRestrictedReturn, detectionAt, findForcedReturnRoute, initialWatcherState, isInRestrictedRegion, isPlayerControlLocked, nextWatcherPatrolStep, nextForcedReturnStep,  } from "./restricted-wing.js?v=5-shared-visibility";
 
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
@@ -1319,6 +1319,7 @@ function beginBedroomWingReturn(watcher, region) {
   state.player.crawlSpaceId = null;
   state.player.impactRecovery = 0;
   state.player.impactBounceRemaining = 0;
+  const dropped = watcher.id === 'james' ? releaseCarriedItem({ allowedRegion: region }) : null;
   const route = findForcedReturnRoute({
     start: state.player,
     returnData: region.forcedReturn,
@@ -1326,7 +1327,7 @@ function beginBedroomWingReturn(watcher, region) {
     canTraverse: (from, to) => canTraverseReturnRoute(from, to),
   });
   // A blocked exit costs time and retries; it never discards the sighting or
-  // teleports the dog. The carried object's lease is untouched throughout.
+  // teleports the dog. James's catch has already released mouth ownership.
   Object.assign(state.player, beginRestrictedReturn(state.player, {
     ...region.forcedReturn, route: route ?? [], watcherId: watcher.id,
   }));
@@ -1335,7 +1336,8 @@ function beginBedroomWingReturn(watcher, region) {
     reactJamesToBedroomSighting(state.james, state.player);
     state.bedroomStealth.detections += 1;
   }
-  setMessage(`Spotted in the restricted bedroom wing by ${watcher.label}. Broichan is running back to the bedroom-corridor doorway.`);
+  setMessage(dropped ? state.bedroomStealth.config.dialogue.caughtWithItem
+    : `Spotted in the restricted bedroom wing by ${watcher.label}. Broichan is running back to the bedroom-corridor doorway.`);
 }
 
 function canTraverseReturnRoute(from, to) {
@@ -1619,11 +1621,12 @@ function maybePickUp() {
   ));
   if (!item) return;
   if (!claimItem(state.player, item, "player")) return;
+  if (item.id === state.bedroomStealth?.config.item.id) state.bedroomStealth.objectDropped = false;
   state.lastRejectedDestinationId = null;
   setMessage(`${item.label} picked up — it is now in Broichan’s mouth.`);
 }
 
-function releaseCarriedItem() {
+function releaseCarriedItem({ allowedRegion = null } = {}) {
   if (state.status !== "playing" || !controlsPanel.hidden || !state.player.carryingId) return;
   const item = state.looseItems.find((candidate) => candidate.id === state.player.carryingId);
   if (!item) return;
@@ -1639,9 +1642,12 @@ function releaseCarriedItem() {
   ];
   const dropPosition = directions
     .map((direction) => ({ x: player.x + direction.x * distance, y: player.y + direction.y * distance }))
-    .find((position) => canStandAt(position.x, position.y, item.radius)) ?? clonePoint(player);
+    .find((position) => (!allowedRegion || isInRestrictedRegion(position, allowedRegion))
+      && canStandAt(position.x, position.y, item.radius)
+      && canPlayerTraverse(player, position, item.radius)) ?? clonePoint(player);
 
   if (!releaseItem(state.player, item, "player", dropPosition)) return;
+  if (item.id === state.bedroomStealth?.config.item.id) state.bedroomStealth.objectDropped = true;
   state.pickupBlockedId = item.id;
   state.lastRejectedDestinationId = null;
   return item;
@@ -2069,7 +2075,7 @@ function setCameraZoom(nextZoom) {
 const {
   withWorldTransform, fillRectShape, drawFloor, drawWalls, drawWindowsAndDoors,
   fixtureColor, furnitureColor, drawFixtureDetail, drawStaticEntities,
-  drawConcealmentZones, drawLabels, drawRestrictedWing, drawStorageDestination,
+  drawConcealmentZones, drawLabels, drawRestrictedWing, drawJamesSight, drawStorageDestination,
   drawItemToken, drawCarriedItemIcon, drawLooseItem, drawSniffPulse, drawStunStars,
   drawBroichan, drawOverlay, draw,
 } = createSceneRenderer({

@@ -38,6 +38,13 @@ const snapshot = game => game.json(`({mission:state.bedroomStealth, james:{x:sta
 {
   const game = await gameHarness('?scenario=stealth');
   const item = game.json(itemExpr);
+  const room = game.json("layers.architecture.floorZones.find(zone=>zone.id==='elizabeth-bedroom').rect");
+  assert.ok(item.position.x > room.x && item.position.x < room.x + room.width
+    && item.position.y > room.y && item.position.y < room.y + room.height,
+  'The provisional object must be further up the wing inside Elizabeth’s bedroom.');
+  assert.equal(game.run(`canStandAt(${item.position.x},${item.position.y},state.player.radius)`), true,
+    'The object needs a reachable floor position.');
+  assert.match(game.run('state.bedroomStealth.config.dialogue.request'), /Elizabeth/);
   assert.equal(item.type, 'placeholder'); assert.equal(item.playerOnly, true);
   assert.match(item.label, /misplaced object/i); assert.ok(item.appearance.shape);
   assert.equal(item.state, 'misplaced');
@@ -105,6 +112,59 @@ async function recruitedGame(fps) {
   assert.ok(game.run('state.james.lyingAmount>0&&state.james.lyingAmount<1'));
   assert.equal(game.run('state.family.hoover.mode'), 'off');
   return game;
+}
+
+// A sighting this far into the wing must still produce a physical, collision-
+// checked return across both the bedroom doorway and the entire corridor.
+{
+  const game = await recruitedGame(60);
+  game.run(`{
+    const item=${itemExpr};item.position={x:125,y:1496};
+    Object.assign(state.player,item.position,{facing:{x:0,y:-1},velocity:{x:0,y:0},action:null});
+    Object.assign(state.james,{x:125,y:1440,facing:{x:0,y:1},mode:'watching-bedroom-wing',
+      onSofaPhone:false,lyingAmount:0,route:[]});
+    state.james.bedroomWatch.started=true;
+    solids.push({id:'qa-drop-screen',type:'rect',x:140,y:1485,width:1,height:24});
+    maybePickUp();checkRestrictedDetection();
+  }`);
+  const drop = game.json(`${itemExpr}.position`);
+  assert.ok(drop.x < 125, 'Reject the drop behind Broichan outside the wing and the drop to his right through a thin wall.');
+  assert.equal(game.run(`isInRestrictedRegion(${JSON.stringify(drop)},restrictedRegions[0])`), true);
+  assert.equal(game.run(`canStandAt(${drop.x},${drop.y},${itemExpr}.radius)`), true);
+  assert.equal(game.run(`${itemExpr}.ownerId`), null);
+  assert.equal(game.run('state.player.carryingId'), null);
+}
+for (const fps of [30, 60, 120]) {
+  const game = await recruitedGame(fps);
+  game.run(`{
+    const item=${itemExpr};
+    Object.assign(state.player,item.position,{velocity:{x:0,y:0},action:null});
+    Object.assign(state.james,{x:item.position.x-100,y:item.position.y,facing:{x:1,y:0},
+      mode:'watching-bedroom-wing',onSofaPhone:false,lyingAmount:0,route:[]});
+    state.james.bedroomWatch.started=true;
+    maybePickUp();checkRestrictedDetection();
+  }`);
+  assert.equal(game.run('state.player.forcedReturn.returnData.watcherId'), 'james');
+  const droppedInRoom = game.json(`${itemExpr}.position`);
+  assert.equal(game.run(`${itemExpr}.state`), 'loose');
+  assert.equal(game.run(`${itemExpr}.ownerId`), null);
+  assert.equal(game.run('state.player.carryingId'), null);
+  assert.equal(game.run(`canStandAt(${droppedInRoom.x},${droppedInRoom.y},${itemExpr}.radius)`), true);
+  let distance = 0;
+  for (let frame = 0; frame < fps * 30 && game.run('Boolean(state.player.forcedReturn)'); frame++) {
+    const before = game.json('({x:state.player.x,y:state.player.y})');
+    game.advance(1 / fps, fps);
+    const moved = Math.hypot(game.run('state.player.x') - before.x, game.run('state.player.y') - before.y);
+    assert.ok(moved <= 355 / fps + 1e-5);
+    distance += moved;
+    assert.equal(game.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
+    assert.equal(game.run(`${itemExpr}.ownerId`), null);
+    assert.equal(game.run('state.player.carryingId'), null);
+    assert.deepEqual(game.json(`${itemExpr}.position`), droppedInRoom, 'The dropped object stays in Elizabeth’s room throughout the return.');
+  }
+  assert.equal(game.run('state.player.forcedReturn'), null);
+  assert.ok(distance > 900, 'The return must traverse the longer bedroom-wing route.');
+  assert.equal(game.run('state.bedroomStealth.returns'), 1);
 }
 
 // Every authored landing can be occupied at once. The seated watcher must
@@ -225,6 +285,13 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.player.forcedReturn.returnData.watcherId'), 'james');
   assert.equal(game.run('state.james.mode'), 'intervening-bedroom-wing');
   assert.equal(game.run('state.james.bedroomWatch.lastSeen.y'), 1350);
+  const caughtDrop = game.json(`${itemExpr}.position`);
+  assert.equal(game.run(`${itemExpr}.state`), 'loose', 'A James sighting must drop the mouth item before even a blocked return.');
+  assert.equal(game.run(`${itemExpr}.ownerId`), null);
+  assert.equal(game.run('state.player.carryingId'), null);
+  assert.equal(game.run(`canStandAt(${caughtDrop.x},${caughtDrop.y},${itemExpr}.radius)`), true);
+  assert.equal(game.run(`isInRestrictedRegion(${JSON.stringify(caughtDrop)},restrictedRegions[0])`), true,
+    'The catch cannot drop the object over the permitted boundary.');
   const jamesCaughtAt = game.json('({x:state.james.x,y:state.james.y})');
   const pressureInput = game.json('({remainingItems:remainingObjectives(),originalItems:state.originalItemCount+(state.family?1:0)+(state.furnitureRestoration?.jobs.length??0),originalTime:state.originalTime,failureThreshold:state.toleranceThreshold,fullLoadSeconds:state.toleranceFullLoadSeconds,currentTolerance:state.tolerance})');
   const time = game.run('state.timeLeft'), taxi = game.run('state.family.visitorElapsed'), tolerance = game.run('state.tolerance');
@@ -238,7 +305,9 @@ for (const fps of [30, 60, 120]) {
   close(game.run('state.tolerance'), toleranceForState({...pressureInput,elapsedSeconds:1}).tolerance, 'A sighting adds no extra pressure charge');
   assert.ok(game.run(`Math.hypot(state.james.x-${jamesCaughtAt.x},state.james.y-${jamesCaughtAt.y})>10`), 'James must physically intervene after the sighting.');
   assert.equal(game.run('state.james.bedroomWatch.lastSeen.y'), 1350, 'Intervention targets the observed position rather than tracking through walls.');
-  assert.equal(game.run(`${itemExpr}.ownerId`), 'player');
+  assert.equal(game.run(`${itemExpr}.ownerId`), null);
+  assert.equal(game.run(`${itemExpr}.state`), 'loose');
+  assert.deepEqual(game.json(`${itemExpr}.position`), caughtDrop, 'Waiting at the dropped object must not immediately pick it up again.');
   game.run("setLornaEnabled(false);solids.splice(solids.findIndex(solid=>solid.id==='qa-return-barrier'),1)");
   assert.ok(game.run('state.player.forcedReturn'), 'Turning pressure off must preserve the James challenge.');
   const protectedTolerance = game.run('state.tolerance');
@@ -251,14 +320,27 @@ for (const fps of [30, 60, 120]) {
     assert.ok(travelled <= 355 / fps + 1e-5, 'Every return step must be physical at the configured speed.');
     returnDistance += travelled;
     assert.equal(game.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true, 'Return must respect real solids and actors.');
-    assert.equal(game.run(`${itemExpr}.ownerId`), 'player');
-    assert.equal(game.run('state.player.carryingId'), game.run(`${itemExpr}.id`));
+    assert.equal(game.run(`${itemExpr}.ownerId`), null);
+    assert.equal(game.run('state.player.carryingId'), null);
+    assert.deepEqual(game.json(`${itemExpr}.position`), caughtDrop);
   }
   assert.equal(game.run('state.player.forcedReturn'), null); assert.ok(returnDistance > 100);
   assert.equal(game.run('state.bedroomStealth.returns'), 1);
   close(game.run('state.player.y'), game.run('state.bedroomStealth.config.forcedReturn.safeReturnPoint.y'), 'Return ends at permitted doorway');
   close(game.run('state.tolerance'), protectedTolerance, 'Pressure-free return must not spend tolerance');
   assert.equal(game.run('state.status'), 'playing');
+  assert.equal(game.run('state.family.hoover.mode'), 'off', 'A dropped object is still undelivered work for Pa.');
+  assert.equal(game.run('state.bedroomStealth.objectDropped'), true);
+  game.run('updateHud()');
+  assert.match(game.element('#mission-hint').textContent, /where the object was dropped/,
+    'After a catch, the cue must point to the dropped object rather than its original bedroom.');
+  // Return to the dropped prop through the real pickup transition. The fixture
+  // isolates reacquisition from the separate full collision/avoidance journey.
+  game.run(`Object.assign(state.player,{x:${caughtDrop.x},y:${caughtDrop.y}-45,velocity:{x:0,y:0}});maybePickUp();
+    Object.assign(state.player,${JSON.stringify(caughtDrop)});maybePickUp();`);
+  assert.equal(game.run(`${itemExpr}.ownerId`), 'player');
+  assert.equal(game.run('state.player.carryingId'), game.run(`${itemExpr}.id`));
+  assert.equal(game.run('state.bedroomStealth.objectDropped'), false);
 
   // The Pa marker follows his actual actor. Facing and walking toward him
   // enters the entire mouth-item bound without overlapping either body.
@@ -315,4 +397,4 @@ for (const fps of [30, 60, 120]) {
     assert.ok(frames>150,'The fixture must outlast the normal blocked retry interval.');
   } finally {globalThis.performance=originalPerformance;}
 }
-console.log('Bedroom stealth PASS: ordering, actual Pa B, physical James transition and gaze, bounded occluded sight, pickup/drop/ownership, Space hiding, blocked physical returns with carried items, one-clock pressure and practice, Pa delivery/hoover gate, full cast and seeded restart at 30/60/120 fps.');
+console.log('Bedroom stealth PASS: ordering, actual Pa B, physical James transition and gaze, bounded occluded sight, pickup/drop/ownership, Space hiding, blocked physical returns with clear-floor object drops and reacquisition, one-clock pressure and practice, Pa delivery/hoover gate, full cast and seeded restart at 30/60/120 fps.');
