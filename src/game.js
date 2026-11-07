@@ -19,7 +19,7 @@ import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingC
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=8-retrieval-gate";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=5-library-arrival";
-import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination } from './bedroom-stealth.js?v=2-elizabeth-object';
+import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination } from './bedroom-stealth.js?v=3-wing-patrol';
 import { isSightBlocked } from './visibility.js?v=1';
 import { createLornaHousehold } from "./lorna-household.js?v=1";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";

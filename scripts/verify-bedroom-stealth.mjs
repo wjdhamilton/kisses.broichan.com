@@ -114,6 +114,74 @@ async function recruitedGame(fps) {
   return game;
 }
 
+// Follow the complete live patrol, rather than placing a stand-in guard in
+// Elizabeth's room. James must cover the corridor in both directions, see the
+// actual object, catch a pickup there and finish his route after the return.
+for (const fps of [30, 60, 120]) {
+  const game = await recruitedGame(fps);
+  const posts = game.json('state.bedroomStealth.config.watch.waypoints');
+  const visited = new Set();
+  const firstVisit = [];
+  let caughtInElizabeth = false, completedRound = false;
+  const pressureBefore = game.run('state.tolerance');
+  for (let frame = 0; frame < fps * 100 && !completedRound; frame++) {
+    const before = game.json('({x:state.james.x,y:state.james.y,mode:state.james.mode})');
+    game.advance(1 / fps, fps);
+    if (game.run("!state.james.onSofaPhone&&state.james.mode!=='getting-up'")) {
+      assert.equal(game.run('canAutonomousStand(state.james,state.james)'), true, 'The full patrol must fit the actual house and live cast.');
+      if (before.mode !== 'getting-up') assert.ok(Math.hypot(game.run('state.james.x') - before.x,
+        game.run('state.james.y') - before.y) <= 125 / fps + 1e-5, 'Every patrol step must be physical.');
+    }
+    if (game.run('state.james.mode') !== 'watching-bedroom-wing') continue;
+    const index = game.run('state.james.bedroomWatch.waypointIndex');
+    const post = posts[index];
+    if (!visited.has(post.id)) firstVisit.push(post.id);
+    visited.add(post.id);
+    if (post.id === 'corridor-north' || post.id === 'corridor-south') {
+      assert.deepEqual(game.json('state.james.facing'), post.facing);
+      for (const [side, expected] of [[1, true], [-1, false]]) {
+        assert.equal(game.run(`Boolean(detectionAt({x:state.james.x,y:state.james.y+${side * post.facing.y * 60}},
+          restrictedRegions[0],[{id:'james',regionId:state.bedroomStealth.config.regionId,sight:state.bedroomStealth.config.watch.sight}],
+          {james:{position:state.james,facing:state.james.facing}},solids))`), expected,
+        'Both corridor legs must detect in front and permit avoidance behind James.');
+      }
+    }
+    if (post.id === 'elizabeth-room' && !caughtInElizabeth) {
+      assert.equal(game.run(`pointInsideRect(state.james,layers.architecture.floorZones.find(zone=>zone.id==='elizabeth-bedroom').rect)`), true);
+      assert.equal(game.run(`Boolean(detectionAt(${itemExpr}.position,restrictedRegions[0],
+        [{id:'james',regionId:state.bedroomStealth.config.regionId,sight:state.bedroomStealth.config.watch.sight}],
+        {james:{position:state.james,facing:state.james.facing}},solids))`), true,
+      'The real Elizabeth patrol post must see the provisional object location.');
+      game.run(`Object.assign(state.player,${itemExpr}.position,{velocity:{x:0,y:0},action:null});maybePickUp();checkRestrictedDetection();`);
+      assert.equal(game.run('state.player.forcedReturn.returnData.watcherId'), 'james');
+      assert.equal(game.run(`${itemExpr}.state`), 'loose');
+      assert.equal(game.run(`${itemExpr}.ownerId`), null);
+      caughtInElizabeth = true;
+    }
+    completedRound = visited.size === posts.length && post.id === 'lower-corridor'
+      && caughtInElizabeth && game.run('state.bedroomStealth.returns') === 1;
+  }
+  assert.equal(completedRound, true, `The patrol must reach every post and return after the Elizabeth catch at ${fps} fps.`);
+  assert.ok(firstVisit.indexOf('corridor-north') < firstVisit.indexOf('elizabeth-room'));
+  assert.ok(firstVisit.indexOf('elizabeth-room') < firstVisit.indexOf('corridor-south'));
+  assert.equal(game.run('state.lorna.mode'), 'cooking');
+  assert.equal(game.run('state.tolerance'), pressureBefore, 'The longer patrol remains active in pressure-free play.');
+}
+
+// An occupied corridor cannot be crossed or permanently remove the upper-wing
+// posts. Once the obstacle clears, the ordinary route must resume on its own.
+{
+  const game = await recruitedGame(60);
+  game.until("state.james.mode==='watching-bedroom-wing'&&state.james.bedroomWatch.waypointIndex===1", 60);
+  game.run("solids.push({id:'qa-upper-corridor-block',type:'rect',x:80,y:1150,width:90,height:12})");
+  game.advance(12);
+  assert.ok(game.run('state.james.y') > 1162, 'A blocked upper corridor must physically stop James.');
+  assert.equal(game.run('canAutonomousStand(state.james,state.james)'), true);
+  game.run("solids.splice(solids.findIndex(solid=>solid.id==='qa-upper-corridor-block'),1)");
+  game.until("state.james.mode==='watching-bedroom-wing'&&state.bedroomStealth.config.watch.waypoints[state.james.bedroomWatch.waypointIndex].id==='elizabeth-room'", 75);
+  assert.equal(game.run('canAutonomousStand(state.james,state.james)'), true);
+}
+
 // A sighting this far into the wing must still produce a physical, collision-
 // checked return across both the bedroom doorway and the entire corridor.
 {
@@ -397,4 +465,4 @@ for (const fps of [30, 60, 120]) {
     assert.ok(frames>150,'The fixture must outlast the normal blocked retry interval.');
   } finally {globalThis.performance=originalPerformance;}
 }
-console.log('Bedroom stealth PASS: ordering, actual Pa B, physical James transition and gaze, bounded occluded sight, pickup/drop/ownership, Space hiding, blocked physical returns with clear-floor object drops and reacquisition, one-clock pressure and practice, Pa delivery/hoover gate, full cast and seeded restart at 30/60/120 fps.');
+console.log('Bedroom stealth PASS: ordering, actual Pa B, physical James transition, complete corridor/Elizabeth patrol and blocked recovery, actual gaze, bounded occluded sight, pickup/drop/ownership, Space hiding, blocked physical returns with clear-floor object drops and reacquisition, one-clock pressure and practice, Pa delivery/hoover gate, full cast and seeded restart at 30/60/120 fps.');

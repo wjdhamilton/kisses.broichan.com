@@ -3,7 +3,10 @@
 export function bedroomStealthConfig(level) {
   const objectRoom = level.layers.architecture.floorZones.find(zone => zone.id === 'elizabeth-bedroom').rect;
   const door = level.layers.architecture.doors.find(candidate => candidate.id === 'lucy-bedroom-door').portal;
+  const juliaDoor = level.layers.architecture.doors.find(candidate => candidate.id === 'julia-bedroom-door').portal;
+  const elizabethDoor = level.layers.architecture.doors.find(candidate => candidate.id === 'elizabeth-bedroom-door').portal;
   const corridor = level.layers.architecture.floorZones.find(zone => zone.id === 'bedroom-corridor').rect;
+  const corridorX = corridor.x + corridor.width - 25;
   const region = level.layers.restrictedRegions.find(candidate => candidate.id === 'bedroom-wing');
   return {
     provisional: true,
@@ -24,8 +27,12 @@ export function bedroomStealthConfig(level) {
       sight: { range: 480, fieldOfViewRadians: 1.75 },
       sightDisplay: { fill: 'rgba(255, 210, 85, 0.24)', edge: 'rgba(255, 225, 140, 0.85)' },
       waypoints: [
-        { position: { x: corridor.x + corridor.width - 25, y: door.y + door.height + 42 }, facing: { x: 0, y: -1 }, dwellSeconds: 2.4 },
-        { position: { x: door.x + door.width + 66, y: door.y + door.height / 2 }, facing: { x: 1, y: 0 }, dwellSeconds: 2.8 },
+        { id: 'lower-corridor', position: { x: corridorX, y: door.y + door.height + 42 }, facing: { x: 0, y: -1 }, dwellSeconds: 2.4 },
+        { id: 'lucy-room', position: { x: door.x + door.width + 66, y: door.y + door.height / 2 }, facing: { x: 1, y: 0 }, dwellSeconds: 2.8 },
+        { id: 'corridor-north', position: { x: corridorX, y: juliaDoor.y + juliaDoor.height / 2 }, facing: { x: 0, y: -1 }, dwellSeconds: 1.2 },
+        { id: 'elizabeth-room', position: { x: objectRoom.x + objectRoom.width * 0.52, y: objectRoom.y + objectRoom.height * 0.3 }, facing: { x: 1, y: 0 }, dwellSeconds: 2.8 },
+        { id: 'elizabeth-doorway', position: { x: corridorX, y: elizabethDoor.y + elizabethDoor.height / 2 }, facing: { x: 0, y: 1 }, dwellSeconds: 1.0 },
+        { id: 'corridor-south', position: { x: corridorX, y: juliaDoor.y + juliaDoor.height / 2 }, facing: { x: 0, y: 1 }, dwellSeconds: 1.2 },
       ],
       dialogue: {
         start: "The furniture's sorted. I'll keep an eye on the bedrooms. Dogs stay out.",
@@ -39,7 +46,7 @@ export function bedroomStealthConfig(level) {
       delivered: 'Thank you! Now I can finish the rug and hoover.',
       title: 'Fetch Pa’s misplaced object',
       inspectionCue: 'Catch Pa’s eye with B to begin the retrieval inspection. James will leave his sofa and watch the wing.',
-      cue: 'Fetch the object from Elizabeth’s bedroom, further up the wing. Stay out of James’s yellow sight cone; Space hides under Lucy’s bed. Bring it to Pa.',
+      cue: 'Fetch the object from Elizabeth’s bedroom. James patrols up and down the corridor and into her room: avoid his yellow sight cone. Space hides under Lucy’s bed.',
       carrying: 'Take the misplaced object back to Pa. Keep out of James’s gaze; Q drops it on clear floor.',
       recover: 'Sneak back to where the object was dropped, pick it up again and bring it to Pa. Avoid James’s yellow sight cone.',
       caughtWithItem: 'James spotted Broichan! He drops what was in his mouth and runs back through the doorway. Sneak back for it.',

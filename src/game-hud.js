@@ -3,7 +3,7 @@ import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, leg
 import { floorCats, blockingCats } from './cat-system.js?v=12-shared-visibility';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=8-retrieval-gate';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=5-shared-geometry';
-import { bedroomMissionText } from './bedroom-stealth.js?v=2-elizabeth-object';
+import { bedroomMissionText } from './bedroom-stealth.js?v=3-wing-patrol';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
 // Presentation reads the current game; it never owns simulation state.
