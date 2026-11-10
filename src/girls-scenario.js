@@ -142,6 +142,17 @@ const houseGirls = Object.freeze({
 });
 
 export function girlsScenario(position = 'reading') {
+  if (position === 'cuddle-timer') {
+    const base = GIRLS_SCENARIOS.cuddle;
+    const lucy = base.girls.find(girl => girl.id === 'lucy').spawn;
+    return {
+      ...base, id: 'cuddle-timer', label: 'Timed cuddle inspection',
+      instruction: 'Lucy gives Broichan a three-second cuddle. Watch the release ring, then move away during her cooldown.',
+      playerSpawn: { x: lucy.x + 29, y: lucy.y },
+      legoInitiallyPacked: true, preLegoCuddleSeconds: 3, random: () => .5,
+      girls: base.girls.map(girl => ({ ...girl, initialMode: 'mischief', roomItems: 0, messDropCount: 0 })),
+    };
+  }
   if (position === 'houseCats') return houseGirls;
   if (position === 'houseOpening') return {
     ...houseGirls, legoInitiallyPacked: true, preLegoCuddleSeconds: 3,

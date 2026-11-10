@@ -1,4 +1,4 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=39-cuddle-cooldown';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=40-cuddle-countdown';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { addFurniturePath } from './cat-renderer.js?v=8-shared-geometry';
@@ -23,6 +23,37 @@ function drawSpeech(context, girl) {
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.fillText(girl.speech, 0, -49);
+}
+
+// Read the same countdown that releases the dog. Draw after actors so neither
+// body can cover it, on the girl's side away from Broichan. Keep it legible
+// while zooming by sizing the small badge in screen pixels.
+export function drawCuddleCountdown(context, { encounter, player, scale = 1 } = {}) {
+  const girl = encounter?.girls.find(candidate => candidate.id === encounter.cuddledBy);
+  if (!girl) return false;
+  const timed = Number.isFinite(encounter.cuddleRemaining) && encounter.cuddleDuration > 0;
+  if (timed && encounter.cuddleRemaining <= 0) return false;
+  const fraction = timed ? Math.max(0, Math.min(1, encounter.cuddleRemaining / encounter.cuddleDuration)) : null;
+  const side = player && player.x >= girl.x ? -1 : 1;
+  const x = girl.x + side * ((girl.radius ?? 14) + 18 / scale), y = girl.y;
+  const radius = 13 / scale, start = -Math.PI / 2;
+  context.save();
+  context.beginPath(); context.arc(x, y, radius, 0, Math.PI * 2);
+  context.fillStyle = 'rgba(14,22,31,0.94)'; context.fill();
+  context.lineWidth = 2.5 / scale;
+  context.strokeStyle = 'rgba(255,255,255,0.3)'; context.stroke();
+  if (timed) {
+    context.beginPath(); context.arc(x, y, radius, start, start + Math.PI * 2 * fraction);
+    context.strokeStyle = GIRL_PALETTES[girl.id]?.accent ?? '#fff';
+    context.lineCap = 'round'; context.stroke();
+  }
+  context.fillStyle = '#fff'; context.textAlign = 'center'; context.textBaseline = 'middle';
+  context.font = `800 ${11 / scale}px system-ui, sans-serif`;
+  context.fillText(timed ? String(Math.ceil(Math.max(0, encounter.cuddleRemaining - 1e-8))) : 'F', x, y);
+  context.font = `700 ${6 / scale}px system-ui, sans-serif`;
+  context.fillText(timed ? 'RELEASE' : 'ESCAPE', x, y + 21 / scale);
+  context.restore();
+  return true;
 }
 
 export function drawGirl(context, { girl, time = 0 } = {}) {

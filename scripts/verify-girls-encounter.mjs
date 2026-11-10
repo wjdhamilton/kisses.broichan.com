@@ -28,7 +28,7 @@ import {
   updatePlayCirclePush,
 } from '../src/girls-encounter.js';
 import { GIRLS_SCENARIOS, girlsScenario } from '../src/girls-scenario.js';
-import { GIRL_PALETTES, drawGirl, drawGirlsEncounter } from '../src/girls-renderer.js';
+import { GIRL_PALETTES, drawGirl, drawGirlsEncounter, drawCuddleCountdown } from '../src/girls-renderer.js';
 import { CAT_PROTOTYPE, catById, createCatSystem, reactPlayerToCats, seededCatRandom, settleCatWithLucy } from '../src/cat-system.js';
 import { catsScenario, placeCatsScenario } from '../src/cats-scenario.js';
 import { sweepTailGeometry } from '../src/broichan-renderer.js';
@@ -52,6 +52,8 @@ assert.deepEqual(Object.keys(GIRL_FUTURE_TRAITS), ids);
 assert.deepEqual([GIRLS_PROTOTYPE.messDropMinDistance, GIRLS_PROTOTYPE.messDropMaxDistance], [24, 48],
   'Returned girls should create their wandering mess after roughly half the previous travel distance.');
 assert.equal(girlsScenario('missing'), GIRLS_SCENARIOS.reading);
+assert.equal(girlsScenario('cuddle-timer').preLegoCuddleSeconds, 3);
+assert.equal(girlsScenario('cuddle-timer').cuddleGirlId, 'lucy');
 
 // Opening cuddles cost bounded playing time, without the later fart escape.
 for (const fps of [30, 60, 120]) for (const id of ids) {
@@ -94,12 +96,16 @@ for (const fps of [30, 60, 120]) for (const id of ids) {
 }
 console.log('Opening cuddle PASS: locked shared farting, roaming contact, three-second release at 30/60/120 fps, stage transition, distance/wall avoidance and release grace.');
 
-// Both release paths protect Broichan from every girl for exactly five seconds.
+// The releasing girl determines how long every girl must leave Broichan alone.
 assert.equal(GIRLS_PROTOTYPE.cuddleReleaseGrace, 5);
-for (const fps of [30, 60, 120]) for (const timed of [true, false]) {
+const cooldowns = { elizabeth: 7, julia: 5, lucy: 3 };
+assert.deepEqual(GIRLS_PROTOTYPE.cuddleReleaseGraceByGirl, cooldowns);
+for (const fps of [30, 60, 120]) for (const timed of [true, false]) for (const releaseId of ids) {
   const encounter = createGirlsEncounter(timed ? girlsScenario('houseOpening')
     : { ...GIRLS_SCENARIOS.reading, cuddleEnabled: true });
-  const girl = encounter.girls[0];
+  const girl = girlById(encounter, releaseId);
+  const seconds = cooldowns[releaseId];
+  assert.equal(girl.cuddleReleaseGrace, seconds);
   girl.mode = 'mischief';
   const player = { x: girl.x - 29, y: girl.y, radius: 14, impactRecovery: 0 };
   assert.equal(tryStartCuddle(encounter, player, girl.id), true);
@@ -110,32 +116,99 @@ for (const fps of [30, 60, 120]) for (const timed of [true, false]) {
       .some(candidate => candidate.id === girl.id));
   }
   assert.equal(encounter.cuddledBy, null);
-  assert.equal(encounter.cuddleReleaseRemaining, 5);
+  assert.equal(encounter.cuddleReleaseRemaining, seconds);
+  assert.equal(encounter.cuddleDuration, null, 'Release clears the countdown duration.');
   const readyGirls = () => encounter.girls.forEach((candidate, index) => {
     const angle = index * 2 * Math.PI / encounter.girls.length;
     Object.assign(candidate, { x: player.x + Math.cos(angle) * 29,
       y: player.y + Math.sin(angle) * 29, mode: 'mischief' });
   });
-  for (let frame = 0; frame < fps * 5; frame++) {
+  for (let frame = 0; frame < fps * seconds; frame++) {
     readyGirls();
     for (const candidate of encounter.girls) assert.equal(tryStartCuddle(encounter, player, candidate.id), false,
-      'No girl may recapture Broichan before five seconds, including the girl who released him.');
+      `No girl may recapture Broichan during ${releaseId}’s ${seconds}-second cooldown.`);
     updateGirls(encounter, 1 / fps, { playerBusy: true, isWalkable: () => false, planRoute: () => null });
   }
   readyGirls();
-  assert.equal(encounter.cuddleReleaseRemaining, 0, 'The cooldown must expire at five seconds at every frame rate.');
+  assert.equal(encounter.cuddleReleaseRemaining, 0, 'Each cooldown must expire at its exact duration at every frame rate.');
   assert.equal(tryStartCuddle(encounter, player, encounter.girls[1].id), true,
-    'Another girl can start a fresh cuddle once the five seconds have elapsed.');
+    'Another girl can start a fresh cuddle once the releasing girl’s cooldown has elapsed.');
 }
 {
   const game = await gameHarness('?stage=rug');
-  game.run('state.girls.cuddleReleaseRemaining=5');
+  game.run('state.girls.cuddleReleaseRemaining=7');
   game.key('h'); game.keyUp('h'); game.advance(2);
-  assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 5, 'Controls pauses the cooldown with play.');
+  assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 7, 'Controls pauses the cooldown with play.');
   game.key('h'); game.keyUp('h'); game.advance(1);
-  assert.ok(Math.abs(game.run('state.girls.cuddleReleaseRemaining') - 4) < 1e-8);
+  assert.ok(Math.abs(game.run('state.girls.cuddleReleaseRemaining') - 6) < 1e-8);
   game.key('r'); game.keyUp('r');
   assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 0, 'Restart clears the previous run’s cooldown.');
+}
+
+// The small ring reads real release state, empties with the timer, remains
+// legible at different zoom levels, and never invents a timer for F escapes.
+function countdownDrawing(encounter, player, scale = 1) {
+  const arcs = [], text = [];
+  const context = new Proxy({ arc(...args) { arcs.push(args); }, fillText(value) { text.push(value); } },
+    { get(target, key) { return key in target ? target[key] : () => {}; } });
+  const drawn = drawCuddleCountdown(context, { encounter, player, scale });
+  return { drawn, arcs, text };
+}
+for (const fps of [30, 60, 120]) {
+  const encounter = createGirlsEncounter(girlsScenario('houseOpening'));
+  const girl = encounter.girls[0]; girl.mode = 'mischief';
+  const player = { x: girl.x - 29, y: girl.y, radius: 14 };
+  assert.equal(countdownDrawing(encounter, player).drawn, false);
+  assert.equal(tryStartCuddle(encounter, player, girl.id), true);
+  assert.equal(encounter.cuddleDuration, 3);
+  const full = countdownDrawing(encounter, player);
+  assert.deepEqual(full.text, ['3', 'RELEASE']);
+  assert.ok(Math.abs(full.arcs[1][4] - full.arcs[1][3] - Math.PI * 2) < 1e-8);
+  assert.ok(full.arcs[0][0] > girl.x, 'Place the badge away from Broichan’s body.');
+  for (const scale of [.65, 2.25]) assert.ok(Math.abs(countdownDrawing(encounter, player, scale).arcs[0][2] * scale - 13) < 1e-8);
+  for (let frame = 0; frame < fps; frame++) updateGirls(encounter, 1 / fps, { playerBusy: true });
+  const two = countdownDrawing(encounter, player);
+  assert.deepEqual(two.text, ['2', 'RELEASE']);
+  assert.ok(Math.abs((two.arcs[1][4] - two.arcs[1][3]) / (Math.PI * 2) - 2 / 3) < 1e-8);
+  for (let frame = 0; frame < fps; frame++) updateGirls(encounter, 1 / fps, { playerBusy: true });
+  assert.deepEqual(countdownDrawing(encounter, player).text, ['1', 'RELEASE']);
+  for (let frame = 0; frame < fps; frame++) updateGirls(encounter, 1 / fps, { playerBusy: true });
+  assert.equal(countdownDrawing(encounter, player).drawn, false, 'The ring disappears on release.');
+}
+{
+  const encounter = createGirlsEncounter({ ...GIRLS_SCENARIOS.reading, cuddleEnabled: true });
+  const girl = encounter.girls[0]; girl.mode = 'mischief';
+  const player = { x: girl.x - 29, y: girl.y, radius: 14 };
+  assert.equal(tryStartCuddle(encounter, player, girl.id), true);
+  const cue = countdownDrawing(encounter, player);
+  assert.deepEqual(cue.text, ['F', 'ESCAPE']);
+  assert.equal(cue.arcs.length, 1, 'An untimed cuddle has no countdown arc.');
+  emitFart(encounter, { origin: player, direction: { x: -1, y: 0 } });
+  assert.equal(countdownDrawing(encounter, player).drawn, false);
+}
+{
+  const game = await gameHarness('?stage=rug');
+  game.run("state.girls.cuddledBy='elizabeth';state.girls.cuddleRemaining=2;state.girls.cuddleDuration=3;state.girls.girls.find(g=>g.id==='elizabeth').mode='cuddling'");
+  game.key('h'); game.keyUp('h'); game.advance(1);
+  assert.equal(game.run('state.girls.cuddleRemaining'), 2, 'Pausing freezes the release countdown.');
+  game.key('h'); game.keyUp('h'); game.advance(.5);
+  assert.ok(Math.abs(game.run('state.girls.cuddleRemaining') - 1.5) < 1e-8);
+  game.run('updateHud()');
+  assert.match(game.element('#status-text').textContent, /Released in 2s/);
+  game.key('r'); game.keyUp('r');
+  assert.equal(game.run('state.girls.cuddleDuration'), null);
+  assert.equal(game.run('state.girls.cuddledBy'), null);
+}
+{
+  const game = await gameHarness('?scenario=girls&position=cuddle-timer');
+  game.advance(.1);
+  assert.equal(game.run('state.girls.cuddledBy'), 'lucy');
+  assert.equal(game.run('state.girls.cuddleDuration'), 3);
+  assert.ok(game.run('state.girls.cuddleRemaining > 2.8'));
+  game.until('!state.girls.cuddledBy', 4);
+  assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 3);
+  game.key('r'); game.keyUp('r'); game.advance(.1);
+  assert.equal(game.run('state.girls.cuddledBy'), 'lucy', 'The timer inspection resets deterministically.');
 }
 
 for (const fps of [30, 60, 120]) {

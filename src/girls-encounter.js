@@ -21,12 +21,12 @@ import {
 import {
   GIRLS_PROTOTYPE, GIRL_FUTURE_TRAITS, normalise, distance, girlById,
   canGirlStand, startRoute, plannedRoute,
-} from './girls-behaviour-core.js?v=2-cuddle-cooldown';
-import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=2-cuddle-cooldown';
+} from './girls-behaviour-core.js?v=3-personal-cooldowns';
+import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=3-personal-cooldowns';
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
-} from './girls-roaming.js?v=2-cuddle-cooldown';
+} from './girls-roaming.js?v=3-personal-cooldowns';
 
 // Keep the established encounter API for the game, renderer and verification
 // scripts. Behaviour modules share helpers without importing this facade.
@@ -51,6 +51,8 @@ export function createGirlsEncounter(config) {
       x: girl.spawn.x,
       y: girl.spawn.y,
       radius: GIRLS_PROTOTYPE.girlRadius,
+      cuddleReleaseGrace: girl.cuddleReleaseGrace
+        ?? GIRLS_PROTOTYPE.cuddleReleaseGraceByGirl[girl.id] ?? GIRLS_PROTOTYPE.cuddleReleaseGrace,
       mode: girl.initialMode ?? 'playing',
       facing: girl.facing ? normalise(girl.facing) : { x: 1, y: 0 },
       speech: 'Playing with Lego…',
@@ -103,6 +105,7 @@ export function createGirlsEncounter(config) {
     gasClouds: [],
     cuddledBy: null,
     cuddleRemaining: null,
+    cuddleDuration: null,
     cuddleResumeMode: null,
     cuddleReleaseRemaining: 0,
     cuddleReleasedCount: 0,
@@ -346,9 +349,10 @@ function beginReaction(encounter, girl, message) {
   if (encounter.cuddledBy === girl.id) {
     encounter.cuddledBy = null;
     encounter.cuddleRemaining = null;
+    encounter.cuddleDuration = null;
     encounter.cuddleResumeMode = null;
     encounter.cuddleReleasedCount += 1;
-    encounter.cuddleReleaseRemaining = GIRLS_PROTOTYPE.cuddleReleaseGrace;
+    encounter.cuddleReleaseRemaining = girl.cuddleReleaseGrace ?? GIRLS_PROTOTYPE.cuddleReleaseGrace;
   }
 }
 
@@ -401,6 +405,7 @@ export function tryStartCuddle(encounter, player, girlId = encounter?.config.cud
     || isSightBlocked(player, girl, context.solids ?? [])) return false;
   encounter.cuddleResumeMode = girl.mode;
   encounter.cuddleRemaining = timedCuddle ? encounter.config.preLegoCuddleSeconds : null;
+  encounter.cuddleDuration = encounter.cuddleRemaining;
   girl.mode = 'cuddling';
   girl.speech = 'Cuddle time!';
   girl.speechRemaining = Infinity;
@@ -633,9 +638,10 @@ export function updateGirls(encounter, dt, context = {}) {
       }
       encounter.cuddledBy = null;
       encounter.cuddleRemaining = null;
+      encounter.cuddleDuration = null;
       encounter.cuddleResumeMode = null;
       encounter.cuddleReleasedCount += 1;
-      encounter.cuddleReleaseRemaining = GIRLS_PROTOTYPE.cuddleReleaseGrace;
+      encounter.cuddleReleaseRemaining = girl?.cuddleReleaseGrace ?? GIRLS_PROTOTYPE.cuddleReleaseGrace;
       context.onCuddleReleased?.(girl);
     }
   }

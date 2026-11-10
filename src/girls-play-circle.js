@@ -1,6 +1,6 @@
 // Physical play-circle restraint: approach, paired movement and release.
 import { GIRLS_PROTOTYPE, distance, normalise, girlById, startRoute, plannedRoute, canGirlTraverse }
-  from './girls-behaviour-core.js?v=2-cuddle-cooldown';
+  from './girls-behaviour-core.js?v=3-personal-cooldowns';
 
 const PLAY_CIRCLE_PROTESTS = Object.freeze({
   elizabeth: 'Go away, Broichan!',

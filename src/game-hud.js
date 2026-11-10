@@ -1,5 +1,5 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=11-directional-return';
-import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=39-cuddle-cooldown';
+import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=40-cuddle-countdown';
 import { floorCats, blockingCats } from './cat-system.js?v=12-shared-visibility';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=9-boundary-dialogue';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=5-shared-geometry';
@@ -90,7 +90,11 @@ export function createGameHud(runtime) {
     progressValue.textContent = `${complete + furnitureCount - furnitureRemaining()} / ${total + furnitureCount}`;
     cameraZoomOutput.value = `${Math.round(clampCameraZoom(state.cameraZoom) * 100)}%`;
     cameraZoomOutput.textContent = cameraZoomOutput.value;
-    statusText.textContent = state.message;
+    const cuddlingGirl = state.girls?.girls.find(girl => girl.id === state.girls.cuddledBy);
+    const cuddleMessage = cuddlingGirl ? Number.isFinite(state.girls.cuddleRemaining)
+      ? `${cuddlingGirl.label} is cuddling Broichan. Released in ${Math.ceil(Math.max(0, state.girls.cuddleRemaining - 1e-8))}s.`
+      : `${cuddlingGirl.label} is cuddling Broichan. Press F to escape.` : state.message;
+    if (statusText.textContent !== cuddleMessage) statusText.textContent = cuddleMessage;
     const carriedItem = state.looseItems.find((item) => item.id === state.player.carryingId);
     carriedIndicator.classList.toggle("is-empty", !carriedItem);
     carriedIndicator.setAttribute("aria-label", carriedItem ? `Held item: ${carriedItem.label}` : "Held item: empty");
@@ -159,6 +163,9 @@ export function createGameHud(runtime) {
     girlsReadout.dataset.girlIds = encounter.girls.map(girl => girl.id).join(",");
     girlsReadout.dataset.modes = JSON.stringify(modes);
     girlsReadout.dataset.cuddledBy = encounter.cuddledBy ?? "";
+    girlsReadout.dataset.cuddleRemaining = encounter.cuddleRemaining === null ? '' : String(encounter.cuddleRemaining);
+    girlsReadout.dataset.cuddleDuration = encounter.cuddleDuration === null ? '' : String(encounter.cuddleDuration);
+    girlsReadout.dataset.cuddleCooldown = String(encounter.cuddleReleaseRemaining);
     girlsReadout.dataset.restrainedBy = encounter.playCirclePush?.girlId ?? '';
     girlsReadout.dataset.girlsRemaining = String(girlsBlockingLegoSweep(encounter));
     girlsReadout.dataset.legoRemaining = String(legoRemaining(encounter));

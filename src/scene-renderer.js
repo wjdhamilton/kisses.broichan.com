@@ -5,7 +5,7 @@ import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=28
 import { drawJames } from "./james-renderer.js?v=12-bedroom-watch";
 import { isJamesWatchingBedrooms } from './james-recruitment.js?v=25-boundary-dialogue';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
-import { drawGirlsEncounter } from "./girls-renderer.js?v=26-cuddle-cooldown";
+import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=27-cuddle-countdown";
 import { drawCats } from "./cat-renderer.js?v=8-shared-geometry";
 import { drawFamily } from "./family-renderer.js?v=3-retrieval-wait";
 import { drawLornaHousehold } from "./lorna-household.js?v=1";
@@ -662,6 +662,7 @@ export function createSceneRenderer(runtime) {
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
     drawBroichan();
     drawSniffPulse();
+    drawCuddleCountdown(context, { encounter: state.girls, player: state.player, scale: view.scale });
     drawOverlay(metrics);
   }
 
