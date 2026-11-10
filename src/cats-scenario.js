@@ -1,5 +1,5 @@
 import { planPoint } from './house-plan.js?v=109-library-walls';
-import { furnitureLocalPoint, furnitureLocalVector } from './furniture-placements.js?v=113-cat-preferences';
+import { furnitureLocalPoint, furnitureLocalVector } from './furniture-placements.js?v=114-bedroom-desks';
 
 const p = planPoint;
 const point = (x, y, kind = 'preferred') => Object.freeze({ ...p(x, y), kind });

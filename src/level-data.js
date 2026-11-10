@@ -1,5 +1,6 @@
 import { HOUSE_ARCHITECTURE, SANITARY_FIXTURES, SHOWER_SCREENS, planRect, planPoint } from './house-plan.js?v=124-library-window-end';
 import { FIXED_FURNITURE, MOVABLE_FURNITURE } from './furniture-layout.js';
+import { bedroomDeskFurniture, bedroomDeskZones } from './bedroom-desks.js?v=1';
 import { withMeasuredFurnitureSize } from './furniture-measurements.js';
 
 // Architecture supplies room/fitting dimensions; furniture placements retain the
@@ -11,7 +12,7 @@ const lowerStairShelf = FIXED_FURNITURE.find(e=>e.id==='library-north-shelving')
 const stairs = {id:'stairs',label:'Stair flight and enclosure',kind:'stairs',rect:{x:planPoint(222,0).x,y:bookcase.y+bookcase.height,width:planRect(0,0,135.635,0).width,height:lowerStairShelf.y-bookcase.y-bookcase.height},flightDepthCm:90,collides:true};
 const architecture = {...HOUSE_ARCHITECTURE};
 const fixtures = [...FIXED_FURNITURE.map(withMeasuredFurnitureSize),...SANITARY_FIXTURES,...SHOWER_SCREENS.map(w=>({...w,label:"Shower screen / door",kind:"shower-screen",collides:false})),stairs];
-const furniture = MOVABLE_FURNITURE.map(withMeasuredFurnitureSize);
+const furniture = bedroomDeskFurniture(MOVABLE_FURNITURE.map(withMeasuredFurnitureSize));
 const sofa=furniture.find(e=>e.id==='living-grey-sofa').rect;
 const lucyBed=furniture.find(e=>e.id==='lucy-daybed').rect;
 const lucyDesk=furniture.find(e=>e.id==='lucy-pull-out-desk').rect;
@@ -77,7 +78,8 @@ export const LEVEL_DATA = {
       "entryRadius": 30,
       "allowsHiding": true,
       "hidesFromWatchers": true
-    }
+    },
+    ...bedroomDeskZones(furniture)
   ],
   "storageDestinations": [
     {

@@ -12,8 +12,13 @@ export function makeWorldSolids(layers, furniture, fixturesById) {
     if (shape) solids.push({ id, ...shape });
   }
   for (const item of furniture.filter(entity => entity.collides)) {
-    const shape = entityCollider(item);
-    if (shape) solids.push({ id: item.id, ...shape });
+    if (item.collisionParts) {
+      for (const part of item.collisionParts) solids.push({ id: item.id,
+        type: part.rotationDegrees ? 'rotated-rect' : 'rect', ...part });
+    } else {
+      const shape = entityCollider(item);
+      if (shape) solids.push({ id: item.id, ...shape });
+    }
   }
   return solids;
 }

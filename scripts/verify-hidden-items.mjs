@@ -1,6 +1,7 @@
 import { LEVEL_DATA } from "../src/level-data.js";
 import { furnitureDepthRange, crawlSpeedAtDepth } from "../src/crawl-physics.js";
 import { entityCollider, circleTouchesSolid } from "../src/collision-geometry.js";
+import { bedCrawlFits } from '../src/bedroom-desks.js';
 
 const { layers } = LEVEL_DATA;
 const playerRadius = layers.collisionGeometry.playerRadius;
@@ -15,7 +16,8 @@ function canStandAt(point, ignoredFurnitureId = null) {
   return floors.some((floor) => (
     point.x >= floor.x + playerRadius && point.x <= floor.x + floor.width - playerRadius &&
     point.y >= floor.y + playerRadius && point.y <= floor.y + floor.height - playerRadius
-  )) && !solids.some((solid) => solid.id !== ignoredFurnitureId && circleTouchesSolid(point.x, point.y, playerRadius, solid));
+  )) && !solids.some((solid) => !(Array.isArray(ignoredFurnitureId) ? ignoredFurnitureId.includes(solid.id) : solid.id === ignoredFurnitureId)
+    && circleTouchesSolid(point.x, point.y, playerRadius, solid));
 }
 const hiddenItems = layers.looseObjects.filter((item) => item.initialState === "hidden");
 if (hiddenItems.length !== 1) {
@@ -66,6 +68,7 @@ if (zone.sniffRadius <= zone.entryRadius) throw new Error(`${zone.id} has no use
 // authored tunnel/entry strip. A point inside a rectangle alone is not proof
 // that a crawl opening or its release position is physically usable.
 function canCrawlAt(point, crawlZone) {
+  if (crawlZone.partialBedCrawl) return bedCrawlFits(crawlZone, point, playerRadius) && canStandAt(point, crawlZone.ignoredSolidIds);
   const insideAccess = containsPoint(crawlZone.traversalRect, point) ||
     (crawlZone.entryRegion && containsPoint(crawlZone.entryRegion, point));
   return insideAccess && canStandAt(point, crawlZone.furnitureId);
@@ -78,6 +81,15 @@ function assertCrawlSegment(crawlZone, from, to) {
   }
 }
 for (const crawlZone of layers.concealmentZones) {
+  if (crawlZone.entries) {
+    for (const entry of crawlZone.entries) {
+      const inside = { x: entry.point.x - entry.normal.x * (playerRadius * 2 + 2),
+        y: entry.point.y - entry.normal.y * (playerRadius * 2 + 2) };
+      assertCrawlSegment(crawlZone, inside, entry.point);
+      if (!canStandAt(entry.point)) throw new Error(`${crawlZone.id} has a blocked side entrance.`);
+    }
+    continue;
+  }
   const exitPoint = {
     x: crawlZone.entryPoint.x + crawlZone.entryNormal.x * 10,
     y: crawlZone.entryPoint.y + crawlZone.entryNormal.y * 10,

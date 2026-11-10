@@ -23,7 +23,7 @@ export function bedroomStealthConfig(level) {
     regionId: region.id,
     forcedReturn: region.forcedReturn,
     watch: {
-      speed: 125, blockedRetrySeconds: 2.5, interventionReach: 48,
+      speed: 125, blockedRetrySeconds: 2.5, interventionReach: 48, postClearance: 36,
       sight: { range: 480, fieldOfViewRadians: 1.75 },
       sightDisplay: { fill: 'rgba(255, 210, 85, 0.24)', edge: 'rgba(255, 225, 140, 0.85)' },
       waypoints: [
@@ -36,7 +36,8 @@ export function bedroomStealthConfig(level) {
       ],
       dialogue: {
         start: "The furniture's sorted. I'll keep an eye on the bedrooms. Dogs stay out.",
-        boundary: 'Broichan! Out of the bedrooms. Back through the doorway.',
+        boundary: 'Back back back! Get back you naughty snorter!',
+        returned: "that's a good dog",
         reveal: 'Nice try, Broichan. The bedrooms are still out of bounds.',
       },
     },

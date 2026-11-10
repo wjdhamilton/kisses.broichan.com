@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gameHarness } from './lib/game-harness.mjs';
+
+const stages = ['rug', 'furniture', 'lego', 'stealth', 'hoover'];
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+assert.match(html, /aria-label="Jump to a level"/);
+for (const stage of stages) assert.ok(html.includes(`href="?stage=${stage}"`), `Missing reachable ${stage} link.`);
+
+for (const fps of [30, 60, 120]) {
+  for (const [index, stage] of stages.entries()) {
+    const h = await gameHarness(`?stage=${stage}`);
+    assert.equal(h.run('state.status'), 'playing');
+    assert.equal(h.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
+    assert.equal(h.run('state.tolerance'), 100);
+    assert.equal(h.run('state.family.visitorElapsed'), 0);
+    assert.equal(h.run('state.player.carryingId'), null);
+    assert.equal(h.run('state.girls.girls.length'), 3);
+    assert.equal(h.run('state.cats.cats.length'), 3);
+    assert.equal(h.run('state.lorna.mode'), 'cooking');
+    assert.equal(h.run('furnitureRemaining()'), index >= 2 ? 0 : 6);
+    assert.equal(h.run('legoRemaining(state.girls)'), index >= 3 ? 0 : 12);
+    assert.equal(h.run('girlsFartAvailable(state.girls)'), index >= 2);
+    assert.equal(h.run('state.family.pa.arrived'), index >= 3);
+    assert.equal(h.run('state.bedroomStealth.phase'), index === 4 ? 'delivered' : 'waiting-for-pa');
+    if (index >= 1) assert.equal(h.run("state.livingRoomMission.itemIds.every(id=>state.looseItems.find(item=>item.id===id).state==='stored')"), true);
+    // Restored collision footprints must match their applied homes, not just
+    // change a progress counter while leaving displaced furniture in the way.
+    if (index >= 2) assert.equal(h.run(`state.furnitureRestoration.jobs.every(job =>
+      JSON.stringify(furniture.find(item=>item.id===job.id))===JSON.stringify(job.homeEntity))`), true);
+    const initial = h.json('({phase:state.livingRoomMission.phase,seq:state.householdSequence.phase,items:state.looseItems.map(i=>[i.id,i.state]),player:{x:state.player.x,y:state.player.y}})');
+    h.advance(.5, fps);
+    h.key('r'); h.keyUp('r');
+    assert.deepEqual(h.json('({phase:state.livingRoomMission.phase,seq:state.householdSequence.phase,items:state.looseItems.map(i=>[i.id,i.state]),player:{x:state.player.x,y:state.player.y}})'), initial, 'Restart must keep the selected starting level.');
+    if (stage === 'lego') {
+      h.key('f'); h.advance(2, fps); h.keyUp('f');
+      assert.equal(h.run('girlsBlockingLegoSweep(state.girls)'), 0, 'The Lego start must retain real fart/play-circle behaviour.');
+      h.run('for(const block of state.girls.lego)block.tidy=true;updateMission(0)');
+      assert.equal(h.run('state.householdSequence.parentsReady'), true, 'A skipped start must continue into the ordinary later missions.');
+    }
+    if (stage === 'stealth') {
+      h.advance(.1, fps); h.key('b'); h.advance(1.3, fps); h.keyUp('b');
+      assert.equal(h.run('state.bedroomStealth.phase'), 'retrieving');
+      assert.ok(h.run('state.james.bedroomWatch'), 'Pa recruitment must release the shared James watcher.');
+      assert.equal(h.run('state.family.hoover.mode'), 'off');
+    }
+    if (stage === 'hoover') {
+      h.until("state.family.hoover.mode==='finished'", 90, fps);
+      assert.equal(h.run('state.bedroomStealth.deliveries'), 1);
+      assert.equal(h.run('state.player.carryingId'), null);
+    }
+  }
+}
+for (const search of ['', '?stage=unknown', '?scenario=girls&stage=hoover']) {
+  const h = await gameHarness(search);
+  assert.equal(h.run('missionStartRank'), 0, 'Invalid starts and focused scenarios must retain their original setup.');
+}
+console.log('Mission starts PASS: visible navigation, earlier-work credit with applied geometry, usable F/B paths, ordinary progression, Pa hoover release, full cast, clear spawning and selected-stage restart at 30/60/120 fps.');

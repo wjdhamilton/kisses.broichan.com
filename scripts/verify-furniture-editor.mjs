@@ -170,6 +170,7 @@ assert.deepEqual(applyFurniturePlacements(LEVEL_DATA, overrides), result, 'Repea
 for (const zone of result.layers.concealmentZones) {
   const original = LEVEL_DATA.layers.concealmentZones.find(z => z.id === zone.id);
   const old = furnitureOrigin(base(zone.furnitureId)), dest = overrides[zone.furnitureId];
+  if (!dest) { assert.deepEqual(zone, original, 'An unselected bed keeps its complete crawl geometry.'); continue; }
   for (const key of zone.furnitureId === 'lucy-daybed' ? ['traversalRect'] : ['entryPoint', 'entryRegion', 'traversalRect']) if (original[key]) {
     assert.ok(Math.abs(zone[key].x - original[key].x - dest.x + old.x) < 1e-8);
     assert.ok(Math.abs(zone[key].y - original[key].y - dest.y + old.y) < 1e-8);
@@ -361,7 +362,9 @@ const defaultAccess = JSON.parse(run(`JSON.stringify((() => {
  return {
   rooms:layers.architecture.floorZones.filter(({rect:r})=>!queue.some(p=>p.x>r.x+radius&&p.x<r.x+r.width-radius&&p.y>r.y+radius&&p.y<r.y+r.height-radius)).map(r=>r.id),
   storage:layers.storageDestinations.filter(d=>!near(d.position,d.radius)).map(d=>d.id),
-  hiding:layers.concealmentZones.filter(z=>!near(z.entryPoint,z.entryRadius)).map(z=>z.id),
+  hiding:layers.concealmentZones.filter(z=>z.entries
+    ? !queue.some(p=>z.entries.some(entry=>pointInsideRect(p,entry.region)))
+    : !near(z.entryPoint,z.entryRadius)).map(z=>z.id),
   items:layers.looseObjects.filter(i=>i.required&&i.initialState!=='hidden'&&!near(i.position,i.radius+radius)).map(i=>i.id)
  };
 })())`));

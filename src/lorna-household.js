@@ -1,4 +1,4 @@
-import { LEVEL_DATA } from './level-data.js?v=124-library-window-end';
+import { LEVEL_DATA } from './level-data.js?v=125-bedroom-desks';
 
 // Provisional, grounded in the design's cooking/preparing-for-visitors activity.
 // The saucepan decorates the applied hob; this module adds no furniture or walls.

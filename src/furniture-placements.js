@@ -1,3 +1,4 @@
+import { bedroomDeskFurniture, bedroomDeskZones } from './bedroom-desks.js?v=1';
 import { UNITS_PER_CM, WIDTH_ALONG_Y, measurementFor } from './furniture-measurements.js';
 
 export const PLACEMENT_STORAGE_KEY = 'kisses-furniture-editor-v1';
@@ -403,6 +404,9 @@ export function applyFurniturePlacements(baseline, placements) {
   }
   level.startingLocation.spawn = shift(level.startingLocation.spawn, level.startingLocation.furnitureId);
   level.qaSpawns.impact = shift(level.qaSpawns.impact, level.startingLocation.furnitureId);
+  layers.furniture = bedroomDeskFurniture(layers.furniture);
+  layers.concealmentZones = [...layers.concealmentZones.filter(zone => !zone.partialBedCrawl),
+    ...bedroomDeskZones(layers.furniture, layers.collisionGeometry.playerRadius)];
   return level;
 }
 

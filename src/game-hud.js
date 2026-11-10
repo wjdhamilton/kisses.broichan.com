@@ -1,9 +1,9 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=11-directional-return';
 import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=38-modular-behaviours';
 import { floorCats, blockingCats } from './cat-system.js?v=12-shared-visibility';
-import { familyActors, rugItemsRemaining } from './family-system.js?v=8-retrieval-gate';
+import { familyActors, rugItemsRemaining } from './family-system.js?v=9-boundary-dialogue';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=5-shared-geometry';
-import { bedroomMissionText } from './bedroom-stealth.js?v=3-wing-patrol';
+import { bedroomMissionText } from './bedroom-stealth.js?v=4-boundary-dialogue';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
 // Presentation reads the current game; it never owns simulation state.

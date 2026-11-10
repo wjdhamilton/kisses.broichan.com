@@ -9,6 +9,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [x] Let recruited sofa-seated James choose a collision-checked landing nearer his next repair, avoiding the initial circuit behind the sofa when the front is clear — completed 12 October 2026.
 - [ ] Playtest and tune the prologue length, first mission's furniture positions, James work duration, six-piece scope and hint timing. The QA route's forced first-work phone pause, ordinary play's pre-play phone distraction, 14-second attention cue, 30 seconds near James for the stronger clue and seven-second completion display are provisional; verify that an ordinary turn remains satisfying within roughly three minutes.
 - [x] Sequence ordinary play through stored rug clutter, James's furniture work, a bounded library camera cue, the existing girls/F/T Lego task, then Grandma/Pa's event-driven lobby arrival. An early James call explains the rug prerequisite; the existing slipper is now a visible rug prop. The girls initially roam and create one required prop each; Lego stays packed until the living room is complete, then the girls physically return and tip it out for the library herald — completed 12 October 2026.
+- [ ] Make the transition into the Lego task faster — recorded 10 November 2026.
 - [x] Gate ordinary farting until the Lego is tipped out. Before then, avoid roaming girls' three-second cuddles; automatic release gives a provisional one-second escape grace. Keep later fart escapes and the focused girls setup intact — completed 12 October 2026.
 - [x] Pause the taxi deadline and Grandma's bounded reprieve whenever pressure is disabled or its debug timer is frozen, preserving saved active-pressure time while shared household work continues — corrected 12 October 2026.
 - [x] Implement the bedroom-wing retrieval in ordinary play after Pa recruitment, using one configurable generic grey placeholder in Elizabeth's bedroom (moved further up the wing on 7 November). James physically leaves his finished-furniture sofa break, watches the wing with directional/occluded sight, visibly sends spotted Broichan back through the doorway after dropping any carried object on clear floor in the wing (catch rule updated 7 November), and resumes watching. Pa clears rug clutter while waiting and starts his existing warning/hoover only after delivery and a clear rug. Pressure OFF retains the challenge and eventual victory; deterministic `?scenario=stealth` uses the same systems — completed 2 November 2026.
@@ -41,7 +42,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 - [ ] When Broichan runs into another character, both Broichan and that character should suffer a stun penalty — recorded 5 September 2026.
 
-- [ ] Define Julia’s and Elizabeth’s bed/deployed pull-out desk shapes and the specific open areas underneath that Broichan can hide in. James will handle these separately; a whole-footprint hiding checkbox does not capture the required geometry — clarified 7 November 2026.
+- [x] Add Julia’s and Elizabeth’s window-end desk extensions and partial under-bed hiding from James’s 10 November sketch: 76 cm wide, 54 cm straight before the curve and 70 cm overall projection. Only the shaded bed/desk area is crawlable, through either side using Space then continuous WASD movement; the curved front and unshaded bed section remain blocked. Attached geometry follows the applied bed placement and rotation — completed 10 November 2026.
 
 - [ ] **Lucy's bed: natural entry and lying-down concealment** — recorded 4 September 2026.
   - Current behaviour: pressing Space within the bed's hide zone teleports Broichan underneath it.
@@ -67,6 +68,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## The girls
 
+- [ ] Add a cooldown after each cuddle so Broichan has time to get away instead of being repeatedly caught by one of the girls. Tune the cooldown duration through playtesting — recorded 10 November 2026.
+
 - [x] Fix Broichan being jammed after a blocked Lego push: route the approaching girl around his collision body, keep angled contact and paired movement continuous, preserve held movement through release, and prevent repeated grabs until he walks out of the circle. Actual held movement after release and non-overlap are checked at 30/60/120 fps — corrected 12 October 2026.
 - [x] Let Elizabeth, Julia and Lucy occasionally walk to a clear side of an applied chair, sofa or bed, sit briefly, and climb back off during their shared roaming. Skip overturned or cat-occupied furniture, wait for blocked exits, and let Lucy answer a cat call from her seat — completed 30 September 2026. Seat selection and timing are provisional.
 - [x] Make the Lego HUD and T-key hint use the same activity-state rule as the sweep: Lucy counts as having left when she departs the game, even while still physically near the blocks — completed 30 September 2026.
@@ -74,6 +77,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [x] While the tail visibly touches Lego during an active sweep, move each block toward the tub at least as fast as Broichan’s current tail-first movement, including diagonals; retain a 45-unit/second minimum when he is still. A block stops when contact ends.
 
 ## Cats
+
+- [ ] If a cat is on the reading chair when Broichan farts to clear the Lego, it should squeal and run away too — recorded 10 November 2026.
 
 - [ ] When Broichan calls Lucy to remove a cat, she takes it to her room and leaves it there so the collected cats accumulate. Once she has taken all three cats there, show them dancing together in the middle of her room while Broichan runs around the house — recorded 12 October 2026. This replaces the current delivery-and-cuddle/release behaviour; it is not implemented yet.
 

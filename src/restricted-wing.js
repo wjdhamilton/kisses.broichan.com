@@ -171,7 +171,10 @@ export function findForcedReturnRoute({ start, returnData, isWalkable, canTraver
   const nearestNode = (point, connectorFor) => {
     const column = Math.max(0, Math.min(columns - 1, Math.round((point.x - bounds.x) / cellSize - 0.5)));
     const row = Math.max(0, Math.min(rows - 1, Math.round((point.y - bounds.y) / cellSize - 0.5)));
-    for (let radius = 0; radius <= 8; radius += 1) {
+    // A dog can fit beside a bed/desk where the navigation grid has no centre
+    // in that narrow strip. Connect along the clear strip to a farther node
+    // rather than trapping a physically reachable return behind the desk.
+    for (let radius = 0; radius <= 32; radius += 1) {
       for (let y = Math.max(0, row - radius); y <= Math.min(rows - 1, row + radius); y += 1) {
         for (let x = Math.max(0, column - radius); x <= Math.min(columns - 1, column + radius); x += 1) {
           if (Math.max(Math.abs(x - column), Math.abs(y - row)) !== radius) continue;

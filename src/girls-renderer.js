@@ -3,7 +3,7 @@ import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-collide
 import { isSightBlocked } from './visibility.js?v=1';
 import { addFurniturePath } from './cat-renderer.js?v=8-shared-geometry';
 import { furnitureVisualLayer } from './cat-occlusion.js?v=4-shared-geometry';
-import { furnitureBounds } from './furniture-placements.js?v=113-cat-preferences';
+import { furnitureBounds } from './furniture-placements.js?v=114-bedroom-desks';
 
 export const GIRL_PALETTES = Object.freeze({
   elizabeth: Object.freeze({ clothing: '#6f8fd8', accent: '#d9e3ff', hair: '#8b5a3c' }),

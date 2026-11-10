@@ -1,8 +1,9 @@
+import { bedroomDeskFurniture } from './bedroom-desks.js?v=1';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=11-directional-return";
 import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=28-nervous-cats";
 import { drawJames } from "./james-renderer.js?v=12-bedroom-watch";
-import { isJamesWatchingBedrooms } from './james-recruitment.js?v=24-bedroom-watch';
+import { isJamesWatchingBedrooms } from './james-recruitment.js?v=25-boundary-dialogue';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter } from "./girls-renderer.js?v=25-shared-geometry";
 import { drawCats } from "./cat-renderer.js?v=8-shared-geometry";
@@ -59,7 +60,16 @@ export function createSceneRenderer(runtime) {
       context.translate(-centerX, -centerY);
     }
     context.beginPath();
-    if (shape.rect && shape.outline==='triangle') {
+    if (shape.bedDesk) {
+      const r = shape.rect, straight = shape.bedDesk.straight, cap = r.height - straight;
+      context.translate(r.x, r.y);
+      if (shape.bedDesk.direction < 0) { context.translate(0, r.height); context.scale(1, -1); }
+      context.moveTo(0, 0); context.lineTo(r.width, 0); context.lineTo(r.width, straight);
+      context.arc(r.width - cap, straight, cap, 0, Math.PI / 2);
+      context.lineTo(cap, r.height);
+      context.arc(cap, straight, cap, Math.PI / 2, Math.PI);
+      context.closePath();
+    } else if (shape.rect && shape.outline==='triangle') {
       const r=shape.rect;
       context.moveTo(r.x,r.y);context.lineTo(r.x+r.width,r.y);context.lineTo(r.x+r.width/2,r.y+r.height);context.closePath();
     }
@@ -225,7 +235,7 @@ export function createSceneRenderer(runtime) {
         context.stroke();
       }
     }
-    for (const item of renderFurniture.filter(e=>e.kind!=="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
+    for (const item of (renderFurniture === runtime.furniture ? renderFurniture : bedroomDeskFurniture(renderFurniture)).filter(e=>e.kind!=="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
   }
 
   function drawConcealmentZones() {
@@ -237,6 +247,19 @@ export function createSceneRenderer(runtime) {
       const furniture = furnitureById.get(zone.furnitureId);
       if (!furniture?.rect) continue;
 
+      if (zone.partialBedCrawl) {
+        fillRectShape({ rect: zone.traversalRect, rotationDegrees: zone.traversalRect.rotationDegrees }, 'rgba(26, 93, 88, 0.62)');
+        context.save(); context.setLineDash([4, 3]);
+        for (const entry of zone.entries) {
+          fillRectShape({ rect: entry.region, rotationDegrees: entry.region.rotationDegrees }, 'rgba(129,241,204,0.18)', '#81f1cc', 1.5);
+        }
+        context.restore();
+        const centre = { x: (zone.entries[0].point.x + zone.entries[1].point.x) / 2,
+          y: (zone.entries[0].point.y + zone.entries[1].point.y) / 2 };
+        context.save(); context.fillStyle = '#c6ffe9'; context.font = '800 8px system-ui, sans-serif';
+        context.textAlign = 'center'; context.fillText('SPACE', centre.x, centre.y + 3); context.restore();
+        continue;
+      }
       const r = furniture.rect, cx = r.x + r.width / 2, cy = r.y + r.height / 2;
       const angle = (furniture.rotationDegrees ?? 0) * Math.PI / 180;
       context.save();

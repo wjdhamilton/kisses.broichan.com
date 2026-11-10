@@ -4,6 +4,10 @@ Current character and gameplay decisions are recorded in [CHARACTER_DESIGN.md](C
 
 Ordinary play now opens on the cats' fox-demon aftermath. Six living-room furniture pieces need to be righted and four visible loose props need to be put away; James can restore the furniture once Broichan wins his attention. A compact mission strip offers gradual clues; it spells out the **B** control only on a second requested hint. James's first furniture repair leads to a phone interruption. The library, rug, Pa, Grandma and taxi remain active in the same game; the mission is a local prompt, not a separate level. Open `?scenario=living-room` for a deterministic, pressure-frozen inspection of this first task. The mission's disorder is runtime state; it does not edit the accepted applied furniture layout.
 
+## Jump to a level
+
+Open **Controls** with **H** or **?** and use **Jump to a level** to start at Clear the rug, James and the furniture, Clear the Lego, Bedroom retrieval, or Pa and the hoover. Each choice starts a fresh ordinary run with earlier tasks completed and a fresh pressure window. The current mission sequence continues from that point; **R** restarts the chosen stage. **Start from the beginning** restores the normal opening. Saved furniture and movement settings are retained. The `?stage=` starts are separate from the focused `?scenario=` QA inspections.
+
 ## Furniture editor
 
 The game's default is the [accepted editor export](layouts/accepted-furniture.json), loaded through [furniture-defaults.js](src/furniture-defaults.js). It is the exact 28 September browser export supplied after the dining-chair edits: 38 edited pieces and 31 shared cat-resting choices in version 3. Fresh browsers need no import or Apply. Existing browser drafts remain intact and override the repository default after refresh; in an existing browser, use **Restore repository default to draft**, then Apply, to load the accepted arrangement. **Restore original starting layout to draft** retains access to the pre-editor baseline.

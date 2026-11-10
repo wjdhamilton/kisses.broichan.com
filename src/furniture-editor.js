@@ -1,6 +1,6 @@
 import { moveFurnitureAgainstWalls, resizeFurnitureAgainstWalls, furnitureResizeHandles, resizeFurnitureFromHandle, furniturePlacement, canRotateFurnitureAgainstWalls } from './furniture-wall-collision.js';
 import { furnitureBounds, furnitureOrigin, furnitureDimensions, containsFurniturePoint,
-  placementLocked, canRotateFurniture, furnitureCatalogue, constrainFurnitureOrigin, snapFurnitureToWalls } from './furniture-placements.js?v=113-cat-preferences';
+  placementLocked, canRotateFurniture, furnitureCatalogue, constrainFurnitureOrigin, snapFurnitureToWalls } from './furniture-placements.js?v=114-bedroom-desks';
 
 // The map and hit testing both use CSS pixels. Device-pixel ratio is applied only
 // by the renderer; it must never enter a pointer-to-world conversion.

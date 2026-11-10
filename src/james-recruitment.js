@@ -116,7 +116,7 @@ export function reactJamesToBedroomSighting(james, position) {
   duty.interventions += 1;
   duty.blockedSeconds = 0;
   changeMode(james, 'intervening-bedroom-wing');
-  say(james, duty.config.dialogue?.boundary ?? "Broichan! Out of the bedrooms.", null, 4);
+  say(james, duty.config.dialogue?.boundary ?? "Back back back! Get back you naughty snorter!", null, 4);
   return true;
 }
 
@@ -125,6 +125,7 @@ export function finishJamesBedroomReturn(james) {
   james.bedroomWatch.lastSeen = null;
   james.bedroomWatch.blockedSeconds = 0;
   changeMode(james, 'to-bedroom-wing');
+  say(james, james.bedroomWatch.config.dialogue?.returned ?? "that's a good dog", null, 4);
   return true;
 }
 
@@ -166,8 +167,23 @@ function updateBedroomWatch(james, dt, context) {
     return true;
   }
   if (james.mode !== 'to-bedroom-wing') changeMode(james, 'to-bedroom-wing');
+  // A girl heading for her bed can occupy the exact watch anchor. Watch
+  // from a nearby clear point on the same visible patch of floor instead of
+  // repeatedly abandoning that whole corridor post because of her body.
+  const clearance = duty.config.postClearance ?? 36;
+  if (duty.approachIndex !== duty.waypointIndex || !duty.approach || !walkable(james, context, duty.approach)) {
+    const candidates = [waypoint.position, ...Array.from({ length: 8 }, (_, index) => {
+      const angle = index * Math.PI / 4;
+      return { x: waypoint.position.x + Math.cos(angle) * clearance,
+        y: waypoint.position.y + Math.sin(angle) * clearance };
+    })].filter(point => walkable(james, context, point)
+      && !isSightBlocked(point, waypoint.position, context.solids ?? []));
+    duty.approach = candidates.find(point => distance(point, waypoint.position) < 0.001)
+      ?? candidates.sort((a, b) => distance(james, a) - distance(james, b))[0];
+    duty.approachIndex = duty.waypointIndex;
+  }
   const hadSearch = Boolean(navigationStates.get(james)?.search);
-  if (moveTo(james, waypoint.position, 2, dt * speedScale, context)) {
+  if (duty.approach && moveTo(james, duty.approach, 2, dt * speedScale, context)) {
     duty.blockedSeconds = 0;
     duty.dwellRemaining = waypoint.dwellSeconds ?? duty.config.dwellSeconds ?? 3;
     james.facing = normalise(waypoint.facing);
@@ -181,8 +197,10 @@ function updateBedroomWatch(james, dt, context) {
     duty.blockedSeconds = james.moving ? 0 : searching ? duty.blockedSeconds
       : searchFailed ? (duty.config.blockedRetrySeconds ?? 2.5) : duty.blockedSeconds + dt;
     if (duty.blockedSeconds >= (duty.config.blockedRetrySeconds ?? 2.5)) {
-      // A temporarily occupied watch point need not strand the whole route.
-      duty.waypointIndex = (duty.waypointIndex + 1) % duty.config.waypoints.length;
+      // Retry this post when its route clears. Skipping a blocked corridor
+      // leg could otherwise reverse the visible patrol's authored order.
+      duty.approach = null;
+      james.route = []; james.routeTarget = null; james.replanRemaining = 0;
       duty.blockedSeconds = 0;
       changeMode(james, 'to-bedroom-wing');
     }
