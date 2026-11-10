@@ -2,7 +2,7 @@
   "title": "Entrance of the Gladiators — electronic theme",
   "composer": "Julius Fučík",
   "source": "https://levysheetmusic.mse.jhu.edu/collection/173/016",
-  "description": "Short reduction of the familiar chromatic opening; lower chord voices and the concert introduction are omitted. Pitches are MIDI notes before the one-octave lead transposition. C-flat is written as its sounding B.",
+  "description": "Short reduction of the familiar chromatic opening; the concert introduction and chord doubling are omitted. The response keeps the lower melodic voice (G–D–D–C-sharp–D), rather than repeating its high chord tone. Pitches are MIDI notes before the one-octave lead transposition. C-flat is written as its sounding B.",
   "quarterBpm": 220,
   "beatsPerBar": 4,
   "repeats": 2,
@@ -12,9 +12,9 @@
     {"melody": [[80,1],[79,1],[78,1],[79,1]], "bass": 48, "chord": [64,67]},
     {"melody": [[81,1],[80,1],[79,0.5],[80,0.5],[79,0.5],[78,0.5]], "bass": 48, "chord": [64,67]},
     {"melody": [[77,1],[76,1],[75,1],[76,1]], "bass": 48, "chord": [64,67]},
-    {"melody": [[79,0.5],[null,0.5],[79,0.5],[79,0.5],[74,2]], "bass": 43, "chord": [59,65]},
-    {"melody": [[79,0.5],[null,0.5],[79,0.5],[79,0.5],[74,2]], "bass": 43, "chord": [59,65]},
+    {"melody": [[79,0.5],[null,0.5],[74,0.5],[74,0.5],[73,1],[74,1]], "bass": 43, "chord": [59,65]},
+    {"melody": [[79,0.5],[null,0.5],[74,0.5],[74,0.5],[73,1],[74,1]], "bass": 43, "chord": [59,65]},
     {"melody": [[71,0.5],[72,0.5],[73,0.5],[74,0.5],[75,0.5],[76,0.5],[77,0.5],[78,0.5]], "bass": 43, "chord": [59,65]},
-    {"melody": [[79,0.5],[80,0.5],[83,0.5],[84,0.5],[83,1],[81,1]], "bass": 43, "chord": [59,65]}
+    {"melody": [[79,0.5],[80,0.5],[83,0.5],[84,0.5],[81,1],[79,1]], "bass": 43, "chord": [59,65]}
   ]
 }

@@ -17,6 +17,11 @@ assert.equal((wav.length - 44) / 2, expectedFrames, 'The loop must end on a comp
 assert.ok(expectedFrames / 24000 < 20, 'Use the short main-theme arrangement, rather than the full concert performance.');
 assert.deepEqual(score.bars.slice(0, 2).flatMap(bar => bar.melody.map(([pitch]) => pitch)),
   [84,83,82,83,82,81,80,79,78,79], 'Retain Fučík’s recognizable chromatic hook from the 1903 score.');
+for (const bar of [4, 5]) assert.deepEqual(score.bars[bar].melody,
+  [[79,.5],[null,.5],[74,.5],[74,.5],[73,1],[74,1]],
+  'The response must descend G–D–D, then articulate C-sharp and D separately.');
+assert.deepEqual(score.bars[7].melody.slice(-2), [[81,1],[79,1]],
+  'The phrase must finish down on A–G, not the incorrect B–A.');
 for (const bar of score.bars) {
   assert.equal(bar.melody.reduce((sum, [, beats]) => sum + beats, 0), score.beatsPerBar);
   assert.ok(bar.chord.length <= 2, 'The electronic accompaniment stays sparse.');
@@ -32,6 +37,36 @@ assert.ok(Math.sqrt(energy / ((wav.length - 44) / 2)) > .04, 'The track must con
 assert.ok(peak < .95, 'The rendered mix must retain headroom.');
 assert.ok(Math.abs(wav.readInt16LE(44) - wav.readInt16LE(wav.length - 2)) / 32768 < .02,
   'The cyclic PCM boundary must not introduce a large waveform step.');
+
+// Check the actual rendered lead, not only the note data. A stale WAV or a
+// renderer using the former high notes must fail even if the JSON is right.
+const beatSeconds = 60 / score.quarterBpm;
+function amplitudeAt(bar, beat, midi, seconds = .06) {
+  const hz = 440 * 2 ** ((midi - 69) / 12);
+  const start = Math.round(((bar * 4 + beat) * beatSeconds + .025) * 24000);
+  // Short notes need a 60 ms window; semitone comparisons on quarter notes
+  // use 160 ms to resolve their closer frequencies without spectral overlap.
+  const length = Math.round(seconds * 24000);
+  let real = 0, imaginary = 0;
+  for (let i = 0; i < length; i++) {
+    const sample = wav.readInt16LE(44 + (start + i) * 2) / 32768;
+    const window = .5 - .5 * Math.cos(2 * Math.PI * i / (length - 1));
+    const phase = 2 * Math.PI * hz * i / 24000;
+    real += sample * window * Math.cos(phase);
+    imaginary += sample * window * Math.sin(phase);
+  }
+  return Math.hypot(real, imaginary) / length;
+}
+for (const bar of [4, 5]) {
+  for (const beat of [1, 1.5]) assert.ok(amplitudeAt(bar, beat, 62) > amplitudeAt(bar, beat, 67) * 4,
+    'The rendered response must drop to D4, rather than stay on G4.');
+  assert.ok(amplitudeAt(bar, 2, 61, .16) > amplitudeAt(bar, 2, 62, .16) * 4,
+    'The rendered response must contain the formerly missing C-sharp4.');
+  assert.ok(amplitudeAt(bar, 3, 62, .16) > amplitudeAt(bar, 3, 61, .16) * 4,
+    'The following D4 must be its own note.');
+}
+assert.ok(amplitudeAt(7, 2, 69) > amplitudeAt(7, 2, 71) * 4);
+assert.ok(amplitudeAt(7, 3, 67) > amplitudeAt(7, 3, 69) * 4);
 
 function fixture({ failing = false } = {}) {
   const sources = [];

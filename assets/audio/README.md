@@ -11,8 +11,8 @@ revised and fingered by Maurice Gould:
 - [Source page image](https://levysheetmusic.mse.jhu.edu/sites/default/files/collection-images/173-016-001.jpg)
 
 The historical composition/edition is public domain. The arrangement omits
-the concert introduction and inner piano voices, simplifies the response, and
-keeps the recognizable chromatic hook. No Marine Band audio, third-party MIDI,
+the concert introduction and chord doubling, and keeps the chromatic hook and
+its lower response. No Marine Band audio, third-party MIDI,
 soundfonts or sampled instruments are used. The former concert recording and
 its preparation script have been replaced.
 
@@ -30,6 +30,14 @@ python3 scripts/render-circus-music.py
 
 The mono 24 kHz, 16-bit PCM mix peaks at 80%; short note envelopes and the cyclic
 render avoid clicks at the loop boundary. Default game gain remains 32%.
+
+**Melody correction, 10 November 2026:** the two response bars now descend
+G5–D5–D5–C-sharp5–D5 before the renderer's octave shift. The former version
+incorrectly repeated G5 and collapsed C-sharp5/D5 into one held D5. The final
+bar now ends A5–G5, replacing the incorrect B5–A5. Bar length, phrase length,
+electronic instruments, tempo and volume are retained. Verification checks both
+the note sequence and the actual WAV frequencies, so stale or incorrectly
+rendered audio cannot pass simply because its editable note data is correct.
 
 The game waits for an input gesture, loads/decodes once and retains one source.
 Restart does not layer or restart music. Pausing/muting remembers the position.
