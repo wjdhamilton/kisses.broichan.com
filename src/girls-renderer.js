@@ -1,4 +1,4 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=38-modular-behaviours';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=39-cuddle-cooldown';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { addFurniturePath } from './cat-renderer.js?v=8-shared-geometry';

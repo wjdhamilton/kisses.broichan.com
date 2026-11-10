@@ -1,6 +1,6 @@
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=6-bedroom-desks';
-import { createGameHud } from './game-hud.js?v=5-boundary-dialogue';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=7-cuddle-cooldown';
+import { createGameHud } from './game-hud.js?v=6-cuddle-cooldown';
 import { mountGameInput } from './game-input.js?v=1';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=2-bedroom-desks';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
@@ -14,7 +14,7 @@ import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=28-
 import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn } from "./james-recruitment.js?v=25-boundary-dialogue";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=3-player-only";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=38-modular-behaviours";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=39-cuddle-cooldown";
 import { girlsScenario } from "./girls-scenario.js?v=22-three-second-cuddles";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=12-shared-visibility";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";

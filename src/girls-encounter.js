@@ -21,12 +21,12 @@ import {
 import {
   GIRLS_PROTOTYPE, GIRL_FUTURE_TRAITS, normalise, distance, girlById,
   canGirlStand, startRoute, plannedRoute,
-} from './girls-behaviour-core.js?v=1';
-import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=1';
+} from './girls-behaviour-core.js?v=2-cuddle-cooldown';
+import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=2-cuddle-cooldown';
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
-} from './girls-roaming.js?v=1';
+} from './girls-roaming.js?v=2-cuddle-cooldown';
 
 // Keep the established encounter API for the game, renderer and verification
 // scripts. Behaviour modules share helpers without importing this facade.
@@ -348,6 +348,7 @@ function beginReaction(encounter, girl, message) {
     encounter.cuddleRemaining = null;
     encounter.cuddleResumeMode = null;
     encounter.cuddleReleasedCount += 1;
+    encounter.cuddleReleaseRemaining = GIRLS_PROTOTYPE.cuddleReleaseGrace;
   }
 }
 
@@ -619,7 +620,8 @@ function advanceGirlRoute(girl, encounter, dt, context) {
 
 export function updateGirls(encounter, dt, context = {}) {
   if (!encounter) return;
-  encounter.cuddleReleaseRemaining = Math.max(0, encounter.cuddleReleaseRemaining - dt);
+  const cuddleCooldown = encounter.cuddleReleaseRemaining - dt;
+  encounter.cuddleReleaseRemaining = cuddleCooldown < 1e-8 ? 0 : cuddleCooldown;
   if (encounter.cuddledBy && encounter.cuddleRemaining !== null) {
     encounter.cuddleRemaining = Math.max(0, encounter.cuddleRemaining - dt);
     if (encounter.cuddleRemaining < 1e-8) {

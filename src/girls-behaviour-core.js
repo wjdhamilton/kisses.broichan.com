@@ -12,7 +12,7 @@ export const GIRLS_PROTOTYPE = Object.freeze({
   fartDuration: 1.8,
   reactionDuration: 0.7,
   cuddleRange: 31,
-  cuddleReleaseGrace: 1,
+  cuddleReleaseGrace: 5,
   legoRadius: 6,
   sweepSpeed: 45,
   messDropMinDistance: 24,

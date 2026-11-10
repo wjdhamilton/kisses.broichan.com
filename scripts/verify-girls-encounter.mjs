@@ -94,6 +94,50 @@ for (const fps of [30, 60, 120]) for (const id of ids) {
 }
 console.log('Opening cuddle PASS: locked shared farting, roaming contact, three-second release at 30/60/120 fps, stage transition, distance/wall avoidance and release grace.');
 
+// Both release paths protect Broichan from every girl for exactly five seconds.
+assert.equal(GIRLS_PROTOTYPE.cuddleReleaseGrace, 5);
+for (const fps of [30, 60, 120]) for (const timed of [true, false]) {
+  const encounter = createGirlsEncounter(timed ? girlsScenario('houseOpening')
+    : { ...GIRLS_SCENARIOS.reading, cuddleEnabled: true });
+  const girl = encounter.girls[0];
+  girl.mode = 'mischief';
+  const player = { x: girl.x - 29, y: girl.y, radius: 14, impactRecovery: 0 };
+  assert.equal(tryStartCuddle(encounter, player, girl.id), true);
+  if (timed) {
+    for (let frame = 0; frame < fps * 3; frame++) updateGirls(encounter, 1 / fps, { playerBusy: true });
+  } else {
+    assert.ok(emitFart(encounter, { origin: player, direction: { x: -1, y: 0 }, solids: [] }).affected
+      .some(candidate => candidate.id === girl.id));
+  }
+  assert.equal(encounter.cuddledBy, null);
+  assert.equal(encounter.cuddleReleaseRemaining, 5);
+  const readyGirls = () => encounter.girls.forEach((candidate, index) => {
+    const angle = index * 2 * Math.PI / encounter.girls.length;
+    Object.assign(candidate, { x: player.x + Math.cos(angle) * 29,
+      y: player.y + Math.sin(angle) * 29, mode: 'mischief' });
+  });
+  for (let frame = 0; frame < fps * 5; frame++) {
+    readyGirls();
+    for (const candidate of encounter.girls) assert.equal(tryStartCuddle(encounter, player, candidate.id), false,
+      'No girl may recapture Broichan before five seconds, including the girl who released him.');
+    updateGirls(encounter, 1 / fps, { playerBusy: true, isWalkable: () => false, planRoute: () => null });
+  }
+  readyGirls();
+  assert.equal(encounter.cuddleReleaseRemaining, 0, 'The cooldown must expire at five seconds at every frame rate.');
+  assert.equal(tryStartCuddle(encounter, player, encounter.girls[1].id), true,
+    'Another girl can start a fresh cuddle once the five seconds have elapsed.');
+}
+{
+  const game = await gameHarness('?stage=rug');
+  game.run('state.girls.cuddleReleaseRemaining=5');
+  game.key('h'); game.keyUp('h'); game.advance(2);
+  assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 5, 'Controls pauses the cooldown with play.');
+  game.key('h'); game.keyUp('h'); game.advance(1);
+  assert.ok(Math.abs(game.run('state.girls.cuddleReleaseRemaining') - 4) < 1e-8);
+  game.key('r'); game.keyUp('r');
+  assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 0, 'Restart clears the previous run’s cooldown.');
+}
+
 for (const fps of [30, 60, 120]) {
   const staged = createGirlsEncounter({ ...girlsScenario('houseOpening'), cuddleEnabled: false });
   assert.equal(staged.legoStage, 'packed');
