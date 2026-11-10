@@ -1,5 +1,5 @@
-import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=12-shared-visibility';
-import { catOccludingFurniture } from './cat-occlusion.js?v=4-shared-geometry';
+import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=13-floor-return-flight';
+import { catOccludingFurniture } from './cat-occlusion.js?v=5-floor-return-flight';
 
 export function catVisualSignature(cat) {
   return `${cat.coat}|${cat.secondaryCoat}|${cat.marking}|${cat.markingStyle}`;

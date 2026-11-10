@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { gameHarness } from './lib/game-harness.mjs';
+
+const storage=new Map();
+const game=await gameHarness('',{storage});
+const sound=game.element('#sound-toggle');
+assert.equal(sound.textContent,'Mute');
+assert.equal(sound.attributes['aria-label'],'Mute all audio');
+assert.equal(sound.attributes['aria-pressed'],'false');
+sound.listeners.click();
+assert.equal(game.run('choir.muted && broichanCall.muted'),true,'Master mute must silence both effects channels.');
+assert.equal(sound.textContent,'Unmute');
+assert.equal(sound.attributes['aria-label'],'Unmute all audio');
+assert.equal(sound.attributes['aria-pressed'],'true');
+assert.equal(game.element('#music-toggle').dataset.playing,'false');
+assert.equal(JSON.parse(storage.get('kisses-movement-tuning-v3')).soundMuted,true);
+game.key('r');game.keyUp('r');
+assert.equal(game.run('choir.muted && broichanCall.muted'),true,'Restart must retain master mute.');
+assert.equal(sound.textContent,'Unmute');
+
+const reloaded=await gameHarness('?stage=lego',{storage});
+assert.equal(reloaded.element('#sound-toggle').textContent,'Unmute','Changing levels/reloading must retain mute.');
+assert.equal(reloaded.run('choir.muted && broichanCall.muted'),true);
+reloaded.element('#music-toggle').listeners.click();
+assert.equal(reloaded.run('circusMusic.enabled'),false);
+reloaded.element('#sound-toggle').listeners.click();
+assert.equal(reloaded.run('choir.muted || broichanCall.muted'),false);
+assert.equal(reloaded.run('circusMusic.enabled'),false,'Unmute must preserve the separate music-off choice.');
+assert.equal(reloaded.element('#sound-toggle').textContent,'Mute');
+assert.equal(JSON.parse(storage.get('kisses-movement-tuning-v3')).soundMuted,false);
+reloaded.key('h');reloaded.keyUp('h');
+assert.equal(reloaded.element('#controls-panel').hidden,false);
+reloaded.element('#sound-toggle').listeners.click();
+assert.equal(reloaded.run('choir.muted && broichanCall.muted'),true,'Mute remains usable while play is paused.');
+assert.equal(reloaded.element('#controls-panel').hidden,false,'Muting must not resume gameplay.');
+console.log('Master mute PASS: real control callback, effects/music state, accessible Mute/Unmute labels, restart and reload persistence, separate music choice and paused controls.');

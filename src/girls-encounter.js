@@ -16,7 +16,7 @@ import {
   reserveCatForLucy,
   settleCatWithLucy,
   syncCarriedCat,
-} from './cat-system.js?v=12-shared-visibility';
+} from './cat-system.js?v=13-floor-return-flight';
 
 import {
   GIRLS_PROTOTYPE, GIRL_FUTURE_TRAITS, normalise, distance, girlById,
@@ -26,7 +26,7 @@ import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } fro
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
-} from './girls-roaming.js?v=3-personal-cooldowns';
+} from './girls-roaming.js?v=4-floor-return-flight';
 
 // Keep the established encounter API for the game, renderer and verification
 // scripts. Behaviour modules share helpers without importing this facade.

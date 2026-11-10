@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=114-level-picker" />
+    <link rel="stylesheet" href="styles.css?v=115-master-mute" />
   </head>
   <body>
     <main class="app-shell">
@@ -110,10 +110,10 @@
           <button type="button" data-dog-action="bumtache" aria-pressed="false">Bum-tache <kbd>B</kbd></button>
           <button type="button" data-dog-action="sweep" aria-pressed="false">Tail sweep <kbd>T</kbd></button>
           <button type="button" data-dog-action="fart" aria-pressed="false" hidden>Fart <kbd>F</kbd></button>
-          <button id="sound-toggle" type="button" aria-pressed="true" aria-label="Toggle all sound">Sound on</button>
           <button id="music-toggle" type="button" aria-pressed="true" aria-label="Toggle circus music">Music on</button>
         </nav>
         <button id="controls-toggle" class="corner-button" type="button" aria-controls="controls-panel" aria-expanded="false" aria-label="Show controls">?<span>H</span></button>
+        <button id="sound-toggle" class="mute-button" type="button" aria-pressed="false" aria-label="Mute all audio" title="Mute music and sound effects">Mute</button>
         <button id="info-toggle" class="info-button" type="button" aria-controls="character-readout james-readout girls-readout family-readout cats-readout" aria-pressed="false" aria-label="Show character details">Details <kbd>I</kbd></button>
 
         <aside id="controls-panel" class="controls-panel" hidden>
@@ -170,6 +170,6 @@
         </aside>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=195-lego-clearance"></script>
+    <script type="module" src="src/game.js?v=197-floor-flight-mute"></script>
   </body>
 </html>

@@ -24,6 +24,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Controls and display
 
+- [x] Add a clearly labelled Mute/Unmute button beside Details for music and sound effects; keep the preference across reloads and level changes — completed 10 November 2026.
+
 - [x] Make the house walls white — completed 17 September 2026.
 
 - [x] Draw the dining table over the dining chairs so their overlapping footprints read correctly from overhead, without changing furniture collision or accepted geometry — completed 22 September 2026.
@@ -80,6 +82,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [x] While the tail visibly touches Lego during an active sweep, move each block toward the tub at least as fast as Broichan’s current tail-first movement, including diagonals; retain a 45-unit/second minimum when he is still. A block stops when contact ends.
 
 ## Cats
+
+- [x] Make cats already walking back to furniture flee when Broichan approaches; preserve their faster escape once triggered without restarting its route every frame. Add ordinary-play return coverage alongside the resting-floor-cat checks — corrected 10 November 2026.
 
 - [ ] If a cat is on the reading chair when Broichan farts to clear the Lego, it should squeal and run away too — recorded 10 November 2026.
 

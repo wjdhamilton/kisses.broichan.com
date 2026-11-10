@@ -1,6 +1,6 @@
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=9-lego-clearance';
-import { createGameHud } from './game-hud.js?v=8-lego-clearance';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=10-floor-return-flight';
+import { createGameHud } from './game-hud.js?v=9-floor-return-flight';
 import { mountGameInput } from './game-input.js?v=1';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=2-bedroom-desks';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
@@ -14,9 +14,9 @@ import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=28-
 import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn } from "./james-recruitment.js?v=25-boundary-dialogue";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=3-player-only";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=41-lego-clearance";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=42-floor-return-flight";
 import { girlsScenario } from "./girls-scenario.js?v=23-cuddle-countdown";
-import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=12-shared-visibility";
+import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=13-floor-return-flight";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=9-boundary-dialogue";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=5-library-arrival";
@@ -25,7 +25,7 @@ import { isSightBlocked } from './visibility.js?v=1';
 import { createLornaHousehold } from "./lorna-household.js?v=1";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE } from "./living-room-mission.js?v=5-shared-geometry";
-import { seededCatRandom } from "./cat-system.js?v=12-shared-visibility";
+import { seededCatRandom } from "./cat-system.js?v=13-floor-return-flight";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
 import { createCircusMusic } from './circus-music.js?v=5-running-tempo';
@@ -114,18 +114,20 @@ let jamesConfig = scenario === "james" ? jamesEncounter : placeJamesEncounter(JA
 let girlsConfig = buildGirlsConfig(!scenario ? (missionStartRank >= 3 ? 'houseCats' : 'houseOpening') : hasNormalLucy ? 'houseCats' : scenario === 'cats' ? 'cats' : girlsPosition);
 let activeCatsConfig;
 const TUNING_STORAGE_KEY = "kisses-movement-tuning-v3";
-const tuning = { woodFriction: 3.35, lornaEnabled: false, jamesToleranceSeconds: 30 };
+const tuning = { woodFriction: 3.35, lornaEnabled: false, jamesToleranceSeconds: 30, soundMuted: false };
 try {
   const saved = JSON.parse(window.localStorage?.getItem(TUNING_STORAGE_KEY) ?? "null");
   const previousV2 = JSON.parse(window.localStorage?.getItem("kisses-movement-tuning-v2") ?? "null");
   const previous = saved ?? previousV2 ?? JSON.parse(window.localStorage?.getItem("kisses-movement-tuning-v1") ?? "null");
   const savedGrip = saved ?? previousV2;
+  if (typeof saved?.soundMuted === "boolean") tuning.soundMuted = saved.soundMuted;
   if (Number.isFinite(savedGrip?.woodFriction)) tuning.woodFriction = Math.max(0.25, Math.min(6, savedGrip.woodFriction));
   if (typeof previous?.lornaEnabled === "boolean") tuning.lornaEnabled = previous.lornaEnabled;
   if (Number.isFinite(saved?.jamesToleranceSeconds)) {
     tuning.jamesToleranceSeconds = Math.max(5, Math.min(600, saved.jamesToleranceSeconds));
   }
 } catch { /* Practice controls still work when browser storage is unavailable. */ }
+setSoundMuted(tuning.soundMuted);
 if (jamesPressureMode || scenario === 'grandma-pa') tuning.lornaEnabled = true;
 woodFrictionInput.value = String(tuning.woodFriction);
 jamesToleranceSecondsInput.value = String(tuning.jamesToleranceSeconds);
@@ -1622,6 +1624,33 @@ function updateCrawlState() {
   );
 }
 
+function enterCrawlSpace(zone) {
+  const entry = zone.entryPoint;
+  if (zone.entryBlocked || !hasFloorAt(entry.x, entry.y, state.player.radius) ||
+      hitsSolid(entry.x, entry.y, state.player.radius, new Set([zone.furnitureId]))) {
+    setMessage('This crawl entrance is blocked. Leave a clear approach when placing furniture.');
+    return;
+  }
+  if (state.player.carryingId && !zone.allowsHiding) {
+    setMessage("Broichan needs an empty mouth before crawling under the sofa.");
+    return;
+  }
+  state.player.facing = {
+    x: -zone.entryNormal.x,
+    y: -zone.entryNormal.y,
+  };
+  state.player.x = zone.entryPoint.x;
+  state.player.y = zone.entryPoint.y;
+  state.player.velocity = { x: 0, y: 0 };
+  state.player.crawlSpaceId = zone.id;
+  state.player.action = null;
+  setMessage(
+    zone.hidesFromWatchers
+      ? `Broichan is hidden ${zone.label.toLowerCase()}. WASD controls are unchanged while he hides.`
+      : "Broichan is crawling under the grey sofa. WASD controls are unchanged while he crawls.",
+  );
+}
+
 function useDogAction() {
   if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden || playerControlLocked()) return;
   cancelTapSteps();
@@ -1648,6 +1677,17 @@ function useDogAction() {
     setMessage(`Crawl ${bedEntry.label.toLowerCase()} with WASD. Keep to the shaded space; either side leads out.`);
     return;
   }
+  const nearbyZones = layers.concealmentZones
+    .map(zone => ({ zone, distance: distanceToEntry(state.player, zone) }))
+    .sort((left, right) => left.distance - right.distance);
+  // The actual hiding entrance owns Space even if a cat is resting nearby.
+  // Outside that small entrance area the usual Lucy call remains available.
+  const hidingTarget = nearbyZones.find(({ zone, distance }) =>
+    !zone.partialBedCrawl && zone.allowsHiding && distance <= zone.entryRadius);
+  if (hidingTarget) {
+    enterCrawlSpace(hidingTarget.zone);
+    return;
+  }
   const lucyAvailability = lucyCallAvailability(state.girls, state.cats, state.player);
   if (['available', 'release'].includes(lucyAvailability.status)
       && beginLucyCall(state.girls, state.cats, state.player)) {
@@ -1663,12 +1703,6 @@ function useDogAction() {
     setMessage('Lucy is already helping with a cat. Broichan will have to wait before calling her again.');
     return;
   }
-  const nearbyZones = layers.concealmentZones
-    .map((zone) => ({
-      zone,
-      distance: distanceToEntry(state.player, zone),
-    }))
-    .sort((left, right) => left.distance - right.distance);
   const hiddenTarget = nearbyZones.find(({ zone, distance }) => (
     distance <= zone.sniffRadius && concealedItemsIn(zone).some((item) => item.state === "hidden")
   ));
@@ -1685,30 +1719,7 @@ function useDogAction() {
     !zone.partialBedCrawl && distance <= zone.entryRadius && (zone.allowsHiding || concealedItemsIn(zone).some((item) => item.state === "revealed"))
   ));
   if (crawlTarget) {
-    const zone = crawlTarget.zone, entry = zone.entryPoint;
-    if (zone.entryBlocked || !hasFloorAt(entry.x, entry.y, state.player.radius) ||
-        hitsSolid(entry.x, entry.y, state.player.radius, new Set([zone.furnitureId]))) {
-      setMessage('This crawl entrance is blocked. Leave a clear approach when placing furniture.');
-      return;
-    }
-    if (state.player.carryingId && !crawlTarget.zone.allowsHiding) {
-      setMessage("Broichan needs an empty mouth before crawling under the sofa.");
-      return;
-    }
-    state.player.facing = {
-      x: -crawlTarget.zone.entryNormal.x,
-      y: -crawlTarget.zone.entryNormal.y,
-    };
-    state.player.x = crawlTarget.zone.entryPoint.x;
-    state.player.y = crawlTarget.zone.entryPoint.y;
-    state.player.velocity = { x: 0, y: 0 };
-    state.player.crawlSpaceId = crawlTarget.zone.id;
-    state.player.action = null;
-    setMessage(
-      crawlTarget.zone.hidesFromWatchers
-        ? `Broichan is hidden ${zone.label.toLowerCase()}. WASD controls are unchanged while he hides.`
-        : "Broichan is crawling under the grey sofa. WASD controls are unchanged while he crawls.",
-    );
+    enterCrawlSpace(crawlTarget.zone);
     return;
   }
 
@@ -2381,13 +2392,23 @@ function performCharacterAction(kind, { held = false } = {}) {
   updateHud();
 }
 
+function setSoundMuted(muted) {
+  choir.setMuted(muted);
+  broichanCall.setMuted(muted);
+  circusMusic.setMuted(muted);
+  soundToggle.textContent = muted ? "Unmute" : "Mute";
+  soundToggle.setAttribute("aria-label", muted ? "Unmute all audio" : "Mute all audio");
+  soundToggle.setAttribute("aria-pressed", String(muted));
+  soundToggle.setAttribute("title", muted ? "All audio muted" : "Mute music and sound effects");
+  musicToggle.dataset.playing = String(circusMusic.playing);
+}
+
 function toggleCharacterSound() {
-  choir.setMuted(!choir.muted);
-  broichanCall.setMuted(choir.muted);
-  circusMusic.setMuted(choir.muted);
+  setSoundMuted(!choir.muted);
+  tuning.soundMuted = choir.muted;
+  saveTuning();
+  soundToggle.blur();
   if (!choir.muted) void circusMusic.unlock();
-  soundToggle.textContent = choir.muted ? "Sound off" : "Sound on";
-  soundToggle.setAttribute("aria-pressed", String(!choir.muted));
 }
 
 function syncMusic() {

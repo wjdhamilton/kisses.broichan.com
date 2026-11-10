@@ -787,7 +787,9 @@ function advanceCat(cat, system, dt, context) {
 
 function reactToPlayer(cat, system, context, dt) {
   const player = context.player;
-  if (!player || !isCatGrounded(cat) || cat.mode === 'returning-to-furniture'
+  // A normal walk back to furniture can still be interrupted by Broichan.
+  // Skip only an existing flight, so proximity cannot restart its route.
+  if (!player || !isCatGrounded(cat) || (cat.mode === 'returning-to-furniture' && cat.fleeingFromPlayer)
     || cat.reservedByLucy || distance(cat, player) > CAT_PROTOTYPE.reactionRange) return false;
   cat.reactionRemaining = 0.85;
   cat.reactionCooldownRemaining = CAT_PROTOTYPE.reactionCooldown;

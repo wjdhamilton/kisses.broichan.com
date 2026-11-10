@@ -319,7 +319,7 @@ body { overflow: hidden; background: #101720; }
   align-items: center;
   gap: 12px;
   height: 52px;
-  padding: 10px 160px 10px 124px;
+  padding: 10px 240px 10px 124px;
   color: #eaf3fa;
   background: linear-gradient(180deg, rgba(10, 17, 24, 0.94), rgba(10, 17, 24, 0.78));
   border-bottom: 1px solid rgba(132, 164, 190, 0.28);
@@ -390,7 +390,7 @@ body { overflow: hidden; background: #101720; }
 
 .corner-button:hover, .close-button:hover { background: #34516a; }
 
-.info-button {
+.info-button, .mute-button {
   position: absolute;
   z-index: 5;
   top: 8px;
@@ -405,7 +405,9 @@ body { overflow: hidden; background: #101720; }
   font-size: 0.72rem;
   font-weight: 750;
 }
-.info-button:hover, .info-button[aria-pressed="true"] { background: #34516a; }
+.info-button:hover, .info-button[aria-pressed="true"],
+.mute-button:hover, .mute-button[aria-pressed="true"] { background: #34516a; }
+.mute-button { right: 148px; min-width: 72px; }
 
 .controls-panel {
   position: absolute;
@@ -561,7 +563,6 @@ body { overflow: hidden; background: #101720; }
 }
 .dog-actions button:hover, .dog-actions button[aria-pressed="true"] { background: #78512a; }
 .dog-actions button:disabled { opacity: 0.4; cursor: default; }
-.dog-actions #sound-toggle { font-size: 0.68rem; }
 .status-toast { bottom: 64px; }
 .character-readout {
   position: absolute;

@@ -1,8 +1,8 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=41-lego-clearance';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=42-floor-return-flight';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
-import { addFurniturePath } from './cat-renderer.js?v=8-shared-geometry';
-import { furnitureVisualLayer } from './cat-occlusion.js?v=4-shared-geometry';
+import { addFurniturePath } from './cat-renderer.js?v=9-floor-return-flight';
+import { furnitureVisualLayer } from './cat-occlusion.js?v=5-floor-return-flight';
 import { furnitureBounds } from './furniture-placements.js?v=114-bedroom-desks';
 
 export const GIRL_PALETTES = Object.freeze({
