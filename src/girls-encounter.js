@@ -807,6 +807,19 @@ export function updateGirls(encounter, dt, context = {}) {
   refreshCompletion(encounter, context.cats);
 }
 
+// Shared by scatter placement and sweeping. Sample the whole swept circle,
+// including the starting point, rather than trusting a clear endpoint beyond
+// a chair corner or a thin wall. The optional floor check also serves setup.
+export function legoPathClear(from, to, radius, solids, isWalkable = () => true) {
+  const steps = Math.max(1, Math.ceil(distance(from, to) / Math.max(1, Math.min(3, radius / 2))));
+  for (let index = 0; index <= steps; index++) {
+    const t = index / steps;
+    const point = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+    if (!isWalkable(point, radius) || solids.some(solid => circleTouchesSolid(point.x, point.y, radius, solid))) return false;
+  }
+  return true;
+}
+
 export function sweepLego(encounter, { player, pose, tail, dt, solids = [], cats = null } = {}) {
   if (!encounter || encounter.legoStage !== 'out' || girlsBlockingLegoSweep(encounter) > 0 || !player) return 0;
   const activeSweep = pose?.kind === 'sweep' && tail?.active;
@@ -847,21 +860,24 @@ export function sweepLego(encounter, { player, pose, tail, dt, solids = [], cats
     // use Broichan's actual speed rather than a fixed nominal walk speed.
     const sweepSpeed = Math.max(GIRLS_PROTOTYPE.sweepSpeed,
       Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0));
-    const step = Math.min(tubDistance, sweepSpeed * dt);
+    // Only the clear floor up to the tub's receiving edge is travelled. Its
+    // centre can sit against shelving, like the other storage destinations.
+    const toReceivingEdge = Math.max(0, tubDistance - encounter.tub.radius - piece.radius);
+    const step = Math.min(toReceivingEdge, sweepSpeed * dt);
     const next = {
       x: piece.x + direction.x * step,
       y: piece.y + direction.y * step,
     };
-    if (distance(next, encounter.tub.position) <= encounter.tub.radius + piece.radius) {
+    if (!legoPathClear(piece, next, piece.radius, solids)) {
+      piece.scoot = null;
+      continue;
+    }
+    if (step >= toReceivingEdge - 1e-8) {
       piece.tidy = true;
       piece.scoot = null;
       piece.x = encounter.tub.position.x;
       piece.y = encounter.tub.position.y;
       moved += step;
-      continue;
-    }
-    if (solids.some(solid => circleTouchesSolid(next.x, next.y, piece.radius, solid))) {
-      piece.scoot = null;
       continue;
     }
     piece.x = next.x;

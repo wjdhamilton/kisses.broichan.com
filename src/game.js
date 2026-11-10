@@ -1,6 +1,6 @@
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=8-cuddle-countdown';
-import { createGameHud } from './game-hud.js?v=7-cuddle-countdown';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=9-lego-clearance';
+import { createGameHud } from './game-hud.js?v=8-lego-clearance';
 import { mountGameInput } from './game-input.js?v=1';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=2-bedroom-desks';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
@@ -14,7 +14,7 @@ import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=28-
 import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn } from "./james-recruitment.js?v=25-boundary-dialogue";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=3-player-only";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=40-cuddle-countdown";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=41-lego-clearance";
 import { girlsScenario } from "./girls-scenario.js?v=23-cuddle-countdown";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=12-shared-visibility";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
@@ -514,6 +514,36 @@ function nearbyClearPoint(preferred, isClear) {
   return null;
 }
 
+function placeGirlsLego(config) {
+  if (!config.legoTub) return config;
+  const placed = [], radius = GIRLS_PROTOTYPE.legoRadius;
+  const playerRadius = layers.collisionGeometry.playerRadius;
+  const floorClear = (point, clearance) => hasFloorAt(point.x, point.y, clearance);
+  const lego = config.lego.map(piece => {
+    const clear = point => {
+      // Two extra units keep the rectangular greybox token visibly clear of
+      // the solid, and reserve space between neighbouring blocks.
+      if (!legoPathClear(point, point, radius + 2, solids, floorClear)
+        || placed.some(other => Math.hypot(point.x - other.x, point.y - other.y) < radius * 2 + 2)) return false;
+      const dx = config.legoTub.position.x - point.x, dy = config.legoTub.position.y - point.y;
+      const length = Math.hypot(dx, dy), direction = { x: dx / (length || 1), y: dy / (length || 1) };
+      const travel = Math.max(0, length - config.legoTub.radius - radius);
+      const edge = { x: point.x + direction.x * travel, y: point.y + direction.y * travel };
+      // Reserve a 26-unit tail-first approach, close enough for real tail
+      // contact during the active wag even at 30 fps, plus the dog's body
+      // corridor and the block's own clear path. This spacing is provisional.
+      const behind = target => ({ x: target.x - direction.x * 26, y: target.y - direction.y * 26 });
+      return legoPathClear(point, edge, radius, solids, floorClear)
+        && legoPathClear(behind(point), behind(edge), playerRadius, solids, floorClear);
+    };
+    const position = nearbyClearPoint(piece.position, clear)
+      ?? nearbyClearPoint(config.playCircle?.centre ?? config.legoTub.position, clear);
+    placed.push(position ?? piece.position);
+    return { ...piece, position: position ?? { ...piece.position }, placementBlocked: !position };
+  });
+  return { ...config, lego };
+}
+
 function newState() {
   // Runtime battle damage is rebuilt from the accepted applied homes on restart.
   refreshRuntimeWorld(furnitureWithPlayabilityOverrides(layers.furniture));
@@ -521,7 +551,7 @@ function newState() {
   const familyConfig = hasFamily ? householdFamilyConfig() : null;
   const bedroomStealth = hasBedroomStealth ? createBedroomStealth(bedroomStealthConfig(activeLevel)) : null;
   const family = familyConfig ? createFamily(familyConfig) : null;
-  const girls = hasFocusedGirlsObjectives || hasNormalLucy ? createGirlsEncounter(girlsConfig) : null;
+  const girls = hasFocusedGirlsObjectives || hasNormalLucy ? createGirlsEncounter(placeGirlsLego(girlsConfig)) : null;
   if (girls && (scenario === 'grandma-pa' || scenario === 'living-room' || scenario === 'stealth')) girls.random = seededCatRandom(9347);
   if (scenario === 'stealth') {
     girls.legoStage = 'out';
