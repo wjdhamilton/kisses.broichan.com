@@ -1,7 +1,7 @@
 export const CIRCUS_MUSIC = Object.freeze({
-  title: 'Entrance of the Gladiators — Julius Fučík',
-  performer: 'United States Marine Band, conducted by Timothy W. Foley',
-  url: new URL('../assets/audio/entrance-of-the-gladiators.wav', import.meta.url).href,
+  title: 'Entrance of the Gladiators — electronic theme',
+  performer: 'Kisses electronic arrangement of Julius Fučík',
+  url: new URL('../assets/audio/entrance-of-the-gladiators-electronic.wav', import.meta.url).href,
   volume: 0.32,
 });
 

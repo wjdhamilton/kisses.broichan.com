@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { createCircusMusic, CIRCUS_MUSIC } from '../src/circus-music.js';
 import { gameHarness } from './lib/game-harness.mjs';
 
-const wav = readFileSync(new URL('../assets/audio/entrance-of-the-gladiators.wav', import.meta.url));
+const score = JSON.parse(readFileSync(new URL('../assets/audio/circus-theme.json', import.meta.url), 'utf8'));
+const wav = readFileSync(new URL('../assets/audio/entrance-of-the-gladiators-electronic.wav', import.meta.url));
 assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
 assert.equal(wav.toString('ascii', 8, 12), 'WAVE');
 assert.equal(wav.readUInt16LE(20), 1, 'The local track must be ordinary uncompressed PCM.');
@@ -11,10 +12,17 @@ assert.equal(wav.readUInt16LE(22), 1);
 assert.equal(wav.readUInt32LE(24), 24000);
 assert.equal(wav.readUInt16LE(34), 16);
 assert.equal(wav.readUInt32LE(40), wav.length - 44);
-assert.ok((wav.length - 44) / 2 / 24000 > 155 && (wav.length - 44) / 2 / 24000 < 156,
-  'Retain the complete classic performance, rather than the discarded synthesized tune.');
+const expectedFrames = Math.round(score.bars.length * score.repeats * score.beatsPerBar * 60 / score.quarterBpm * 24000);
+assert.equal((wav.length - 44) / 2, expectedFrames, 'The loop must end on a complete musical phrase.');
+assert.ok(expectedFrames / 24000 < 20, 'Use the short main-theme arrangement, rather than the full concert performance.');
+assert.deepEqual(score.bars.slice(0, 2).flatMap(bar => bar.melody.map(([pitch]) => pitch)),
+  [84,83,82,83,82,81,80,79,78,79], 'Retain Fučík’s recognizable chromatic hook from the 1903 score.');
+for (const bar of score.bars) {
+  assert.equal(bar.melody.reduce((sum, [, beats]) => sum + beats, 0), score.beatsPerBar);
+  assert.ok(bar.chord.length <= 2, 'The electronic accompaniment stays sparse.');
+}
 assert.match(CIRCUS_MUSIC.title, /Entrance of the Gladiators/);
-assert.match(CIRCUS_MUSIC.performer, /United States Marine Band/);
+assert.match(CIRCUS_MUSIC.performer, /electronic arrangement/);
 let energy = 0, peak = 0;
 for (let i = 44; i < wav.length; i += 2) {
   const sample = wav.readInt16LE(i) / 32768;
@@ -31,7 +39,7 @@ function fixture({ failing = false } = {}) {
   const context = { currentTime: 0, state: 'suspended', destination: {},
     resume() { this.state = 'running'; return Promise.resolve(); },
     createGain() { return { gain: {}, connect() {} }; },
-    decodeAudioData() { return Promise.resolve({ duration: 155.6 }); },
+    decodeAudioData() { return Promise.resolve({ duration: expectedFrames / 24000 }); },
     createBufferSource() {
       const source = { connect() {}, disconnect() {}, stop() { this.stopped = true; },
         start(when, offset) { this.offset = offset; } };

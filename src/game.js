@@ -28,7 +28,7 @@ import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint
 import { seededCatRandom } from "./cat-system.js?v=12-shared-visibility";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
-import { createCircusMusic } from './circus-music.js?v=2-classic';
+import { createCircusMusic } from './circus-music.js?v=3-electronic';
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
 import { LEVEL_DATA } from "./level-data.js?v=125-bedroom-desks";
