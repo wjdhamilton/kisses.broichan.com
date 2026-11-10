@@ -110,7 +110,8 @@
           <button type="button" data-dog-action="bumtache" aria-pressed="false">Bum-tache <kbd>B</kbd></button>
           <button type="button" data-dog-action="sweep" aria-pressed="false">Tail sweep <kbd>T</kbd></button>
           <button type="button" data-dog-action="fart" aria-pressed="false" hidden>Fart <kbd>F</kbd></button>
-          <button id="sound-toggle" type="button" aria-pressed="true" aria-label="Toggle character sounds">Sound on</button>
+          <button id="sound-toggle" type="button" aria-pressed="true" aria-label="Toggle all sound">Sound on</button>
+          <button id="music-toggle" type="button" aria-pressed="true" aria-label="Toggle circus music">Music on</button>
         </nav>
         <button id="controls-toggle" class="corner-button" type="button" aria-controls="controls-panel" aria-expanded="false" aria-label="Show controls">?<span>H</span></button>
         <button id="info-toggle" class="info-button" type="button" aria-controls="character-readout james-readout girls-readout family-readout cats-readout" aria-pressed="false" aria-label="Show character details">Details <kbd>I</kbd></button>
@@ -134,6 +135,7 @@
             <a href="./">Start from the beginning</a>
           </nav>
           <h2>Controls</h2>
+          <p>Julius Fučík’s <em>Entrance of the Gladiators</em> loops after your first click or key press, performed by the U.S. Marine Band. <strong>Music</strong> switches the background track off independently; <strong>Sound</strong> mutes music and character sounds together. Music pauses with Controls, furniture editing and when the tab is hidden.</p>
           <section class="movement-tuning" aria-label="Movement tuning">
             <label for="wood-friction">Wood friction <output id="wood-friction-value" for="wood-friction">3.35×</output></label>
             <input id="wood-friction" type="range" min="0.25" max="6" step="0.05" value="3.35" aria-describedby="wood-friction-help" />
@@ -168,6 +170,6 @@
         </aside>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=187-bedroom-desks"></script>
+    <script type="module" src="src/game.js?v=189-classic-circus"></script>
   </body>
 </html>

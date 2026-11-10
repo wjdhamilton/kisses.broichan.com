@@ -28,6 +28,7 @@ import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint
 import { seededCatRandom } from "./cat-system.js?v=12-shared-visibility";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
+import { createCircusMusic } from './circus-music.js?v=2-classic';
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
 import { LEVEL_DATA } from "./level-data.js?v=125-bedroom-desks";
@@ -62,6 +63,7 @@ const carriedIconContext = carriedIcon.getContext("2d");
 const carriedName = document.querySelector("#carried-name");
 const actionButtons = [...document.querySelectorAll("[data-dog-action]")];
 const soundToggle = document.querySelector("#sound-toggle");
+const musicToggle = document.querySelector('#music-toggle');
 const characterReadout = document.querySelector("#character-readout");
 const jamesReadout = document.querySelector("#james-readout");
 const girlsReadout = document.querySelector("#girls-readout");
@@ -74,6 +76,7 @@ const missionHintButton = document.querySelector("#mission-hint-button");
 const cameraZoomOutput = document.querySelector("#camera-zoom");
 const choir = createBumtacheAudio();
 const broichanCall = createBroichanCallAudio();
+const circusMusic = createCircusMusic();
 
 let placementStorage;
 try { placementStorage = window.localStorage; } catch { /* Export remains available. */ }
@@ -2192,6 +2195,7 @@ const {
 });
 
 function frame(timestamp) {
+  syncMusic();
   if (state.lastTimestamp === null) state.lastTimestamp = timestamp;
   const dt = Math.min((timestamp - state.lastTimestamp) / 1000, 0.05);
   state.lastTimestamp = timestamp;
@@ -2214,6 +2218,8 @@ function setControlsOpen(open) {
   if (open) { choir.stop(); broichanCall.stop(); }
   clearMovementKeys();
   controlsPanel.hidden = !open;
+  syncMusic();
+  if (!open) void circusMusic.unlock();
   if (!open) canvas.focus?.({ preventScroll: true });
   controlsToggle.setAttribute("aria-expanded", String(open));
   controlsToggle.setAttribute("aria-label", open ? "Hide controls" : "Show controls");
@@ -2348,9 +2354,33 @@ function performCharacterAction(kind, { held = false } = {}) {
 function toggleCharacterSound() {
   choir.setMuted(!choir.muted);
   broichanCall.setMuted(choir.muted);
+  circusMusic.setMuted(choir.muted);
+  if (!choir.muted) void circusMusic.unlock();
   soundToggle.textContent = choir.muted ? "Sound off" : "Sound on";
   soundToggle.setAttribute("aria-pressed", String(!choir.muted));
 }
+
+function syncMusic() {
+  circusMusic.setPaused(editingFurniture || !controlsPanel.hidden || Boolean(document.hidden));
+  musicToggle.dataset.playing = String(circusMusic.playing);
+}
+
+musicToggle.addEventListener('click', () => {
+  circusMusic.setEnabled(!circusMusic.enabled);
+  musicToggle.textContent = circusMusic.enabled ? 'Music on' : 'Music off';
+  musicToggle.setAttribute('aria-pressed', String(circusMusic.enabled));
+  syncMusic();
+  if (circusMusic.enabled) void circusMusic.unlock();
+});
+// The opening can run before any input. Browsers permit music only once the
+// player interacts; do not restart the loop when they press another key.
+for (const eventName of ['keydown', 'pointerdown']) window.addEventListener(eventName, event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+  syncMusic();
+  void circusMusic.unlock();
+});
+document.addEventListener?.('visibilitychange', syncMusic);
+window.addEventListener('pagehide', () => circusMusic.setPaused(true));
 
 function toggleInfoPanels() {
   const showing = document.querySelector('.play-area').classList.toggle('show-info-panels');
