@@ -2,8 +2,25 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createCircusMusic, CIRCUS_MUSIC } from '../src/circus-music.js';
 import { gameHarness } from './lib/game-harness.mjs';
+import { advanceLocomotion } from '../src/broichan-locomotion.js';
+import { SPRINT_SPEED } from '../src/movement-physics.js';
 
 const score = JSON.parse(readFileSync(new URL('../assets/audio/circus-theme.json', import.meta.url), 'utf8'));
+// Measure the production gait, rather than duplicate its stride constant.
+// A steady full-speed run and the music must accumulate the same pulse count
+// over a three-minute turn at each supported frame rate.
+for (const fps of [30, 60, 120]) {
+  const runner = { sprinting: true, velocity: { x: SPRINT_SPEED, y: 0 } };
+  let motion = null, cycles = 0;
+  const seconds = 180;
+  for (let frame = 0; frame < seconds * fps; frame++) {
+    const previousPhase = motion?.phase ?? 0;
+    motion = advanceLocomotion(motion, runner, {}, 1 / fps, SPRINT_SPEED / fps);
+    cycles += (motion.phase - previousPhase + 1) % 1;
+  }
+  assert.ok(Math.abs(cycles - seconds * score.quarterBpm / 60) < 1e-8,
+    `The steady music pulse must match the actual full-speed gallop without tempo drift at ${fps} fps.`);
+}
 const wav = readFileSync(new URL('../assets/audio/entrance-of-the-gladiators-electronic.wav', import.meta.url));
 assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
 assert.equal(wav.toString('ascii', 8, 12), 'WAVE');

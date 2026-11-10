@@ -19,8 +19,13 @@ its preparation script have been replaced.
 `circus-theme.json` contains the editable note/rhythm and accompaniment data.
 `entrance-of-the-gladiators-electronic.wav` uses a soft pulse-wave lead one
 octave below the score, triangle bass, quiet two-note offbeats and tiny synthesized
-kick/noise percussion. Two passes of the eight-bar theme last about 17.45 seconds
-at 220 quarter notes per minute (110 half notes per minute in cut time).
+kick/noise percussion. Two passes of the eight-bar theme last about 17.31 seconds
+at 221.875 quarter notes per minute (110.9375 half notes in cut time). This steady
+tempo matches one musical pulse to one full-speed gallop: Broichan travels
+355 world units/second with a 96-unit stride. The tempo stays steady when he
+walks, stops or turns; this matches his running cadence, without resetting his
+animation phase or changing movement. Verification measures the real gait over
+three minutes at 30/60/120 fps to catch tempo drift if the movement is retuned.
 
 Regenerate locally using only Python's standard library:
 
@@ -35,7 +40,7 @@ render avoid clicks at the loop boundary. Default game gain remains 32%.
 G5–D5–D5–C-sharp5–D5 before the renderer's octave shift. The former version
 incorrectly repeated G5 and collapsed C-sharp5/D5 into one held D5. The final
 bar now ends A5–G5, replacing the incorrect B5–A5. Bar length, phrase length,
-electronic instruments, tempo and volume are retained. Verification checks both
+electronic instruments and volume are retained. Verification checks both
 the note sequence and the actual WAV frequencies, so stale or incorrectly
 rendered audio cannot pass simply because its editable note data is correct.
 

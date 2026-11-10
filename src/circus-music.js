@@ -1,7 +1,7 @@
 export const CIRCUS_MUSIC = Object.freeze({
   title: 'Entrance of the Gladiators — electronic theme',
   performer: 'Kisses electronic arrangement of Julius Fučík',
-  url: new URL('../assets/audio/entrance-of-the-gladiators-electronic.wav?v=2-response', import.meta.url).href,
+  url: new URL('../assets/audio/entrance-of-the-gladiators-electronic.wav?v=3-running-tempo', import.meta.url).href,
   volume: 0.32,
 });
 
