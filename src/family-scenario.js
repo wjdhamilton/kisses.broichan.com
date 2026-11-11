@@ -44,7 +44,7 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
       spawn: p(1174, 996), spawnFallbacks: [p(1156, 995), p(1141, 995)],
       waitPoint: p(1157, 990), facing: { x: 0, y: -1 },
     },
-    paSpeed: 82,
+    paSpeed: 140,
     visitorSpeed: 70,
     reprieveSeconds: 15,
     chatRange: 95,

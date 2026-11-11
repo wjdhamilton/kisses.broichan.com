@@ -70,10 +70,12 @@ export function bodyOutline(presentation, bend = 0) {
 function rig(player, pose = {}, time = 0) {
   const crawling = Boolean(player.crawlSpaceId);
   const motion = locomotionPose(player, pose, time);
+  const attacking = pose.kind === 'hoover-attack';
+  if (attacking) Object.assign(motion, { state: 'stand', sit: 0, crouch: 0.2, moving: false, action: true });
   const sitting = motion.sit > 0.99;
   const sitAmount = motion.sit;
   const scale = (player.radius || 12) / 12;
-  const movementFacing = Math.atan2(player.facing?.y ?? 0, player.facing?.x ?? 1);
+  const movementFacing = Math.atan2((attacking ? pose.targetFacing : player.facing)?.y ?? 0, (attacking ? pose.targetFacing : player.facing)?.x ?? 1);
   const speed = Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0);
   const amount = crawling || player.impactRecovery > 0 ? 0 : clamp(pose.amount ?? 0);
   const presentingRear = pose.kind === "bumtache" || pose.kind === "fart";
@@ -110,7 +112,8 @@ function rig(player, pose = {}, time = 0) {
   }
   // The neck reaches forward and down; short snuffles are head movements,
   // not translations of the whole dog. Lower height projects screen-down.
-  head.x += sniff * 2 + Math.sin(facing) * noseDip;
+  head.x += sniff * 2 + Math.sin(facing) * noseDip + (attacking ? pose.headReach * 3 : 0);
+  head.mouthOpen = attacking ? pose.mouthOpen : 0;
   head.y += handedness * Math.cos(facing) * noseDip;
   const rear = mix(-7, 0, sitAmount);
   const bum = {
@@ -527,6 +530,18 @@ function drawHead(ctx, r) {
     ctx.strokeStyle=FUR.light;ctx.lineWidth=0.5;ctx.stroke();
     ctx.beginPath();ctx.moveTo(6.5,side*2.8);ctx.quadraticCurveTo(8.3,side*3.05,9.6,side*2.5);
     ctx.strokeStyle="#a97749";ctx.lineWidth=0.45;ctx.stroke();
+  }
+  // A brief opening bark followed by a closing jaw makes each attempted
+  // bite readable without translating the dog's collision body.
+  if (head.mouthOpen > 0.04) {
+    const opening = head.mouthOpen;
+    ellipse(ctx, 9.6, 2.2 + opening, 4.4, opening * 3.8, '#492c28', FUR.outline, 0.7);
+    ellipse(ctx, 9.1, 3.6 + opening * 3.5, 4.3, 1.25, FUR.muzzle, FUR.outline, 0.65);
+    ctx.fillStyle = '#f8ead1';
+    for (const x of [7.5, 10.5]) {
+      ctx.beginPath(); ctx.moveTo(x - 0.7, 1.4); ctx.lineTo(x + 0.7, 1.4);
+      ctx.lineTo(x, 2.3 + opening); ctx.closePath(); ctx.fill();
+    }
   }
   // Broichan's nose has a rosy brown centre and dark nostrils.
   ellipse(ctx,10.7,0,2.35,2.85,FUR.nose,"#4b382e",0.65);

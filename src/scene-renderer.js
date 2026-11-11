@@ -1,7 +1,7 @@
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=1';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=11-directional-return";
-import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=28-nervous-cats";
+import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=29-hoover-bites";
 import { drawJames } from "./james-renderer.js?v=12-bedroom-watch";
 import { isJamesWatchingBedrooms } from './james-recruitment.js?v=25-boundary-dialogue';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
@@ -589,7 +589,7 @@ export function createSceneRenderer(runtime) {
     const { state } = runtime;
     const { player } = state;
     const isCrawling = Boolean(player.crawlSpaceId);
-    const pose = actionPose(player.action);
+    const pose = runtime.playerVisualPose?.() ?? actionPose(player.action);
     context.save();
     if (state.family?.attackRemaining > 0) {
       // A small braced, shaking attack pose; the physical body stays collision-safe.
@@ -610,6 +610,10 @@ export function createSceneRenderer(runtime) {
 
     context.restore();
     drawStunStars(player);
+    if (pose.kind === 'hoover-attack' && (pose.mouthOpen > 0.2 || pose.headReach > 0.2)) {
+      context.fillStyle = '#ffe5b5'; context.font = '900 14px system-ui, sans-serif'; context.textAlign = 'center';
+      context.fillText(pose.mouthOpen > 0.2 ? 'WOOF!' : 'SNAP!', player.x + 15, player.y - 43);
+    }
 
     context.fillStyle = "#f2f8fb";
     context.font = "700 12px system-ui, sans-serif";

@@ -1,3 +1,5 @@
+import { HOOVER_ATTACK } from './hoover-attack.js?v=1';
+
 export const BROICHAN_CALL_DURATION = 1.15;
 
 export function broichanCallSchedule(duration = BROICHAN_CALL_DURATION) {
@@ -25,6 +27,7 @@ export function createBroichanCallAudio() {
   }
 
   async function unlock() {
+    if (muted) return false;
     const ctx = context();
     if (ctx?.state === 'suspended') await ctx.resume();
     return Boolean(ctx);
@@ -86,10 +89,40 @@ export function createBroichanCallAudio() {
     return true;
   }
 
+  function bark() {
+    if (muted) return false;
+    const ctx = context();
+    // Never queue a bark to emerge later after an automatic attack has ended.
+    if (!ctx || ctx.state !== 'running') return false;
+    stop();
+    const now = ctx.currentTime, duration = HOOVER_ATTACK.barkDuration;
+    const master = ctx.createGain(); master.gain.value = 0.45; master.connect(ctx.destination);
+    const voice = ctx.createOscillator(), throat = ctx.createBiquadFilter(), voiceGain = ctx.createGain();
+    voice.type = 'sawtooth';
+    voice.frequency.setValueAtTime(220, now); voice.frequency.exponentialRampToValueAtTime(95, now + duration * 0.8);
+    throat.type = 'lowpass'; throat.frequency.value = 850; throat.Q.value = 0.8;
+    voiceGain.gain.setValueAtTime(0.0001, now);
+    voiceGain.gain.exponentialRampToValueAtTime(0.4, now + 0.012);
+    voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    voice.connect(throat).connect(voiceGain).connect(master);
+    voice.start(now); voice.stop(now + duration); active.push(voice);
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), noiseGain = ctx.createGain();
+    noise.buffer = buffer; filter.type = 'bandpass'; filter.frequency.value = 1100; filter.Q.value = 0.8;
+    noiseGain.gain.setValueAtTime(0.0001, now); noiseGain.gain.exponentialRampToValueAtTime(0.45, now + 0.008);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + duration * 0.8);
+    noise.connect(filter).connect(noiseGain).connect(master);
+    noise.start(now); noise.stop(now + duration); active.push(noise);
+    return true;
+  }
+
   return {
     get muted() { return muted; },
     unlock,
     play,
+    bark,
     stop,
     setMuted(value) { muted = Boolean(value); if (muted) stop(); },
   };

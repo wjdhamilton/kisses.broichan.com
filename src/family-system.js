@@ -4,7 +4,7 @@ import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-collide
 import { isSightBlocked } from './visibility.js?v=1';
 
 export const FAMILY_PROTOTYPE = Object.freeze({
-  radius: 17, paSpeed: 82, visitorSpeed: 70, reprieveSeconds: 15,
+  radius: 17, paSpeed: 140, visitorSpeed: 70, reprieveSeconds: 15,
   recruitmentReaction: 0.8, postStoreSeconds: 0.45, routeRetrySeconds: 0.45,
   blockedRetargetSeconds: 3, hooverWarningSeconds: 3, hooverSpeed: 43,
   hooverAttackRadius: 72, hooverAttackSeconds: 2.4,
@@ -40,7 +40,7 @@ export function createFamily(config = {}) {
     reprieveRemaining: Math.min(15, Math.max(0, config.reprieveSeconds ?? FAMILY_PROTOTYPE.reprieveSeconds)),
     reprieveUsed: 0, reprieveStarted: false, conversationComplete: false,
     arrivalDelayArmed: false,
-    attackRemaining: 0, attackCount: 0, attackArmed: true, attackPosition: null,
+    attackRemaining: 0, attackDuration: 0, lastBarkIndex: -1, attackCount: 0, attackArmed: true, attackPosition: null,
     milestones: { paArrived: false, grandmaArrived: false, guestsArrived: false,
       recruited: false, grandmaCalled: false, pickedUp: false, stored: false, rugCleared: false,
       warned: false, hooverStarted: false, hooverFinished: false,
@@ -506,13 +506,15 @@ function updateFamilyStep(family, dt, context) {
   if (result.hooverActive && near && !context.playerBusy && family.attackArmed && family.attackRemaining === 0) {
     family.attackArmed = false;
     family.attackRemaining = family.config.hooverAttackSeconds ?? FAMILY_PROTOTYPE.hooverAttackSeconds;
+    family.attackDuration = family.attackRemaining;
+    family.lastBarkIndex = -1;
     family.attackPosition = point(player);
     family.attackCount += 1;
     family.hoover.attackCount += 1;
     family.milestones.attacked = true;
     result.attackStarted = true;
     result.attackSeconds = family.attackRemaining;
-    context.onMessage?.('Broichan attacks the hoover! Useful tidying time is lost.');
+    context.onMessage?.('Broichan barks and snaps at the hoover! Useful tidying time is lost.');
   }
   return result;
 }

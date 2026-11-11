@@ -1,7 +1,7 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=11-directional-return';
 import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=42-floor-return-flight';
 import { floorCats, blockingCats } from './cat-system.js?v=13-floor-return-flight';
-import { familyActors, rugItemsRemaining } from './family-system.js?v=9-boundary-dialogue';
+import { familyActors, rugItemsRemaining } from './family-system.js?v=10-pa-pace-barks';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=5-shared-geometry';
 import { bedroomMissionText } from './bedroom-stealth.js?v=5-dyson-guidance';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';

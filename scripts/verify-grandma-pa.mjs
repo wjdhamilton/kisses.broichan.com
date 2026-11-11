@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   createFamily, familyActors, updateFamily, canPaSeeReveal, reactPaToReveal, reactGrandmaToReveal,
-  hooverPosition, rugItemsRemaining,
+  hooverPosition, rugItemsRemaining, FAMILY_PROTOTYPE,
 } from '../src/family-system.js';
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter } from '../src/family-scenario.js';
 import { FAMILY_VISUAL_SIGNATURES, familyVisualSignature, drawFamily } from '../src/family-renderer.js';
@@ -58,6 +58,9 @@ function drawingContext() {
     }
   }
   assert.equal(qa.paSpeed, normal.paSpeed);
+  assert.ok(normal.paSpeed>82,'Pa must now walk faster than the former 82-unit pace.');
+  assert.equal(normal.paSpeed,FAMILY_PROTOTYPE.paSpeed);
+  assert.equal(normal.hooverSpeed,43,'Hoovering must retain its existing pace.');
   assert.equal(qa.reprieveSeconds, normal.reprieveSeconds);
   assert.equal(qa.hooverAttackSeconds, normal.hooverAttackSeconds);
   const qaItems = createFamilyScenarioItems(qa);
@@ -265,7 +268,7 @@ function fixture({ clean = false, solids = [], config: overrides = {} } = {}) {
   test.step();
   assert.deepEqual(familyActors(family).map(actor => actor.id), ['pa', 'grandma']);
   assert.ok(config.paSpeed < JAMES_RECRUITMENT.speed && config.paSpeed > 0,
-    'Pa must be practically useful but slower than James.');
+    'The explicit slow-fixture override must remain supported.');
   family.pa.facing = point(-1, 0);
   const reveal = { origin: point(50, 100), direction: point(1, 0), player: test.player, solids: [] };
   assert.equal(canPaSeeReveal(family, reveal), true);
@@ -458,13 +461,34 @@ for (const fps of [30, 60, 120]) {
   near(test.family.reprieveUsed, 15, 'Even oversized configuration/frames cannot create an unlimited delay');
 }
 
-console.log('Grandma/Pa module PASS: distinct visible characters and Lorna task; shared ownership races; reliable slower rug clearing; warning, hoover, attack; blocked arrival/routes; bounded pressure reprieve at 30/60/120 fps.');
+console.log('Grandma/Pa module PASS: distinct visible characters and Lorna task; shared ownership races; reliable configurable rug clearing; warning, hoover, attack; blocked arrival/routes; bounded pressure reprieve at 30/60/120 fps.');
 
 function assertActiveCast(game) {
   assert.ok(game.run('Boolean(state.family && state.james && state.girls && state.cats && state.lorna)'));
   assert.deepEqual(game.json('state.girls.girls.map(girl=>girl.id).sort()'), ['elizabeth', 'julia', 'lucy']);
   assert.equal(game.run('state.cats.cats.length'), 3);
   assert.equal(game.run('state.lorna.task.provisional'), true);
+}
+
+// Measure both production speeds through real family movement. The synthetic
+// room keeps routes straight so arrival, pauses and actor congestion cannot
+// masquerade as a speed change. Custom older fixture speeds remain overrides.
+for (const fps of [30, 60, 120]) {
+  const config = { ...familyScenario('normal'),
+    pa: { spawn: point(100,100), waitPoint: point(500,100), arrivalSeconds: 0 },
+    grandma: { arrivalSeconds: 10000 }, granny: { arrivalSeconds: 10000 }, grandpa: { arrivalSeconds: 10000 },
+    hooverPath: [point(500,100)],
+  };
+  const family = createFamily(config);
+  Object.assign(family.pa,{arrived:true,mode:'arriving'});
+  const context = { player:point(1000,1000),items:[],destinations:[],pressureRunning:false,
+    canStand:()=>true,planRoute:(_actor,target)=>[{...target}] };
+  for(let frame=0;frame<fps;frame++) updateFamily(family,1/fps,context);
+  near(family.pa.x-100,140,`${fps} fps: Pa's unobstructed walking speed`);
+  Object.assign(family.pa,{x:100,y:100,recruited:true,mode:'hoovering',route:[],routeTarget:null,approachTarget:null});
+  family.hoover.mode='operating';
+  for(let frame=0;frame<fps;frame++) updateFamily(family,1/fps,context);
+  near(family.pa.x-100,43,`${fps} fps: operating hoover keeps its previous speed`);
 }
 
 // Run the real update loop, auditing every family movement against the live

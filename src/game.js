@@ -1,6 +1,7 @@
+import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=11-dyson-guidance';
-import { createGameHud } from './game-hud.js?v=10-dyson-guidance';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=12-hoover-barks';
+import { createGameHud } from './game-hud.js?v=11-pa-pace-barks';
 import { mountGameInput } from './game-input.js?v=1';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=2-bedroom-desks';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
@@ -10,7 +11,7 @@ import { entityCollider, circleTouchesSolid, contactNormal, localPoint } from ".
 import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-actions";
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
-import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=28-nervous-cats";
+import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=29-hoover-bites";
 import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn } from "./james-recruitment.js?v=25-boundary-dialogue";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=3-player-only";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
@@ -18,8 +19,8 @@ import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncount
 import { girlsScenario } from "./girls-scenario.js?v=23-cuddle-countdown";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=13-floor-return-flight";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=9-boundary-dialogue";
-import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=5-library-arrival";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=10-pa-pace-barks";
+import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=6-pa-pace";
 import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination } from './bedroom-stealth.js?v=5-dyson-guidance';
 import { isSightBlocked } from './visibility.js?v=1';
 import { createLornaHousehold } from "./lorna-household.js?v=1";
@@ -27,7 +28,7 @@ import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE } from "./living-room-mission.js?v=5-shared-geometry";
 import { seededCatRandom } from "./cat-system.js?v=13-floor-return-flight";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
-import { createBroichanCallAudio } from "./broichan-call-audio.js?v=1";
+import { createBroichanCallAudio } from "./broichan-call-audio.js?v=2-hoover-barks";
 import { createCircusMusic } from './circus-music.js?v=5-running-tempo';
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
@@ -1217,6 +1218,7 @@ function updatePlayer(dt) {
   if ((state.family?.attackRemaining ?? 0) > 0) {
     state.player.action = null;
     state.player.velocity = { x: 0, y: 0 };
+    state.player.facing = playerVisualPose().targetFacing;
     cancelTapSteps();
     return;
   }
@@ -1824,9 +1826,13 @@ function dropCarriedItem() {
   updateHud();
 }
 
+function playerVisualPose() {
+  return hooverAttackPose(state.family, state.player, hooverPosition(state.family)) ?? actionPose(state.player.action);
+}
+
 function playerCarriedItemPose() {
   const { player } = state;
-  const anchors = broichanAnchors(player, actionPose(player.action), state.animationTime);
+  const anchors = broichanAnchors(player, playerVisualPose(), state.animationTime);
   const direction = anchors.noseDirection ?? player.facing;
   const mouthOffset = {
     x: anchors.mouth.x + direction.x * 9 - player.x,
@@ -2108,6 +2114,16 @@ function update(dt) {
     state.player.velocity = { x: 0, y: 0 };
     choir.stop();
   }
+  if (state.family?.attackRemaining > 0) {
+    const attack = playerVisualPose();
+    if (state.family.lastBarkIndex !== attack.barkIndex) {
+      state.family.lastBarkIndex = attack.barkIndex;
+      broichanCall.bark();
+    }
+  } else if (state.family && state.family.lastBarkIndex >= 0) {
+    state.family.lastBarkIndex = -1;
+    broichanCall.stop();
+  }
   if (familyStep?.guestsArrivedNow && state.family.config.endsOnGuestArrival !== false) {
     if (familyStep.houseTidyAtArrival) startKissesEnding();
     else if (timerRunning) fail('Granny and Grandpa have arrived by taxi before the house was tidy. Game over.');
@@ -2239,7 +2255,7 @@ const {
 } = createSceneRenderer({
   context, carriedIcon, carriedIconContext, performance, scenario, tuning,
   restrictedRegions, watchers, placementStore, canvasMetrics, viewFor,
-  concealedItemsIn, playerCarriedItemPose, activeStorageDestinations, nearbyHidingZone,
+  concealedItemsIn, playerCarriedItemPose, playerVisualPose, activeStorageDestinations, nearbyHidingZone,
   get state() { return state; },
   get layers() { return layers; },
   get furniture() { return furniture; },
@@ -2423,7 +2439,7 @@ function toggleCharacterSound() {
   tuning.soundMuted = choir.muted;
   saveTuning();
   soundToggle.blur();
-  if (!choir.muted) void circusMusic.unlock();
+  if (!choir.muted) { void circusMusic.unlock(); void broichanCall.unlock(); }
 }
 
 function syncMusic() {
@@ -2444,8 +2460,12 @@ for (const eventName of ['keydown', 'pointerdown']) window.addEventListener(even
   if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
   syncMusic();
   void circusMusic.unlock();
+  void broichanCall.unlock();
 });
-document.addEventListener?.('visibilitychange', syncMusic);
+document.addEventListener?.('visibilitychange', () => {
+  syncMusic();
+  if (document.hidden) { choir.stop(); broichanCall.stop(); }
+});
 window.addEventListener('pagehide', () => circusMusic.setPaused(true));
 
 function toggleInfoPanels() {

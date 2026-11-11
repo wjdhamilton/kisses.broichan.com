@@ -64,7 +64,10 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Grandma, Pa and the shared household
 
-- [ ] Make a game out of Broichan attacking the hoover, with an active player interaction such as barking at it, so the hoover phase is not just a spectator sport. The current proximity-triggered attack is an automatic time penalty; design the controls and objective — recorded 11 November 2026.
+- [x] Increase Pa’s walking pace through the house from 82 to a provisional 140 units/second, keeping operating hoover passes at 43 units/second — tuned 11 November 2026.
+- [x] Have Broichan bark and try to bite the hoover during the existing automatic attack: face the nozzle, open/snap his jaws, make small head lunges and play short synthesized barks. Keep body collision, carrying, the current time cost and master mute intact — completed 11 November 2026. The active player-controlled challenge below remains to design.
+
+- [ ] Make a game out of Broichan attacking the hoover, with an active player interaction such as barking at it, so the hoover phase is not just a spectator sport. The current proximity-triggered bark/bite attack is an automatic time penalty; design the controls and objective — recorded 11 November 2026.
 
 - [ ] Implement Grandma slowing down Grannie and Grandpa. The current game has a one-use, bounded taxi-arrival delay; settle how the slowing interaction should play out — recorded 11 November 2026.
 
