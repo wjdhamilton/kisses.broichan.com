@@ -185,7 +185,7 @@ function drawPerson(context, actor, { time, items, drawItem }) {
   context.restore();
 }
 
-function drawHoover(context, family, time) {
+function drawHoover(context, family, time, drawItem) {
   const hoover = family.hoover;
   if (!family.pa?.arrived || !['warning', 'operating'].includes(hoover?.mode)) return;
   const pa = family.pa;
@@ -204,12 +204,17 @@ function drawHoover(context, family, time) {
   context.rotate(Math.atan2(pa.facing.y, pa.facing.x));
   const rumble = operating ? Math.sin(time * 70) * 0.7 : 0;
   context.translate(0, rumble);
-  context.fillStyle = operating ? '#bc554c' : '#d0a54e';
-  context.strokeStyle = OUTLINE; context.lineWidth = 2;
-  context.beginPath(); context.roundRect(-9, -13, 18, 26, 5); context.fill(); context.stroke();
-  context.fillStyle = '#334958';
-  context.fillRect(5, -15, 6, 30);
-  context.fillStyle = '#eff1db'; context.fillRect(-4, -7, 4, 14);
+  const retrievalHoover = family.config.retrieval?.hooverItem;
+  if (retrievalHoover && drawItem) {
+    context.save(); context.scale(1.6, 1.6); drawItem(retrievalHoover, context); context.restore();
+  } else {
+    context.fillStyle = operating ? '#bc554c' : '#d0a54e';
+    context.strokeStyle = OUTLINE; context.lineWidth = 2;
+    context.beginPath(); context.roundRect(-9, -13, 18, 26, 5); context.fill(); context.stroke();
+    context.fillStyle = '#334958';
+    context.fillRect(5, -15, 6, 30);
+    context.fillStyle = '#eff1db'; context.fillRect(-4, -7, 4, 14);
+  }
   if (operating) for (const side of [-1, 1]) {
     for (let wave = 0; wave < 3; wave += 1) {
       const y = side * (20 + wave * 7);
@@ -217,7 +222,8 @@ function drawHoover(context, family, time) {
     }
   }
   context.restore();
-  label(context, operating ? 'HOOVER ON · KEEP CLEAR' : 'HOOVER STARTING · KEEP CLEAR',
+  const name = family.config.retrieval?.hooverItem?.shortLabel ?? 'HOOVER';
+  label(context, operating ? `${name} ON · KEEP CLEAR` : `${name} STARTING · KEEP CLEAR`,
     point.x, point.y - radius - 12, operating ? '#9c3f31' : '#81611e', 9);
 }
 
@@ -227,7 +233,7 @@ export function drawFamily(context, { family, time = 0, items = [], drawItem } =
   context.globalAlpha = 1;
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  drawHoover(context, family, time);
+  drawHoover(context, family, time, drawItem);
   for (const actor of [family.granny, family.grandpa, family.grandma, family.pa]) {
     drawPerson(context, actor, { time, items, drawItem });
   }

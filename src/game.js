@@ -1,6 +1,6 @@
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=10-floor-return-flight';
-import { createGameHud } from './game-hud.js?v=9-floor-return-flight';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=11-dyson-guidance';
+import { createGameHud } from './game-hud.js?v=10-dyson-guidance';
 import { mountGameInput } from './game-input.js?v=1';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=2-bedroom-desks';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
@@ -20,7 +20,7 @@ import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingC
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining } from "./family-system.js?v=9-boundary-dialogue";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=5-library-arrival";
-import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination } from './bedroom-stealth.js?v=4-boundary-dialogue';
+import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination } from './bedroom-stealth.js?v=5-dyson-guidance';
 import { isSightBlocked } from './visibility.js?v=1';
 import { createLornaHousehold } from "./lorna-household.js?v=1";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
@@ -438,7 +438,7 @@ function householdFamilyConfig() {
   const config = familyScenario(scenario === 'grandma-pa' ? 'qa' : scenario === 'living-room' ? 'living-room' : 'normal', activeLevel);
   if (hasBedroomStealth) {
     const stealth = bedroomStealthConfig(activeLevel);
-    config.retrieval = { itemId: stealth.item.id, dialogue: stealth.dialogue };
+    config.retrieval = { itemId: stealth.item.id, dialogue: stealth.dialogue, hooverItem: stealth.item };
     if (scenario === 'stealth') {
       Object.assign(config.pa, stealth.inspection.pa);
       config.grandma.arrivalTrigger = null;
@@ -865,7 +865,31 @@ function restoreMissionFurniture(job, james) {
   return true;
 }
 
-function updateBedroomMission() {
+function beginMissionCameraCue(target, { kind = 'library', panSeconds = HOUSEHOLD_SEQUENCE.panSeconds,
+  holdSeconds = HOUSEHOLD_SEQUENCE.holdSeconds, message = HOUSEHOLD_SEQUENCE.libraryPrompt } = {}) {
+  state.cameraCue = { kind, elapsed: 0, from: clonePoint(state.camera), target: clonePoint(target), panSeconds, holdSeconds };
+  state.status = 'mission-cue';
+  clearMovementKeys(); cancelTapSteps();
+  state.player.action = null; state.player.velocity = { x: 0, y: 0 };
+  choir.stop(); broichanCall.stop(); setMessage(message);
+}
+
+function showRetrievalLocation() {
+  const mission = state.bedroomStealth;
+  const item = state.looseItems.find(candidate => candidate.id === mission?.config.item.id);
+  if (!mission || mission.phase !== 'retrieving' || item?.state !== 'loose' || state.player.forcedReturn) return false;
+  mission.locationCueShown = true;
+  beginMissionCameraCue(item.position, { ...mission.config.introduction, kind: 'retrieval', message: mission.config.dialogue.request });
+  return true;
+}
+
+function nearbyHidingZone() {
+  if (state.status !== 'playing' || state.player.crawlSpaceId || playerControlLocked()) return null;
+  return layers.concealmentZones.find(zone => zone.allowsHiding && !zone.entryBlocked
+    && distanceToEntry(state.player, zone) <= zone.entryRadius) ?? null;
+}
+
+function updateBedroomMission({ showCue = true } = {}) {
   const mission = state.bedroomStealth;
   if (!mission) return;
   const item = state.looseItems.find(candidate => candidate.id === mission.config.item.id);
@@ -874,6 +898,7 @@ function updateBedroomMission() {
     item.state = 'loose';
     requestJamesBedroomWatch(state.james, mission.config.watch);
     setMessage(mission.config.dialogue.request);
+    if (showCue) showRetrievalLocation();
   }
   if (mission.phase === 'retrieving' && item.state === 'stored') {
     mission.phase = 'delivered';
@@ -896,21 +921,12 @@ function updateMission(dt) {
     livingRoom: mission, legoRemaining: legoRemaining(state.girls),
     libraryReady: ['tipping', 'out'].includes(state.girls?.legoStage),
   });
-  if (cue === 'library') {
-    state.cameraCue = { elapsed: 0, from: clonePoint(state.camera),
-      target: clonePoint(state.girls.config.playCircle.centre) };
-    state.status = 'mission-cue';
-    clearMovementKeys();
-    cancelTapSteps();
-    state.player.action = null;
-    state.player.velocity = { x: 0, y: 0 };
-    choir.stop();
-    broichanCall.stop();
-    setMessage(HOUSEHOLD_SEQUENCE.libraryPrompt);
-  }
+  if (cue === 'library') beginMissionCameraCue(state.girls.config.playCircle.centre);
 }
 
 function requestMissionHint() {
+  if (state.status !== 'playing') return;
+  if (state.bedroomStealth?.phase === 'retrieving' && showRetrievalLocation()) { updateHud(); return; }
   if (state.householdSequence?.phase === 'library') {
     state.householdSequence.hintLevel = Math.min(2, state.householdSequence.hintLevel + 1);
   } else requestLivingRoomHint(state.livingRoomMission);
@@ -1030,7 +1046,7 @@ function startSelectedMission() {
     family.pa.recruited = true; family.pa.mode = 'seeking'; family.pa.recruitmentCount = 1;
     family.milestones.recruited = true;
     family.grandma.mode = 'to-kitchen';
-    updateBedroomMission();
+    updateBedroomMission({ showCue: false });
     const item = state.looseItems.find(item => item.id === state.bedroomStealth.config.item.id);
     Object.assign(item, { state: 'stored', ownerId: null, position: { x: family.pa.x, y: family.pa.y } });
   }
@@ -1050,7 +1066,7 @@ function startSelectedMission() {
   setMessage(['', 'Clear the rug.', 'The rug is clear. Catch James’s eye to get the furniture sorted.',
     'The girls have got the Lego out. Clear the play area and sweep it into its tub.',
     'Grandma and Pa are here. Catch Pa’s eye to begin the bedroom retrieval.',
-    'The object is delivered. Pa can clear the rug and hoover while Broichan finishes the other clutter.'][missionStartRank]);
+    'The Dyson is delivered. Pa can clear the rug and hoover while Broichan finishes the other clutter.'][missionStartRank]);
 }
 
 function resetGame() {
@@ -1930,7 +1946,7 @@ function update(dt) {
   if (state.status === 'mission-cue') {
     advanceLegoTip(state.girls, dt);
     state.cameraCue.elapsed += dt;
-    if (state.cameraCue.elapsed >= HOUSEHOLD_SEQUENCE.panSeconds * 2 + HOUSEHOLD_SEQUENCE.holdSeconds) {
+    if (state.cameraCue.elapsed >= state.cameraCue.panSeconds * 2 + state.cameraCue.holdSeconds) {
       state.camera = clonePoint(state.cameraCue.from);
       state.cameraCue = null;
       state.status = 'playing';
@@ -2154,11 +2170,10 @@ function viewFor(metrics) {
   const halfWidth = visibleWidth / 2;
   const halfHeight = visibleHeight / 2;
   if (state.cameraCue) {
-    const { from, target, elapsed } = state.cameraCue;
-    const pan = HOUSEHOLD_SEQUENCE.panSeconds;
+    const { from, target, elapsed, panSeconds: pan, holdSeconds } = state.cameraCue;
     const t = elapsed < pan ? elapsed / pan
-      : elapsed < pan + HOUSEHOLD_SEQUENCE.holdSeconds ? 1
-        : Math.max(0, 1 - (elapsed - pan - HOUSEHOLD_SEQUENCE.holdSeconds) / pan);
+      : elapsed < pan + holdSeconds ? 1
+        : Math.max(0, 1 - (elapsed - pan - holdSeconds) / pan);
     const eased = t * t * (3 - 2 * t);
     const x = from.x + (target.x - from.x) * eased;
     const y = from.y + (target.y - from.y) * eased;
@@ -2224,7 +2239,7 @@ const {
 } = createSceneRenderer({
   context, carriedIcon, carriedIconContext, performance, scenario, tuning,
   restrictedRegions, watchers, placementStore, canvasMetrics, viewFor,
-  concealedItemsIn, playerCarriedItemPose, activeStorageDestinations,
+  concealedItemsIn, playerCarriedItemPose, activeStorageDestinations, nearbyHidingZone,
   get state() { return state; },
   get layers() { return layers; },
   get furniture() { return furniture; },

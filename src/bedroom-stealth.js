@@ -1,4 +1,4 @@
-// Provisional story/tuning data. Replacing the prop or its joke requires no
+// Story and provisional tuning data. Replacing the prop or its joke requires no
 // changes to carrying, ownership, navigation, sight or Pa's hoover machinery.
 export function bedroomStealthConfig(level) {
   const objectRoom = level.layers.architecture.floorZones.find(zone => zone.id === 'elizabeth-bedroom').rect;
@@ -11,15 +11,28 @@ export function bedroomStealthConfig(level) {
   return {
     provisional: true,
     item: {
-      id: 'bedroom-misplaced-object', label: 'Misplaced object', type: 'placeholder',
-      color: '#a8adb2', radius: 9, appearance: { shape: 'box', width: 1.8, height: 1.3, outline: '#525b63' },
+      id: 'bedroom-misplaced-object', label: 'Dyson cordless hoover', shortLabel: 'DYSON', type: 'vacuum',
+      color: '#a8adb2', radius: 9,
+      // Greybox cordless silhouette; dimensions are multiples of the existing
+      // item radius, so artwork changes do not change its physical footprint.
+      appearance: { shape: 'parts', outline: '#39444d', parts: [
+        { shape: 'rect', x: -0.075, y: -0.35, width: 0.15, height: 1.03, color: '#b9bec3' },
+        { shape: 'rect', x: -0.64, y: 0.6, width: 1.28, height: 0.25, color: '#78648b' },
+        { shape: 'rect', x: 0.2, y: -0.65, width: 0.25, height: 0.35, color: '#626b73' },
+        { shape: 'circle', x: 0, y: -0.5, radius: 0.3, color: '#a8adb2' },
+        { shape: 'circle', x: -0.22, y: -0.55, radius: 0.18, color: '#9772b3' },
+      ] },
       // Provisional clear floor in Elizabeth's room, beyond Julia's doorway.
       // Room-relative placement stays independent of future bed/desk edits.
       position: { x: objectRoom.x + objectRoom.width * 0.6, y: objectRoom.y + objectRoom.height * 0.4 },
       correctStorageId: 'pa-retrieval', playerOnly: true,
     },
     destination: { id: 'pa-retrieval', actorId: 'pa', offset: { x: 0, y: 0 },
-      label: 'Pa', shortLabel: 'PA', accepts: ['placeholder'], radius: 46 },
+      label: 'Pa', shortLabel: 'PA', accepts: ['vacuum'], radius: 46 },
+    introduction: { panSeconds: 0.65, holdSeconds: 2.2,
+      title: 'THE DYSON • ELIZABETH’S BEDROOM',
+      instruction: 'Space hides Broichan under highlighted furniture. Use WASD to crawl in and out.',
+    },
     regionId: region.id,
     forcedReturn: region.forcedReturn,
     watch: {
@@ -42,17 +55,19 @@ export function bedroomStealthConfig(level) {
       },
     },
     dialogue: {
-      request: 'Before I hoover, bring me the misplaced object from Elizabeth’s bedroom. I can clear the rug while I wait.',
-      waiting: 'I still need that misplaced object before I switch the hoover on.',
-      delivered: 'Thank you! Now I can finish the rug and hoover.',
-      title: 'Fetch Pa’s misplaced object',
+      request: "I'm no usin' some foreign hoover, Broichan! Away and get me the Dyson",
+      waiting: 'I still need the Dyson before I can hoover.',
+      delivered: 'That’s the Dyson! Now I can finish the rug and hoover.',
+      title: 'Fetch Pa’s Dyson',
+      showLocation: 'Show Dyson',
+      hidePrompt: 'SPACE • HIDE HERE',
       inspectionCue: 'Catch Pa’s eye with B to begin the retrieval inspection. James will leave his sofa and watch the wing.',
-      cue: 'Fetch the object from Elizabeth’s bedroom. James patrols up and down the corridor and into her room: avoid his yellow sight cone. Space hides under Lucy’s bed.',
-      carrying: 'Take the misplaced object back to Pa. Keep out of James’s gaze; Q drops it on clear floor.',
-      recover: 'Sneak back to where the object was dropped, pick it up again and bring it to Pa. Avoid James’s yellow sight cone.',
+      cue: 'The Dyson is in Elizabeth’s bedroom. Avoid James’s yellow sight cone. Press Space at highlighted furniture to hide, then use WASD to crawl in and out.',
+      carrying: 'Take the Dyson back to Pa. Keep out of James’s gaze; Q drops it on clear floor.',
+      recover: 'Sneak back to where the Dyson was dropped, pick it up again and bring it to Pa. Avoid James’s yellow sight cone.',
       caughtWithItem: 'James spotted Broichan! He drops what was in his mouth and runs back through the doorway. Sneak back for it.',
-      returning: 'James has spotted Broichan. He drops anything in his mouth and runs back through the permitted doorway. Sneak back for the object.',
-      completeTitle: 'Object delivered to Pa ✓',
+      returning: 'James has spotted Broichan. He drops anything in his mouth and runs back through the permitted doorway. Sneak back for the Dyson.',
+      completeTitle: 'Dyson delivered to Pa ✓',
       complete: 'Pa can hoover once the rug is clear. Tidy the other household clutter while he works; Grandma can help with the visitors.',
     },
     inspection: {
@@ -64,7 +79,7 @@ export function bedroomStealthConfig(level) {
 }
 
 export function createBedroomStealth(config) {
-  return { config, phase: 'waiting-for-pa', detections: 0, returns: 0, deliveries: 0, objectDropped: false };
+  return { config, phase: 'waiting-for-pa', detections: 0, returns: 0, deliveries: 0, objectDropped: false, locationCueShown: false };
 }
 
 export function createRetrievalItem(config) {

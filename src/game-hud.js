@@ -3,7 +3,7 @@ import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, leg
 import { floorCats, blockingCats } from './cat-system.js?v=13-floor-return-flight';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=9-boundary-dialogue';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=5-shared-geometry';
-import { bedroomMissionText } from './bedroom-stealth.js?v=4-boundary-dialogue';
+import { bedroomMissionText } from './bedroom-stealth.js?v=5-dyson-guidance';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
 // Presentation reads the current game; it never owns simulation state.
@@ -36,7 +36,11 @@ export function createGameHud(runtime) {
       const hint = displayMission?.hint ?? mission.hint;
       if (missionTitle.textContent !== title) missionTitle.textContent = title;
       if (missionHint.textContent !== hint) missionHint.textContent = hint;
-      missionHintButton.hidden = displayMission ? state.householdSequence?.phase !== 'library' || Boolean(state.bedroomStealth && state.bedroomStealth.phase !== 'waiting-for-pa') : mission.complete;
+      const retrievalHint = state.bedroomStealth?.phase === 'retrieving';
+      missionHintButton.textContent = retrievalHint ? state.bedroomStealth.config.dialogue.showLocation : 'Hint';
+      missionHintButton.hidden = retrievalHint ? Boolean(state.player.carryingId || state.player.forcedReturn)
+        : displayMission ? state.householdSequence?.phase !== 'library' || Boolean(state.bedroomStealth && state.bedroomStealth.phase !== 'waiting-for-pa') : mission.complete;
+      missionHintButton.disabled = state.status === 'mission-cue';
       missionStrip.dataset.phase = state.bedroomStealth && state.bedroomStealth.phase !== 'waiting-for-pa' ? state.bedroomStealth.phase : displayMission ? (state.householdSequence?.phase ?? 'waiting-for-pa') : mission.phase;
       missionStrip.dataset.complete = String(state.bedroomStealth?.phase === 'delivered' || (!displayMission && mission?.complete));
       missionStrip.dataset.hintLevel = String(displayMission ? state.householdSequence?.hintLevel ?? 0 : mission.hintLevel);

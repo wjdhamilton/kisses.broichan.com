@@ -7,7 +7,7 @@ import { isJamesWatchingBedrooms } from './james-recruitment.js?v=25-boundary-di
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=29-floor-return-flight";
 import { drawCats } from "./cat-renderer.js?v=9-floor-return-flight";
-import { drawFamily } from "./family-renderer.js?v=3-retrieval-wait";
+import { drawFamily } from "./family-renderer.js?v=4-dyson-guidance";
 import { drawLornaHousehold } from "./lorna-household.js?v=1";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=2-opening-sofa";
 import { drawKissesEnding } from "./kisses-ending.js?v=1";
@@ -437,7 +437,15 @@ export function createSceneRenderer(runtime) {
     renderContext.strokeStyle = item.appearance?.outline ?? "#1b607f";
     renderContext.lineWidth = 2;
     renderContext.beginPath();
-    if (item.appearance?.shape === 'box') {
+    if (item.appearance?.shape === 'parts') {
+      for (const part of item.appearance.parts) {
+        renderContext.beginPath();
+        renderContext.fillStyle = part.color ?? item.color;
+        if (part.shape === 'circle') renderContext.arc(part.x * size, part.y * size, part.radius * size, 0, Math.PI * 2);
+        else renderContext.rect(part.x * size, part.y * size, part.width * size, part.height * size);
+        renderContext.fill(); renderContext.stroke();
+      }
+    } else if (item.appearance?.shape === 'box') {
       const width = size * item.appearance.width, height = size * item.appearance.height;
       renderContext.rect(-width / 2, -height / 2, width, height);
       renderContext.fill(); renderContext.stroke();
@@ -509,6 +517,32 @@ export function createSceneRenderer(runtime) {
     }
     drawItemToken(item);
     context.restore();
+  }
+
+  function drawRetrievalGuidance(view) {
+    const { state } = runtime;
+    const mission = state.bedroomStealth;
+    const item = mission?.phase === 'retrieving'
+      ? state.looseItems.find(item => item.id === mission.config.item.id && item.state === 'loose') : null;
+    const pixel = 1 / view.scale;
+    if (item) {
+      context.save(); context.translate(item.position.x, item.position.y);
+      context.strokeStyle = '#ffe291'; context.lineWidth = 2 * pixel;
+      context.beginPath(); context.arc(0, 0, item.radius + 9 * pixel, 0, Math.PI * 2); context.stroke();
+      context.fillStyle = '#ffe291'; context.font = `800 ${13 * pixel}px system-ui, sans-serif`;
+      context.textAlign = 'center'; context.fillText(item.shortLabel ?? item.label, 0, -item.radius - 15 * pixel);
+      context.restore();
+    }
+    const zone = runtime.nearbyHidingZone?.();
+    if (!zone) return;
+    context.save(); context.translate(state.player.x, state.player.y - state.player.radius - 43 * pixel);
+    context.fillStyle = '#142e2b'; context.strokeStyle = '#81f1cc'; context.lineWidth = 2 * pixel;
+    context.beginPath(); context.roundRect(-92 * pixel, -17 * pixel, 184 * pixel, 38 * pixel, 6 * pixel);
+    context.fill(); context.stroke(); context.textAlign = 'center'; context.fillStyle = '#c6ffe9';
+    context.font = `800 ${13 * pixel}px system-ui, sans-serif`;
+    context.fillText(mission?.config.dialogue.hidePrompt ?? 'SPACE • HIDE HERE', 0, -2 * pixel);
+    context.font = `600 ${10 * pixel}px system-ui, sans-serif`;
+    context.fillText(zone.label, 0, 13 * pixel, 172 * pixel); context.restore();
   }
 
   function drawSniffPulse() {
@@ -603,6 +637,16 @@ export function createSceneRenderer(runtime) {
       context.fillText('A MOMENT EARLIER', metrics.width / 2, 29);
       return;
     }
+    if (state.status === 'mission-cue' && state.cameraCue?.kind === 'retrieval') {
+      const cue = state.bedroomStealth.config.introduction;
+      const width = Math.min(740, metrics.width - 32), y = metrics.height - 180;
+      context.fillStyle = 'rgba(15,30,38,0.94)'; context.fillRect((metrics.width - width) / 2, y, width, 68);
+      context.textAlign = 'center'; context.fillStyle = '#ffe291'; context.font = '800 17px system-ui, sans-serif';
+      context.fillText(cue.title, metrics.width / 2, y + 25, width - 24);
+      context.fillStyle = '#c6ffe9'; context.font = '700 13px system-ui, sans-serif';
+      context.fillText(cue.instruction, metrics.width / 2, y + 49, width - 24);
+      return;
+    }
     if (state.status === "playing" || state.status === 'mission-cue') return;
     if (state.ending?.kind === 'kisses') {
       drawKissesEnding(context, metrics.width, metrics.height, state.ending.elapsed);
@@ -661,6 +705,7 @@ export function createSceneRenderer(runtime) {
     if (state.family) drawFamily(context, { family: state.family, time: state.animationTime, items: state.looseItems,
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
     drawBroichan();
+    drawRetrievalGuidance(view);
     drawSniffPulse();
     drawCuddleCountdown(context, { encounter: state.girls, player: state.player, scale: view.scale });
     drawOverlay(metrics);

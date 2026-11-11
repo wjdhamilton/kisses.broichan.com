@@ -33,7 +33,7 @@ const snapshot = game => game.json(`({mission:state.bedroomStealth, james:{x:sta
   assert.equal(sees({ x: 250, y: 300 }), false, 'Turning away really changes detection.');
 }
 
-// The new object is a generic data-configured prop with the ordinary exclusive
+// The Dyson is a data-configured prop with the ordinary exclusive
 // lease. Helpers cannot claim it even if it is dropped on their work area.
 {
   const game = await gameHarness('?scenario=stealth');
@@ -44,9 +44,10 @@ const snapshot = game => game.json(`({mission:state.bedroomStealth, james:{x:sta
   'The provisional object must be further up the wing inside Elizabeth’s bedroom.');
   assert.equal(game.run(`canStandAt(${item.position.x},${item.position.y},state.player.radius)`), true,
     'The object needs a reachable floor position.');
-  assert.match(game.run('state.bedroomStealth.config.dialogue.request'), /Elizabeth/);
-  assert.equal(item.type, 'placeholder'); assert.equal(item.playerOnly, true);
-  assert.match(item.label, /misplaced object/i); assert.ok(item.appearance.shape);
+  assert.equal(game.run('state.bedroomStealth.config.dialogue.request'), "I'm no usin' some foreign hoover, Broichan! Away and get me the Dyson");
+  assert.match(game.run('state.bedroomStealth.config.dialogue.cue'), /Elizabeth/);
+  assert.equal(item.type, 'vacuum'); assert.equal(item.playerOnly, true);
+  assert.equal(item.label, 'Dyson cordless hoover'); assert.ok(item.appearance.shape);
   assert.equal(item.state, 'misplaced');
   const player = { carryingId: null }, james = { carryingId: null }, pa = { carryingId: null };
   item.state = 'loose';
@@ -108,6 +109,9 @@ async function recruitedGame(fps) {
   assert.equal(game.run('state.family.pa.recruited'), true, 'Actual B must recruit Pa.');
   assert.equal(game.run('state.bedroomStealth.phase'), 'retrieving');
   assert.equal(game.run(`${itemExpr}.state`), 'loose');
+  assert.equal(game.run('state.cameraCue.kind'), 'retrieval');
+  game.until("state.status==='playing'", 5, fps);
+  game.advance(1 / fps, fps);
   assert.equal(game.run('state.james.mode'), 'getting-up', 'James leaves his real sofa with the shared checked climb.');
   assert.ok(game.run('state.james.lyingAmount>0&&state.james.lyingAmount<1'));
   assert.equal(game.run('state.family.hoover.mode'), 'off');
@@ -244,8 +248,10 @@ for (const fps of [30, 60, 120]) {
   game.run(`{
     const blockers=[state.player,...state.girls.girls,state.family.pa,state.family.grandma];
     state.james.sofaRest.exitCandidates.forEach((point,index)=>Object.assign(blockers[index],point));
-    state.family.pa.recruited=true;updateBedroomMission();update(1/60);
+    state.family.pa.recruited=true;updateBedroomMission();
   }`);
+  game.until("state.status==='playing'",5);
+  game.advance(1/60);
   assert.equal(game.run('Number.isFinite(state.james.x)&&Number.isFinite(state.james.y)'),true);
   assert.equal(game.run('state.james.onSofaPhone'),true,'Fully occupied landings must keep James on the sofa.');
   assert.equal(game.run('state.james.waitingToStand'),true);
@@ -291,6 +297,14 @@ for (const fps of [30, 60, 120]) {
   game.until(`state.family.pa.completedCount===${workCount + 1}`, 50, fps);
   assert.equal(game.run('state.family.hoover.mode'), 'off', 'Pa still clears later rug clutter before object delivery.');
   game.until('state.family.pa.mode==="waiting-for-object"&&Math.hypot(state.family.pa.x-state.family.config.pa.waitPoint.x,state.family.pa.y-state.family.config.pa.waitPoint.y)<=2', 40, fps);
+
+  // Waiting for Pa can legitimately end in a later cuddle. Escape through
+  // the actual F control before relocating the fixture into the bedroom;
+  // teleporting the dog alone would leave Lucy holding him remotely.
+  if (game.run('Boolean(state.girls.cuddledBy)')) {
+    game.key('f'); game.until('!state.girls.cuddledBy', 3, fps); game.keyUp('f');
+  }
+  assert.equal(game.run('playerControlLocked()'),false);
 
   // Fixture places the same watcher at his corridor post, looking north. The
   // bedroom wall conceals the object approach. WASD performs actual pickup.
@@ -400,7 +414,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.family.hoover.mode'), 'off', 'A dropped object is still undelivered work for Pa.');
   assert.equal(game.run('state.bedroomStealth.objectDropped'), true);
   game.run('updateHud()');
-  assert.match(game.element('#mission-hint').textContent, /where the object was dropped/,
+  assert.match(game.element('#mission-hint').textContent, /where the Dyson was dropped/,
     'After a catch, the cue must point to the dropped object rather than its original bedroom.');
   // Return to the dropped prop through the real pickup transition. The fixture
   // isolates reacquisition from the separate full collision/avoidance journey.

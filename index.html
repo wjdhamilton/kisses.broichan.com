@@ -11,7 +11,7 @@
     <main class="app-shell">
       <section class="play-area" aria-label="Playable overhead house map">
         <div class="canvas-frame">
-          <canvas id="game-canvas" tabindex="-1" aria-label="Overhead greybox house. WASD to move Broichan, Shift to sprint, Space to sniff or crawl, hold Space near a cat to call Lucy, Q to drop, B for bum-tache, hold T plus WASD to back up while tail sweeping, slide two fingers vertically to zoom, H for controls."></canvas>
+          <canvas id="game-canvas" tabindex="-1" aria-label="Overhead greybox house. WASD to move Broichan, Shift to sprint, Space to sniff, crawl or hide under highlighted furniture, hold Space near a cat to call Lucy, Q to drop, B for bum-tache, hold T plus WASD to back up while tail sweeping, slide two fingers vertically to zoom, H for controls."></canvas>
         </div>
 
         <nav class="furniture-mode" aria-label="Map mode">
@@ -146,7 +146,7 @@
             <label class="lorna-switch"><input id="lorna-enabled" type="checkbox" role="switch" /> Lorna’s pressure enabled</label>
             <p>Switch off for free practice: no patrol, forced returns or tolerance countdown.</p>
           </section>
-          <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to sniff or crawl at a revealed opening, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. Near a cat, hold <kbd>Space</kbd> for 0.6 seconds: Broichan snorts and whines for Lucy. She carries one cat at a time; call her again to release it before asking for another. If she was playing Lego, she brings the cat back there. Releasing Space early cancels the call. Slide two fingers up or down over the map to zoom in or out, centred on Broichan. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
+          <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to sniff or crawl at a revealed opening, <strong>or hide under highlighted furniture</strong>, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. Near a cat, hold <kbd>Space</kbd> for 0.6 seconds: Broichan snorts and whines for Lucy. She carries one cat at a time; call her again to release it before asking for another. If she was playing Lego, she brings the cat back there. Releasing Space early cancels the call. Slide two fingers up or down over the map to zoom in or out, centred on Broichan. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
           <p>Face your target before pressing <kbd>B</kbd>, <kbd>F</kbd> or <kbd>T</kbd>. Broichan turns his rear towards that direction for B or F, and his sweeping tail towards it for T. B shines with an angelic “aaaah!”; F sends gas that way. Hold T to keep sweeping; add <kbd>WASD</kbd> to back tail-first in the chosen direction. Releasing T turns him forward again. Come out from under furniture before posing.</p>
           <p>Julia’s and Elizabeth’s pull-out desks are at the window ends of their beds. Press <kbd>Space</kbd> at either marked side and use <kbd>WASD</kbd> to crawl into the shaded space under the desk and bed. Move back out through either side. The curved front and unshaded bed section stay closed.</p>
           <p>The girls roam first: avoid their three-second cuddles while clearing the rug and furniture. After a cuddle ends, every girl leaves Broichan alone for seven seconds if Elizabeth released him, five for Julia or three for Lucy. A small shrinking ring shows the time until automatic release; an F badge marks a cuddle that needs a fart to escape. Farting unlocks when they get the library Lego out. Press <kbd>F</kbd> to clear their play circle, then back up with <kbd>T</kbd> + <kbd>WASD</kbd> to sweep the Lego into its provisional tub. The <a href="?scenario=girls">focused girls’ setup</a> also exercises bedroom tidying and the separate <a href="?scenario=girls&amp;position=cuddle">cuddle start</a>. Press <kbd>I</kbd> to show or hide the detailed character readouts.</p>
@@ -170,6 +170,6 @@
         </aside>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=197-floor-flight-mute"></script>
+    <script type="module" src="src/game.js?v=198-dyson-guidance"></script>
   </body>
 </html>
