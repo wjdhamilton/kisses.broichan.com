@@ -64,6 +64,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Grandma, Pa and the shared household
 
+- [ ] Make a game out of Broichan attacking the hoover, with an active player interaction such as barking at it, so the hoover phase is not just a spectator sport. The current proximity-triggered attack is an automatic time penalty; design the controls and objective — recorded 11 November 2026.
+
 - [ ] Implement Grandma slowing down Grannie and Grandpa. The current game has a one-use, bounded taxi-arrival delay; settle how the slowing interaction should play out — recorded 11 November 2026.
 
 - [x] Implement distinct greybox Grandma and Pa through shared ordinary-play systems and deterministic `?scenario=grandma-pa` inspection — completed 22 September 2026. Both now first appear in the east lobby after the ordinary living-room and library tasks; Pa waits for a bum-tache call, clears the rug and hoovers, while Grandma moves to help Lorna in the kitchen and waits for a second bum-tache call. An early call sends her back to delay the taxi guests’ entry by one bounded 15-second conversation, protecting the existing tolerance meter. Collision-safe starts, physical navigation/recovery, ownership races and coexistence with James, the girls, Lucy, cats and the tidy objective are checked. Accepted furniture and house geometry are unchanged.
