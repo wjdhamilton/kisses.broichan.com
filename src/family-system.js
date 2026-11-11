@@ -1,5 +1,5 @@
 import { claimItem, ownsItem, storeItem } from './item-ownership.js?v=3-player-only';
-import { canJamesSeeReveal } from './james-recruitment.js?v=25-boundary-dialogue';
+import { canJamesSeeReveal } from './james-recruitment.js?v=27-household-calls';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 

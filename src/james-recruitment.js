@@ -97,13 +97,15 @@ export function requestJamesBedroomWatch(james, config) {
   james.bedroomWatch = {
     config, started: false, waypointIndex: 0, dwellRemaining: 0,
     blockedSeconds: 0, interventions: 0, lastSeen: null,
+    report: null, callQuietRemaining: 0, routineBag: [], randomState: config.seed ?? 17,
   };
   return true;
 }
 
 export function isJamesWatchingBedrooms(james) {
   return Boolean(james?.bedroomWatch?.started
-    && ['to-bedroom-wing', 'watching-bedroom-wing'].includes(james.mode)
+    && ['to-bedroom-wing', 'watching-bedroom-wing', 'household-roaming', 'household-task',
+      'hearing-girl-call', 'answering-girl-call', 'checking-girl-report'].includes(james.mode)
     && !james.onSofaPhone);
 }
 
@@ -113,6 +115,7 @@ export function reactJamesToBedroomSighting(james, position) {
   // This is the sighting's position, never Broichan's live position through
   // the walls. The normal navigation/collision tests govern the intervention.
   duty.lastSeen = { x: position.x, y: position.y };
+  duty.report = null;
   duty.interventions += 1;
   duty.blockedSeconds = 0;
   changeMode(james, 'intervening-bedroom-wing');
@@ -124,14 +127,52 @@ export function finishJamesBedroomReturn(james) {
   if (!james?.bedroomWatch?.lastSeen) return false;
   james.bedroomWatch.lastSeen = null;
   james.bedroomWatch.blockedSeconds = 0;
-  changeMode(james, 'to-bedroom-wing');
+  james.bedroomWatch.callQuietRemaining = james.bedroomWatch.config.girlCall?.quietSeconds ?? 0;
+  changeMode(james, dutyTravelMode(james.bedroomWatch));
   say(james, james.bedroomWatch.config.dialogue?.returned ?? "that's a good dog", null, 4);
   return true;
+}
+
+const dutyTravelMode = duty => duty.config.kind === 'household' ? 'household-roaming' : 'to-bedroom-wing';
+const dutyTaskMode = duty => duty.config.kind === 'household' ? 'household-task' : 'watching-bedroom-wing';
+
+export function callJamesFromGirl(james, girl, position) {
+  const duty = james?.bedroomWatch;
+  if (!duty?.config.girlCall || !duty.started || duty.report || duty.lastSeen
+    || duty.callQuietRemaining > 0 || !isJamesWatchingBedrooms(james)) return false;
+  duty.report = { girlId: girl.id, girlLabel: girl.label, position: { x: position.x, y: position.y },
+    warningRemaining: duty.config.girlCall.warningSeconds, searchRemaining: duty.config.girlCall.searchSeconds,
+    arrived: false };
+  duty.blockedSeconds = 0;
+  duty.approach = null;
+  james.route = []; james.routeTarget = null;
+  changeMode(james, 'hearing-girl-call');
+  say(james, duty.config.girlCall.answer, null, duty.config.girlCall.warningSeconds);
+  return true;
+}
+
+function nextHouseholdTask(duty) {
+  if (duty.config.waypoints.length === 1) { duty.waypointIndex = 0; return; }
+  // A small per-routine stream makes inspection/restart repeatable without
+  // changing the girls' or cats' random choices. No input is the dog's position.
+  const random = () => {
+    duty.randomState = (Math.imul(duty.randomState, 1664525) + 1013904223) >>> 0;
+    return duty.randomState / 4294967296;
+  };
+  if (!duty.routineBag.length) {
+    duty.routineBag = duty.config.waypoints.map((_, index) => index).filter(index => index !== duty.waypointIndex);
+    for (let index = duty.routineBag.length - 1; index > 0; index--) {
+      const other = Math.floor(random() * (index + 1));
+      [duty.routineBag[index], duty.routineBag[other]] = [duty.routineBag[other], duty.routineBag[index]];
+    }
+  }
+  duty.waypointIndex = duty.routineBag.pop();
 }
 
 function updateBedroomWatch(james, dt, context) {
   const duty = james.bedroomWatch;
   if (!duty) return false;
+  duty.callQuietRemaining = Math.max(0, duty.callQuietRemaining - dt);
   if (james.sofaRest && !james.sofaRest.complete) return false;
   if (!duty.started) {
     duty.started = true;
@@ -141,11 +182,17 @@ function updateBedroomWatch(james, dt, context) {
     clearPendingPonder(james);
     say(james, duty.config.dialogue?.start ?? "I'll keep an eye on the bedroom wing.", context);
     if (james.onSofaPhone || james.lyingAmount > 0) beginGettingUp(james, context);
-    else changeMode(james, 'to-bedroom-wing');
+    else changeMode(james, dutyTravelMode(duty));
   }
   // Reuse the existing checked climb down, including occupied-landing waits.
   if (james.mode === 'getting-up') return false;
-  const waypoint = duty.config.waypoints[duty.waypointIndex];
+  const report = duty.report;
+  if (report?.warningRemaining > 0) {
+    report.warningRemaining = Math.max(0, report.warningRemaining - dt);
+    james.moving = false;
+    return true;
+  }
+  const waypoint = report ? { position: report.position, facing: james.facing } : duty.config.waypoints[duty.waypointIndex];
   const speedScale = (duty.config.speed ?? JAMES_RECRUITMENT.speed)
     / (james.config.speed ?? JAMES_RECRUITMENT.speed);
   if (duty.lastSeen) {
@@ -155,39 +202,58 @@ function updateBedroomWatch(james, dt, context) {
     }
     return true;
   }
-  if (james.mode === 'watching-bedroom-wing') {
+  if (report?.arrived) {
+    // Look around the reported patch of floor, never swivel towards an unseen
+    // dog. The actual cone can catch him only if he is still in view.
+    const angle = (duty.config.girlCall.searchSeconds - report.searchRemaining) * Math.PI;
+    james.facing = { x: Math.cos(angle), y: Math.sin(angle) };
+    report.searchRemaining = Math.max(0, report.searchRemaining - dt);
+    if (report.searchRemaining === 0) {
+      duty.report = null; duty.approach = null;
+      duty.callQuietRemaining = duty.config.girlCall.quietSeconds;
+      changeMode(james, dutyTravelMode(duty));
+    }
+    return true;
+  }
+  if (!report && ['watching-bedroom-wing', 'household-task'].includes(james.mode)) {
     // Watch an authored direction. Looking at a dog elsewhere in the house
     // would both reveal hidden information and make the visible gaze untrue.
     james.facing = normalise(waypoint.facing);
     duty.dwellRemaining = Math.max(0, duty.dwellRemaining - dt);
     if (duty.dwellRemaining === 0) {
-      duty.waypointIndex = (duty.waypointIndex + 1) % duty.config.waypoints.length;
-      changeMode(james, 'to-bedroom-wing');
+      if (duty.config.kind === 'household') nextHouseholdTask(duty);
+      else duty.waypointIndex = (duty.waypointIndex + 1) % duty.config.waypoints.length;
+      changeMode(james, dutyTravelMode(duty));
     }
     return true;
   }
-  if (james.mode !== 'to-bedroom-wing') changeMode(james, 'to-bedroom-wing');
-  // A girl heading for her bed can occupy the exact watch anchor. Watch
-  // from a nearby clear point on the same visible patch of floor instead of
-  // repeatedly abandoning that whole corridor post because of her body.
+  const travelMode = report ? 'answering-girl-call' : dutyTravelMode(duty);
+  if (james.mode !== travelMode) changeMode(james, travelMode);
+  // Use a nearby clear approach if someone occupies the exact task anchor.
+  // Routine jobs stay in their reading-room/corridor area; only an actual
+  // sighting or a girl's report can take James into a bedroom.
   const clearance = duty.config.postClearance ?? 36;
-  if (duty.approachIndex !== duty.waypointIndex || !duty.approach || !walkable(james, context, duty.approach)) {
+  const approachKey = report ? 'girl-report' : duty.waypointIndex;
+  if (duty.approachIndex !== approachKey || !duty.approach || !walkable(james, context, duty.approach)) {
     const candidates = [waypoint.position, ...Array.from({ length: 8 }, (_, index) => {
       const angle = index * Math.PI / 4;
       return { x: waypoint.position.x + Math.cos(angle) * clearance,
         y: waypoint.position.y + Math.sin(angle) * clearance };
-    })].filter(point => walkable(james, context, point)
+    })].filter(point => (!waypoint.area || (point.x >= waypoint.area.x && point.y >= waypoint.area.y
+      && point.x <= waypoint.area.x + waypoint.area.width && point.y <= waypoint.area.y + waypoint.area.height))
+      && walkable(james, context, point)
       && !isSightBlocked(point, waypoint.position, context.solids ?? []));
     duty.approach = candidates.find(point => distance(point, waypoint.position) < 0.001)
       ?? candidates.sort((a, b) => distance(james, a) - distance(james, b))[0];
-    duty.approachIndex = duty.waypointIndex;
+    duty.approachIndex = approachKey;
   }
   const hadSearch = Boolean(navigationStates.get(james)?.search);
   if (duty.approach && moveTo(james, duty.approach, 2, dt * speedScale, context)) {
     duty.blockedSeconds = 0;
     duty.dwellRemaining = waypoint.dwellSeconds ?? duty.config.dwellSeconds ?? 3;
     james.facing = normalise(waypoint.facing);
-    changeMode(james, 'watching-bedroom-wing');
+    if (report) { report.arrived = true; changeMode(james, 'checking-girl-report'); }
+    else changeMode(james, dutyTaskMode(duty));
   } else {
     // A browser may spend several frames on the bounded route search. That
     // search is progress, not a blocked route: changing watch points here
@@ -197,12 +263,23 @@ function updateBedroomWatch(james, dt, context) {
     duty.blockedSeconds = james.moving ? 0 : searching ? duty.blockedSeconds
       : searchFailed ? (duty.config.blockedRetrySeconds ?? 2.5) : duty.blockedSeconds + dt;
     if (duty.blockedSeconds >= (duty.config.blockedRetrySeconds ?? 2.5)) {
-      // Retry this post when its route clears. Skipping a blocked corridor
-      // leg could otherwise reverse the visible patrol's authored order.
+      // Retry this task when its route clears, without teleporting or losing
+      // an incremental route search on a slower frame.
       duty.approach = null;
       james.route = []; james.routeTarget = null; james.replanRemaining = 0;
       duty.blockedSeconds = 0;
-      changeMode(james, 'to-bedroom-wing');
+      changeMode(james, travelMode);
+    }
+    if (report) {
+      // A reported sighting goes stale if James cannot make physical progress,
+      // including repeated failed searches. Ordinary household jobs still keep
+      // their unbounded incremental-search/retry contract below the same wall.
+      report.blockedFor = james.moving ? 0 : (report.blockedFor ?? 0) + dt;
+      if (report.blockedFor >= duty.config.girlCall.blockedSeconds) {
+        duty.report = null; duty.approach = null;
+        duty.callQuietRemaining = duty.config.girlCall.quietSeconds;
+        changeMode(james, dutyTravelMode(duty));
+      }
     }
   }
   return true;
@@ -1031,7 +1108,7 @@ export function updateJames(james, dt, context) {
       james.lyingAmount = 0;
       james.onSofaPhone = false;
       james.waitingToStand = false;
-      changeMode(james, james.bedroomWatch?.started ? 'to-bedroom-wing' : james.recruited ? "seeking" : "obstruct");
+      changeMode(james, james.bedroomWatch?.started ? dutyTravelMode(james.bedroomWatch) : james.recruited ? "seeking" : "obstruct");
     }
   } else if (james.mode === "obstruct") {
     lookAtBroichan(james, context);

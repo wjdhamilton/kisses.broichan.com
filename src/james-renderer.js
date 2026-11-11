@@ -82,8 +82,13 @@ const LABELS = {
   "after-store": "ITEM AWAY",
   distracted: "ON HIS PHONE",
   idle: "HELPED!",
-  'to-bedroom-wing': 'TO WATCH THE WING',
-  'watching-bedroom-wing': 'WATCHING THE WING',
+  'to-bedroom-wing': 'HOUSEHOLD JOBS',
+  'watching-bedroom-wing': 'HOUSEHOLD JOBS',
+  'household-roaming': 'HOUSEHOLD JOBS',
+  'household-task': 'HOUSEHOLD JOBS',
+  'hearing-girl-call': 'HEARD THE CALL',
+  'answering-girl-call': 'ANSWERING THE CALL',
+  'checking-girl-report': 'WHERE WAS HE?',
   'intervening-bedroom-wing': 'OUT OF THE BEDROOMS!',
 };
 
@@ -204,6 +209,12 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     line(ctx, [[1, 10], [4 - walk * 3, 15]], "#496f8d", 5);
     skinEllipse(ctx, 23, -10, 4, 5);
     skinEllipse(ctx, 4 - walk * 3, 15, 3, 3);
+  } else if (james.mode === 'household-task') {
+    const reach = Math.sin(time * 5) * 3;
+    line(ctx, [[1, -10], [12, -12], [21 + reach, -8]], '#496f8d', 5);
+    line(ctx, [[1, 10], [12, 12], [21 - reach, 8]], '#496f8d', 5);
+    skinEllipse(ctx, 21 + reach, -8, 3, 3);
+    skinEllipse(ctx, 21 - reach, 8, 3, 3);
   } else if (restoring) {
     // Two forward hands and planted feet read as effort at the game's
     // overhead scale; the world still owns the actual furniture movement.
@@ -266,7 +277,8 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     : james.waitingToStand ? "WAITING TO GET UP" :
     james.mode === "seeking" && james.targetFurnitureId ? "TO THE FURNITURE" :
       james.mode === "after-store" && james.lastCompletedWork === "furniture" ? "FURNITURE RIGHTED" :
-        LABELS[james.mode] ?? "HELPING";
+        james.mode === 'household-task' ? james.bedroomWatch.config.waypoints[james.bedroomWatch.waypointIndex].activity
+          : LABELS[james.mode] ?? "HELPING";
   const label = `JAMES · ${james.mode === 'returning-to-sofa' ? 'BACK TO THE SOFA'
     : james.mode === 'climbing-onto-sofa' ? 'CLIMBING ON' : activity}`;
   ctx.font = "800 10px system-ui, sans-serif";

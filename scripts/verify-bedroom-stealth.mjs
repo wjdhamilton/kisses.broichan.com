@@ -118,71 +118,46 @@ async function recruitedGame(fps) {
   return game;
 }
 
-// Follow the complete live patrol, rather than placing a stand-in guard in
-// Elizabeth's room. James must cover the corridor in both directions, see the
-// actual object, catch a pickup there and finish his route after the return.
+// Household jobs use the same live actor, but never take him into a bedroom.
+// Every activity must be reachable, face its actual work and keep real steps.
 for (const fps of [30, 60, 120]) {
   const game = await recruitedGame(fps);
+  game.run("Object.assign(state.player,{x:500,y:1700})"); // clear the narrow library passage
   const posts = game.json('state.bedroomStealth.config.watch.waypoints');
   const visited = new Set();
-  const firstVisit = [];
-  let caughtInElizabeth = false, completedRound = false;
   const pressureBefore = game.run('state.tolerance');
-  for (let frame = 0; frame < fps * 100 && !completedRound; frame++) {
+  for (let frame = 0; frame < fps * 120 && visited.size < posts.length; frame++) {
     const before = game.json('({x:state.james.x,y:state.james.y,mode:state.james.mode})');
     game.advance(1 / fps, fps);
     if (game.run("!state.james.onSofaPhone&&state.james.mode!=='getting-up'")) {
-      assert.equal(game.run('canAutonomousStand(state.james,state.james)'), true, 'The full patrol must fit the actual house and live cast.');
+      assert.equal(game.run('canAutonomousStand(state.james,state.james)'), true, 'Household movement must fit the actual house and live cast.');
       if (before.mode !== 'getting-up') assert.ok(Math.hypot(game.run('state.james.x') - before.x,
-        game.run('state.james.y') - before.y) <= 125 / fps + 1e-5, 'Every patrol step must be physical.');
+        game.run('state.james.y') - before.y) <= 125 / fps + 1e-5, 'Every household step must be physical.');
     }
-    if (game.run('state.james.mode') !== 'watching-bedroom-wing') continue;
-    const index = game.run('state.james.bedroomWatch.waypointIndex');
-    const post = posts[index];
-    if (!visited.has(post.id)) firstVisit.push(post.id);
+    if (game.run('state.james.mode') !== 'household-task') continue;
+    const post = posts[game.run('state.james.bedroomWatch.waypointIndex')];
     visited.add(post.id);
-    if (post.id === 'corridor-north' || post.id === 'corridor-south') {
-      assert.deepEqual(game.json('state.james.facing'), post.facing);
-      for (const [side, expected] of [[1, true], [-1, false]]) {
-        assert.equal(game.run(`Boolean(detectionAt({x:state.james.x,y:state.james.y+${side * post.facing.y * 60}},
-          restrictedRegions[0],[{id:'james',regionId:state.bedroomStealth.config.regionId,sight:state.bedroomStealth.config.watch.sight}],
-          {james:{position:state.james,facing:state.james.facing}},solids))`), expected,
-        'Both corridor legs must detect in front and permit avoidance behind James.');
-      }
-    }
-    if (post.id === 'elizabeth-room' && !caughtInElizabeth) {
-      assert.equal(game.run(`pointInsideRect(state.james,layers.architecture.floorZones.find(zone=>zone.id==='elizabeth-bedroom').rect)`), true);
-      assert.equal(game.run(`Boolean(detectionAt(${itemExpr}.position,restrictedRegions[0],
-        [{id:'james',regionId:state.bedroomStealth.config.regionId,sight:state.bedroomStealth.config.watch.sight}],
-        {james:{position:state.james,facing:state.james.facing}},solids))`), true,
-      'The real Elizabeth patrol post must see the provisional object location.');
-      game.run(`Object.assign(state.player,${itemExpr}.position,{velocity:{x:0,y:0},action:null});maybePickUp();checkRestrictedDetection();`);
-      assert.equal(game.run('state.player.forcedReturn.returnData.watcherId'), 'james');
-      assert.equal(game.run(`${itemExpr}.state`), 'loose');
-      assert.equal(game.run(`${itemExpr}.ownerId`), null);
-      caughtInElizabeth = true;
-    }
-    completedRound = visited.size === posts.length && post.id === 'lower-corridor'
-      && caughtInElizabeth && game.run('state.bedroomStealth.returns') === 1;
+    assert.ok(post.activity);
+    assert.deepEqual(game.json('state.james.facing'), post.facing, 'His task determines his visible gaze.');
+    assert.equal(game.run(`layers.architecture.floorZones.filter(zone=>zone.id.endsWith('-bedroom')).some(zone=>pointInsideRect(state.james,zone.rect))`), false,
+      'Routine household jobs must not be a renamed patrol into the bedrooms.');
   }
-  assert.equal(completedRound, true, `The patrol must reach every post and return after the Elizabeth catch at ${fps} fps.`);
-  assert.ok(firstVisit.indexOf('corridor-north') < firstVisit.indexOf('elizabeth-room'));
-  assert.ok(firstVisit.indexOf('elizabeth-room') < firstVisit.indexOf('corridor-south'));
+  assert.equal(visited.size, posts.length, `All reading/music and corridor jobs must be reachable at ${fps} fps.`);
   assert.equal(game.run('state.lorna.mode'), 'cooking');
-  assert.equal(game.run('state.tolerance'), pressureBefore, 'The longer patrol remains active in pressure-free play.');
+  assert.equal(game.run('state.tolerance'), pressureBefore, 'Household work remains active in pressure-free play.');
 }
 
-// An occupied corridor cannot be crossed or permanently remove the upper-wing
-// posts. Once the obstacle clears, the ordinary route must resume on its own.
+// An occupied corridor cannot be crossed or permanently remove a household job.
 {
   const game = await recruitedGame(60);
-  game.until("state.james.mode==='watching-bedroom-wing'&&state.james.bedroomWatch.waypointIndex===1", 60);
-  game.run("solids.push({id:'qa-upper-corridor-block',type:'rect',x:80,y:1150,width:90,height:12})");
+  game.until("state.james.mode==='household-task'", 60);
+  game.run(`state.james.bedroomWatch.waypointIndex=3;state.james.mode='household-roaming';
+    solids.push({id:'qa-upper-corridor-block',type:'rect',x:80,y:1150,width:90,height:12})`);
   game.advance(12);
   assert.ok(game.run('state.james.y') > 1162, 'A blocked upper corridor must physically stop James.');
   assert.equal(game.run('canAutonomousStand(state.james,state.james)'), true);
   game.run("solids.splice(solids.findIndex(solid=>solid.id==='qa-upper-corridor-block'),1)");
-  game.until("state.james.mode==='watching-bedroom-wing'&&state.bedroomStealth.config.watch.waypoints[state.james.bedroomWatch.waypointIndex].id==='elizabeth-room'", 75);
+  game.until("state.james.mode==='household-task'&&state.james.bedroomWatch.waypointIndex===3", 75);
   assert.equal(game.run('canAutonomousStand(state.james,state.james)'), true);
 }
 
@@ -256,7 +231,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.james.onSofaPhone'),true,'Fully occupied landings must keep James on the sofa.');
   assert.equal(game.run('state.james.waitingToStand'),true);
   game.run(`{const homes=${JSON.stringify(homes)};[state.player,...state.girls.girls,state.family.pa,state.family.grandma].forEach((actor,index)=>Object.assign(actor,homes[index]));}`);
-  game.until("state.james.mode==='watching-bedroom-wing'",60,60);
+  game.until("state.james.mode==='household-task'",60,60);
   assert.equal(game.run('canAutonomousStand(state.james,state.james)'),true);
 }
 
@@ -265,7 +240,7 @@ for (const fps of [30, 60, 120]) {
   const watcherStart = game.json('state.watcherStates');
   const sofa = game.json('state.james.sofaRest.seatPoint');
   let sawFloorMovement = false;
-  for (let frame = 0; frame < fps * 45 && game.run('state.james.mode') !== 'watching-bedroom-wing'; frame++) {
+  for (let frame = 0; frame < fps * 45 && game.run('state.james.mode') !== 'household-task'; frame++) {
     const before = game.json('({x:state.james.x,y:state.james.y,mode:state.james.mode})');
     game.advance(1 / fps, fps);
     if (game.run("!state.james.onSofaPhone&&state.james.mode!=='getting-up'")) {
@@ -274,7 +249,7 @@ for (const fps of [30, 60, 120]) {
       sawFloorMovement ||= game.run('state.james.moving');
     }
   }
-  assert.equal(game.run('state.james.mode'), 'watching-bedroom-wing'); assert.equal(sawFloorMovement, true);
+  assert.equal(game.run('state.james.mode'), 'household-task'); assert.equal(sawFloorMovement, true);
   assert.ok(game.run(`Math.hypot(state.james.x-${sofa.x},state.james.y-${sofa.y})>200`));
   assert.equal(game.run("floorActors().filter(actor=>actor.id==='james').length"), 1);
   assert.deepEqual(game.json('state.watcherStates'), watcherStart, 'Cooking Lorna must not also patrol.');
@@ -332,9 +307,11 @@ for (const fps of [30, 60, 120]) {
   game.run(`{const hide=concealmentById.get('lucy-daybed-under');Object.assign(state.player,{x:hide.entryPoint.x,y:hide.entryRegion.y+10,action:null,velocity:{x:0,y:0}})}`);
   game.key(' '); game.keyUp(' ');
   assert.equal(game.run('state.player.crawlSpaceId'), 'lucy-daybed-under');
+  game.key('s'); game.until('bedroomSightPoints().length===0', 2, fps); game.keyUp('s');
   const detections = game.run('state.bedroomStealth.detections');
   game.run(`{
-    const post=state.bedroomStealth.config.watch.waypoints[1];
+    const door=layers.architecture.doors.find(candidate=>candidate.id==='lucy-bedroom-door').portal;
+    const post={position:{x:door.x+door.width+66,y:door.y+door.height/2}};
     const dx=state.player.x-post.position.x,dy=state.player.y-post.position.y,length=Math.hypot(dx,dy);
     Object.assign(state.james,post.position,{mode:'watching-bedroom-wing',facing:{x:dx/length,y:dy/length},route:[]});
     Object.assign(state.james.bedroomWatch,{waypointIndex:1,dwellRemaining:30,lastSeen:null});
@@ -342,15 +319,15 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`Boolean(detectionAt(state.player,
     restrictedRegions.find(region=>region.id===state.bedroomStealth.config.regionId),
     [{id:'james',regionId:state.bedroomStealth.config.regionId,sight:state.bedroomStealth.config.watch.sight}],
-    {james:{position:state.james,facing:state.james.facing}},solids))`), true,
-    'The same real body position must be visible to James without the hide flag, so walls cannot accidentally satisfy this hiding test.');
+    {james:{position:state.james,facing:state.james.facing}},solids.filter(solid=>solid.id!=='lucy-daybed')))`), true,
+    'Removing only the supporting bed from this diagnostic ray must expose the fully covered body; other walls remain in the test.');
   game.run('checkRestrictedDetection()');
   assert.equal(game.run('state.player.forcedReturn'), null, 'Active bed concealment must suppress an otherwise-positive James sighting.');
   game.run(`{const post=state.bedroomStealth.config.watch.waypoints[0];Object.assign(state.james,post.position,{facing:{...post.facing}});state.james.bedroomWatch.waypointIndex=0;}`);
   game.advance(.2, fps);
   assert.equal(game.run('state.bedroomStealth.detections'), detections);
   assert.equal(game.run(`${itemExpr}.ownerId`), 'player');
-  game.key('w'); game.advance(.8, fps); game.keyUp('w');
+  game.key('w'); game.until('state.player.crawlSpaceId===null', 3, fps); game.keyUp('w');
   assert.equal(game.run('state.player.crawlSpaceId'), null, 'WASD must physically leave the bed concealment.');
 
   // A real sighting in the clear corridor locks controls. A temporary barrier
@@ -479,4 +456,4 @@ for (const fps of [30, 60, 120]) {
     assert.ok(frames>150,'The fixture must outlast the normal blocked retry interval.');
   } finally {globalThis.performance=originalPerformance;}
 }
-console.log('Bedroom stealth PASS: ordering, actual Pa B, physical James transition, complete corridor/Elizabeth patrol and blocked recovery, actual gaze, bounded occluded sight, pickup/drop/ownership, Space hiding, blocked physical returns with clear-floor object drops and reacquisition, one-clock pressure and practice, Pa delivery/hoover gate, full cast and seeded restart at 30/60/120 fps.');
+console.log('Bedroom stealth PASS: ordering, actual Pa B, physical James transition, reading/music and corridor household jobs and blocked recovery, actual gaze, bounded occluded sight, pickup/drop/ownership, Space hiding, blocked physical returns with clear-floor object drops and reacquisition, one-clock pressure and practice, Pa delivery/hoover gate, full cast and seeded restart at 30/60/120 fps.');

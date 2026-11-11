@@ -1,9 +1,9 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=11-directional-return';
 import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=42-floor-return-flight';
 import { floorCats, blockingCats } from './cat-system.js?v=13-floor-return-flight';
-import { familyActors, rugItemsRemaining } from './family-system.js?v=10-pa-pace-barks';
+import { familyActors, rugItemsRemaining } from './family-system.js?v=11-household-calls';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=5-shared-geometry';
-import { bedroomMissionText } from './bedroom-stealth.js?v=5-dyson-guidance';
+import { bedroomMissionText } from './bedroom-stealth.js?v=8-exposed-rear';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
 // Presentation reads the current game; it never owns simulation state.
@@ -251,8 +251,11 @@ export function createGameHud(runtime) {
       storing: "He’s putting it away. Leave the passage clear.",
       "after-store": "That item is away. James pauses before choosing what to do next.",
       distracted: "He’s stopped to look at his phone! Face him and flash B again.",
-      'to-bedroom-wing': 'James is walking to his watch point; his gaze follows his actual movement.',
-      'watching-bedroom-wing': 'James is watching along his visible facing. Wait for him to turn; Space hides under Lucy’s bed.',
+      'household-roaming': 'James has jobs in the reading/music room and back corridor. Slip past while he is occupied.',
+      'household-task': 'James is occupied with a household job. His sight follows where he actually faces.',
+      'hearing-girl-call': 'A girl called James. Hide under highlighted furniture with Space, or get clear!',
+      'answering-girl-call': 'James is going to where the girl saw Broichan.',
+      'checking-girl-report': 'James is checking the reported spot. Stay out of his sight.',
       'intervening-bedroom-wing': 'James is sending Broichan back through the permitted doorway.',
       idle: "James is looking for more loose items to put away.",
     };

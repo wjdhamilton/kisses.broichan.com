@@ -188,8 +188,13 @@ for (const id of layers.collisionGeometry.closedFixtureIds) {
   if (shape) originalSolids.push({ id, ...shape });
 }
 for (const item of layers.furniture.filter(entity => entity.collides)) {
-  const shape = entityCollider(item);
-  if (shape) originalSolids.push({ id: item.id, ...shape });
+  // Deployed curved desks were added after the original rectangle fixture.
+  // Scan every authored part independently; keep the strict full-scan oracle
+  // and source-order assertions rather than replacing them with runtime data.
+  const shapes = item.collisionParts
+    ? item.collisionParts.map(part => entityCollider({ rect: part, rotationDegrees: part.rotationDegrees }))
+    : [entityCollider(item)];
+  for (const shape of shapes) if (shape) originalSolids.push({ id: item.id, ...shape });
 }
 assert.deepEqual(runtime.geometry.solids, originalSolids, 'Rebuilding the accepted layout preserves all collider shapes and source order.');
 for (let query = 0; query < 1200; query += 1) {

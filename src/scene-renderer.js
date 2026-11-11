@@ -1,9 +1,10 @@
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=1';
+import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=1';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=11-directional-return";
-import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=29-hoover-bites";
-import { drawJames } from "./james-renderer.js?v=12-bedroom-watch";
-import { isJamesWatchingBedrooms } from './james-recruitment.js?v=25-boundary-dialogue';
+import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=30-exposed-rear";
+import { drawJames } from "./james-renderer.js?v=13-household-calls";
+import { isJamesWatchingBedrooms } from './james-recruitment.js?v=27-household-calls';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=29-floor-return-flight";
 import { drawCats } from "./cat-renderer.js?v=9-floor-return-flight";
@@ -595,17 +596,28 @@ export function createSceneRenderer(runtime) {
       // A small braced, shaking attack pose; the physical body stays collision-safe.
       context.translate(Math.sin(state.animationTime * 33) * 1.5, Math.cos(state.animationTime * 29));
     }
-    drawBroichanGlory(context, { player, pose, time: state.animationTime });
-    const anchors = drawBroichanBody(context, { player, pose, time: state.animationTime });
-
     const carried = state.looseItems.find((item) => item.id === player.carryingId);
-    if (carried) {
-      const carriedPose = playerCarriedItemPose();
-      context.save();
-      context.translate(carriedPose.position.x, carriedPose.position.y);
-      context.rotate(Math.atan2(carriedPose.direction.y, carriedPose.direction.x));
-      drawItemToken(carried, true);
-      context.restore();
+    const drawBody = () => {
+      drawBroichanGlory(context, { player, pose, time: state.animationTime });
+      drawBroichanBody(context, { player, pose, time: state.animationTime });
+      if (carried) {
+        const carriedPose = playerCarriedItemPose();
+        context.save();
+        context.translate(carriedPose.position.x, carriedPose.position.y);
+        context.rotate(Math.atan2(carriedPose.direction.y, carriedPose.direction.x));
+        drawItemToken(carried, true);
+        context.restore();
+      }
+    };
+    const cover = isCrawling ? runtime.layers.concealmentZones.find(zone => zone.id === player.crawlSpaceId) : null;
+    const coverRect = crawlCoverRect(cover, runtime.furnitureById.get(cover?.furnitureId));
+    if (cover?.hidesFromWatchers) {
+      context.save(); clipCrawlCover(context, coverRect);
+      context.globalAlpha = 0.25; drawBody(); context.restore();
+      context.save(); clipCrawlCover(context, coverRect, true);
+      drawBody(); context.restore();
+    } else {
+      drawBody();
     }
 
     context.restore();
@@ -622,7 +634,9 @@ export function createSceneRenderer(runtime) {
       ? "BROICHAN • ATTACKING HOOVER"
       : player.impactRecovery > 0
       ? "BROICHAN • STUNNED"
-      : player.forcedReturn ? "BROICHAN • RETURNING" : isCrawling ? "BROICHAN • CRAWLING"
+      : player.forcedReturn ? "BROICHAN • RETURNING" : cover?.hidesFromWatchers
+        ? uncoveredPlayerPoints(player, cover, pose, state.animationTime, coverRect).length ? 'BROICHAN • STILL EXPOSED' : 'BROICHAN • HIDDEN'
+        : isCrawling ? "BROICHAN • CRAWLING"
         : pose.kind === "bumtache" ? "BUM-TACHE!" : pose.kind === "sweep" ? "TAIL SWEEP"
           : pose.kind === "fart" ? "FART!" : "BROICHAN";
     const labelHeight = pose.kind === "bumtache" ? 48 : player.impactRecovery > 0 ? 38 : 28;

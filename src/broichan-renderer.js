@@ -175,6 +175,16 @@ export function broichanAnchors(player, pose = {}, time = 0) {
   return anchorsForRig(player, rig(player, pose, time));
 }
 
+// Concealment tests the drawn haunches, body, muzzle and tail, rather than
+// granting invisibility as soon as the small movement circle enters a bed.
+export function broichanCrawlSightPoints(player, pose = {}, time = 0) {
+  const r = rig(player, pose, time);
+  const anchors = anchorsForRig(player, r);
+  const tail = tailShape(r, pose);
+  return [player, ...bodyOutline(0).filter((_, index) => index % 16 === 0).map(point => worldPoint(player, r, point)),
+    anchors.bum, anchors.mouth, worldPoint(player, r, tail.root), worldPoint(player, r, tail.tip)];
+}
+
 /** The visible tail's root, tip and direction, shared with sweep interactions. */
 export function sweepTailGeometry(player, pose = {}, time = 0) {
   const r = rig(player, pose, time);

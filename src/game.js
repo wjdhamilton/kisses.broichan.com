@@ -1,7 +1,8 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
+import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=1';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=12-hoover-barks';
-import { createGameHud } from './game-hud.js?v=11-pa-pace-barks';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=15-exposed-rear';
+import { createGameHud } from './game-hud.js?v=14-exposed-rear';
 import { mountGameInput } from './game-input.js?v=1';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=2-bedroom-desks';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
@@ -11,17 +12,17 @@ import { entityCollider, circleTouchesSolid, contactNormal, localPoint } from ".
 import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-actions";
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
-import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=29-hoover-bites";
-import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn } from "./james-recruitment.js?v=25-boundary-dialogue";
+import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=30-exposed-rear";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=27-household-calls";
 import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=3-player-only";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=42-floor-return-flight";
 import { girlsScenario } from "./girls-scenario.js?v=23-cuddle-countdown";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=13-floor-return-flight";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=10-pa-pace-barks";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=11-household-calls";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=6-pa-pace";
-import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination } from './bedroom-stealth.js?v=5-dyson-guidance';
+import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=8-exposed-rear';
 import { isSightBlocked } from './visibility.js?v=1';
 import { createLornaHousehold } from "./lorna-household.js?v=1";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
@@ -359,7 +360,7 @@ function canStandAt(x, y, radius, { ignoredGirlId = null, ignoredActorIds = [] }
   // The entry strip doubles as the one permitted way back out. It remains
   // data-authored, so crawling cannot leak through another side of furniture.
   const insideCrawlEntry = activeCrawlSpace?.entryRegion && pointInsideRect({ x, y }, activeCrawlSpace.entryRegion);
-  if (activeCrawlSpace && !insideCrawlTunnel && !insideCrawlEntry) return false;
+  if (activeCrawlSpace && !state.player.forcedReturn && !insideCrawlTunnel && !insideCrawlEntry) return false;
   const ignoredSolidIds = insideCrawlTunnel || insideCrawlEntry
     ? new Set(activeCrawlSpace.ignoredSolidIds ?? [activeCrawlSpace.furnitureId])
     : new Set();
@@ -559,7 +560,15 @@ function newState() {
   if (scenario === 'stealth') {
     girls.legoStage = 'out';
     for (const block of girls.lego) block.tidy = true;
-    for (const girl of girls.girls) { girl.mode = 'mischief'; girl.leftPlayArea = true; }
+    for (const girl of girls.girls) {
+      girl.mode = 'mischief'; girl.leftPlayArea = true;
+      const setup = bedroomStealth.config.inspection.girls[girl.id];
+      if (setup && !hitsSolid(setup.position.x, setup.position.y, girl.radius)) {
+        Object.assign(girl, setup.position, { facing: { ...setup.facing },
+          wanderPause: bedroomStealth.config.inspection.girlPauseSeconds,
+          roamActivityRemaining: bedroomStealth.config.inspection.girlPauseSeconds });
+      }
+    }
   }
   const impactQa = scenario === "impact";
   const restrictedQa = scenario === "restricted";
@@ -1435,10 +1444,14 @@ function beginBedroomWingReturn(watcher, region) {
   state.player.action = null;
   choir.stop();
   clearMovementKeys();
-  state.player.crawlSpaceId = null;
   state.player.impactRecovery = 0;
   state.player.impactBounceRemaining = 0;
   const dropped = watcher.id === 'james' ? releaseCarriedItem({ allowedRegion: region }) : null;
+  // Keep an exposed dog's current crawl passage open until he physically
+  // emerges. Clearing it here would strand his collision circle inside a bed.
+  Object.assign(state.player, beginRestrictedReturn(state.player, {
+    ...region.forcedReturn, route: [], watcherId: watcher.id,
+  }));
   const route = findForcedReturnRoute({
     start: state.player,
     returnData: region.forcedReturn,
@@ -1447,9 +1460,7 @@ function beginBedroomWingReturn(watcher, region) {
   });
   // A blocked exit costs time and retries; it never discards the sighting or
   // teleports the dog. James's catch has already released mouth ownership.
-  Object.assign(state.player, beginRestrictedReturn(state.player, {
-    ...region.forcedReturn, route: route ?? [], watcherId: watcher.id,
-  }));
+  state.player.forcedReturn.returnData.route = route ?? [];
   state.player.forcedReturn.replanRemaining = 0.5;
   if (watcher.id === 'james') {
     reactJamesToBedroomSighting(state.james, state.player);
@@ -1492,7 +1503,7 @@ function updateForcedReturn(dt) {
   const step = nextForcedReturnStep({
     position: player,
     forcedReturn: player.forcedReturn,
-    dt,
+    dt: player.crawlSpaceId ? dt * crawlSpeedAtDepth(activeCrawlContext().depth) / player.forcedReturn.returnData.runSpeed : dt,
   });
   const movement = movePlayer(step.position.x - player.x, step.position.y - player.y);
   if (!movement.movedX || !movement.movedY) {
@@ -1525,6 +1536,12 @@ function updateForcedReturn(dt) {
     x: (step.position.x - previousPosition.x) / dt,
     y: (step.position.y - previousPosition.y) / dt,
   };
+  if (player.crawlSpaceId) {
+    const zone = concealmentById.get(player.crawlSpaceId);
+    const touchingHost = solids.some(solid => (zone.ignoredSolidIds ?? [zone.furnitureId]).includes(solid.id)
+      && circleTouchesSolid(player.x, player.y, player.radius, solid));
+    if (!insideCrawlRect(player, zone.traversalRect) && !touchingHost) player.crawlSpaceId = null;
+  }
   // Advance through every authored/grid route waypoint. Without this, a
   // multi-waypoint return reaches the first turn and remains locked there.
   player.forcedReturn = step.forcedReturn;
@@ -1533,6 +1550,7 @@ function updateForcedReturn(dt) {
     player.y = step.position.y;
     player.velocity = { x: 0, y: 0 };
     player.forcedReturn = null;
+    player.crawlSpaceId = null;
     if (returningWatcherId === 'james') {
       state.bedroomStealth.returns += 1;
       finishJamesBedroomReturn(state.james);
@@ -1541,18 +1559,23 @@ function updateForcedReturn(dt) {
   }
 }
 
-function checkRestrictedDetection() {
+function bedroomSightPoints() {
   const crawlSpace = state.player.crawlSpaceId ? concealmentById.get(state.player.crawlSpaceId) : null;
-  const hidden = crawlSpace?.hidesFromWatchers && (!crawlSpace.partialBedCrawl
-    || insideCrawlRect(state.player, crawlSpace.traversalRect, state.player.radius));
-  if (state.player.forcedReturn || hidden) return;
+  return uncoveredPlayerPoints(state.player, crawlSpace, playerVisualPose(), state.animationTime,
+    crawlCoverRect(crawlSpace, furnitureById.get(crawlSpace?.furnitureId)));
+}
+
+function checkRestrictedDetection() {
+  if (state.player.forcedReturn) return;
+  const visiblePoints = bedroomSightPoints();
+  if (!visiblePoints.length) return;
   const stealth = state.bedroomStealth;
   if (stealth && isJamesWatchingBedrooms(state.james)) {
     const region = restrictedRegions.find(candidate => candidate.id === stealth.config.regionId);
     const watcher = { id: 'james', label: 'James', regionId: region.id, sight: stealth.config.watch.sight };
-    const detection = detectionAt(state.player, region, [watcher], {
+    const detection = isInRestrictedRegion(state.player, region) && visiblePoints.some(point => detectionAt(point, region, [watcher], {
       james: { position: state.james, facing: state.james.facing },
-    }, solids);
+    }, solids));
     if (detection) { beginBedroomWingReturn(watcher, region); return; }
   }
   if (!tuning.lornaEnabled || state.lorna) return;
@@ -1563,6 +1586,33 @@ function checkRestrictedDetection() {
       return;
     }
   }
+}
+
+function updateBedroomGirlCalls(dt) {
+  const mission = state.bedroomStealth;
+  if (!mission || mission.phase === 'waiting-for-pa') return;
+  for (const id of Object.keys(mission.girlCallCooldowns)) {
+    mission.girlCallCooldowns[id] = Math.max(0, mission.girlCallCooldowns[id] - dt);
+  }
+  mission.girlAlert = state.james?.bedroomWatch?.report ?? null;
+  const config = mission.config.watch.girlCall;
+  if (!config || mission.girlAlert || !isJamesWatchingBedrooms(state.james)) return;
+  const region = restrictedRegions.find(candidate => candidate.id === mission.config.regionId);
+  const girl = bedroomGirlSighting(state.girls?.girls ?? [], state.player, region, solids,
+    config.sight, false, mission.girlCallCooldowns, bedroomSightPoints());
+  if (girl && callJamesFromGirl(state.james, girl, state.player)) {
+    girl.speech = config.call; girl.speechRemaining = config.warningSeconds;
+    mission.girlCallCooldowns[girl.id] = config.cooldownSeconds;
+    mission.girlCalls += 1;
+    mission.girlAlert = state.james.bedroomWatch.report;
+    setMessage(`${girl.label} calls: “${config.call}” Hide before James arrives!`);
+  }
+}
+
+function girlsShouldCallInWing() {
+  const mission = state.bedroomStealth;
+  return mission && mission.phase !== 'waiting-for-pa' && isInRestrictedRegion(state.player,
+    restrictedRegions.find(candidate => candidate.id === mission.config.regionId));
 }
 
 function updateWatchers(dt) {
@@ -1664,7 +1714,7 @@ function enterCrawlSpace(zone) {
   state.player.action = null;
   setMessage(
     zone.hidesFromWatchers
-      ? `Broichan is hidden ${zone.label.toLowerCase()}. WASD controls are unchanged while he hides.`
+      ? `Broichan is crawling ${zone.label.toLowerCase()}. Keep going until his rear is under cover; WASD controls are unchanged.`
       : "Broichan is crawling under the grey sofa. WASD controls are unchanged while he crawls.",
   );
 }
@@ -2036,7 +2086,7 @@ function update(dt) {
       cats: state.cats,
       solids,
       callHeld: heldKeys.has('space'),
-      playerBusy: Boolean(state.player.forcedReturn || state.family?.attackRemaining > 0),
+      playerBusy: Boolean(state.player.forcedReturn || state.family?.attackRemaining > 0 || girlsShouldCallInWing()),
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       planRoute: planGirlRoute,
       seatAvailable: id => !jamesReservesSofa(id)
@@ -2076,6 +2126,7 @@ function update(dt) {
     if (checkCompletion()) return;
   }
   if (state.status !== "playing") return;
+  updateBedroomGirlCalls(dt);
   if (state.james) {
     updateJames(state.james, dt, {
       items: state.looseItems, destinations: layers.storageDestinations, player: state.player,
@@ -2091,6 +2142,7 @@ function update(dt) {
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       onMessage: setMessage,
     });
+    if (state.bedroomStealth) state.bedroomStealth.girlAlert = state.james.bedroomWatch?.report ?? null;
     if (checkCompletion()) return;
   }
 
