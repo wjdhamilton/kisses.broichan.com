@@ -23,6 +23,7 @@ This is the current design record. Implementation status is recorded separately 
 - Looking back is an automatic part of sweeping and bum-tache, **not a separately controlled movement** (James's correction during implementation).
 - Ordinary movement has four animation states: sitting when stationary, walking, running and crouching. Sitting must be still, including the tail. Under furniture he stays crouched when stopped. Walking and running need distinct canine gaits. Visual transitions must not delay movement input.
 - He carries ordinary loose items in his mouth. Lego is cleared using his tail.
+- Put-away circles accept the correct carried item as soon as its collision radius touches the visible target, rather than requiring the whole item inside. Broichan uses the rendered mouth-item position; walls/furniture block delivery. Overlapping markers prefer the correct destination. James and Pa share the same contact/ownership transition. Verified for all four fixed targets at 30/60/120 fps and a browser book delivery on 11 November 2026; target placement and house geometry are unchanged.
 - Cats intimidate him and can obstruct his route. A nearby operating hoover provokes him to attack; recruitment never gives him direct control of the hoover.
 
 ## Bum-tache and recruitment

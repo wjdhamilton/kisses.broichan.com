@@ -98,8 +98,8 @@ for (const otherId of ['player', 'james']) {
     assert.equal(ownsItem(first, item, firstId), true);
     assert.equal(releaseItem(second, item, secondId, point(0, 0)), false);
     assert.equal(storeItem(first, item, firstId, { ...shelf, id: 'wrong-shelf' }, shelf.position), false);
-    assert.equal(storeItem(first, item, firstId, shelf, point(370, 100)), false,
-      'The entire carried item must reach its actual storage zone.');
+    assert.equal(storeItem(first, item, firstId, shelf, point(363.99, 100)), false,
+      'A carried item must touch its actual storage zone.');
     assert.equal(storeItem(first, item, firstId, shelf, shelf.position), true);
     assert.equal(storeItem(first, item, firstId, shelf, shelf.position), false,
       'A delivery can count only once.');

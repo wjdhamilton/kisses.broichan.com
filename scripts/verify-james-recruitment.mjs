@@ -466,8 +466,8 @@ for (const [firstOwner, nextOwner] of [['player', 'james'], ['james', 'player']]
   assert.equal(storeItem(first, item, firstOwner, { ...destination, id: 'wrong-shelf' }, destination.position), false);
   assert.equal(storeItem(first, item, firstOwner, { ...destination, accepts: ['shoe'] }, destination.position), false);
   assert.equal(storeItem(first, item, firstOwner, destination,
-    point(destination.position.x + destination.radius - item.radius + 0.01, destination.position.y)), false,
-    'A partly overlapping item cannot be stored.');
+    point(destination.position.x + destination.radius + item.radius + 0.01, destination.position.y)), false,
+    'An item beyond contact with the target cannot be stored.');
   assert.equal(storeItem(first, item, firstOwner, { ...destination, position: point(1, 1) }, destination.position), false,
     'An owned item cannot be stored remotely.');
   assert.equal(releaseItem(first, item, firstOwner, point(210, 210)), true);
@@ -476,8 +476,8 @@ for (const [firstOwner, nextOwner] of [['player', 'james'], ['james', 'player']]
   assert.equal(first.carryingId, null);
   assert.equal(claimItem(next, item, nextOwner), true, 'Dropped items must be available to the other actor.');
   assert.equal(storeItem(next, item, nextOwner, destination,
-    point(destination.position.x + destination.radius - item.radius, destination.position.y)), true,
-    'An item stores when its whole logical bound reaches the destination boundary.');
+    point(destination.position.x + destination.radius + item.radius, destination.position.y)), true,
+    'An item stores on contact with the visible destination boundary.');
   assert.equal(item.state, 'stored');
   assert.equal(item.ownerId, null);
   assert.equal(next.carryingId, null);

@@ -13,14 +13,14 @@ import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-acti
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
 import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=30-exposed-rear";
-import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=27-household-calls";
-import { claimItem, releaseItem, storeItem } from "./item-ownership.js?v=3-player-only";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=28-target-contact";
+import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=42-floor-return-flight";
 import { girlsScenario } from "./girls-scenario.js?v=23-cuddle-countdown";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=13-floor-return-flight";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=11-household-calls";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=12-target-contact";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=6-pa-pace";
 import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=8-exposed-rear';
 import { isSightBlocked } from './visibility.js?v=1';
@@ -1909,9 +1909,11 @@ function maybeStore() {
   if (!state.player.carryingId) return;
   const item = state.looseItems.find((candidate) => candidate.id === state.player.carryingId);
   const carriedPose = playerCarriedItemPose();
-  const destination = activeStorageDestinations().find((candidate) => (
-    Math.hypot(candidate.position.x - carriedPose.position.x, candidate.position.y - carriedPose.position.y) + item.radius <= candidate.radius
-  ));
+  const touching = activeStorageDestinations().filter(candidate =>
+    itemTouchesDestination(item, candidate, carriedPose.position)
+      && !isSightBlocked(carriedPose.position, candidate.position, solids)
+      && !isSightBlocked(state.player, carriedPose.position, solids));
+  const destination = touching.find(candidate => candidate.id === item.correctStorageId) ?? touching[0];
   if (!destination) {
     state.lastRejectedDestinationId = null;
     return;
@@ -1926,8 +1928,6 @@ function maybeStore() {
     return;
   }
 
-  if (item.playerOnly && (isSightBlocked(carriedPose.position, destination.position, solids)
-      || isSightBlocked(state.player, carriedPose.position, solids))) return;
   if (!storeItem(state.player, item, "player", destination, carriedPose.position)) return;
   updateBedroomMission();
   state.lastRejectedDestinationId = null;

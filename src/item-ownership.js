@@ -24,10 +24,18 @@ export function releaseItem(actor, item, ownerId, position) {
   return true;
 }
 
+// The visible destination is a contact target, not a container that the whole
+// carried token must fit inside. Use the same boundary for detection and storage.
+export function itemTouchesDestination(item, destination, itemPosition) {
+  return Boolean(item && destination && itemPosition &&
+    Math.hypot(itemPosition.x - destination.position.x, itemPosition.y - destination.position.y)
+      <= destination.radius + item.radius);
+}
+
 export function storeItem(actor, item, ownerId, destination, itemPosition) {
   if (!ownsItem(actor, item, ownerId) || !destination || !itemPosition ||
       item.correctStorageId !== destination.id || !destination.accepts.includes(item.type) ||
-      Math.hypot(itemPosition.x - destination.position.x, itemPosition.y - destination.position.y) + item.radius > destination.radius) return false;
+      !itemTouchesDestination(item, destination, itemPosition)) return false;
   item.state = "stored";
   item.position = { ...destination.position };
   item.ownerId = null;

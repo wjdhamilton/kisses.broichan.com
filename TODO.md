@@ -27,6 +27,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Controls and display
 
+- [x] Make put-away target contact register when the carried item touches its ring, with solid obstruction checks and correct-target priority for overlapping markers — completed 11 November 2026.
 - [x] Add a clearly labelled Mute/Unmute button beside Details for music and sound effects; keep the preference across reloads and level changes — completed 10 November 2026.
 
 - [x] Make the house walls white — completed 17 September 2026.
