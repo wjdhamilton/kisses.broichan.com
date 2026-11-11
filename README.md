@@ -95,7 +95,9 @@ The compact-body/tap refinement passes `verify-compact-pose-and-taps.mjs` (const
 
 Pending work: [project TODO list](TODO.md).
 
-Run it locally with:
+Double-click `Start Server.command` in the project folder to start the local server in Terminal. Leave that window open while playing; press Control-C there to stop it. If this project's server is already running, the shortcut leaves it running.
+
+Or run it locally with:
 
 ```sh
 python3 -m http.server 4173 --bind 127.0.0.1
