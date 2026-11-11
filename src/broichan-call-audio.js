@@ -1,8 +1,8 @@
 import { HOOVER_ATTACK } from './hoover-attack.js?v=1';
 
 export const BROICHAN_CALL_DURATION = 1.15;
-export const BROICHAN_YELP = Object.freeze({ duration: 0.63, volume: 0.55,
-  url: new URL('../assets/audio/dog-stun-yelp.wav?v=1', import.meta.url).href });
+export const BROICHAN_YELP = Object.freeze({ duration: 0.25, volume: 0.55,
+  url: new URL('../assets/audio/dog-stun-yelp.wav?v=2-short-yip', import.meta.url).href });
 
 export function broichanCallSchedule(duration = BROICHAN_CALL_DURATION) {
   return Object.freeze({

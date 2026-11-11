@@ -29,7 +29,7 @@ import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE } from "./living-room-mission.js?v=5-shared-geometry";
 import { seededCatRandom } from "./cat-system.js?v=13-floor-return-flight";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
-import { createBroichanCallAudio } from "./broichan-call-audio.js?v=4-real-yelp";
+import { createBroichanCallAudio } from "./broichan-call-audio.js?v=5-short-yip";
 import { createCircusMusic } from './circus-music.js?v=5-running-tempo';
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";

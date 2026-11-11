@@ -29,6 +29,7 @@ assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('as
 assert.equal(bytes.readUInt16LE(20),1);assert.equal(bytes.readUInt16LE(22),1);
 assert.equal(bytes.readUInt32LE(24),48000);assert.equal(bytes.readUInt16LE(34),16);
 assert.equal(bytes.readUInt32LE(40)/2/48000,BROICHAN_YELP.duration);
+assert.ok(BROICHAN_YELP.duration<=.3,'The stun cue must remain a short yip.');
 assert.equal(bytes.readInt16LE(44),0);assert.equal(bytes.readInt16LE(bytes.length-2),0,'Fades prevent cut-point clicks.');
 let peak=0;for(let i=44;i<bytes.length;i+=2)peak=Math.max(peak,Math.abs(bytes.readInt16LE(i)));
 assert.ok(peak>10000,'The recording must contain an audible yelp.');
