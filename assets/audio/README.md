@@ -47,3 +47,23 @@ rendered audio cannot pass simply because its editable note data is correct.
 The game waits for an input gesture, loads/decodes once and retains one source.
 Restart does not layer or restart music. Pausing/muting remembers the position.
 The Music toggle leaves character effects available; Sound mutes both.
+
+
+## Broichan’s stun yelp — real dog recording
+
+`dog-stun-yelp.wav` is a 0.63-second excerpt of **“Dog’s Yelping 6” by unfa**,
+recorded with a Zoom H2. The author describes a medium-sized dog calling for
+its owner. This is a field recording, not a synthesized or AI-generated dog.
+
+- Source: https://freesound.org/people/unfa/sounds/160477/
+- Licence: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- Retrieved 11 November 2026 from the source page’s public high-quality preview:
+  https://cdn.freesound.org/previews/160/160477_1038806-hq.mp3
+- Edits: downmixed to mono PCM16 at 48 kHz; retained 0.88–1.51 seconds, with
+  5 ms fade-in and 8 ms fade-out. Natural pitch and timing are unchanged.
+- Bundled WAV SHA-256: `aae61ea5c9eafd83a77995444cbeaed5d20b34e0eb5a7cc25c0d41ec7652e7ae`.
+
+One stun plays the local recording once at a provisional 55% gain. Loading or
+unlocking audio never replays an old impact. Master mute and existing effects
+stop controls apply. The other temporary synthesized character effects are
+unchanged.

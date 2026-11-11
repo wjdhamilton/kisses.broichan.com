@@ -39,7 +39,9 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Broichan movement and interaction
 
-- [x] Play one short yelp when Broichan is stunned, respecting master mute and existing pause/restart audio controls — completed 11 November 2026; synthesized voice remains provisional.
+- [ ] If Broichan goes up to a toilet, he takes a drink; consider adding a thirst bar — recorded 11 November 2026.
+
+- [x] Play one short yelp when Broichan is stunned, respecting master mute and existing pause/restart audio controls — completed 11 November 2026; now uses a real CC0 dog recording, with excerpt/gain awaiting listening review.
 
 - [ ] Replace the fixed 1.35-second sniff with sniffing that continues for as long as the Space bar is held down — recorded 5 September 2026.
 

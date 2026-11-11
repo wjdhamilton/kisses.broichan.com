@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { gameHarness } from './lib/game-harness.mjs';
 import { BROICHAN_YELP, createBroichanCallAudio } from '../src/broichan-call-audio.js';
 
@@ -22,33 +23,47 @@ for (const fps of [30,60,120]) {
   assert.equal(game.run('yelps'),1,'An ordinary walking bump must not yelp.');
 }
 
-// Record the real Web Audio envelope, silence controls and suspended-context
-// behaviour, independently of the game-loop event spy above.
+// Decode/play the bundled field recording; no oscillator may substitute for it.
+const bytes=readFileSync(new URL('../assets/audio/dog-stun-yelp.wav',import.meta.url));
+assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WAVE');
+assert.equal(bytes.readUInt16LE(20),1);assert.equal(bytes.readUInt16LE(22),1);
+assert.equal(bytes.readUInt32LE(24),48000);assert.equal(bytes.readUInt16LE(34),16);
+assert.equal(bytes.readUInt32LE(40)/2/48000,BROICHAN_YELP.duration);
+assert.equal(bytes.readInt16LE(44),0);assert.equal(bytes.readInt16LE(bytes.length-2),0,'Fades prevent cut-point clicks.');
+let peak=0;for(let i=44;i<bytes.length;i+=2)peak=Math.max(peak,Math.abs(bytes.readInt16LE(i)));
+assert.ok(peak>10000,'The recording must contain an audible yelp.');
 const previous=globalThis.AudioContext,sources=[];
-const param=()=>({events:[],setValueAtTime(...args){this.events.push(['set',...args]);},
-  exponentialRampToValueAtTime(...args){this.events.push(['ramp',...args]);}});
 const node=()=>({connect(other){return other;}});
+const decoded={duration:BROICHAN_YELP.duration};let fetches=0,decodes=0;
 class AudioFixture {
   constructor(){this.currentTime=10;this.state='suspended';this.destination={};}
   resume(){this.state='running';return Promise.resolve();}
-  createGain(){return {...node(),gain:param()};}
-  createBiquadFilter(){return {...node(),frequency:param(),Q:param()};}
-  createOscillator(){const source={...node(),frequency:param(),starts:[],stops:[],
+  createGain(){return {...node(),gain:{value:0}};}
+  decodeAudioData(data){assert.deepEqual(Buffer.from(data),bytes);decodes++;return Promise.resolve(decoded);}
+  createOscillator(){throw new Error('The real yelp must not synthesize an oscillator.');}
+  createBufferSource(){const source={...node(),starts:[],stops:[],
     start(...args){this.starts.push(args);},stop(...args){this.stops.push(args);}};sources.push(source);return source;}
 }
 try {
   globalThis.AudioContext=AudioFixture;
-  const audio=createBroichanCallAudio();
+  const fetchAudio=async url=>{assert.match(url,/dog-stun-yelp\.wav/);fetches++;
+    return {ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};};
+  const audio=createBroichanCallAudio({fetchAudio});
   assert.equal(audio.yelp(),false);assert.equal(sources.length,0,'Never queue a yelp while audio is locked.');
-  await audio.unlock();assert.equal(sources.length,0,'Unlock must not replay the missed impact.');
+  await Promise.all([audio.unlock(),audio.unlock()]);
+  assert.equal(fetches,1);assert.equal(decodes,1,'Concurrent input gestures share one decoded sample.');
+  assert.equal(sources.length,0,'Loading/unlock must not replay a missed impact.');
   assert.equal(audio.yelp(),true);assert.equal(sources.length,1);
-  const voice=sources[0];
-  assert.deepEqual(voice.starts,[[10]]);assert.deepEqual(voice.stops,[[10+BROICHAN_YELP.duration]]);
-  assert.deepEqual(voice.frequency.events,[['set',BROICHAN_YELP.fromHz,10],
-    ['ramp',BROICHAN_YELP.peakHz,10+BROICHAN_YELP.peakSeconds],['ramp',BROICHAN_YELP.toHz,10+BROICHAN_YELP.duration]]);
+  const voice=sources[0];assert.equal(voice.buffer,decoded);assert.deepEqual(voice.starts,[[10]]);
+  assert.equal(voice.loop??false,false,'One stun plays one recording, without looping.');
   audio.setMuted(true);assert.deepEqual(voice.stops.at(-1),[],'Master mute immediately stops the active yelp.');
   assert.equal(audio.yelp(),false);assert.equal(sources.length,1);
   audio.setMuted(false);assert.equal(audio.yelp(),true);
-  audio.stop();assert.deepEqual(sources[1].stops.at(-1),[],'Existing pause/restart/hidden-tab stop also cancels the yelp.');
+  audio.stop();assert.deepEqual(sources[1].stops.at(-1),[],'Pause/restart/hidden-tab stop cancels the recording.');
+  await audio.unlock();assert.equal(fetches,1,'Restart/input must reuse the decoded recording.');
+  let attempts=0;
+  const retry=createBroichanCallAudio({fetchAudio:async url=>{if(++attempts===1)throw new Error('temporary load failure');return fetchAudio(url);}});
+  await retry.unlock();assert.equal(retry.yelp(),false,'A missing recording does not substitute a fake yelp or block play.');
+  await retry.unlock();assert.equal(retry.yelp(),true,'A later gesture retries failed loading.');retry.stop();
 } finally {globalThis.AudioContext=previous;}
-console.log('Stun yelp PASS: one real impact event, no bounce/recovery/restart duplicates, walking bumps, carried-item drop at 30/60/120 fps; real pitch/envelope scheduling, immediate mute/stop and no delayed unlock playback.');
+console.log('Stun yelp PASS: one real impact at 30/60/120 fps, no bounce/recovery/restart duplicates, walking bumps and carried-item drop; real WAV decode/play, shared loading/retry, mute/stop and no delayed playback.');

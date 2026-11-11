@@ -1,8 +1,8 @@
 import { HOOVER_ATTACK } from './hoover-attack.js?v=1';
 
 export const BROICHAN_CALL_DURATION = 1.15;
-export const BROICHAN_YELP = Object.freeze({ duration: 0.32, peakSeconds: 0.045,
-  fromHz: 620, peakHz: 1100, toHz: 390 });
+export const BROICHAN_YELP = Object.freeze({ duration: 0.63, volume: 0.55,
+  url: new URL('../assets/audio/dog-stun-yelp.wav?v=1', import.meta.url).href });
 
 export function broichanCallSchedule(duration = BROICHAN_CALL_DURATION) {
   return Object.freeze({
@@ -15,10 +15,21 @@ export function broichanCallSchedule(duration = BROICHAN_CALL_DURATION) {
   });
 }
 
-export function createBroichanCallAudio() {
+export function createBroichanCallAudio({ fetchAudio = url => globalThis.fetch(url) } = {}) {
   let audioContext = null;
   let muted = false;
   let active = [];
+  let yelpBuffer = null, yelpLoading = null;
+
+  function loadYelp(ctx) {
+    if (yelpBuffer) return Promise.resolve(yelpBuffer);
+    yelpLoading ??= Promise.resolve().then(() => fetchAudio(BROICHAN_YELP.url)).then(response => {
+      if (!response.ok) throw new Error('Yelp unavailable');
+      return response.arrayBuffer();
+    }).then(bytes => ctx.decodeAudioData(bytes)).then(buffer => { yelpBuffer = buffer; return buffer; })
+      .catch(() => { yelpLoading = null; return null; });
+    return yelpLoading;
+  }
 
   function context() {
     if (audioContext) return audioContext;
@@ -31,7 +42,9 @@ export function createBroichanCallAudio() {
   async function unlock() {
     if (muted) return false;
     const ctx = context();
-    if (ctx?.state === 'suspended') await ctx.resume();
+    if (!ctx) return false;
+    // Resume within the input gesture, before fetch/decode yields control.
+    await Promise.all([ctx.state === 'suspended' ? ctx.resume() : Promise.resolve(), loadYelp(ctx)]);
     return Boolean(ctx);
   }
 
@@ -125,20 +138,12 @@ export function createBroichanCallAudio() {
     const ctx = context();
     // A missed impact must never play later when the browser unlocks audio.
     if (!ctx || ctx.state !== 'running') return false;
+    if (!yelpBuffer) { void loadYelp(ctx); return false; }
     stop();
-    const now = ctx.currentTime;
-    const voice = ctx.createOscillator(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
-    voice.type = 'triangle';
-    voice.frequency.setValueAtTime(BROICHAN_YELP.fromHz, now);
-    voice.frequency.exponentialRampToValueAtTime(BROICHAN_YELP.peakHz, now + BROICHAN_YELP.peakSeconds);
-    voice.frequency.exponentialRampToValueAtTime(BROICHAN_YELP.toHz, now + BROICHAN_YELP.duration);
-    filter.type = 'lowpass'; filter.frequency.value = 2200; filter.Q.value = 0.7;
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.4, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.2, now + 0.09);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + BROICHAN_YELP.duration);
-    voice.connect(filter).connect(gain).connect(ctx.destination);
-    voice.start(now); voice.stop(now + BROICHAN_YELP.duration); active.push(voice);
+    const voice = ctx.createBufferSource(), gain = ctx.createGain();
+    voice.buffer = yelpBuffer; gain.gain.value = BROICHAN_YELP.volume;
+    voice.connect(gain).connect(ctx.destination);
+    voice.start(ctx.currentTime); active.push(voice);
     return true;
   }
 
