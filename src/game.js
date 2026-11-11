@@ -29,7 +29,7 @@ import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE } from "./living-room-mission.js?v=5-shared-geometry";
 import { seededCatRandom } from "./cat-system.js?v=13-floor-return-flight";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
-import { createBroichanCallAudio } from "./broichan-call-audio.js?v=2-hoover-barks";
+import { createBroichanCallAudio } from "./broichan-call-audio.js?v=3-stun-yelp";
 import { createCircusMusic } from './circus-music.js?v=5-running-tempo';
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
@@ -1427,6 +1427,7 @@ function updatePlayer(dt) {
       const droppedItem = releaseCarriedItem();
       state.player.impactRecovery = DIRECT_IMPACT_RECOVERY_SECONDS;
       state.player.impactBounceRemaining = DIRECT_IMPACT_BOUNCE_SECONDS;
+      broichanCall.yelp();
       setMessage(
         droppedItem
           ? `Oof! Broichan hit that square on, dropped the ${droppedItem.label.toLowerCase()}, and sat down.`

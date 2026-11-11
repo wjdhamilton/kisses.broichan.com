@@ -39,6 +39,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Broichan movement and interaction
 
+- [x] Play one short yelp when Broichan is stunned, respecting master mute and existing pause/restart audio controls — completed 11 November 2026; synthesized voice remains provisional.
+
 - [ ] Replace the fixed 1.35-second sniff with sniffing that continues for as long as the Space bar is held down — recorded 5 September 2026.
 
 - [ ] Broichan should skid past items he hits obliquely while walking — recorded 5 September 2026.

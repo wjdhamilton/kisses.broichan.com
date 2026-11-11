@@ -1,6 +1,8 @@
 import { HOOVER_ATTACK } from './hoover-attack.js?v=1';
 
 export const BROICHAN_CALL_DURATION = 1.15;
+export const BROICHAN_YELP = Object.freeze({ duration: 0.32, peakSeconds: 0.045,
+  fromHz: 620, peakHz: 1100, toHz: 390 });
 
 export function broichanCallSchedule(duration = BROICHAN_CALL_DURATION) {
   return Object.freeze({
@@ -118,11 +120,34 @@ export function createBroichanCallAudio() {
     return true;
   }
 
+  function yelp() {
+    if (muted) return false;
+    const ctx = context();
+    // A missed impact must never play later when the browser unlocks audio.
+    if (!ctx || ctx.state !== 'running') return false;
+    stop();
+    const now = ctx.currentTime;
+    const voice = ctx.createOscillator(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    voice.type = 'triangle';
+    voice.frequency.setValueAtTime(BROICHAN_YELP.fromHz, now);
+    voice.frequency.exponentialRampToValueAtTime(BROICHAN_YELP.peakHz, now + BROICHAN_YELP.peakSeconds);
+    voice.frequency.exponentialRampToValueAtTime(BROICHAN_YELP.toHz, now + BROICHAN_YELP.duration);
+    filter.type = 'lowpass'; filter.frequency.value = 2200; filter.Q.value = 0.7;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.4, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.2, now + 0.09);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + BROICHAN_YELP.duration);
+    voice.connect(filter).connect(gain).connect(ctx.destination);
+    voice.start(now); voice.stop(now + BROICHAN_YELP.duration); active.push(voice);
+    return true;
+  }
+
   return {
     get muted() { return muted; },
     unlock,
     play,
     bark,
+    yelp,
     stop,
     setMuted(value) { muted = Boolean(value); if (muted) stop(); },
   };
