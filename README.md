@@ -107,9 +107,11 @@ Plans use separate browser storage, `kisses-story-plan-v1`, and are not written 
 
 `src/story-plan.js` defines the authoring schema, persistence and implementation-brief export. `src/story-content.js` and `src/story-progress.js` still drive the current implemented panels and hints from real mission gates. **Replay story** revisits those live panels; editor previews show the proposed plan. New mini-games require programming, saved-content migration where needed, and verification of the dynamic mission flow. Existing `?scenario=` QA routes omit automatic story pauses; append `&story=on` to inspect the same framework there. `?story=off` omits automatic panels during ordinary mechanics inspection. The shared harness makes that opt-out explicit for older mechanics checks; story checks opt into the production flow at 30/60/120 fps.
 
-Double-click `Start Server.command` in the project folder to start the local server in Terminal. Leave that window open while playing; press Control-C there to stop it. If this project's server is already running, the shortcut leaves it running.
+Double-click **`Kisses.command`** in the project folder to restart this project's local server and open **http://127.0.0.1:4173/** in the default browser. This follows the TradeStar launcher: the server runs in the background, so you can close the launcher's Terminal window. The existing `Start Server.command` shortcut now launches the same way. An unrelated application using the port is left running and reported.
 
-Or run it locally with:
+From Terminal, use `python3 scripts/server_launcher.py start`, `restart`, `status` or `stop`. Add `--open` to open the browser after startup, or `--port NUMBER` for an isolated alternate server. Logs and process records live under `.local/` (default log: `.local/server-4173.log`) and are ignored by Git. Concurrent launchers are locked; a healthy existing project server is reused by `start`. Restart recognises the previous manual command only when its command, working directory and port identify this checkout.
+
+For a foreground development server, keep Terminal open while running:
 
 ```sh
 python3 -m http.server 4173 --bind 127.0.0.1
