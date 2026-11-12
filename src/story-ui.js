@@ -26,6 +26,8 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   const panels = () => task()?.[beat] ?? [];
   const current = () => panels()[selected];
   const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+  const setProperty = (node, key, value) => { if (node[key] !== value) node[key] = value; };
+  const setAttribute = (node, key, value) => { if (node.getAttribute(key) !== value) node.setAttribute(key, value); };
   const status = (message, error = false) => {
     setText($('story-editor-status'), message); $('story-editor-status').dataset.error = String(error);
   };
@@ -174,10 +176,10 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     const gameplayPanel = currentStoryPanel(getProgress(), store.applied);
     const shown = preview ? { ...preview.panels[preview.index], index: preview.index,
       count: preview.panels.length } : editorOpen ? null : gameplayPanel;
-    editorDialog.hidden = !editorOpen;
-    editorDialog.setAttribute('aria-hidden', String(Boolean(preview)));
-    editorDialog.inert = Boolean(preview);
-    panelDialog.hidden = !shown;
+    setProperty(editorDialog, 'hidden', !editorOpen);
+    setAttribute(editorDialog, 'aria-hidden', String(Boolean(preview)));
+    setProperty(editorDialog, 'inert', Boolean(preview));
+    setProperty(panelDialog, 'hidden', !shown);
     if (shown) {
       const shownTask = preview ? findPlanTask(working, shown.taskId)
         : store.applied.tasks.find(candidate => candidate.id === shown.taskId);
@@ -185,13 +187,13 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
       setText($('story-panel-context'), `${preview ? 'PLAN PREVIEW · ' : ''}${label} · ${shown.beat === 'completion' ? 'Complete' : 'Introduction'}`);
       setText($('story-panel-count'), `${shown.index + 1} / ${shown.count}`);
       setText($('story-panel-title'), shown.title || shownTask?.label || 'Story');
-      setText($('story-panel-speaker'), shown.speaker); $('story-panel-speaker').hidden = !shown.speaker;
+      setText($('story-panel-speaker'), shown.speaker); setProperty($('story-panel-speaker'), 'hidden', !shown.speaker);
       setText($('story-panel-text'), shown.text);
-      $('story-panel-back').disabled = shown.index === 0;
+      setProperty($('story-panel-back'), 'disabled', shown.index === 0);
       setText($('story-panel-next'), shown.index + 1 < shown.count ? 'Next' : preview ? 'Back to editor' : 'Continue');
       setText($('story-panel-skip'), preview ? 'Close preview' : 'Skip story');
-      panelDialog.dataset.task = shown.taskId; panelDialog.dataset.beat = shown.beat;
-      panelDialog.dataset.preview = String(Boolean(preview)); drawArtwork(shown.artwork);
+      setProperty(panelDialog.dataset, 'task', shown.taskId); setProperty(panelDialog.dataset, 'beat', shown.beat);
+      setProperty(panelDialog.dataset, 'preview', String(Boolean(preview))); drawArtwork(shown.artwork);
     }
     const nextPaused = editorOpen || Boolean(shown);
     if (nextPaused !== paused) { paused = nextPaused; if (paused) onPause(); else onResume(); }
@@ -205,7 +207,8 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
       $('story-replay-task').value = available.some(candidate => candidate.id === selectedId) ? selectedId : getTaskId() ?? available[0]?.id ?? '';
       replayChoicesKey = choicesKey;
     }
-    $('story-replay').disabled = !available.length; $('story-replay-task').disabled = !available.length;
+    setProperty($('story-replay'), 'disabled', !available.length);
+    setProperty($('story-replay-task'), 'disabled', !available.length);
   }
 
   function selectTask(id, focusOutline = false) {

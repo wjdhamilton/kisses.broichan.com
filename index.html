@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=120-sequence-drag" />
+    <link rel="stylesheet" href="styles.css?v=121-stable-scroll" />
   </head>
   <body>
     <main class="app-shell">
@@ -200,6 +200,7 @@
               <div><p class="eyebrow">PLAN ONLY · GAMEPLAY PAUSED</p><h1 id="story-editor-title">Story and task plan</h1></div>
               <div class="story-button-row"><button id="story-save-top" class="story-primary" type="button">Save plan</button><button id="story-editor-close" type="button" aria-label="Close story editor">×</button></div>
             </header>
+            <div id="story-editor-body" class="story-editor-body">
             <p class="story-editor-help story-plan-boundary">Plan the story here; the programmer implements it. Saving and rearranging this plan leaves the current game unchanged.</p>
             <p id="story-editor-status" role="status" aria-live="polite"></p>
             <details id="story-plan-overview" class="story-plan-overview">
@@ -309,10 +310,11 @@
               <details id="story-json-tools"><summary>Copy or paste plan JSON</summary><label for="story-json">Plan JSON</label><textarea id="story-json" rows="6" spellcheck="false"></textarea><button id="story-import-text" type="button">Import pasted JSON</button></details>
               <details id="story-brief-tools"><summary>Copy the implementation brief</summary><label for="story-brief">Implementation brief</label><textarea id="story-brief" rows="10" readonly></textarea></details>
             </footer>
+            </div>
           </article>
         </section>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=212-sequence-drag"></script>
+    <script type="module" src="src/game.js?v=213-stable-scroll"></script>
   </body>
 </html>

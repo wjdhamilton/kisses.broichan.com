@@ -8,20 +8,26 @@ import { createStoryProgress, syncStoryTask, advanceStoryPanel, skipStoryPanels 
 // Replace only DOM primitives. Exercise actual editor callbacks, independent
 // authoring persistence, live playback, and the shared modal input behavior.
 const nodes = new Map(), events = new Map();
-let activeElement = null;
+let activeElement = null, domWrites = 0, focusWrites = 0;
 class Element {
   constructor(id = '', tag = 'div') {
-    Object.assign(this, { id, tagName: tag.toUpperCase(), children: [], hidden: false,
-      disabled: false, inert: false, value: '', textContent: '', dataset: {}, attrs: {},
+    this.properties = { hidden: false, disabled: false, inert: false, textContent: '',
+      scrollTop: 0, scrollLeft: 0, selectionStart: 0, selectionEnd: 0 };
+    const data = {};
+    this.dataset = new Proxy(data, {
+      set(target, key, value) { domWrites++; target[key] = value; return true; },
+      deleteProperty(target, key) { if (key in target) domWrites++; delete target[key]; return true; },
+    });
+    Object.assign(this, { id, tagName: tag.toUpperCase(), children: [], value: '', attrs: {},
       listeners: {}, tabIndex: 0, isConnected: true });
   }
   get options() { return this.children; }
-  setAttribute(key, value) { this.attrs[key] = String(value); }
+  setAttribute(key, value) { domWrites++; this.attrs[key] = String(value); }
   getAttribute(key) { return this.attrs[key] ?? null; }
-  append(...children) { for (const child of children) { this.children.push(child); child.parentElement = this; } }
-  replaceChildren(...children) { this.children = []; this.append(...children); }
+  append(...children) { for (const child of children) { domWrites++; this.children.push(child); child.parentElement = this; } }
+  replaceChildren(...children) { domWrites++; this.children = []; this.append(...children); }
   addEventListener(key, callback) { this.listeners[key] = callback; }
-  focus() { activeElement = this; }
+  focus() { focusWrites++; activeElement = this; }
   closest(selector) { return selector === '[hidden]' ? this.hidden ? this : this.parentElement?.closest(selector) : null; }
   matches(selector) { return selector.split(',').includes(this.tagName.toLowerCase()); }
   contains(node) { return node === this || this.children.some(child => child.contains(node)); }
@@ -29,6 +35,12 @@ class Element {
   getBoundingClientRect() { return { top: 0, height: 40 }; }
   querySelectorAll() { return this.children.flatMap(child => [child, ...child.querySelectorAll()]); }
   click() { if (!this.disabled) this.listeners.click?.({ target: this }); }
+}
+for (const key of ['hidden', 'disabled', 'inert', 'textContent', 'scrollTop', 'scrollLeft', 'selectionStart', 'selectionEnd']) {
+  Object.defineProperty(Element.prototype, key, {
+    get() { return this.properties[key]; },
+    set(value) { domWrites++; this.properties[key] = value; },
+  });
 }
 const markup = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const taskHeadingMarkup = markup.match(/<header\b[^>]*class="story-task-heading"[^>]*>([\s\S]*?)<\/header>/)?.[1] ?? '';
@@ -136,6 +148,29 @@ const exportedPlan = () => { click('story-export'); return JSON.parse($('story-j
 const visibleText = node => node.hidden ? '' : [node.textContent, ...node.children.map(visibleText)].join('\n');
 const unchangedLive = () => assert.equal(JSON.stringify({draft:store.draft,applied:store.applied}),liveBefore,
   'Authoring operations must never replace current-game story content.');
+const assertIdleRendering = context => {
+  const scrollArea = nodes.get('story-editor-body') ?? editor;
+  scrollArea.scrollTop = 180;
+  $('story-edit-text').selectionStart = 3; $('story-edit-text').selectionEnd = 8;
+  const beforeWrites = domWrites, beforeFocusWrites = focusWrites, beforeFocus = activeElement;
+  const selected = ['story-task', 'story-beat', 'story-panel-picker', 'story-edit-title', 'story-edit-text']
+    .map(id => [id, $(id).value]);
+  const outline = $('story-outline').children, panelOutline = $('story-panel-outline').children;
+  const beforePlan = JSON.stringify(planStore.draft), beforeProgress = JSON.stringify(progress);
+  for (let frame = 0; frame < 60; frame++) ui.render();
+  assert.equal(domWrites, beforeWrites, `${context}: idle frames must not rewrite DOM attributes, properties or children.`);
+  assert.equal(focusWrites, beforeFocusWrites, `${context}: idle frames must not refocus a control.`);
+  assert.equal(activeElement, beforeFocus);
+  for (const [id, value] of selected) assert.equal($(id).value, value);
+  assert.equal($('story-outline').children, outline);
+  assert.equal($('story-panel-outline').children, panelOutline);
+  assert.equal(scrollArea.scrollTop, 180, `${context}: rendering must preserve the reader's scroll position.`);
+  assert.equal($('story-edit-text').selectionStart, 3);
+  assert.equal($('story-edit-text').selectionEnd, 8);
+  assert.equal(JSON.stringify(planStore.draft), beforePlan);
+  assert.equal(JSON.stringify(progress), beforeProgress);
+  unchangedLive();
+};
 
 ui.render(); assert.equal(ui.paused, false); canvas.focus();
 syncStoryTask(progress, 'rug', store.applied); ui.render();
@@ -145,6 +180,7 @@ assert.equal(ui.paused,false);assert.equal(resumes,1);assert.equal(canvas.inert,
 assert.equal(activeElement,canvas,'Continue restores game focus.');
 ui.openEditor();
 assert.equal(ui.editing,true);assert.equal(ui.paused,true);
+assertIdleRendering('Open editor');
 assert.equal(nodes.has('story-apply'),false,'Planning must not offer Apply to game.');
 assert.equal(nodes.has('story-panel-plan-context'),false,'Player-facing previews must not include programmer start/completion notes.');
 assertTab('brief');
@@ -201,6 +237,7 @@ assert.equal($('story-panel-text').textContent,text);
 assert.equal($('story-panel-text').children.length,0,'User writing stays literal text.');
 assert.equal(visibleText(panel).includes('After Master refuses to help'),false);
 assert.equal(visibleText(panel).includes('When all rug clutter is stored'),false);
+assertIdleRendering('Panel preview');
 assert.equal(editor.inert,true);click('story-panel-next');
 assert.equal(ui.editing,true);assert.equal(editor.inert,false);assert.equal(JSON.stringify(progress),beforePreview);
 assertTab('panels');assert.equal(activeElement,$('story-preview'),'Returning from a preview restores its launch control.');
@@ -385,4 +422,4 @@ assert.equal($('story-task-details').hidden,true);assert.equal($('story-empty-pl
 click('story-task-add-major');click('story-save');
 assert.equal(planStore.draft.tasks.length,1,'Add major task still works after deleting the last task.');
 ui.closeEditor();assert.equal(ui.paused,false);assert.equal(canvas.inert,false);unchangedLive();
-console.log('Story UI PASS: accessible task tabs and hierarchy context, numbered intro/completion panel selection and previews, safe drag ordering within task/panel groups, preserved playback/focus/pause, promotion/reparenting/reorder, visible targeted deletion with isolated task content removal, independent save/reload/export/import, empty-plan recovery and keyboard isolation.');
+console.log('Story UI PASS: idle editor/preview rendering without DOM or focus churn, accessible task tabs and hierarchy context, numbered intro/completion panel selection and previews, safe drag ordering within task/panel groups, preserved playback/focus/pause, promotion/reparenting/reorder, visible targeted deletion with isolated task content removal, independent save/reload/export/import, empty-plan recovery and keyboard isolation.');

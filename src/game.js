@@ -28,7 +28,7 @@ import { createStoryStore } from './story-content.js?v=1';
 import { createStoryPlanStore } from './story-plan.js?v=1';
 import { createStoryProgress, syncStoryTask, completeStoryTask, advanceStoryPanel,
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=1';
-import { mountStoryUI } from './story-ui.js?v=5-sequence-drag';
+import { mountStoryUI } from './story-ui.js?v=6-stable-scroll';
 import { createLornaHousehold } from "./lorna-household.js?v=1";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE } from "./living-room-mission.js?v=5-shared-geometry";
@@ -2414,10 +2414,14 @@ const {
 });
 
 function frame(timestamp) {
-  syncMusic();
   if (state.lastTimestamp === null) state.lastTimestamp = timestamp;
   const dt = Math.min((timestamp - state.lastTimestamp) / 1000, 0.05);
   state.lastTimestamp = timestamp;
+  // Authoring and its previews render on editor actions. Keep the paused
+  // backdrop still instead of invalidating the HUD/canvas during native scroll.
+  // Advancing the timestamp here also prevents catch-up time on returning.
+  if (storyUI?.editing) { requestAnimationFrame(frame); return; }
+  syncMusic();
   if (state.ending?.kind === 'kisses' && state.status === 'success' && !storyOverlayPaused()) {
     state.animationTime += dt;
     state.ending.elapsed += dt;

@@ -170,4 +170,31 @@ assert.deepEqual(reloaded.json(simulation), editingSnapshot, 'Writing freezes th
 assert.equal(reloaded.run('state.player===editorPlayer'), true, 'Typing R must not restart the game.');
 reloaded.run('storyUI=null;resumeFromStory()');
 assert.equal(reloaded.run('heldKeys.size'), 0);
-console.log('Story integration PASS: ordinary prologue and mission order, actual Pa recruitment/Dyson gate, one-shot/replay/skip, full simulation pause, guarded input, no objective credit, stage starts and restart at 30/60/120 fps; legacy QA and explicit story inspection.');
+
+// Exercise the real animation frame, not just update(): a paused authoring
+// modal must leave its backdrop untouched while the browser scrolls the form.
+for (const fps of [30, 60, 120]) {
+  let paints = 0, hudWrites = 0;
+  const backdrop = await gameHarness('?stage=rug', { drawing: new Proxy({}, {
+    get: (target, key) => target[key] ?? ((...args) => {
+      paints++;
+      if (key === 'measureText') return { width: String(args[0]).length * 6 };
+      if (key === 'createRadialGradient' || key === 'createLinearGradient') return { addColorStop() {} };
+    }),
+  }) });
+  const hud = backdrop.element('#tolerance-value'); let hudText = hud.textContent;
+  Object.defineProperty(hud, 'textContent', { get: () => hudText, set: value => { hudWrites++; hudText = value; } });
+  backdrop.run('globalThis.editorRenders=0;storyUI={paused:true,editing:true,render(){editorRenders++}};');
+  const before = backdrop.json(simulation); paints = 0;
+  backdrop.run(`for(let index=0;index<=${fps};index++)frame(1000+index*1000/${fps})`);
+  assert.equal(paints, 0, 'The paused editor must not repaint the game canvas behind its scroll area.');
+  assert.equal(hudWrites, 0, 'The paused editor must not rewrite the background HUD every frame.');
+  assert.equal(backdrop.run('editorRenders'), 0, 'Editor actions render the form; idle animation frames leave it alone.');
+  assert.deepEqual(backdrop.json(simulation), before);
+  assert.equal(backdrop.run('state.lastTimestamp'), 2000, 'Paused frames still advance the frame timestamp.');
+  backdrop.run('storyUI=null;frame(2016)');
+  assert.ok(paints > 0 && hudWrites > 0, 'Closing the editor resumes canvas and HUD presentation.');
+  assert.ok(backdrop.run('state.animationTime') - before.animationTime < .02,
+    'Closing the editor must not apply its reading/scrolling time to gameplay.');
+}
+console.log('Story integration PASS: ordinary prologue and mission order, actual Pa recruitment/Dyson gate, one-shot/replay/skip, full simulation pause, idle editor backdrop without repaint or HUD churn, guarded input, no objective credit, stage starts and restart at 30/60/120 fps; legacy QA and explicit story inspection.');
