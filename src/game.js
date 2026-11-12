@@ -28,7 +28,7 @@ import { createStoryStore } from './story-content.js?v=1';
 import { createStoryPlanStore } from './story-plan.js?v=1';
 import { createStoryProgress, syncStoryTask, completeStoryTask, advanceStoryPanel,
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=1';
-import { mountStoryUI } from './story-ui.js?v=6-stable-scroll';
+import { mountStoryUI } from './story-ui.js?v=7-save-feedback';
 import { createLornaHousehold } from "./lorna-household.js?v=1";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE } from "./living-room-mission.js?v=5-shared-geometry";

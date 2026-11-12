@@ -22,6 +22,9 @@
 .story-tools button:disabled, .story-overlay button:disabled { opacity: 0.42; cursor: default; }
 .story-overlay .story-primary { background: #eed09a; border-color: #eed09a; color: #26343c; font-weight: 750; }
 .story-overlay .story-primary:hover { background: #ffe2ac; }
+.story-overlay .story-primary[data-save-state="saved"] { background: #9dddaf; border-color: #9dddaf; color: #153721; }
+.story-overlay .story-primary[data-save-state="saved"]:hover { background: #b5ecc3; }
+.story-overlay .story-primary[data-save-state="error"] { background: #f0b0a5; border-color: #f0b0a5; color: #48201c; }
 .story-overlay :focus-visible { outline: 3px solid #a3d9fa; outline-offset: 3px; }
 .story-overlay[hidden] { display: none; }
 .story-overlay {

@@ -14,6 +14,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   let working = planStore.draft, taskId = working.tasks[0]?.id ?? '', beat = 'intro', selected = 0;
   let editorOpen = false, preview = null, paused = false, focusBefore = null, topDialog = null;
   let edited = false, openedBefore = false, serial = 0, artworkKey = null, replayChoicesKey = null;
+  let saveState = 'unsaved';
   const sections = ['brief', 'panels', 'hints', 'notes'];
   let activeSection = 'brief', previewFocusBefore = null;
   const outlineButtons = new Map(), panelButtons = [];
@@ -31,7 +32,21 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   const status = (message, error = false) => {
     setText($('story-editor-status'), message); $('story-editor-status').dataset.error = String(error);
   };
-  const changed = () => { edited = true; status('Unsaved plan changes. Save or export the plan; the current game is unchanged.'); };
+  function showSaveState(next = saveState) {
+    saveState = next;
+    const label = { unsaved: 'Save plan', saved: '✓ Saved', 'session-only': 'Session only', error: 'Retry save' }[next];
+    const description = { unsaved: 'Save plan', saved: 'Plan saved in this browser',
+      'session-only': 'Plan kept for this session only; export a backup', error: 'Save failed; retry saving the plan' }[next];
+    for (const id of ['story-save', 'story-save-top']) {
+      const button = $(id);
+      setText(button, label); setProperty(button.dataset, 'saveState', next);
+      setAttribute(button, 'aria-label', description);
+    }
+  }
+  const changed = () => {
+    edited = true; showSaveState('unsaved');
+    status('Unsaved plan changes. Save or export the plan; the current game is unchanged.');
+  };
   const option = (value, label) => {
     const node = document.createElement('option'); node.value = value; node.textContent = label; return node;
   };
@@ -339,8 +354,10 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
       openedBefore = true;
     }
     selected = 0; editorOpen = true;
-    status(edited ? 'Unsaved plan changes from this visit are still here.' : planStore.error ||
-      'Plan loaded. Save and export it as a brief for implementation. The current game is unchanged.');
+    showSaveState();
+    status(edited ? 'Unsaved plan changes from this visit are still here.' : planStore.error || (saveState === 'saved'
+      ? 'Plan saved in this browser. Export a backup or an implementation brief when ready.' :
+      'Plan loaded. Save and export it as a brief for implementation. The current game is unchanged.'));
     renderFields(); render();
   }
   function closeEditor() { clearDrag(); preview = null; editorOpen = false; render(); }
@@ -356,6 +373,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     const result = planStore.importPlan(json);
     if (!result.ok) { status(result.error, true); return; }
     working = planStore.draft; edited = false; selected = 0;
+    showSaveState(result.error ? 'session-only' : 'saved');
     if (!findPlanTask(working, taskId)) taskId = working.tasks[0]?.id ?? '';
     renderFields(); status(`Plan imported and saved. The current game is unchanged.${planStore.error ? ` ${planStore.error}` : ''}`);
   }
@@ -458,8 +476,10 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     [panels()[selected],panels()[next]]=[panels()[next],panels()[selected]];selected=next;changed();renderFields();
   });
   $('story-save').addEventListener('click',()=>{
-    const result=planStore.save(working);if(!result.ok){status(result.error,true);return;}
-    edited=false;status(`Plan saved. Export it for implementation; the current game is unchanged.${planStore.error?` ${planStore.error}`:''}`);
+    const result=planStore.save(working);
+    if(!result.ok){showSaveState('error');status(result.error,true);return;}
+    edited=false;showSaveState(result.error?'session-only':'saved');
+    status(result.error || '✓ Plan saved in this browser. Export it for implementation; the current game is unchanged.');
   });
   $('story-save-top').addEventListener('click',()=> $('story-save').click());
   $('story-preview').addEventListener('click',()=>makePreview());

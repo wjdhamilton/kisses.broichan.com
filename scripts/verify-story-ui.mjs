@@ -93,7 +93,11 @@ const document = {
   get activeElement() { return activeElement; },
 };
 const memory = new Map();
-const storage = { getItem: key => memory.get(key), setItem: (key, value) => memory.set(key, value) };
+let storageWriteFailure = false;
+const storage = { getItem: key => memory.get(key), setItem: (key, value) => {
+  if (storageWriteFailure) throw new Error('Storage quota reached');
+  memory.set(key, value);
+} };
 const store = createStoryStore(storage), liveBefore = JSON.stringify({draft:store.draft,applied:store.applied});
 const planStore = createStoryPlanStore(storage, {legacyContent:store.draft});
 const progress = createStoryProgress();
@@ -107,6 +111,16 @@ const choose = (id, value) => input(id, value, 'change');
 const click = id => { const node = $(id); node.focus(); node.click(); };
 const selectedId = () => $('story-task').value;
 const savedNode = id => findPlanTask(planStore.draft, id);
+const assertSaveState = state => {
+  const label = {unsaved:'Save plan',saved:'✓ Saved','session-only':'Session only',error:'Retry save'}[state];
+  for (const id of ['story-save', 'story-save-top']) {
+    const button = $(id);
+    assert.equal(button.dataset.saveState ?? button.getAttribute('data-save-state'),state,
+      'Both Save controls must report the same current persistence state.');
+    assert.equal(button.textContent,label);
+    assert.equal(button.disabled,false,'Save remains available for another save or retry.');
+  }
+};
 const tabNames = ['brief', 'panels', 'hints', 'notes'];
 const assertTab = name => {
   for (const candidate of tabNames) {
@@ -180,6 +194,7 @@ assert.equal(ui.paused,false);assert.equal(resumes,1);assert.equal(canvas.inert,
 assert.equal(activeElement,canvas,'Continue restores game focus.');
 ui.openEditor();
 assert.equal(ui.editing,true);assert.equal(ui.paused,true);
+assertSaveState('unsaved');
 assertIdleRendering('Open editor');
 assert.equal(nodes.has('story-apply'),false,'Planning must not offer Apply to game.');
 assert.equal(nodes.has('story-panel-plan-context'),false,'Player-facing previews must not include programmer start/completion notes.');
@@ -212,6 +227,7 @@ assert.match($('story-task-remove').getAttribute('aria-label'),/Clear the rug/,
 const text='<img src=x onerror="alert(1)">Broichan waits\nThen tries the bum-tache.';
 click('story-tab-panels');
 input('story-edit-text',text);input('story-task-label','Clear this rug');
+assertSaveState('unsaved');
 assert.match($('story-task-remove').getAttribute('aria-label'),/Clear this rug/,
   'Renaming a task updates the delete control so its target stays explicit.');
 assert.match(panelButton(0).textContent,/Broichan waits/,'Panel cards show enough text to identify their content.');
@@ -224,6 +240,8 @@ click('story-tab-hints');
 input('story-hint-1','A gentle authored nudge');input('story-hint-2','A more helpful clue');input('story-hint-3','The exact proposed action');
 input('story-plan-title','My household plan');input('story-plan-notes','Global implementation notes');
 click('story-save');
+assertSaveState('saved');
+assert.match($('story-editor-status').textContent,/saved/i);
 assert.equal(savedNode('rug').intro[0].text,text);assert.equal(savedNode('rug').label,'Clear this rug');
 assert.equal(savedNode('rug').when,'After Master refuses to help');
 assert.equal(savedNode('rug').doneWhen,'When all rug clutter is stored');
@@ -231,6 +249,7 @@ assert.equal(savedNode('rug').notes,'Proposed behaviour; programmer must impleme
 assert.equal(savedNode('rug').gameTaskId,'dyson','Game-step references are editable comparison notes, never bindings.');
 assert.deepEqual(savedNode('rug').hints,['A gentle authored nudge','A more helpful clue','The exact proposed action']);
 assert.equal(planStore.draft.title,'My household plan');unchangedLive();
+ui.closeEditor();ui.openEditor();assertSaveState('saved');
 click('story-tab-panels');
 const beforePreview=JSON.stringify(progress);click('story-preview');
 assert.equal($('story-panel-text').textContent,text);
@@ -241,8 +260,11 @@ assertIdleRendering('Panel preview');
 assert.equal(editor.inert,true);click('story-panel-next');
 assert.equal(ui.editing,true);assert.equal(editor.inert,false);assert.equal(JSON.stringify(progress),beforePreview);
 assertTab('panels');assert.equal(activeElement,$('story-preview'),'Returning from a preview restores its launch control.');
+assertSaveState('saved');
+click('story-export');assertSaveState('saved');
 
 click('story-panel-add');input('story-edit-title','Second panel');input('story-edit-text','Second panel words');
+assertSaveState('unsaved');
 assert.equal($('story-panel-picker').options.length,2);click('story-panel-up');
 assert.match($('story-beat').options[0].textContent,/\(2\)/,'Sequence counts update as panels are added.');
 assert.equal($('story-panel-picker').value,'0');click('story-save');
@@ -336,6 +358,7 @@ $('story-json').value='{bad';click('story-import-text');
 assert.equal($('story-editor-status').dataset.error,'true');
 assert.equal(JSON.stringify(planStore.draft),savedBeforeImport,'Invalid import is atomic.');unchangedLive();
 $('story-json').value=exported;click('story-import-text');
+assertSaveState('saved');
 assert.deepEqual(createStoryPlanStore(storage).draft,planStore.draft,'Saved authoring plan survives reload.');
 const keyboard={key:'r',target:$('story-edit-text'),stopPropagation(){this.stopped=true;},preventDefault(){this.prevented=true;}};
 events.get('keydown')(keyboard);
@@ -360,6 +383,7 @@ click('story-save');assert.deepEqual(createStoryPlanStore(storage).draft,majorsR
 assert.equal(selectedId(),'rug');assertTab('panels');
 assert.equal($('story-edit-text').value,selectedTextBeforeDrag);
 reorder(taskButton(firstMajor.id), taskButton(secondMajor.id), 'before');
+assertSaveState('unsaved');
 assert.equal(activeElement,taskButton(firstMajor.id),'Drop focus follows the moved task.');
 assert.deepEqual(exportedPlan(),dragPlan,'A reverse major drag restores the original order exactly.');
 const livingBeforeDrag = findPlanTask(dragPlan,'living-room');
@@ -413,6 +437,22 @@ reorder(panelButton(0),panelButton(1),'before');
 assert.equal($('story-editor-status').textContent,statusBeforeNoop,'Dropping into the existing position does not dirty a saved plan.');
 assert.deepEqual(exportedPlan(),dragPlan);
 assert.equal(JSON.stringify(progress),beforePreview);unchangedLive();
+
+// A green confirmation means a persistent write succeeded, never merely that
+// validation passed. Failed writes preserve both the prior save and new copy.
+input('story-plan-title','My plan after a storage error');assertSaveState('unsaved');
+const beforeFailedSave=JSON.stringify([...memory]), savedPlanBeforeFailure=JSON.stringify(planStore.draft);
+const unsavedBeforeFailure=JSON.stringify(exportedPlan());
+storageWriteFailure=true;click('story-save-top');assertSaveState('error');
+assert.equal($('story-editor-status').dataset.error,'true');
+assert.match($('story-editor-status').textContent,/quota|could not be saved/i);
+assert.equal(JSON.stringify([...memory]),beforeFailedSave,'Failed save must not overwrite the prior persistent plan.');
+assert.equal(JSON.stringify(planStore.draft),savedPlanBeforeFailure);
+assert.equal(JSON.stringify(exportedPlan()),unsavedBeforeFailure,'Failed save must retain the current unsaved writing.');
+assertSaveState('error');
+storageWriteFailure=false;click('story-save-top');assertSaveState('saved');
+assert.equal(planStore.draft.title,'My plan after a storage error');
+assert.deepEqual(createStoryPlanStore(storage).draft,planStore.draft,'A successful retry really persists the new plan.');
 const empty={...planStore.draft,tasks:[]};$('story-json').value=JSON.stringify(empty);click('story-import-text');
 assert.equal(planStore.draft.tasks.length,0);click('story-task-add-major');click('story-save');
 assert.equal(planStore.draft.tasks.length,1,'An empty plan can be rebuilt using Add major task.');
@@ -422,4 +462,19 @@ assert.equal($('story-task-details').hidden,true);assert.equal($('story-empty-pl
 click('story-task-add-major');click('story-save');
 assert.equal(planStore.draft.tasks.length,1,'Add major task still works after deleting the last task.');
 ui.closeEditor();assert.equal(ui.paused,false);assert.equal(canvas.inert,false);unchangedLive();
-console.log('Story UI PASS: idle editor/preview rendering without DOM or focus churn, accessible task tabs and hierarchy context, numbered intro/completion panel selection and previews, safe drag ordering within task/panel groups, preserved playback/focus/pause, promotion/reparenting/reorder, visible targeted deletion with isolated task content removal, independent save/reload/export/import, empty-plan recovery and keyboard isolation.');
+
+// Session-only stores deliberately accept working copy in memory. The UI must
+// distinguish this from a browser save that can survive closing the page.
+const sessionStore=createStoryPlanStore(null,{legacyContent:store.applied});
+const sessionUI=mountStoryUI({document,window:{},store,planStore:sessionStore,
+  getProgress:()=>progress,getTaskId:()=>progress.currentTaskId});
+sessionUI.openEditor();assertSaveState('unsaved');
+input('story-plan-title','Session-only writing');click('story-save');assertSaveState('session-only');
+assert.equal(sessionStore.draft.title,'Session-only writing');
+assert.match($('story-editor-status').textContent,/session only|session-only/i);
+const sessionImport={...sessionStore.draft,title:'Imported for this session'};
+$('story-json').value=JSON.stringify(sessionImport);click('story-import-text');assertSaveState('session-only');
+assert.equal(sessionStore.draft.title,'Imported for this session');
+input('story-plan-title','More session writing');assertSaveState('unsaved');
+sessionUI.closeEditor();unchangedLive();
+console.log('Story UI PASS: accurate persistent/session-only/error save feedback and dirty/reset/retry, idle editor/preview rendering without DOM or focus churn, accessible task tabs and hierarchy context, numbered intro/completion panel selection and previews, safe drag ordering within task/panel groups, preserved playback/focus/pause, promotion/reparenting/reorder, visible targeted deletion with isolated task content removal, independent save/reload/export/import, empty-plan recovery and keyboard isolation.');
