@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import { gameHarness } from './lib/game-harness.mjs';
+
+const simulation = `({status:state.status,player:state.player,james:state.james,
+  family:state.family,girls:state.girls,cats:state.cats,lorna:state.lorna,
+  items:state.looseItems,camera:state.camera,cameraCue:state.cameraCue,
+  tolerance:state.tolerance,timeLeft:state.timeLeft,animationTime:state.animationTime})`;
+const dismiss = game => game.run('skipStory()');
+
+for (const fps of [30, 60, 120]) {
+  const game = await gameHarness('', { storyPanels: true });
+  assert.equal(game.run('currentStoryTaskId()'), 'rug');
+  assert.equal(game.run('state.status'), 'opening', 'Reading the first panel must retain the existing prologue.');
+  assert.equal(game.run('storyOverlayPaused()'), true);
+  const initial = game.json(simulation);
+  game.advance(5, fps);
+  assert.deepEqual(game.json(simulation), initial,
+    'Reading freezes actors, pressure, visitor time, camera cues and opening animation.');
+  game.run('globalThis.originalPlayer=state.player');
+  for (const key of ['w', 'a', 's', 'd', 'Shift', 'b', 't', 'f', ' ', 'q', 'r']) {
+    game.key(key); game.keyUp(key);
+  }
+  assert.deepEqual(game.json(simulation), initial, 'Story controls must not leak into game input.');
+  assert.equal(game.run('state.player===originalPlayer'), true, 'R must not restart behind the story.');
+  dismiss(game);
+  assert.equal(game.run('storyOverlayPaused()'), false);
+  assert.equal(game.run('heldKeys.size'), 0, 'Dismissal clears held input.');
+  assert.equal(game.run('remainingObjectives()>0'), true, 'Skipping text earns no objective credit.');
+  game.until("state.status==='playing'", 30, fps);
+  const afterOpening = game.json(simulation);
+  game.run('replayCurrentStory()');
+  game.advance(2, fps);
+  assert.deepEqual(game.json(simulation), afterOpening, 'Replay pauses the existing world without replaying its prologue.');
+  dismiss(game);
+  game.run('syncStoryGuidance()');
+  assert.equal(game.run('storyOverlayPaused()'), false, 'Normal updates cannot reopen an acknowledged beat.');
+
+  // Presentation must derive the next task from actual work, never from
+  // advancing/skipping/replaying a panel or editing a story field.
+  game.run(`for(const item of state.looseItems.filter(item=>state.livingRoomMission.itemIds.includes(item.id)))item.state='stored';
+    updateMission(0);syncStoryGuidance();`);
+  assert.equal(game.run('currentStoryTaskId()'), 'furniture');
+  assert.equal(game.run('state.family.pa.arrived'), false);
+  assert.equal(game.run('state.girls.legoStage'), 'packed');
+  dismiss(game);
+  game.run('for(const job of state.furnitureRestoration.jobs)job.restored=true;updateMission(0);syncStoryGuidance();');
+  assert.equal(game.run('currentStoryTaskId()'), 'lego');
+  assert.equal(game.run('state.householdSequence.phase'), 'library-gathering');
+  assert.equal(game.run('state.householdSequence.parentsReady'), false);
+  game.run('updateHud()');
+  assert.match(game.element('#mission-context').textContent, /gathering.*tip the Lego out/,
+    'Authored hints must retain the live explanation while Lego is not ready.');
+  dismiss(game);
+  game.run("state.girls.legoStage='out';updateMission(0);syncStoryGuidance();");
+  assert.equal(game.run('currentStoryTaskId()'), 'lego');
+  assert.equal(game.run('storyOverlayPaused()'), false, 'The camera cue is not a second Lego story transition.');
+  game.run("state.status='playing';state.cameraCue=null;for(const block of state.girls.lego)block.tidy=true;updateMission(0);syncStoryGuidance();");
+  assert.equal(game.run('currentStoryTaskId()'), 'family');
+  assert.equal(game.run('state.bedroomStealth.phase'), 'waiting-for-pa');
+  assert.equal(game.run('state.family.pa.recruited'), false);
+  assert.equal(game.run('state.family.hoover.mode'), 'off');
+  dismiss(game);
+
+  const retrieval = await gameHarness('?stage=stealth', { storyPanels: true,
+    drawing: new Proxy({}, { get: (target, key) => key === 'measureText' ? text => ({ width: String(text).length * 6 })
+      : key === 'createRadialGradient' || key === 'createLinearGradient' ? () => ({ addColorStop() {} })
+        : target[key] ?? (() => {}) }),
+  });
+  assert.equal(retrieval.run('currentStoryTaskId()'), 'family');
+  dismiss(retrieval);
+  retrieval.advance(.1, fps);
+  retrieval.key('b');
+  retrieval.until("state.bedroomStealth.phase==='retrieving'", 3, fps);
+  retrieval.keyUp('b');
+  assert.equal(retrieval.run('currentStoryTaskId()'), 'dyson');
+  assert.equal(retrieval.run('storyOverlayPaused()'), true);
+  const cue = retrieval.json('state.cameraCue');
+  retrieval.advance(4, fps);
+  assert.deepEqual(retrieval.json('state.cameraCue'), cue, 'Story reading must not consume the bounded Dyson camera tour.');
+  dismiss(retrieval);
+  assert.equal(retrieval.run('state.family.hoover.mode'), 'off', 'Text acknowledgement cannot release Pa to hoover.');
+  assert.equal(retrieval.run("state.looseItems.find(item=>item.id===state.bedroomStealth.config.item.id).state"), 'loose');
+  retrieval.advance(4, fps); retrieval.run('updateHud()');
+  assert.equal(retrieval.element('#mission-location-button').hidden, false);
+  assert.equal(retrieval.element('#mission-location-button').disabled, false);
+  retrieval.element('#mission-location-button').listeners.click();
+  assert.equal(retrieval.run('state.cameraCue.kind'), 'retrieval', 'Show Dyson remains separate from progressive Hint.');
+  assert.equal(retrieval.run('storyOverlayPaused()'), false, 'Replaying the location must not repeat the introduction story.');
+  retrieval.advance(4, fps);
+  retrieval.element('#mission-hint-button').listeners.click();
+  assert.equal(retrieval.run('state.story.hintLevels.dyson'), 1);
+  assert.equal(retrieval.run('state.cameraCue'), null, 'Hint must not unexpectedly move the camera.');
+  retrieval.run(`state.looseItems.find(item=>item.id===state.bedroomStealth.config.item.id).state='stored';
+    updateBedroomMission({showCue:false});syncStoryGuidance();`);
+  assert.equal(retrieval.run('currentStoryTaskId()'), 'hoover');
+  assert.equal(retrieval.run('state.bedroomStealth.deliveries'), 1);
+  dismiss(retrieval);
+  retrieval.run("state.family.hoover.mode='finished';syncStoryGuidance()");
+  assert.equal(retrieval.run('currentStoryTaskId()'), 'finish');
+  dismiss(retrieval);
+  assert.equal(retrieval.run('checkCompletion()'), false, 'The final story signpost cannot bypass remaining household clutter.');
+  retrieval.run(`for(const item of state.looseItems){item.state='stored';item.ownerId=null;}
+    for(const girl of state.girls.girls)girl.roomItemsRemaining=0;
+    state.player.carryingId=null;checkCompletion();syncStoryGuidance();`);
+  assert.equal(retrieval.run('state.status'), 'success', 'The existing tidy rule still starts the real Kisses ending.');
+  assert.equal(retrieval.run('state.story.active.beat'), 'completion');
+  retrieval.run('frame(100);frame(1100)');
+  assert.equal(retrieval.run('state.ending.elapsed'), 0, 'Reading the final response pauses the real ending animation.');
+  retrieval.run('skipStory();frame(1200)');
+  assert.ok(retrieval.run('state.ending.elapsed>0'), 'The existing ending resumes after the final panel.');
+}
+
+// Level starts show only their current task, and restart preserves applied
+// writing while rebuilding one-run acknowledgement and simulation state.
+for (const [stage, task] of [['rug','rug'],['furniture','furniture'],['lego','lego'],['stealth','family'],['hoover','hoover']]) {
+  const game = await gameHarness(`?stage=${stage}`, { storyPanels: true });
+  assert.equal(game.run('currentStoryTaskId()'), task);
+  assert.equal(game.run('state.story.currentTaskId'), task);
+  const before = game.json('({items:state.looseItems,jobs:state.furnitureRestoration.jobs,phase:state.householdSequence.phase})');
+  game.run('advanceStory();skipStory();replayCurrentStory();skipStory();');
+  assert.deepEqual(game.json('({items:state.looseItems,jobs:state.furnitureRestoration.jobs,phase:state.householdSequence.phase})'), before);
+  game.key('r'); game.keyUp('r');
+  assert.equal(game.run('storyOverlayPaused()'), true, 'Restart begins the selected task story afresh.');
+  assert.equal(game.run('currentStoryTaskId()'), task);
+}
+const oldFixture = await gameHarness('?scenario=stealth');
+assert.equal(oldFixture.run('storyOverlayPaused()'), false, 'QA scenarios retain their uninterrupted mechanics contract.');
+const explicit = await gameHarness('?scenario=stealth&story=on');
+assert.equal(explicit.run('storyOverlayPaused()'), true, 'Explicit QA opt-in uses the same story gate.');
+
+const storage = new Map();
+const writing = await gameHarness('?stage=rug', { storyPanels: true, storage });
+dismiss(writing);
+const originalTitle = writing.element('#mission-title').textContent;
+writing.run(`globalThis.editedStory=storyStore.draft;
+  editedStory.tasks[0].objective='My rug objective';
+  editedStory.tasks[0].hints=['My gentle hint','My useful hint','My exact hint'];
+  editedStory.tasks[0].intro[0].text='My opening words';
+  storyStore.saveDraft(editedStory);updateHud();`);
+assert.equal(writing.element('#mission-title').textContent, originalTitle, 'Saved drafts cannot change live guidance.');
+writing.run('storyStore.apply();updateHud()');
+assert.equal(writing.element('#mission-title').textContent, 'My rug objective');
+assert.equal(writing.element('#mission-hint').textContent, 'My gentle hint');
+writing.element('#mission-hint-button').listeners.click();
+assert.equal(writing.element('#mission-hint').textContent, 'My useful hint');
+writing.element('#mission-hint-button').listeners.click();
+writing.element('#mission-hint-button').listeners.click();
+assert.equal(writing.element('#mission-hint').textContent, 'My exact hint', 'Hints stop at the strongest authored clue.');
+writing.key('r'); writing.keyUp('r');
+assert.equal(writing.element('#mission-title').textContent, 'My rug objective', 'Restart retains applied writing.');
+assert.equal(writing.element('#mission-hint').textContent, 'My gentle hint', 'Restart resets the per-run hint ladder.');
+const reloaded = await gameHarness('?stage=rug', { storyPanels: true, storage });
+assert.equal(reloaded.run('storyStore.applied.tasks[0].intro[0].text'), 'My opening words');
+assert.equal(reloaded.element('#mission-title').textContent, 'My rug objective', 'Reload restores applied guidance.');
+
+// The editor modal's pause contract is separate from the story progress. Its
+// real DOM fields are browser-tested; this exercises the production input
+// router with a focused textarea and the same editor paused/editing getters.
+dismiss(reloaded);
+reloaded.run('storyUI={paused:true,editing:true,render(){}};globalThis.editorPlayer=state.player');
+const editingSnapshot = reloaded.json(simulation);
+for (const key of ['w', 'b', 't', 'f', ' ', 'q', 'r', 'h']) {
+  let prevented = false;
+  reloaded.listeners.get('keydown')({key,code:key===' '?'Space':`Key${key.toUpperCase()}`,repeat:false,
+    target:{tagName:'TEXTAREA'},preventDefault(){prevented=true;}});
+  assert.equal(prevented, false, 'Ordinary typing belongs to the editor, including Space.');
+}
+reloaded.advance(2, 60);
+assert.deepEqual(reloaded.json(simulation), editingSnapshot, 'Writing freezes the whole game.');
+assert.equal(reloaded.run('state.player===editorPlayer'), true, 'Typing R must not restart the game.');
+reloaded.run('storyUI=null;resumeFromStory()');
+assert.equal(reloaded.run('heldKeys.size'), 0);
+console.log('Story integration PASS: ordinary prologue and mission order, actual Pa recruitment/Dyson gate, one-shot/replay/skip, full simulation pause, guarded input, no objective credit, stage starts and restart at 30/60/120 fps; legacy QA and explicit story inspection.');

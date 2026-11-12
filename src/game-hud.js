@@ -29,28 +29,54 @@ export function createGameHud(runtime) {
       hint: state.bedroomStealth.config.dialogue.inspectionCue,
     } : null;
     const displayMission = nextMission ?? inspectionCue;
-    missionStrip.hidden = (!mission && !displayMission) || editingFurniture || !['playing', 'mission-cue'].includes(state.status)
-      || (!displayMission && mission?.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
-    if (mission || displayMission) {
-      const title = displayMission?.title ?? livingRoomMissionText(mission, state.furnitureRestoration.jobs);
-      const hint = displayMission?.hint ?? mission.hint;
+    const storyGuidance = runtime.storyGuidance;
+    missionStrip.hidden = (!mission && !displayMission && !storyGuidance) || editingFurniture || !['playing', 'mission-cue'].includes(state.status)
+      || (!storyGuidance && !displayMission && mission?.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
+    if (mission || displayMission || storyGuidance) {
+      const title = storyGuidance?.title ?? displayMission?.title ?? livingRoomMissionText(mission, state.furnitureRestoration.jobs);
+      const hint = storyGuidance?.hint ?? displayMission?.hint ?? mission.hint;
       if (missionTitle.textContent !== title) missionTitle.textContent = title;
       if (missionHint.textContent !== hint) missionHint.textContent = hint;
       const retrievalHint = state.bedroomStealth?.phase === 'retrieving';
-      missionHintButton.textContent = retrievalHint ? state.bedroomStealth.config.dialogue.showLocation : 'Hint';
-      missionHintButton.hidden = retrievalHint ? Boolean(state.player.carryingId || state.player.forcedReturn)
+      missionHintButton.textContent = !storyGuidance && retrievalHint ? state.bedroomStealth.config.dialogue.showLocation : 'Hint';
+      missionHintButton.hidden = storyGuidance ? false : retrievalHint ? Boolean(state.player.carryingId || state.player.forcedReturn)
         : displayMission ? state.householdSequence?.phase !== 'library' || Boolean(state.bedroomStealth && state.bedroomStealth.phase !== 'waiting-for-pa') : mission.complete;
-      missionHintButton.disabled = state.status === 'mission-cue';
-      missionStrip.dataset.phase = state.bedroomStealth && state.bedroomStealth.phase !== 'waiting-for-pa' ? state.bedroomStealth.phase : displayMission ? (state.householdSequence?.phase ?? 'waiting-for-pa') : mission.phase;
+      missionHintButton.disabled = state.status === 'mission-cue' || runtime.storyPaused;
+      missionStrip.dataset.phase = storyGuidance?.taskId ?? (state.bedroomStealth && state.bedroomStealth.phase !== 'waiting-for-pa' ? state.bedroomStealth.phase : displayMission ? (state.householdSequence?.phase ?? 'waiting-for-pa') : mission?.phase);
       missionStrip.dataset.complete = String(state.bedroomStealth?.phase === 'delivered' || (!displayMission && mission?.complete));
-      missionStrip.dataset.hintLevel = String(displayMission ? state.householdSequence?.hintLevel ?? 0 : mission.hintLevel);
+      missionStrip.dataset.hintLevel = String(storyGuidance?.hintLevel ?? (displayMission ? state.householdSequence?.hintLevel ?? 0 : mission.hintLevel));
+      missionStrip.dataset.storyTask = storyGuidance?.taskId ?? '';
+    }
+    if (runtime.missionContext) {
+      let context = '';
+      if (storyGuidance) {
+        const task = storyGuidance.taskId;
+        if (state.householdSequence?.phase === 'library-gathering') context = 'The girls are gathering in the library. Fart becomes available when they tip the Lego out.';
+        else if (task === 'rug') context = `${mission?.remainingItems ?? 0} things remain on the rug.`;
+        else if (task === 'furniture') context = ['phone', 'ponder'].includes(mission?.phase)
+          ? 'James has stopped. Catch his eye again to get him working.'
+          : `${furnitureRemaining()} pieces of furniture still need righting.`;
+        else if (task === 'lego') context = `${legoRemaining(state.girls)} Lego blocks remain outside the tub.`;
+        else if (task === 'family' && !state.family?.pa.arrived) context = 'Grandma and Pa are on their way to the east lobby.';
+        else if (task === 'dyson' && nextMission && (state.player.carryingId || state.player.forcedReturn
+          || state.bedroomStealth.girlAlert || state.bedroomStealth.objectDropped)) context = nextMission.hint;
+      }
+      runtime.missionContext.hidden = !context;
+      if (runtime.missionContext.textContent !== context) runtime.missionContext.textContent = context;
+    }
+    if (runtime.missionLocationButton) {
+      const button = runtime.missionLocationButton;
+      button.hidden = !storyGuidance || state.bedroomStealth?.phase !== 'retrieving'
+        || Boolean(state.player.carryingId || state.player.forcedReturn);
+      button.textContent = state.bedroomStealth?.config.dialogue.showLocation ?? 'Show Dyson';
+      button.disabled = state.status !== 'playing' || runtime.storyPaused;
     }
     if (state.bedroomStealth) {
       missionStrip.dataset.retrieval = JSON.stringify({ phase: state.bedroomStealth.phase,
         detections: state.bedroomStealth.detections, returns: state.bedroomStealth.returns,
         item: state.looseItems.find(item => item.id === state.bedroomStealth.config.item.id) });
     }
-    const actionBlocked = editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
+    const actionBlocked = runtime.storyPaused || editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
     const fartEnabled = girlsFartAvailable(state.girls);
     for (const button of actionButtons) {
       const fartUnavailable = button.dataset.dogAction === "fart" && (!fartEnabled || state.girls.fartSupply <= 0);

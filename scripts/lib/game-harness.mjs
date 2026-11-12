@@ -42,10 +42,17 @@ function inputScript(source) {
 // animation scheduling alone are replaced so inputs and time stay repeatable.
 export async function gameHarness(search = '', {
   random = () => 0.9, seed = 1, storage = null,
+  storyPanels = false,
   drawing = new Proxy({}, { get: () => () => {} }),
   gameUrl = new URL('../../src/game.js', import.meta.url),
 } = {}) {
   assert.ok(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Harness seed must be an unsigned 32-bit integer.');
+  // Existing mechanics fixtures inspect uninterrupted simulation/input. Their
+  // explicit presentation opt-out preserves those contracts; story integration
+  // checks opt into the actual panel gate with storyPanels:true or ?story=on.
+  const parameters = new URLSearchParams(search);
+  if (!storyPanels && !parameters.has('story')) parameters.set('story', 'off');
+  const gameSearch = parameters.size ? `?${parameters}` : '';
   const { bindings, script } = await loadGame(gameUrl);
   const elements = new Map();
   const listeners = new Map();
@@ -82,7 +89,7 @@ export async function gameHarness(search = '', {
         : { ...options, random: bindings.seededCatRandom((seed + 1) >>> 0) }),
     performance: { now: () => 0 }, requestAnimationFrame() {},
     window: {
-      location: { search },
+      location: { search: gameSearch },
       addEventListener: (type, callback) => listeners.set(type, callback),
       localStorage: {
         getItem: key => storage?.get(key) ?? null,

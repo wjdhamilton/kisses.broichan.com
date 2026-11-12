@@ -13,7 +13,7 @@ export function mountGameInput(runtime) {
   } = runtime;
 
   window.addEventListener("keydown", (event) => {
-    if (runtime.editingFurniture) return;
+    if (runtime.editingFurniture || runtime.storyPaused) return;
     // During play, Space always belongs to Broichan, including when the help
     // button still has keyboard focus. Suppress the browser's button click.
     if (event.code === "Space" && controlsPanel.hidden) {
@@ -67,7 +67,7 @@ export function mountGameInput(runtime) {
   });
 
   window.addEventListener("keyup", (event) => {
-    if (runtime.editingFurniture) return;
+    if (runtime.editingFurniture || runtime.storyPaused) return;
     if (event.code === "Space" && controlsPanel.hidden) {
       event.preventDefault();
       heldKeys.delete('space');
@@ -84,7 +84,7 @@ export function mountGameInput(runtime) {
   });
 
   canvas.addEventListener("wheel", (event) => {
-    if (runtime.editingFurniture || !controlsPanel.hidden) return;
+    if (runtime.editingFurniture || runtime.storyPaused || !controlsPanel.hidden) return;
     event.preventDefault();
     setCameraZoom(cameraZoomFromScroll(runtime.state.cameraZoom, event.deltaY));
   }, { passive: false });
@@ -125,6 +125,7 @@ export function mountGameInput(runtime) {
     const key = button.dataset.key;
     const press = (event) => {
       event.preventDefault();
+      if (runtime.storyPaused) return;
       beginMovementPress(key);
       button.setPointerCapture?.(event.pointerId);
     };

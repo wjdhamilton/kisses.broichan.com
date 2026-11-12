@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=115-master-mute" />
+    <link rel="stylesheet" href="styles.css?v=116-story-panels" />
   </head>
   <body>
     <main class="app-shell">
@@ -89,8 +89,9 @@
         </div>
 
         <aside id="mission-strip" class="mission-strip" aria-label="Current mission" hidden>
-          <div class="mission-heading"><strong id="mission-title"></strong><button id="mission-hint-button" type="button">Hint</button></div>
+          <div class="mission-heading"><strong id="mission-title"></strong><button id="mission-location-button" type="button" hidden>Show Dyson</button><button id="mission-hint-button" type="button">Hint</button></div>
           <p id="mission-hint" aria-live="polite"></p>
+          <p id="mission-context" class="mission-context" aria-live="polite" hidden></p>
         </aside>
 
         <div id="carried-indicator" class="carried-indicator is-empty" aria-label="Held item: empty" aria-live="polite">
@@ -124,6 +125,16 @@
             </div>
             <button id="controls-close" class="close-button" type="button" aria-label="Hide controls">×</button>
           </div>
+          <section class="story-tools" aria-label="Story tools">
+            <h2>Story</h2>
+            <p>Read the current task’s story again, or write your own panels, objective and hints.</p>
+            <label for="story-replay-task">Story to replay</label>
+            <select id="story-replay-task"></select>
+            <div class="story-button-row">
+              <button id="story-replay" type="button">Replay story</button>
+              <button id="story-editor-open" type="button">Story editor</button>
+            </div>
+          </section>
           <nav class="level-picker" aria-label="Jump to a level">
             <h2>Jump to a level</h2>
             <p>Start a fresh run at the part you choose. Earlier tasks will be completed.</p>
@@ -168,8 +179,65 @@
             <p>Bedroom retrieval: <a href="?scenario=stealth">James’s watch and Pa’s object</a>. Grandma and Pa: <a href="?scenario=grandma-pa">arrival, tidying, hoover and reprieve</a>. Cats: <a href="?scenario=cats">three distinct cats and Lucy</a>. Girls: <a href="?scenario=girls">reading-room Lego</a> · <a href="?scenario=girls&amp;position=cuddle">cuddle escape</a>. James recruitment: <a href="?scenario=james&amp;position=passage">passage</a> · <a href="?scenario=james&amp;position=passage&amp;pressure=1">passage under pressure</a> · <a href="?scenario=james&amp;position=open">open room</a> · <a href="?scenario=james&amp;position=wall">wall</a>. <a href="?scenario=character">Character practice</a> freezes tolerance while you try poses. <a href="?scenario=completion">Completion</a> starts at 3/4 with only the hidden shoe remaining. <a href="?scenario=tolerance">Tolerance failure</a> uses a deliberately tight pressure threshold. <a href="?scenario=restricted">Restricted wing</a> starts unseen in the lower bedroom corridor. <a href="?scenario=hide">Hide</a> starts beside Lucy's bed. <a href="?scenario=carry">Carry</a> starts with the shoe held.</p>
           </details>
         </aside>
+        <section id="story-panel" class="story-overlay" role="dialog" aria-modal="true" aria-labelledby="story-panel-title" hidden>
+          <article class="story-card">
+            <div class="story-panel-top"><span id="story-panel-context" class="eyebrow"></span><span id="story-panel-count"></span></div>
+            <div id="story-panel-art" class="story-art" role="img" aria-label="Placeholder illustration"></div>
+            <div class="story-panel-copy">
+              <h1 id="story-panel-title"></h1>
+              <p id="story-panel-speaker" class="story-speaker"></p>
+              <p id="story-panel-text" class="story-panel-text"></p>
+            </div>
+            <footer class="story-panel-footer">
+              <button id="story-panel-skip" type="button">Skip story</button>
+              <div class="story-button-row"><button id="story-panel-back" type="button">Previous</button><button id="story-panel-next" class="story-primary" type="button">Next</button></div>
+            </footer>
+          </article>
+        </section>
+        <section id="story-editor" class="story-overlay story-editor-overlay" role="dialog" aria-modal="true" aria-labelledby="story-editor-title" hidden>
+          <article class="story-editor-card">
+            <header class="story-editor-header">
+              <div><p class="eyebrow">GAMEPLAY PAUSED</p><h1 id="story-editor-title">Story editor</h1></div>
+              <button id="story-editor-close" type="button" aria-label="Close story editor">×</button>
+            </header>
+            <p class="story-editor-help">Write the story for each existing task. These edits change panels, objectives and hints; task order and game rules stay the same.</p>
+            <p id="story-editor-status" role="status" aria-live="polite"></p>
+            <div class="story-editor-grid">
+              <section class="story-editor-navigation">
+                <label for="story-task">Task</label><select id="story-task"></select>
+                <label for="story-objective">Objective shown during play</label><textarea id="story-objective" rows="3" maxlength="240"></textarea>
+                <h2>Progressive hints</h2>
+                <label for="story-hint-1">1 · Gentle nudge</label><textarea id="story-hint-1" rows="3" maxlength="500"></textarea>
+                <label for="story-hint-2">2 · More help</label><textarea id="story-hint-2" rows="3" maxlength="500"></textarea>
+                <label for="story-hint-3">3 · Exact controls</label><textarea id="story-hint-3" rows="3" maxlength="500"></textarea>
+              </section>
+              <section class="story-editor-panel-fields">
+                <div class="story-editor-two-columns">
+                  <div><label for="story-beat">When to show</label><select id="story-beat"><option value="intro">Task introduction</option><option value="completion">Task completion</option></select></div>
+                  <div><label for="story-panel-picker">Panel</label><select id="story-panel-picker"></select></div>
+                </div>
+                <div class="story-button-row story-panel-edit-buttons"><button id="story-panel-add" type="button">Add panel</button><button id="story-panel-remove" type="button">Remove</button><button id="story-panel-up" type="button">Move earlier</button><button id="story-panel-down" type="button">Move later</button></div>
+                <div id="story-panel-fields">
+                  <label for="story-edit-title">Panel title</label><input id="story-edit-title" type="text" maxlength="120" />
+                  <label for="story-edit-speaker">Speaker (optional)</label><input id="story-edit-speaker" type="text" maxlength="80" />
+                  <label for="story-edit-text">Story text</label><textarea id="story-edit-text" rows="7" maxlength="2400"></textarea>
+                  <label for="story-edit-artwork">Placeholder illustration</label><select id="story-edit-artwork"></select>
+                </div>
+                <p id="story-no-panels" hidden>No panels here. Add one, or leave this beat empty to continue without a story pause.</p>
+                <button id="story-preview" type="button">Preview these panels</button>
+              </section>
+            </div>
+            <footer class="story-editor-footer">
+              <div class="story-button-row"><button id="story-save" type="button">Save draft</button><button id="story-apply" class="story-primary" type="button">Apply to game</button></div>
+              <p>Saved in this browser only. Export a copy to back up your writing or bring it into the project. Apply updates the story without restarting the game.</p>
+              <div class="story-button-row"><button id="story-export" type="button">Export JSON</button><button id="story-import" type="button">Import JSON file</button></div>
+              <input id="story-import-file" type="file" accept=".json,application/json" hidden />
+              <details id="story-json-tools"><summary>Copy or paste JSON</summary><label for="story-json">Story JSON</label><textarea id="story-json" rows="6" spellcheck="false"></textarea><button id="story-import-text" type="button">Import pasted JSON</button></details>
+            </footer>
+          </article>
+        </section>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=207-exterior-boundary"></script>
+    <script type="module" src="src/game.js?v=208-story-panels"></script>
   </body>
 </html>

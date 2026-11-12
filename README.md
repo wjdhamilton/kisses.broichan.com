@@ -95,6 +95,16 @@ The compact-body/tap refinement passes `verify-compact-pose-and-taps.mjs` (const
 
 Pending work: [project TODO list](TODO.md).
 
+### Story panels and writing
+
+Ordinary play now introduces each existing task with a short, manually advanced story panel. Completion panels lead into the next task; **Continue**, **Previous** and **Skip story** change presentation only. Reading, replay and editing pause the actors, mission camera, visitor deadline and pressure. The original prologue, mission order, recruitment, carrying and victory/failure rules still determine progress.
+
+Open **Controls (?) → Story editor** to write introductions, completion panels, speakers, objectives and three levels of hints. Add/remove/reorder up to eight panels per introduction or completion, or leave a beat empty. Illustrations are selectable greybox placeholders. **Preview these panels** shows the working draft without applying it or awarding progress. **Save draft** preserves writing separately; **Apply to game** saves and uses it without restarting. Already queued panels retain their original text; replay and later task transitions use the applied copy. **Replay story** in Controls can revisit any encountered task.
+
+Writing is saved in this browser, under `kisses-story-v1`, rather than written into repository files. Use **Export JSON** for a backup or project handoff, and **Import JSON file** or **Copy or paste JSON** to restore it. Invalid imports and storage errors are reported without replacing the current content. Export a backup before changing browser or origin.
+
+`src/story-content.js` defines the placeholder copy, allowed artwork and content schema. `src/story-progress.js` owns one-run acknowledgement, replay and hint levels. The adapter in `src/game.js` observes real mission gates; adding a future mini-game means adding its content and real mission predicate, not assigning progress from a panel. Task order cannot be changed in the writing editor. Existing `?scenario=` QA routes omit automatic story pauses; append `&story=on` to inspect the same framework there. `?story=off` omits automatic panels during ordinary mechanics inspection. The shared harness makes that opt-out explicit for older mechanics checks; story checks opt into the production flow at 30/60/120 fps.
+
 Double-click `Start Server.command` in the project folder to start the local server in Terminal. Leave that window open while playing; press Control-C there to stop it. If this project's server is already running, the shortcut leaves it running.
 
 Or run it locally with:

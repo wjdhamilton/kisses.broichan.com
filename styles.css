@@ -7,6 +7,79 @@
 
 * { box-sizing: border-box; }
 
+/* Story panels pause the shared game; artwork stays deliberately greybox. */
+.story-tools { margin: 18px 0; padding: 14px; border: 1px solid #597083; border-radius: 10px; background: #172632; }
+.story-tools h2 { margin-bottom: 7px; }
+.story-tools p { color: #c0cfda; font-size: 0.85rem; line-height: 1.45; }
+.story-tools label { display: block; font-size: 0.82rem; margin-bottom: 6px; color: #c0cfda; }
+.story-tools select { max-width: 100%; margin-bottom: 10px; padding: 8px; border: 1px solid #6d8190; border-radius: 6px; background: #14232d; color: #f3f7f9; font: inherit; }
+.story-button-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.story-tools button, .story-overlay button {
+  border: 1px solid #6d8190; border-radius: 7px; padding: 9px 13px;
+  background: #293e4e; color: #f3f7f9; font: inherit; font-size: 0.88rem; cursor: pointer;
+}
+.story-tools button:hover, .story-overlay button:hover { background: #385366; }
+.story-tools button:disabled, .story-overlay button:disabled { opacity: 0.42; cursor: default; }
+.story-overlay .story-primary { background: #eed09a; border-color: #eed09a; color: #26343c; font-weight: 750; }
+.story-overlay .story-primary:hover { background: #ffe2ac; }
+.story-overlay :focus-visible { outline: 3px solid #a3d9fa; outline-offset: 3px; }
+.story-overlay[hidden] { display: none; }
+.story-overlay {
+  position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(10, 17, 23, 0.88); overflow: auto; overscroll-behavior: contain;
+}
+.story-card {
+  width: min(760px, 100%); max-height: calc(100dvh - 48px); overflow: auto;
+  border: 2px solid #d3c6ac; border-radius: 13px; background: #24333d; box-shadow: 0 25px 80px #0008;
+}
+.story-panel-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 22px; color: #cad4da; font-size: 0.82rem; }
+.story-panel-top .eyebrow { color: #d7c69f; }
+.story-art { position: relative; border-block: 1px solid #566674; background: #64727c; }
+.story-art svg { display: block; width: 100%; max-height: min(31dvh, 270px); }
+.story-art span { position: absolute; bottom: 9px; right: 12px; padding: 3px 7px; border-radius: 4px; background: #17242dc9; color: #e8eef1; font-size: 0.68rem; }
+.story-panel-copy { padding: 24px 28px 10px; }
+.story-panel-copy h1 { font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.15; margin-bottom: 14px; }
+.story-speaker { color: #edce93; font-weight: 750; margin-bottom: 8px; }
+.story-panel-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; font-size: 1.04rem; color: #e2e9ed; }
+.story-panel-footer { display: flex; justify-content: space-between; gap: 12px; padding: 10px 22px 22px; }
+.story-editor-overlay { z-index: 99; align-items: flex-start; }
+.story-editor-card { width: min(1080px, 100%); margin: auto; padding: 24px; border: 1px solid #708594; border-radius: 12px; background: #1d2c37; box-shadow: 0 25px 80px #0008; }
+.story-editor-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.story-editor-header button { font-size: 1.4rem; padding: 3px 12px; }
+.story-editor-help, .story-editor-footer p { color: #bccbd5; font-size: 0.85rem; line-height: 1.5; }
+#story-editor-status { min-height: 2.8em; margin: 12px 0 18px; padding: 10px 12px; border-left: 3px solid #e3c482; background: #14232d; color: #e2d2ad; font-size: 0.86rem; line-height: 1.45; }
+#story-editor-status[data-error="true"] { color: #ffd5cd; border-color: #eb9d8b; }
+.story-editor-grid { display: grid; grid-template-columns: minmax(230px, 0.8fr) minmax(300px, 1.3fr); gap: 26px; }
+.story-editor-grid section { min-width: 0; }
+.story-editor-card label { display: block; font-size: 0.82rem; color: #d8e2e8; margin: 12px 0 6px; }
+.story-editor-card input, .story-editor-card textarea, .story-editor-card select {
+  width: 100%; border: 1px solid #647b8c; border-radius: 6px; background: #111e28; color: #f3f7fa;
+  padding: 9px 10px; font: inherit; font-size: 0.92rem; line-height: 1.45;
+}
+.story-editor-card textarea { resize: vertical; min-height: 70px; }
+.story-editor-card h2 { margin: 22px 0 8px; font-size: 0.95rem; }
+.story-editor-two-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.story-panel-edit-buttons { margin-top: 12px; }
+.story-panel-edit-buttons button { padding: 7px 9px; font-size: 0.79rem; }
+#story-preview { margin-top: 14px; }
+.story-editor-footer { border-top: 1px solid #4c626f; margin-top: 24px; padding-top: 18px; }
+.story-editor-footer p { margin: 12px 0; }
+#story-json-tools { margin-top: 14px; }
+#story-json-tools summary { cursor: pointer; color: #c5d9e6; font-size: 0.85rem; }
+#story-import-text { margin-top: 9px; }
+@media (max-width: 680px) {
+  .story-overlay { padding: 10px; }
+  .story-card { max-height: calc(100dvh - 20px); }
+  .story-panel-top { padding: 12px 15px; }
+  .story-panel-copy { padding: 18px 18px 8px; }
+  .story-panel-text { font-size: 0.97rem; line-height: 1.5; }
+  .story-panel-footer { padding: 8px 14px 16px; }
+  .story-panel-footer button { padding: 9px 10px; font-size: 0.8rem; }
+  .story-editor-card { padding: 16px; }
+  .story-editor-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .story-editor-two-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
 body {
   margin: 0;
   min-width: 320px;
@@ -716,6 +789,7 @@ body { overflow: hidden; background: #101720; }
   pointer-events: auto;
 }
 .mission-heading { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.mission-context { margin-top: 7px; padding-top: 7px; border-top: 1px solid #51616b; color: #b9d9e7; }
 .mission-heading strong { font-size: 0.75rem; }
 .mission-heading button {
   padding: 3px 8px;
