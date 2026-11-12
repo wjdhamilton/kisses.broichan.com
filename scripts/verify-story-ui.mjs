@@ -26,10 +26,17 @@ class Element {
   matches(selector) { return selector.split(',').includes(this.tagName.toLowerCase()); }
   contains(node) { return node === this || this.children.some(child => child.contains(node)); }
   getClientRects() { return this.closest('[hidden]') ? [] : [{}]; }
+  getBoundingClientRect() { return { top: 0, height: 40 }; }
   querySelectorAll() { return this.children.flatMap(child => [child, ...child.querySelectorAll()]); }
   click() { if (!this.disabled) this.listeners.click?.({ target: this }); }
 }
 const markup = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const taskHeadingMarkup = markup.match(/<header\b[^>]*class="story-task-heading"[^>]*>([\s\S]*?)<\/header>/)?.[1] ?? '';
+const taskStructureMarkup = markup.match(/<details\b[^>]*id="story-task-structure"[^>]*>([\s\S]*?)<\/details>/)?.[1] ?? '';
+assert.match(taskHeadingMarkup, /id="story-task-remove"/,
+  'Delete belongs beside the selected task, where it is visible without opening another section.');
+assert.doesNotMatch(taskStructureMarkup, /id="story-task-remove"/,
+  'Deleting the selected task must not be hidden in the collapsed name/order disclosure.');
 for (const match of markup.matchAll(/<([a-z][a-z0-9]*)\b[^>]*\bid="([^"]+)"[^>]*>/g)) {
   const node = new Element(match[2], match[1]);
   for (const attribute of match[0].matchAll(/([a-z][a-z0-9-]*)="([^"]*)"/g)) node.setAttribute(attribute[1], attribute[2]);
@@ -103,6 +110,29 @@ const key = (key, target) => {
   events.get('keydown')(event); return event;
 };
 const panelButton = index => $('story-panel-outline').children[index].children[0];
+const taskButton = id => $('story-outline').querySelectorAll().find(node => node.dataset.reorderKind === 'task' && node.dataset.reorderId === id);
+const transfer = () => {
+  const values = new Map();
+  return { setData: (type, value) => values.set(type, value), getData: type => values.get(type) ?? '' };
+};
+const dragEvent = (node, type, dataTransfer, clientY = 5) => {
+  const event = { target: node, dataTransfer, clientY, preventDefault() { this.prevented = true; } };
+  node.listeners[type]?.(event); return event;
+};
+const reorder = (source, destination, position, accepted = true) => {
+  assert.equal(source.draggable, true);
+  const data = transfer(); dragEvent(source, 'dragstart', data);
+  assert.equal(source.dataset.dragging, 'true'); assert.equal(data.effectAllowed, 'move');
+  const y = position === 'before' ? 5 : 35;
+  const hover = dragEvent(destination, 'dragover', data, y);
+  assert.equal(Boolean(hover.prevented), accepted);
+  assert.equal(destination.dataset.dropPosition, accepted ? position : undefined);
+  const drop = dragEvent(destination, 'drop', data, y);
+  assert.equal(Boolean(drop.prevented), accepted);
+  dragEvent(source, 'dragend', data);
+  assert.equal(source.dataset.dragging, undefined); assert.equal(destination.dataset.dropPosition, undefined);
+};
+const exportedPlan = () => { click('story-export'); return JSON.parse($('story-json').value); };
 const visibleText = node => node.hidden ? '' : [node.textContent, ...node.children.map(visibleText)].join('\n');
 const unchangedLive = () => assert.equal(JSON.stringify({draft:store.draft,applied:store.applied}),liveBefore,
   'Authoring operations must never replace current-game story content.');
@@ -124,6 +154,9 @@ assert.equal(summaryKey.stopped,true);assert.equal(summaryKey.prevented,undefine
   'Disclosure summaries retain native keyboard activation while gameplay input remains isolated.');
 assert.match($('story-selected-heading').textContent,/Tidy the living room/);
 assert.match($('story-task-context').textContent,/major task/i);
+assert.match($('story-task-remove').textContent,/delete major task/i);
+assert.match($('story-task-delete-help').textContent,/subtasks/i,
+  'A protected major task visibly explains why it cannot yet be deleted.');
 click('story-tab-panels');assertTab('panels');
 assert.match($('story-beat-help').textContent,/before/i);
 const right = key('ArrowRight', $('story-tab-panels'));
@@ -136,9 +169,15 @@ choose('story-task','rug');
 assertTab('notes');
 assert.match($('story-task-context').textContent,/Tidy the living room/,'A subtask identifies its parent.');
 assert.match($('story-task-context').textContent,/subtask/i);
+assert.equal($('story-task-remove').disabled,false);
+assert.match($('story-task-remove').textContent,/delete subtask/i);
+assert.match($('story-task-remove').getAttribute('aria-label'),/Clear the rug/,
+  'The accessible delete name identifies the selected item.');
 const text='<img src=x onerror="alert(1)">Broichan waits\nThen tries the bum-tache.';
 click('story-tab-panels');
 input('story-edit-text',text);input('story-task-label','Clear this rug');
+assert.match($('story-task-remove').getAttribute('aria-label'),/Clear this rug/,
+  'Renaming a task updates the delete control so its target stays explicit.');
 assert.match(panelButton(0).textContent,/Broichan waits/,'Panel cards show enough text to identify their content.');
 click('story-tab-brief');
 input('story-objective','My proposed rug objective');input('story-task-when','After Master refuses to help');
@@ -219,6 +258,31 @@ choose('story-task','living-room');assert.equal($('story-task-remove').disabled,
 choose('story-task',childId);click('story-task-remove');click('story-save');
 assert.equal(savedNode(childId),null,'A selected leaf task can be removed.');unchangedLive();
 
+// Delete an authored subtask in place, not just an empty/promoted major. Its
+// panels, hints and notes must leave with it, without touching its family.
+choose('story-task','living-room');
+const parentBeforeDeletion = JSON.stringify(savedNode('living-room'));
+click('story-task-add-subtask');const deletedSubtaskId=selectedId();
+input('story-task-label','Delete only this subtask');
+click('story-tab-notes');input('story-task-notes','Unique deleted subtask notes');
+click('story-tab-hints');input('story-hint-1','Unique deleted subtask hint');
+click('story-tab-panels');click('story-panel-add');
+input('story-edit-title','Unique deleted subtask panel');input('story-edit-text','Unique deleted subtask dialogue');
+click('story-save');
+assert.equal(savedNode('living-room').subtasks.length,JSON.parse(parentBeforeDeletion).subtasks.length+1);
+assert.match($('story-task-remove').getAttribute('aria-label'),/Delete only this subtask/);
+click('story-task-remove');click('story-save');
+assert.equal(savedNode(deletedSubtaskId),null);
+assert.equal(JSON.stringify(savedNode('living-room')),parentBeforeDeletion,
+  'Deleting a subtask preserves every sibling and the parent’s own panels, hints and notes.');
+assert.ok(savedNode(selectedId()),'Deletion leaves an existing task selected.');
+click('story-export');const afterDeletion=$('story-json').value;
+assert.equal(findPlanTask(JSON.parse(afterDeletion),deletedSubtaskId),null);
+for(const removed of ['Unique deleted subtask notes','Unique deleted subtask hint',
+  'Unique deleted subtask panel','Unique deleted subtask dialogue'])assert.equal(afterDeletion.includes(removed),false,
+  'Deleted task content must not remain in the exported implementation plan.');
+unchangedLive();
+
 input('story-plan-notes','Global implementation notes\nUnsaved export addition');
 click('story-export');const exported=$('story-json').value;
 assert.deepEqual(JSON.parse(exported),{...planStore.draft,notes:'Global implementation notes\nUnsaved export addition'},
@@ -244,8 +308,81 @@ assert.equal(JSON.stringify(progress),beforePreview,'Whole-plan storyboard previ
 click('story-panel-skip');assert.equal(ui.editing,true);
 assert.equal(activeElement,$('story-preview-plan'),'Closing a whole-plan preview restores its own launch control.');
 unchangedLive();
+// Drag ordering uses the same authored objects: hierarchy stays explicit,
+// selected content survives, exports follow the new sequence and live play waits.
+choose('story-task','rug');click('story-tab-panels');choose('story-beat','intro');
+input('story-edit-text','Unsaved drag/drop writing preserved');
+const dragPlan = exportedPlan(), selectedTextBeforeDrag = $('story-edit-text').value;
+const [firstMajor, secondMajor] = dragPlan.tasks;
+reorder(taskButton(firstMajor.id), taskButton(secondMajor.id), 'after');
+const majorsReordered={...dragPlan,tasks:[secondMajor,firstMajor,...dragPlan.tasks.slice(2)]};
+assert.deepEqual(exportedPlan(),majorsReordered,
+  'Dragging a major moves its complete subtree while preserving every authored field.');
+click('story-save');assert.deepEqual(createStoryPlanStore(storage).draft,majorsReordered,
+  'The reordered hierarchy survives a save and independent store reload.');
+assert.equal(selectedId(),'rug');assertTab('panels');
+assert.equal($('story-edit-text').value,selectedTextBeforeDrag);
+reorder(taskButton(firstMajor.id), taskButton(secondMajor.id), 'before');
+assert.equal(activeElement,taskButton(firstMajor.id),'Drop focus follows the moved task.');
+assert.deepEqual(exportedPlan(),dragPlan,'A reverse major drag restores the original order exactly.');
+const livingBeforeDrag = findPlanTask(dragPlan,'living-room');
+const [firstChild, secondChild] = livingBeforeDrag.subtasks;
+reorder(taskButton(firstChild.id), taskButton(secondChild.id), 'after');
+assert.deepEqual(findPlanTask(exportedPlan(),'living-room').subtasks,
+  [secondChild,firstChild,...livingBeforeDrag.subtasks.slice(2)],'Subtasks reorder only within their parent.');
+assert.equal(selectedId(),'rug');assert.equal($('story-edit-text').value,selectedTextBeforeDrag);
+reorder(taskButton(firstChild.id), taskButton(secondChild.id), 'before');
+assert.deepEqual(exportedPlan(),dragPlan);
+// A new temporary child supplies a different sibling group for rejection checks.
+choose('story-task',majorId);click('story-task-add-subtask');const otherParentChild=selectedId();
+const beforeCrossGroup=exportedPlan();
+reorder(taskButton(firstChild.id),taskButton(otherParentChild),'before',false);
+assert.deepEqual(exportedPlan(),beforeCrossGroup,'Dragging cannot silently reparent a subtask.');
+click('story-task-remove');choose('story-task','rug');click('story-tab-panels');choose('story-beat','intro');
+assert.deepEqual(exportedPlan(),dragPlan,'Adding/deleting the temporary check leaves the prior plan intact.');
+const rugBeforeDrag=findPlanTask(dragPlan,'rug');
+reorder(panelButton(1),panelButton(0),'before');
+const reorderedRug=findPlanTask(exportedPlan(),'rug');
+assert.deepEqual(reorderedRug.intro,[rugBeforeDrag.intro[1],rugBeforeDrag.intro[0]]);
+assert.deepEqual(reorderedRug.completion,rugBeforeDrag.completion,'Intro ordering leaves completion panels untouched.');
+assert.equal($('story-panel-picker').value,'1','The selected panel retains its identity when another panel moves around it.');
+assert.equal($('story-edit-text').value,selectedTextBeforeDrag);assertTab('panels');
+reorder(panelButton(0),panelButton(1),'after');
+assert.deepEqual(exportedPlan(),dragPlan);
+reorder(taskButton(firstChild.id),panelButton(0),'before',false);
+assert.deepEqual(exportedPlan(),dragPlan,'Task and panel lists cannot accept one another’s dragged items.');
+const external=transfer();external.setData('text/plain','external text');
+assert.equal(dragEvent(panelButton(0),'dragover',external).prevented,undefined);
+assert.equal(dragEvent(panelButton(0),'drop',external).prevented,undefined);
+assert.deepEqual(exportedPlan(),dragPlan,'An external drag cannot reorder or import anything.');
+const forged=transfer(),forgedSource=panelButton(0),forgedDestination=panelButton(1);
+dragEvent(forgedSource,'dragstart',forged);dragEvent(forgedDestination,'dragover',forged,35);
+forged.setData('text/plain','foreign payload');
+assert.equal(dragEvent(forgedDestination,'drop',forged,35).prevented,undefined);
+assert.equal(forgedSource.dataset.dragging,undefined);assert.equal(forgedDestination.dataset.dropPosition,undefined);
+assert.deepEqual(exportedPlan(),dragPlan,'A foreign drop payload cannot reuse an active editor drag.');
+const cancelled=transfer(),cancelledSource=panelButton(0),cancelledDestination=panelButton(1);
+dragEvent(cancelledSource,'dragstart',cancelled);dragEvent(cancelledDestination,'dragover',cancelled,35);
+dragEvent(cancelledDestination,'dragleave',cancelled);
+assert.equal(cancelledDestination.dataset.dropPosition,undefined);
+dragEvent(cancelledSource,'dragend',cancelled);
+assert.equal(cancelledSource.dataset.dragging,undefined,'Cancelled drags clear their visual state.');
+const staleSource=panelButton(0),staleTransfer=transfer();dragEvent(staleSource,'dragstart',staleTransfer);
+choose('story-beat','completion');
+assert.equal(dragEvent(panelButton(0),'drop',staleTransfer).prevented,undefined);
+assert.deepEqual(exportedPlan(),dragPlan,'Changing sequence invalidates an in-flight panel drag.');
+choose('story-beat','intro');click('story-save');const statusBeforeNoop=$('story-editor-status').textContent;
+reorder(panelButton(0),panelButton(1),'before');
+assert.equal($('story-editor-status').textContent,statusBeforeNoop,'Dropping into the existing position does not dirty a saved plan.');
+assert.deepEqual(exportedPlan(),dragPlan);
+assert.equal(JSON.stringify(progress),beforePreview);unchangedLive();
 const empty={...planStore.draft,tasks:[]};$('story-json').value=JSON.stringify(empty);click('story-import-text');
 assert.equal(planStore.draft.tasks.length,0);click('story-task-add-major');click('story-save');
 assert.equal(planStore.draft.tasks.length,1,'An empty plan can be rebuilt using Add major task.');
+click('story-task-remove');click('story-save');
+assert.equal(planStore.draft.tasks.length,0,'The last leaf task can be deleted without leaving stale selection.');
+assert.equal($('story-task-details').hidden,true);assert.equal($('story-empty-plan').hidden,false);
+click('story-task-add-major');click('story-save');
+assert.equal(planStore.draft.tasks.length,1,'Add major task still works after deleting the last task.');
 ui.closeEditor();assert.equal(ui.paused,false);assert.equal(canvas.inert,false);unchangedLive();
-console.log('Story UI PASS: accessible task tabs and hierarchy context, numbered intro/completion panel selection and previews, preserved playback/focus/pause, promotion/reparenting/reorder/removal, independent save/reload/export/import, empty-plan recovery and keyboard isolation.');
+console.log('Story UI PASS: accessible task tabs and hierarchy context, numbered intro/completion panel selection and previews, safe drag ordering within task/panel groups, preserved playback/focus/pause, promotion/reparenting/reorder, visible targeted deletion with isolated task content removal, independent save/reload/export/import, empty-plan recovery and keyboard isolation.');

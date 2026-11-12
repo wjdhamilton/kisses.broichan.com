@@ -17,6 +17,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   const sections = ['brief', 'panels', 'hints', 'notes'];
   let activeSection = 'brief', previewFocusBefore = null;
   const outlineButtons = new Map(), panelButtons = [];
+  let drag = null, dragSerial = 0;
   const inertBefore = new Map();
   const task = () => findPlanTask(working, taskId);
   const entries = () => listPlanTasks(working);
@@ -47,6 +48,65 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
       $(`story-section-${section}`).hidden = !selected;
     }
     if (focus) $(`story-tab-${name}`).focus();
+  }
+
+  function clearDropIndicators() {
+    for (const button of [...outlineButtons.values(), ...panelButtons]) delete button.dataset.dropPosition;
+  }
+  function clearDrag() {
+    if (drag) delete drag.button.dataset.dragging;
+    drag = null; clearDropIndicators();
+  }
+  function dragGroup(target) {
+    if (!drag || !editorOpen || preview || drag.kind !== target.kind || drag.id === target.id) return null;
+    if (target.kind === 'task') {
+      const source = entries().find(candidate => candidate.node.id === drag.id);
+      const destination = entries().find(candidate => candidate.node.id === target.id);
+      if (!source || !destination || (source.parentId ?? '') !== drag.parentId
+        || (destination.parentId ?? '') !== drag.parentId) return null;
+      return source.parentId ? findPlanTask(working, source.parentId)?.subtasks : working.tasks;
+    }
+    if (taskId !== drag.taskId || beat !== drag.beat || target.taskId !== drag.taskId || target.beat !== drag.beat) return null;
+    return panels().some(panel => panel.id === drag.id) && panels().some(panel => panel.id === target.id) ? panels() : null;
+  }
+  function makeReorderable(button, target) {
+    button.draggable = true;
+    button.dataset.reorderKind = target.kind; button.dataset.reorderId = target.id;
+    button.addEventListener('dragstart', event => {
+      clearDrag();
+      if (!editorOpen || preview || !event.dataTransfer) { event.preventDefault(); return; }
+      const source = target.kind === 'task' ? entries().find(candidate => candidate.node.id === target.id) : null;
+      if (target.kind === 'task' && !source) { event.preventDefault(); return; }
+      const payload = `kisses-story-order:${++dragSerial}`;
+      drag = { ...target, parentId: source?.parentId ?? '', button, payload };
+      button.dataset.dragging = 'true';
+      event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', payload);
+    });
+    button.addEventListener('dragover', event => {
+      clearDropIndicators();
+      if (!dragGroup(target) || !event.dataTransfer) return;
+      event.preventDefault(); event.dataTransfer.dropEffect = 'move';
+      const bounds = button.getBoundingClientRect();
+      button.dataset.dropPosition = event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
+    });
+    button.addEventListener('dragleave', () => { delete button.dataset.dropPosition; });
+    button.addEventListener('dragend', clearDrag);
+    button.addEventListener('drop', event => {
+      const list = dragGroup(target), sourceId = drag?.id;
+      if (!list || event.dataTransfer?.getData('text/plain') !== drag.payload) { clearDrag(); return; }
+      event.preventDefault();
+      const sourceIndex = list.findIndex(node => node.id === sourceId), targetIndex = list.findIndex(node => node.id === target.id);
+      const bounds = button.getBoundingClientRect(), after = event.clientY >= bounds.top + bounds.height / 2;
+      const insertion = targetIndex + Number(after) - Number(sourceIndex < targetIndex + Number(after));
+      const selectedPanelId = current()?.id;
+      clearDrag();
+      if (sourceIndex === insertion) return;
+      const [moved] = list.splice(sourceIndex, 1); list.splice(insertion, 0, moved);
+      if (target.kind === 'panel') selected = list.findIndex(panel => panel.id === selectedPanelId);
+      changed(); renderFields();
+      const focus = target.kind === 'task' ? outlineButtons.get(sourceId) : panelButtons[list.findIndex(panel => panel.id === sourceId)];
+      focus?.focus({ preventScroll: true });
+    });
   }
 
   function drawArtwork(kind) {
@@ -165,6 +225,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
         button.setAttribute('aria-current', String(node.id === taskId));
         button.addEventListener('click', () => selectTask(node.id, true)); parent.append(button);
         outlineButtons.set(node.id, button);
+        makeReorderable(button, { kind: 'task', id: node.id });
       };
       addButton(major, `${majorIndex + 1}. ${major.label || 'Untitled task'}`, item);
       if (major.subtasks.length) {
@@ -190,6 +251,12 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
       ? `Subtask ${majorIndex}.${childIndex} · ${major.label || 'Untitled major task'}`
       : `Major task ${majorIndex} · ${major.subtasks.length} subtask${major.subtasks.length === 1 ? '' : 's'}`);
     setText($('story-selected-heading'), node.label || (item.parentId ? 'Untitled subtask' : 'Untitled major task'));
+    const kind = item.parentId ? 'subtask' : 'major task';
+    setText($('story-task-remove'), `Delete ${kind}`);
+    $('story-task-remove').setAttribute('aria-label', `Delete ${kind} “${node.label || 'Untitled task'}”`);
+    setText($('story-task-delete-help'), node.subtasks?.length
+      ? 'Move or delete the subtasks first. A major task cannot be deleted while it still contains them.'
+      : `Deletes this ${kind} and its panels, hints and notes from the plan. Save the plan to keep the deletion.`);
   }
 
   function renderPanelOutline() {
@@ -216,12 +283,14 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
       button.addEventListener('click', () => {
         selected = index; renderFields(); panelButtons[index]?.focus({ preventScroll: true });
       });
+      makeReorderable(button, { kind: 'panel', id: panel.id, taskId, beat });
       panelButtons.push(button); item.append(button); outline.append(item);
     }
     $('story-panel-outline').hidden = !list.length;
   }
 
   function renderFields() {
+    clearDrag();
     const node = task(), chosen = current(), item = entry();
     renderOutline();
     $('story-plan-title').value = working.title; $('story-plan-notes').value = working.notes;
@@ -271,7 +340,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
       'Plan loaded. Save and export it as a brief for implementation. The current game is unchanged.');
     renderFields(); render();
   }
-  function closeEditor() { preview = null; editorOpen = false; render(); }
+  function closeEditor() { clearDrag(); preview = null; editorOpen = false; render(); }
   function advance(direction = 1) {
     if (preview) {
       const next = preview.index + direction;
@@ -294,6 +363,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     document.body.append(link); link.click(); link.remove(); window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
   }
   function makePreview(all = false) {
+    clearDrag();
     try { validateStoryPlan(working); } catch (error) { status(error.message, true); return; }
     const previewPanels = [];
     const append = (node, chosenBeat, sourceLabel) => {

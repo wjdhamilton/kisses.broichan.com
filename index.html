@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=118-plan-layout" />
+    <link rel="stylesheet" href="styles.css?v=120-sequence-drag" />
   </head>
   <body>
     <main class="app-shell">
@@ -214,17 +214,22 @@
               <aside class="story-task-sidebar" aria-labelledby="story-outline-title">
                 <div class="story-sidebar-heading"><p class="eyebrow">1 · Choose a task</p><h2 id="story-outline-title">Task outline</h2></div>
                 <p class="story-editor-help">Major tasks group the work. Indented subtasks are the smaller steps within them.</p>
+                <p id="story-task-order-help" class="story-editor-help">Drag tasks to change their order within a group. To move a subtask into another group, use “Part of” under its name and position.</p>
                 <p id="story-task-count" class="story-task-count"></p>
-                <ol id="story-outline" class="story-outline"></ol>
+                <ol id="story-outline" class="story-outline" aria-describedby="story-task-order-help"></ol>
                 <label for="story-task">Jump to a task</label><select id="story-task"></select>
                 <div class="story-button-row story-task-add-buttons"><button id="story-task-add-major" type="button">+ Major task</button><button id="story-task-add-subtask" type="button">+ Subtask</button></div>
                 <p id="story-empty-plan" class="story-editor-help" hidden>This plan is empty. Add a major task to begin.</p>
               </aside>
               <div id="story-task-details" class="story-task-workspace">
                 <header class="story-task-heading">
-                  <p class="eyebrow">2 · Plan this task</p>
-                  <p id="story-task-context" class="story-task-context"></p>
-                  <h2 id="story-selected-heading"></h2>
+                  <div>
+                    <p class="eyebrow">2 · Plan this task</p>
+                    <p id="story-task-context" class="story-task-context"></p>
+                    <h2 id="story-selected-heading"></h2>
+                  </div>
+                  <button id="story-task-remove" class="story-delete-task" type="button" aria-describedby="story-task-delete-help">Delete task</button>
+                  <p id="story-task-delete-help" class="story-editor-help story-task-delete-help"></p>
                 </header>
                 <details id="story-task-structure" class="story-task-structure">
                   <summary>Task name, position and order</summary>
@@ -233,7 +238,7 @@
                     <div><label for="story-task-parent">Part of</label><select id="story-task-parent"></select></div>
                   </div>
                   <p id="story-task-structure-help" class="story-editor-help"></p>
-                  <div class="story-button-row story-task-buttons"><button id="story-task-up" type="button">Move task earlier</button><button id="story-task-down" type="button">Move task later</button><button id="story-task-remove" type="button">Remove task</button></div>
+                  <div class="story-button-row story-task-buttons"><button id="story-task-up" type="button">Move task earlier</button><button id="story-task-down" type="button">Move task later</button></div>
                 </details>
                 <div class="story-task-tabs" role="tablist" aria-label="What to plan for this task">
                   <button id="story-tab-brief" type="button" role="tab" aria-selected="true" aria-controls="story-section-brief">Task brief</button>
@@ -262,7 +267,8 @@
                   <div class="story-panel-sequence">
                     <div class="story-panel-list">
                       <h4>Panel order</h4><p id="story-panel-summary" class="story-editor-help"></p>
-                      <ol id="story-panel-outline" class="story-panel-outline"></ol>
+                      <p id="story-panel-order-help" class="story-editor-help">Drag panels into reading order, or select one and use Move panel earlier/later.</p>
+                      <ol id="story-panel-outline" class="story-panel-outline" aria-describedby="story-panel-order-help"></ol>
                       <label for="story-panel-picker">Jump to a panel</label><select id="story-panel-picker"></select>
                       <button id="story-panel-add" type="button">+ Add panel</button>
                     </div>
@@ -307,6 +313,6 @@
         </section>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=210-plan-layout"></script>
+    <script type="module" src="src/game.js?v=212-sequence-drag"></script>
   </body>
 </html>
