@@ -29,8 +29,19 @@ class Element {
   querySelectorAll() { return this.children.flatMap(child => [child, ...child.querySelectorAll()]); }
   click() { if (!this.disabled) this.listeners.click?.({ target: this }); }
 }
-for (const match of readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/<([a-z][a-z0-9]*)\b[^>]*\bid="([^"]+)"/g)) {
-  nodes.set(match[2], new Element(match[2], match[1]));
+const markup = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+for (const match of markup.matchAll(/<([a-z][a-z0-9]*)\b[^>]*\bid="([^"]+)"[^>]*>/g)) {
+  const node = new Element(match[2], match[1]);
+  for (const attribute of match[0].matchAll(/([a-z][a-z0-9-]*)="([^"]*)"/g)) node.setAttribute(attribute[1], attribute[2]);
+  node.hidden = /\bhidden(?:\s|\/?>)/.test(match[0]);
+  if (node.getAttribute('tabindex') !== null) node.tabIndex = Number(node.getAttribute('tabindex'));
+  nodes.set(match[2], node);
+}
+for (const select of markup.matchAll(/<select\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)) {
+  for (const match of select[2].matchAll(/<option\b[^>]*\bvalue="([^"]*)"[^>]*>([^<]*)<\/option>/g)) {
+    const node = new Element('', 'option'); node.value = match[1]; node.textContent = match[2];
+    nodes.get(select[1]).append(node);
+  }
 }
 const root = new Element('root'), editor = nodes.get('story-editor'), panel = nodes.get('story-panel');
 const canvas = nodes.get('game-canvas');
@@ -39,6 +50,23 @@ const playbackIds = new Set(['story-panel-context', 'story-panel-count', 'story-
   'story-panel-speaker', 'story-panel-text', 'story-panel-art', 'story-panel-next', 'story-panel-back', 'story-panel-skip']);
 for (const [id, node] of nodes) {
   if (id.startsWith('story-') && !['story-panel', 'story-editor'].includes(id)) (playbackIds.has(id) ? panel : editor).append(node);
+}
+// Give the tab sections their real visibility ancestry. The remaining fixture
+// stays deliberately small; it replaces DOM primitives, never editor behavior.
+for (const [section, ids] of Object.entries({
+  brief: ['story-objective', 'story-task-when', 'story-task-done', 'story-task-game-ref'],
+  panels: ['story-beat', 'story-panel-picker', 'story-panel-add', 'story-panel-remove',
+    'story-panel-up', 'story-panel-down', 'story-panel-fields', 'story-edit-title',
+    'story-edit-speaker', 'story-edit-text', 'story-edit-artwork', 'story-preview',
+    'story-panel-summary', 'story-beat-help', 'story-panel-outline', 'story-selected-panel-heading', 'story-no-panels'],
+  hints: ['story-hint-1', 'story-hint-2', 'story-hint-3'], notes: ['story-task-notes'],
+})) {
+  const container = nodes.get(`story-section-${section}`);
+  for (const id of ids) {
+    const node = nodes.get(id);
+    node.parentElement.children = node.parentElement.children.filter(child => child !== node);
+    container.append(node);
+  }
 }
 const document = {
   querySelector: selector => nodes.get(selector.slice(1)), createElement: tag => new Element('', tag),
@@ -57,9 +85,25 @@ const ui = mountStoryUI({ document, window: {}, store, planStore, getProgress: (
 const $ = id => { assert.ok(nodes.has(id), `Expected editor control ${id}`); return nodes.get(id); };
 const input = (id, value, type = 'input') => { const node=$(id);node.value=value;node.listeners[type]({target:node}); };
 const choose = (id, value) => input(id, value, 'change');
-const click = id => $(id).click();
+const click = id => { const node = $(id); node.focus(); node.click(); };
 const selectedId = () => $('story-task').value;
 const savedNode = id => findPlanTask(planStore.draft, id);
+const tabNames = ['brief', 'panels', 'hints', 'notes'];
+const assertTab = name => {
+  for (const candidate of tabNames) {
+    const selected = candidate === name;
+    assert.equal($(`story-tab-${candidate}`).getAttribute('aria-selected'), String(selected));
+    assert.equal($(`story-tab-${candidate}`).tabIndex, selected ? 0 : -1,
+      'Only the selected tab belongs in the ordinary Tab sequence.');
+    assert.equal($(`story-section-${candidate}`).hidden, !selected);
+  }
+};
+const key = (key, target) => {
+  const event = { key, target, stopPropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; } };
+  events.get('keydown')(event); return event;
+};
+const panelButton = index => $('story-panel-outline').children[index].children[0];
+const visibleText = node => node.hidden ? '' : [node.textContent, ...node.children.map(visibleText)].join('\n');
 const unchangedLive = () => assert.equal(JSON.stringify({draft:store.draft,applied:store.applied}),liveBefore,
   'Authoring operations must never replace current-game story content.');
 
@@ -72,12 +116,36 @@ assert.equal(activeElement,canvas,'Continue restores game focus.');
 ui.openEditor();
 assert.equal(ui.editing,true);assert.equal(ui.paused,true);
 assert.equal(nodes.has('story-apply'),false,'Planning must not offer Apply to game.');
+assert.equal(nodes.has('story-panel-plan-context'),false,'Player-facing previews must not include programmer start/completion notes.');
+assertTab('brief');
+assert.equal($('story-hint-1').getClientRects().length,0,'Inactive-section controls are absent from the focusable layout.');
+const summaryKey = key(' ',new Element('', 'summary'));
+assert.equal(summaryKey.stopped,true);assert.equal(summaryKey.prevented,undefined,
+  'Disclosure summaries retain native keyboard activation while gameplay input remains isolated.');
+assert.match($('story-selected-heading').textContent,/Tidy the living room/);
+assert.match($('story-task-context').textContent,/major task/i);
+click('story-tab-panels');assertTab('panels');
+assert.match($('story-beat-help').textContent,/before/i);
+const right = key('ArrowRight', $('story-tab-panels'));
+assert.equal(right.stopped,true);assert.equal(right.prevented,true);assertTab('hints');
+assert.equal(activeElement,$('story-tab-hints'));
+key('End',$('story-tab-hints'));assertTab('notes');assert.equal(activeElement,$('story-tab-notes'));
+key('Home',$('story-tab-notes'));assertTab('brief');assert.equal(activeElement,$('story-tab-brief'));
+key('ArrowLeft',$('story-tab-brief'));assertTab('notes');assert.equal(activeElement,$('story-tab-notes'));
 choose('story-task','rug');
+assertTab('notes');
+assert.match($('story-task-context').textContent,/Tidy the living room/,'A subtask identifies its parent.');
+assert.match($('story-task-context').textContent,/subtask/i);
 const text='<img src=x onerror="alert(1)">Broichan waits\nThen tries the bum-tache.';
+click('story-tab-panels');
 input('story-edit-text',text);input('story-task-label','Clear this rug');
+assert.match(panelButton(0).textContent,/Broichan waits/,'Panel cards show enough text to identify their content.');
+click('story-tab-brief');
 input('story-objective','My proposed rug objective');input('story-task-when','After Master refuses to help');
-input('story-task-done','When all rug clutter is stored');input('story-task-notes','Proposed behaviour; programmer must implement it.');
+input('story-task-done','When all rug clutter is stored');
 choose('story-task-game-ref','dyson');
+click('story-tab-notes');input('story-task-notes','Proposed behaviour; programmer must implement it.');
+click('story-tab-hints');
 input('story-hint-1','A gentle authored nudge');input('story-hint-2','A more helpful clue');input('story-hint-3','The exact proposed action');
 input('story-plan-title','My household plan');input('story-plan-notes','Global implementation notes');
 click('story-save');
@@ -88,22 +156,49 @@ assert.equal(savedNode('rug').notes,'Proposed behaviour; programmer must impleme
 assert.equal(savedNode('rug').gameTaskId,'dyson','Game-step references are editable comparison notes, never bindings.');
 assert.deepEqual(savedNode('rug').hints,['A gentle authored nudge','A more helpful clue','The exact proposed action']);
 assert.equal(planStore.draft.title,'My household plan');unchangedLive();
+click('story-tab-panels');
 const beforePreview=JSON.stringify(progress);click('story-preview');
 assert.equal($('story-panel-text').textContent,text);
 assert.equal($('story-panel-text').children.length,0,'User writing stays literal text.');
+assert.equal(visibleText(panel).includes('After Master refuses to help'),false);
+assert.equal(visibleText(panel).includes('When all rug clutter is stored'),false);
 assert.equal(editor.inert,true);click('story-panel-next');
 assert.equal(ui.editing,true);assert.equal(editor.inert,false);assert.equal(JSON.stringify(progress),beforePreview);
+assertTab('panels');assert.equal(activeElement,$('story-preview'),'Returning from a preview restores its launch control.');
 
 click('story-panel-add');input('story-edit-title','Second panel');input('story-edit-text','Second panel words');
 assert.equal($('story-panel-picker').options.length,2);click('story-panel-up');
+assert.match($('story-beat').options[0].textContent,/\(2\)/,'Sequence counts update as panels are added.');
 assert.equal($('story-panel-picker').value,'0');click('story-save');
 assert.equal(savedNode('rug').intro[0].text,'Second panel words');
 assert.equal(savedNode('rug').intro[1].text,text,'Reordering preserves all panel text.');
+assert.match(panelButton(0).textContent,/Second panel/);
+assert.equal(panelButton(0).getAttribute('aria-current'),'true');
+panelButton(1).click();assert.equal($('story-edit-text').value,text,'A numbered card selects the corresponding panel.');
+assert.equal(panelButton(1).getAttribute('aria-current'),'true');
+assert.equal(activeElement,panelButton(1),'Rebuilt panel lists retain focus on the selected card.');
+assert.match($('story-selected-panel-heading').textContent,/2/);
+choose('story-beat','completion');assert.match($('story-beat-help').textContent,/after/i);
+const completionBefore = savedNode('rug').completion.map(panel => panel.text);
+assert.equal($('story-panel-picker').options.length,1,'The existing rug completion remains a separate sequence.');
+input('story-edit-text','A distinct completion panel');click('story-save');
+assert.equal(savedNode('rug').completion[0].text,'A distinct completion panel');
+choose('story-beat','intro');assert.equal($('story-edit-text').value,'Second panel words');
+assert.equal(savedNode('rug').intro[1].text,text,'Switching beats never overwrites the other sequence.');
+assert.equal(savedNode('rug').completion.length,completionBefore.length);
 
 click('story-task-add-major');const majorId=selectedId();
+assertTab('brief');assert.equal(activeElement,$('story-task-label'));
+click('story-tab-panels');
+assert.equal($('story-panel-fields').hidden,true);assert.equal($('story-no-panels').hidden,false);
+assert.match($('story-panel-summary').textContent,/No .+ panels.*leaving it empty/i);
+assert.equal($('story-preview').disabled,true,'A task can intentionally have no introduction panels.');
+click('story-tab-notes');
 input('story-task-label','New major task');input('story-task-notes','Major notes');click('story-save');
 assert.equal(savedNode(majorId).label,'New major task');assert.ok(planStore.draft.tasks.some(task=>task.id===majorId));
 click('story-task-add-subtask');const childId=selectedId();
+assertTab('brief');assert.equal(activeElement,$('story-task-label'));
+click('story-tab-notes');
 input('story-task-label','New minor task');input('story-task-notes','Minor notes');click('story-save');
 assert.equal(savedNode(majorId).subtasks[0].id,childId);
 choose('story-task-parent','living-room');click('story-save');
@@ -146,9 +241,11 @@ events.get('keydown')(keyboard);
 assert.equal(keyboard.stopped,true);assert.equal(keyboard.prevented,undefined,'Typing R remains authoring input.');
 click('story-preview-plan');assert.equal(ui.paused,true);assert.equal(panel.hidden,false);
 assert.equal(JSON.stringify(progress),beforePreview,'Whole-plan storyboard preview does not advance the game.');
-click('story-panel-skip');assert.equal(ui.editing,true);unchangedLive();
+click('story-panel-skip');assert.equal(ui.editing,true);
+assert.equal(activeElement,$('story-preview-plan'),'Closing a whole-plan preview restores its own launch control.');
+unchangedLive();
 const empty={...planStore.draft,tasks:[]};$('story-json').value=JSON.stringify(empty);click('story-import-text');
 assert.equal(planStore.draft.tasks.length,0);click('story-task-add-major');click('story-save');
 assert.equal(planStore.draft.tasks.length,1,'An empty plan can be rebuilt using Add major task.');
 ui.closeEditor();assert.equal(ui.paused,false);assert.equal(canvas.inert,false);unchangedLive();
-console.log('Story UI PASS: preserved playback/focus/pause, editable major/subtask hierarchy and metadata, promotion/reparenting/reorder/removal, safe panels and isolated storyboard preview, independent save/reload/export/import, empty-plan recovery and keyboard isolation.');
+console.log('Story UI PASS: accessible task tabs and hierarchy context, numbered intro/completion panel selection and previews, preserved playback/focus/pause, promotion/reparenting/reorder/removal, independent save/reload/export/import, empty-plan recovery and keyboard isolation.');

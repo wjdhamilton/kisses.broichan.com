@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=117-task-plan" />
+    <link rel="stylesheet" href="styles.css?v=118-plan-layout" />
   </head>
   <body>
     <main class="app-shell">
@@ -187,7 +187,6 @@
               <h1 id="story-panel-title"></h1>
               <p id="story-panel-speaker" class="story-speaker"></p>
               <p id="story-panel-text" class="story-panel-text"></p>
-              <p id="story-panel-plan-context" class="story-plan-preview-context" hidden></p>
             </div>
             <footer class="story-panel-footer">
               <button id="story-panel-skip" type="button">Skip story</button>
@@ -201,64 +200,106 @@
               <div><p class="eyebrow">PLAN ONLY · GAMEPLAY PAUSED</p><h1 id="story-editor-title">Story and task plan</h1></div>
               <div class="story-button-row"><button id="story-save-top" class="story-primary" type="button">Save plan</button><button id="story-editor-close" type="button" aria-label="Close story editor">×</button></div>
             </header>
-            <p class="story-editor-help">Arrange major tasks and subtasks, then write their panels, hints and notes. Save or export the plan for the programmer to implement. Editing this plan does not change the current game’s sequence, text or rules.</p>
+            <p class="story-editor-help story-plan-boundary">Plan the story here; the programmer implements it. Saving and rearranging this plan leaves the current game unchanged.</p>
             <p id="story-editor-status" role="status" aria-live="polite"></p>
-            <div class="story-plan-overview">
-              <div>
+            <details id="story-plan-overview" class="story-plan-overview">
+              <summary>Whole story · title, introduction script and overall notes</summary>
+              <div class="story-plan-overview-fields">
+                <p class="story-editor-help">Keep the full-screen opening, game-theatre directions and ideas for the whole story here. These notes sit outside the task outline and do not become task panels.</p>
                 <label for="story-plan-title">Plan title</label><input id="story-plan-title" type="text" maxlength="120" />
-                <label for="story-plan-notes">Overall narrative and implementation notes</label><textarea id="story-plan-notes" rows="3" maxlength="10000"></textarea>
+                <label for="story-plan-notes">Introduction script and overall notes</label><textarea id="story-plan-notes" rows="7" maxlength="10000"></textarea>
               </div>
-              <section aria-label="Task outline">
-                <h2>Task outline</h2><p id="story-task-count" class="story-editor-help"></p>
+            </details>
+            <div class="story-planning-workspace">
+              <aside class="story-task-sidebar" aria-labelledby="story-outline-title">
+                <div class="story-sidebar-heading"><p class="eyebrow">1 · Choose a task</p><h2 id="story-outline-title">Task outline</h2></div>
+                <p class="story-editor-help">Major tasks group the work. Indented subtasks are the smaller steps within them.</p>
+                <p id="story-task-count" class="story-task-count"></p>
                 <ol id="story-outline" class="story-outline"></ol>
-              </section>
-            </div>
-            <label for="story-task">Selected task or subtask</label><select id="story-task"></select>
-            <div class="story-button-row story-task-buttons">
-              <button id="story-task-add-major" type="button">Add major task</button><button id="story-task-add-subtask" type="button">Add subtask</button>
-              <button id="story-task-up" type="button">Move task earlier</button><button id="story-task-down" type="button">Move task later</button><button id="story-task-remove" type="button">Remove task</button>
-            </div>
-            <p id="story-empty-plan" class="story-editor-help" hidden>This plan is empty. Add a major task to begin.</p>
-            <div id="story-task-details">
-              <div class="story-editor-grid">
-                <section class="story-editor-navigation">
-                  <label for="story-task-label">Task name</label><input id="story-task-label" type="text" maxlength="120" />
-                  <label for="story-task-parent">Position in the hierarchy</label><select id="story-task-parent"></select>
-                  <p id="story-task-structure-help" class="story-editor-help"></p>
-                  <label for="story-objective">Intended player objective</label><textarea id="story-objective" rows="3" maxlength="1000"></textarea>
-                  <label for="story-task-when">When should this begin or appear?</label><textarea id="story-task-when" rows="3" maxlength="2000"></textarea>
-                  <label for="story-task-done">What makes this task complete?</label><textarea id="story-task-done" rows="3" maxlength="2000"></textarea>
-                  <label for="story-task-game-ref">Current game step (reference only)</label><select id="story-task-game-ref"></select>
-                  <p class="story-editor-help">A reference helps identify existing work. It does not connect or redirect game states.</p>
-                  <label for="story-task-notes">Narrative, dependencies and programming notes</label><textarea id="story-task-notes" rows="5" maxlength="10000"></textarea>
-                  <h2>Progressive hints</h2>
-                  <label for="story-hint-1">1 · Gentle nudge</label><textarea id="story-hint-1" rows="3" maxlength="2000"></textarea>
-                  <label for="story-hint-2">2 · More help</label><textarea id="story-hint-2" rows="3" maxlength="2000"></textarea>
-                  <label for="story-hint-3">3 · Exact controls</label><textarea id="story-hint-3" rows="3" maxlength="2000"></textarea>
-                </section>
-                <section class="story-editor-panel-fields">
+                <label for="story-task">Jump to a task</label><select id="story-task"></select>
+                <div class="story-button-row story-task-add-buttons"><button id="story-task-add-major" type="button">+ Major task</button><button id="story-task-add-subtask" type="button">+ Subtask</button></div>
+                <p id="story-empty-plan" class="story-editor-help" hidden>This plan is empty. Add a major task to begin.</p>
+              </aside>
+              <div id="story-task-details" class="story-task-workspace">
+                <header class="story-task-heading">
+                  <p class="eyebrow">2 · Plan this task</p>
+                  <p id="story-task-context" class="story-task-context"></p>
+                  <h2 id="story-selected-heading"></h2>
+                </header>
+                <details id="story-task-structure" class="story-task-structure">
+                  <summary>Task name, position and order</summary>
                   <div class="story-editor-two-columns">
-                    <div><label for="story-beat">Panels for</label><select id="story-beat"><option value="intro">Task introduction</option><option value="completion">Task completion</option></select></div>
-                    <div><label for="story-panel-picker">Panel</label><select id="story-panel-picker"></select></div>
+                    <div><label for="story-task-label">Task name</label><input id="story-task-label" type="text" maxlength="120" /></div>
+                    <div><label for="story-task-parent">Part of</label><select id="story-task-parent"></select></div>
                   </div>
-                  <div class="story-button-row story-panel-edit-buttons"><button id="story-panel-add" type="button">Add panel</button><button id="story-panel-remove" type="button">Remove panel</button><button id="story-panel-up" type="button">Move panel earlier</button><button id="story-panel-down" type="button">Move panel later</button></div>
-                  <div id="story-panel-fields">
-                    <label for="story-edit-title">Panel title</label><input id="story-edit-title" type="text" maxlength="120" />
-                    <label for="story-edit-speaker">Speaker (optional)</label><input id="story-edit-speaker" type="text" maxlength="80" />
-                    <label for="story-edit-text">Story text</label><textarea id="story-edit-text" rows="7" maxlength="2400"></textarea>
-                    <label for="story-edit-artwork">Placeholder illustration</label><select id="story-edit-artwork"></select>
+                  <p id="story-task-structure-help" class="story-editor-help"></p>
+                  <div class="story-button-row story-task-buttons"><button id="story-task-up" type="button">Move task earlier</button><button id="story-task-down" type="button">Move task later</button><button id="story-task-remove" type="button">Remove task</button></div>
+                </details>
+                <div class="story-task-tabs" role="tablist" aria-label="What to plan for this task">
+                  <button id="story-tab-brief" type="button" role="tab" aria-selected="true" aria-controls="story-section-brief">Task brief</button>
+                  <button id="story-tab-panels" type="button" role="tab" aria-selected="false" aria-controls="story-section-panels" tabindex="-1">Story panels</button>
+                  <button id="story-tab-hints" type="button" role="tab" aria-selected="false" aria-controls="story-section-hints" tabindex="-1">Hints</button>
+                  <button id="story-tab-notes" type="button" role="tab" aria-selected="false" aria-controls="story-section-notes" tabindex="-1">Programmer notes</button>
+                </div>
+                <section id="story-section-brief" class="story-task-section" role="tabpanel" aria-labelledby="story-tab-brief">
+                  <h3>What is this task for?</h3>
+                  <p class="story-editor-help">Describe the intended play and how this task fits the story. These are planning instructions, not text shown to the player.</p>
+                  <label for="story-objective">What should the player achieve?</label><textarea id="story-objective" rows="3" maxlength="1000"></textarea>
+                  <div class="story-editor-two-columns">
+                    <div><label for="story-task-when">When does it begin?</label><textarea id="story-task-when" rows="4" maxlength="2000"></textarea></div>
+                    <div><label for="story-task-done">When is it complete?</label><textarea id="story-task-done" rows="4" maxlength="2000"></textarea></div>
                   </div>
-                  <p id="story-no-panels" class="story-editor-help" hidden>No panels here. Add one, or leave this part of the plan without panels.</p>
-                  <button id="story-preview" type="button">Preview these panels</button>
+                  <details class="story-current-reference"><summary>Reference an existing game step (optional)</summary><label for="story-task-game-ref">Current game step</label><select id="story-task-game-ref"></select><p class="story-editor-help">This identifies existing work for the programmer. It does not connect game states.</p></details>
+                </section>
+                <section id="story-section-panels" class="story-task-section" role="tabpanel" aria-labelledby="story-tab-panels" hidden>
+                  <h3>What will the player see?</h3>
+                  <p class="story-editor-help">A panel is one story screen: artwork, a title and dialogue or narration. Plan a sequence to introduce this task or celebrate its completion. Either sequence can be empty.</p>
+                  <div class="story-panel-sequence-heading">
+                    <div><label for="story-beat">Choose a sequence</label><select id="story-beat"><option value="intro">Before the task · introduction</option><option value="completion">After the task · completion</option></select></div>
+                    <button id="story-preview" type="button">Preview this sequence</button>
+                  </div>
+                  <p id="story-beat-help" class="story-sequence-purpose"></p>
+                  <div class="story-panel-sequence">
+                    <div class="story-panel-list">
+                      <h4>Panel order</h4><p id="story-panel-summary" class="story-editor-help"></p>
+                      <ol id="story-panel-outline" class="story-panel-outline"></ol>
+                      <label for="story-panel-picker">Jump to a panel</label><select id="story-panel-picker"></select>
+                      <button id="story-panel-add" type="button">+ Add panel</button>
+                    </div>
+                    <div class="story-panel-editing">
+                      <div id="story-panel-fields">
+                        <h4 id="story-selected-panel-heading"></h4>
+                        <label for="story-edit-title">Title shown to the player</label><input id="story-edit-title" type="text" maxlength="120" />
+                        <label for="story-edit-speaker">Who is speaking? (optional)</label><input id="story-edit-speaker" type="text" maxlength="80" />
+                        <label for="story-edit-text">Dialogue or narration</label><textarea id="story-edit-text" rows="6" maxlength="2400"></textarea>
+                        <label for="story-edit-artwork">Placeholder illustration</label><select id="story-edit-artwork"></select>
+                      </div>
+                      <p id="story-no-panels" class="story-editor-help" hidden>No panels in this sequence. Add one to write a story screen, or leave it empty.</p>
+                      <div class="story-button-row story-panel-edit-buttons"><button id="story-panel-up" type="button">Move panel earlier</button><button id="story-panel-down" type="button">Move panel later</button><button id="story-panel-remove" type="button">Remove panel</button></div>
+                    </div>
+                  </div>
+                </section>
+                <section id="story-section-hints" class="story-task-section" role="tabpanel" aria-labelledby="story-tab-hints" hidden>
+                  <h3>Help when the player asks</h3>
+                  <p class="story-editor-help">Hints are short pieces of help, revealed one at a time through the Hint control. They are separate from the story panels. Start gently, then give more away.</p>
+                  <div class="story-hint-step"><label for="story-hint-1">1 · Gentle nudge</label><p>Point towards the idea without solving it.</p><textarea id="story-hint-1" rows="3" maxlength="2000"></textarea></div>
+                  <div class="story-hint-step"><label for="story-hint-2">2 · More help</label><p>Name the action, character or place that matters.</p><textarea id="story-hint-2" rows="3" maxlength="2000"></textarea></div>
+                  <div class="story-hint-step"><label for="story-hint-3">3 · Exact controls</label><p>Explain exactly what to do if the player is still stuck.</p><textarea id="story-hint-3" rows="3" maxlength="2000"></textarea></div>
+                </section>
+                <section id="story-section-notes" class="story-task-section" role="tabpanel" aria-labelledby="story-tab-notes" hidden>
+                  <h3>Notes for implementing this task</h3>
+                  <p class="story-editor-help">Explain narrative intent, interactions, dependencies, animation ideas and open questions. These notes travel in the exported brief; the player does not see them.</p>
+                  <label for="story-task-notes">Narrative and programming notes</label><textarea id="story-task-notes" rows="12" maxlength="10000"></textarea>
                 </section>
               </div>
             </div>
             <footer class="story-editor-footer">
+              <p class="eyebrow">3 · Review and hand over</p>
               <div class="story-button-row"><button id="story-save" class="story-primary" type="button">Save plan</button><button id="story-preview-plan" type="button">Preview plan panels</button></div>
-              <p>Saved separately in this browser. The running game keeps its existing sequence and story. Export the plan JSON for editing and backup, or the readable implementation brief to explain the intended changes.</p>
-              <p>Earlier story JSON exports can also be imported. Their writing becomes part of the plan; importing does not apply it to the game.</p>
+              <p>Save keeps this plan in this browser. Preview shows the proposed story screens. Export the JSON to keep editing elsewhere, or the readable brief for the programmer.</p>
               <div class="story-button-row"><button id="story-export" type="button">Export plan JSON</button><button id="story-export-brief" type="button">Export implementation brief</button><button id="story-import" type="button">Import plan JSON</button></div>
               <input id="story-import-file" type="file" accept=".json,application/json" hidden />
+              <p class="story-editor-help">Earlier story JSON exports can also be imported. Importing brings their writing into this plan.</p>
               <details id="story-json-tools"><summary>Copy or paste plan JSON</summary><label for="story-json">Plan JSON</label><textarea id="story-json" rows="6" spellcheck="false"></textarea><button id="story-import-text" type="button">Import pasted JSON</button></details>
               <details id="story-brief-tools"><summary>Copy the implementation brief</summary><label for="story-brief">Implementation brief</label><textarea id="story-brief" rows="10" readonly></textarea></details>
             </footer>
@@ -266,6 +307,6 @@
         </section>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=209-task-plan"></script>
+    <script type="module" src="src/game.js?v=210-plan-layout"></script>
   </body>
 </html>

@@ -14,6 +14,9 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   let working = planStore.draft, taskId = working.tasks[0]?.id ?? '', beat = 'intro', selected = 0;
   let editorOpen = false, preview = null, paused = false, focusBefore = null, topDialog = null;
   let edited = false, openedBefore = false, serial = 0, artworkKey = null, replayChoicesKey = null;
+  const sections = ['brief', 'panels', 'hints', 'notes'];
+  let activeSection = 'brief', previewFocusBefore = null;
+  const outlineButtons = new Map(), panelButtons = [];
   const inertBefore = new Map();
   const task = () => findPlanTask(working, taskId);
   const entries = () => listPlanTasks(working);
@@ -35,6 +38,16 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   };
   const newTask = (id, label) => ({ id, label, objective: '', when: '', doneWhen: '', notes: '', gameTaskId: '',
     hints: ['', '', ''], intro: [], completion: [] });
+
+  function selectSection(name, focus = false) {
+    activeSection = name;
+    for (const section of sections) {
+      const selected = section === name, tab = $(`story-tab-${section}`);
+      tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1;
+      $(`story-section-${section}`).hidden = !selected;
+    }
+    if (focus) $(`story-tab-${name}`).focus();
+  }
 
   function drawArtwork(kind) {
     if (artworkKey === kind) return;
@@ -73,6 +86,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
 
   function setModal(next) {
     if (next === topDialog) return;
+    const previous = topDialog;
     if (!topDialog && next) {
       focusBefore = document.activeElement;
       for (const sibling of next.parentElement.children) {
@@ -82,8 +96,11 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     }
     topDialog = next;
     if (next) {
-      const focus = next === panelDialog ? $('story-panel-next') : $('story-editor-close');
+      const returning = next === editorDialog && previous === panelDialog ? previewFocusBefore : null;
+      const focus = next === panelDialog ? $('story-panel-next')
+        : returning?.isConnected && !returning.closest('[hidden]') ? returning : $('story-editor-close');
       focus.focus({ preventScroll: true });
+      if (next === editorDialog) previewFocusBefore = null;
     } else {
       for (const [node, previous] of inertBefore) node.inert = previous;
       inertBefore.clear();
@@ -110,9 +127,6 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
       setText($('story-panel-title'), shown.title || shownTask?.label || 'Story');
       setText($('story-panel-speaker'), shown.speaker); $('story-panel-speaker').hidden = !shown.speaker;
       setText($('story-panel-text'), shown.text);
-      const context = preview ? [shownTask?.when && `Planned start: ${shownTask.when}`,
-        shownTask?.doneWhen && `Planned completion: ${shownTask.doneWhen}`].filter(Boolean).join('\n') : '';
-      $('story-panel-plan-context').hidden = !context; setText($('story-panel-plan-context'), context);
       $('story-panel-back').disabled = shown.index === 0;
       setText($('story-panel-next'), shown.index + 1 < shown.count ? 'Next' : preview ? 'Back to editor' : 'Continue');
       setText($('story-panel-skip'), preview ? 'Close preview' : 'Skip story');
@@ -134,19 +148,23 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     $('story-replay').disabled = !available.length; $('story-replay-task').disabled = !available.length;
   }
 
-  function selectTask(id) { taskId = id; selected = 0; renderFields(); }
+  function selectTask(id, focusOutline = false) {
+    taskId = id; selected = 0; renderFields();
+    if (focusOutline) outlineButtons.get(id)?.focus({ preventScroll: true });
+  }
   function renderOutline() {
     const flattened = entries();
     $('story-task').replaceChildren(...flattened.map(({ node, parentId }) => option(node.id,
       `${parentId ? '↳ ' : ''}${node.label || 'Untitled task'}`)));
     $('story-task').value = taskId; $('story-task').disabled = !flattened.length;
-    const outline = $('story-outline'); outline.replaceChildren();
+    const outline = $('story-outline'); outline.replaceChildren(); outlineButtons.clear();
     for (const [majorIndex, major] of working.tasks.entries()) {
       const item = document.createElement('li');
       const addButton = (node, label, parent) => {
         const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
         button.setAttribute('aria-current', String(node.id === taskId));
-        button.addEventListener('click', () => selectTask(node.id)); parent.append(button);
+        button.addEventListener('click', () => selectTask(node.id, true)); parent.append(button);
+        outlineButtons.set(node.id, button);
       };
       addButton(major, `${majorIndex + 1}. ${major.label || 'Untitled task'}`, item);
       if (major.subtasks.length) {
@@ -162,11 +180,53 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     $('story-task-count').textContent = `${working.tasks.length} major tasks · ${flattened.length - working.tasks.length} subtasks`;
   }
 
+  function renderTaskIdentity() {
+    const node = task(), item = entry();
+    if (!node) return;
+    const major = item.parentId ? findPlanTask(working, item.parentId) : node;
+    const majorIndex = working.tasks.indexOf(major) + 1;
+    const childIndex = item.parentId ? major.subtasks.indexOf(node) + 1 : 0;
+    setText($('story-task-context'), item.parentId
+      ? `Subtask ${majorIndex}.${childIndex} · ${major.label || 'Untitled major task'}`
+      : `Major task ${majorIndex} · ${major.subtasks.length} subtask${major.subtasks.length === 1 ? '' : 's'}`);
+    setText($('story-selected-heading'), node.label || (item.parentId ? 'Untitled subtask' : 'Untitled major task'));
+  }
+
+  function renderPanelOutline() {
+    const list = panels(), introduction = beat === 'intro';
+    const name = introduction ? 'Introduction' : 'Completion';
+    setText($('story-tab-panels'), `Story panels (${task().intro.length + task().completion.length})`);
+    const beatChoices = $('story-beat').options;
+    beatChoices[0].textContent = `Before task · Introduction (${task().intro.length})`;
+    beatChoices[1].textContent = `After task · Completion (${task().completion.length})`;
+    setText($('story-panel-summary'), list.length
+      ? `${name} · ${list.length} panel${list.length === 1 ? '' : 's'} · read in this order`
+      : `No ${name.toLowerCase()} panels. Add a panel if this moment needs one; leaving it empty is fine.`);
+    setText($('story-beat-help'), introduction
+      ? 'Planned before this task begins: set the scene and tell the player what is happening. Keep the full-screen opening script in Whole story, above the task outline.'
+      : 'Planned after this task is complete: show the result or lead into what happens next. This is a proposal for implementation, not an automatic game trigger.');
+    setText($('story-selected-panel-heading'), current()
+      ? `Editing ${name.toLowerCase()} panel ${selected + 1} of ${list.length}` : 'No panel selected');
+    const outline = $('story-panel-outline'); outline.replaceChildren(); panelButtons.length = 0;
+    for (const [index, panel] of list.entries()) {
+      const item = document.createElement('li'), button = document.createElement('button');
+      button.type = 'button'; button.setAttribute('aria-current', String(selected === index));
+      const excerpt = panel.text.replace(/\s+/g, ' ').trim();
+      button.textContent = `${index + 1}. ${panel.title || 'Untitled panel'}\n${panel.speaker ? `${panel.speaker}: ` : ''}${excerpt.slice(0, 110)}${excerpt.length > 110 ? '…' : ''}`;
+      button.addEventListener('click', () => {
+        selected = index; renderFields(); panelButtons[index]?.focus({ preventScroll: true });
+      });
+      panelButtons.push(button); item.append(button); outline.append(item);
+    }
+    $('story-panel-outline').hidden = !list.length;
+  }
+
   function renderFields() {
     const node = task(), chosen = current(), item = entry();
     renderOutline();
     $('story-plan-title').value = working.title; $('story-plan-notes').value = working.notes;
     $('story-task-details').hidden = !node; $('story-empty-plan').hidden = Boolean(node);
+    selectSection(activeSection);
     const count = entries().length, parent = item?.parentId ? findPlanTask(working, item.parentId) : node;
     $('story-task-add-major').disabled = count >= 40 || working.tasks.length >= 16;
     $('story-task-add-subtask').disabled = !node || count >= 40 || parent.subtasks.length >= 24;
@@ -176,6 +236,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     $('story-task-down').disabled = !node || position >= list.length - 1;
     $('story-preview-plan').disabled = !entries().some(({node: candidate}) => candidate.intro.length || candidate.completion.length);
     if (!node) return;
+    renderTaskIdentity();
     $('story-task-label').value = node.label; $('story-objective').value = node.objective;
     $('story-task-when').value = node.when; $('story-task-done').value = node.doneWhen; $('story-task-notes').value = node.notes;
     $('story-task-game-ref').value = node.gameTaskId;
@@ -195,6 +256,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     $('story-panel-add').disabled = panels().length >= 8; $('story-panel-remove').disabled = !chosen;
     $('story-panel-up').disabled = !chosen || selected === 0; $('story-panel-down').disabled = !chosen || selected >= panels().length - 1;
     $('story-preview').disabled = !panels().length;
+    renderPanelOutline();
   }
 
   function openEditor() {
@@ -247,6 +309,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
       }
     } else if (task()) append(task(), beat, task().label);
     if (!previewPanels.length) { status('There are no panels to preview. Add panels to a task first.'); return; }
+    previewFocusBefore = document.activeElement;
     preview = { panels: previewPanels, index: 0 }; render();
   }
 
@@ -258,6 +321,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   $('story-panel-next').addEventListener('click', () => advance()); $('story-panel-back').addEventListener('click', () => advance(-1));
   $('story-panel-skip').addEventListener('click', skip);
   $('story-task').addEventListener('change', event => selectTask(event.target.value));
+  for (const section of sections) $(`story-tab-${section}`).addEventListener('click', () => selectSection(section));
   $('story-beat').addEventListener('change', event => { beat = event.target.value; selected = 0; renderFields(); });
   $('story-panel-picker').addEventListener('change', event => { selected = Number(event.target.value); renderFields(); });
   for (const [id, key] of [['story-plan-title','title'], ['story-plan-notes','notes']]) $(id).addEventListener('input', event => {
@@ -265,19 +329,22 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   });
   for (const [id, key] of [['story-task-label','label'],['story-objective','objective'],['story-task-when','when'],
     ['story-task-done','doneWhen'],['story-task-notes','notes'],['story-task-game-ref','gameTaskId']]) $(id).addEventListener(key === 'gameTaskId' ? 'change' : 'input', event => {
-    if (!task()) return; task()[key] = event.target.value; changed(); if (key === 'label') renderOutline();
+    if (!task()) return; task()[key] = event.target.value; changed();
+    if (key === 'label') { renderOutline(); renderTaskIdentity(); }
   });
   for (let i = 0; i < 3; i++) $(`story-hint-${i + 1}`).addEventListener('input', event => { if(task()){task().hints[i] = event.target.value; changed();} });
   $('story-task-add-major').addEventListener('click', () => {
     if(entries().length >= 40 || working.tasks.length >= 16) return;
     const node = {...newTask(uniqueId('major'),'New major task'),subtasks:[]}; working.tasks.push(node);
-    taskId=node.id; selected=0; changed(); renderFields(); $('story-task-label').focus();
+    taskId=node.id; selected=0; activeSection='brief'; changed(); renderFields();
+    $('story-task-structure').open=true; $('story-task-label').focus();
   });
   $('story-task-add-subtask').addEventListener('click', () => {
     const item=entry(), parent=item?.parentId ? findPlanTask(working,item.parentId) : task();
     if(!parent || entries().length>=40 || parent.subtasks.length>=24)return;
     const node=newTask(uniqueId('subtask'),'New subtask');parent.subtasks.push(node);
-    taskId=node.id;selected=0;changed();renderFields();$('story-task-label').focus();
+    taskId=node.id;selected=0;activeSection='brief';changed();renderFields();
+    $('story-task-structure').open=true;$('story-task-label').focus();
   });
   $('story-task-remove').addEventListener('click', () => {
     if(!task())return;
@@ -305,6 +372,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   for (const [id, key] of [['story-edit-title','title'],['story-edit-speaker','speaker'],['story-edit-text','text'],['story-edit-artwork','artwork']]) $(id).addEventListener(key==='artwork'?'change':'input',event=>{
     if(!current())return;current()[key]=event.target.value;changed();
     if(key==='title')$('story-panel-picker').options[selected].textContent=`${selected+1} · ${event.target.value||'Untitled panel'}`;
+    if(key!=='artwork')renderPanelOutline();
   });
   $('story-panel-add').addEventListener('click',()=>{
     if(!task()||panels().length>=8)return;const ids=new Set([...task().intro,...task().completion].map(panel=>panel.id));
@@ -344,6 +412,13 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   document.addEventListener('keydown', event => {
     if (!topDialog) return;
     event.stopPropagation();
+    const tabIndex = sections.findIndex(section => event.target === $(`story-tab-${section}`));
+    if (topDialog === editorDialog && tabIndex >= 0 && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+      event.preventDefault();
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? sections.length - 1
+        : (tabIndex + (event.key === 'ArrowLeft' ? -1 : 1) + sections.length) % sections.length;
+      selectSection(sections[next], true); return;
+    }
     if (event.key === 'Tab') {
       const focusable = [...topDialog.querySelectorAll('button,input,textarea,select,summary,[tabindex]')]
         .filter(node => !node.disabled && node.tabIndex >= 0 && node.getClientRects().length > 0);
@@ -355,6 +430,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     }
     if (event.key === 'Escape') { event.preventDefault(); if (preview) skip(); else if (editorOpen) closeEditor(); else skip(); return; }
     if (event.target?.matches('input,textarea,select') || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target?.tagName === 'SUMMARY' && [' ', 'Enter'].includes(event.key)) return;
     // Preserve native activation of the focused Previous/Skip/Next button.
     if (event.key === 'Enter' && event.target?.tagName === 'BUTTON') return;
     if (topDialog === panelDialog && !event.repeat && ['Enter', 'ArrowRight', 'ArrowLeft'].includes(event.key)) {
