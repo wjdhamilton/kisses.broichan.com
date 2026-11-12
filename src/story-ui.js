@@ -1,28 +1,40 @@
-import { STORY_ARTWORK, MAX_STORY_BYTES, validateStoryContent } from './story-content.js?v=1';
+import { STORY_ARTWORK } from './story-content.js?v=1';
 import { currentStoryPanel } from './story-progress.js?v=1';
+import { createStoryPlanStore, validateStoryPlan, listPlanTasks, findPlanTask,
+  GAME_TASK_REFERENCES, MAX_STORY_PLAN_BYTES, exportStoryPlanBrief } from './story-plan.js?v=1';
 
-// This UI edits copy only. Mission triggers and completion remain in the game.
-export function mountStoryUI({ document, window, store, getProgress, getTaskId,
-  onPause = () => {}, onResume = () => {}, onAdvance = () => {}, onSkip = () => {},
-  onReplay = () => {}, onApply = () => {} }) {
+// The editor authors a design brief. Its plan store is separate from playable
+// story content, and it never writes game rules, live text or mission state.
+export function mountStoryUI({ document, window, store, planStore, getProgress, getTaskId,
+  onPause = () => {}, onResume = () => {}, onAdvance = () => {}, onSkip = () => {}, onReplay = () => {} }) {
   const $ = id => document.querySelector(`#${id}`);
   const panelDialog = $('story-panel'), editorDialog = $('story-editor');
   const clone = value => JSON.parse(JSON.stringify(value));
-  let working = store.draft, taskId = working.tasks[0].id, beat = 'intro', selected = 0;
+  planStore ??= createStoryPlanStore(null, { legacyContent: store.draft });
+  let working = planStore.draft, taskId = working.tasks[0]?.id ?? '', beat = 'intro', selected = 0;
   let editorOpen = false, preview = null, paused = false, focusBefore = null, topDialog = null;
-  let edited = false, serial = 0, artworkKey = null, replayChoicesKey = null;
+  let edited = false, openedBefore = false, serial = 0, artworkKey = null, replayChoicesKey = null;
   const inertBefore = new Map();
-  const task = () => working.tasks.find(candidate => candidate.id === taskId);
-  const panels = () => task()[beat];
+  const task = () => findPlanTask(working, taskId);
+  const entries = () => listPlanTasks(working);
+  const entry = () => entries().find(candidate => candidate.node.id === taskId);
+  const siblings = () => entry()?.parentId ? findPlanTask(working, entry().parentId).subtasks : working.tasks;
+  const panels = () => task()?.[beat] ?? [];
   const current = () => panels()[selected];
+  const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const status = (message, error = false) => {
-    $('story-editor-status').textContent = message;
-    $('story-editor-status').dataset.error = String(error);
+    setText($('story-editor-status'), message); $('story-editor-status').dataset.error = String(error);
   };
-  const changed = () => { edited = true; status('Unsaved changes · Save draft to keep them, or Apply to use them in the game.'); };
+  const changed = () => { edited = true; status('Unsaved plan changes. Save or export the plan; the current game is unchanged.'); };
   const option = (value, label) => {
     const node = document.createElement('option'); node.value = value; node.textContent = label; return node;
   };
+  const uniqueId = prefix => {
+    const ids = new Set(entries().map(candidate => candidate.node.id));
+    let id; do { id = `${prefix}-${++serial}`; } while (ids.has(id)); return id;
+  };
+  const newTask = (id, label) => ({ id, label, objective: '', when: '', doneWhen: '', notes: '', gameTaskId: '',
+    hints: ['', '', ''], intro: [], completion: [] });
 
   function drawArtwork(kind) {
     if (artworkKey === kind) return;
@@ -84,32 +96,34 @@ export function mountStoryUI({ document, window, store, getProgress, getTaskId,
   function render() {
     const gameplayPanel = currentStoryPanel(getProgress(), store.applied);
     const shown = preview ? { ...preview.panels[preview.index], index: preview.index,
-      count: preview.panels.length, taskId: preview.taskId, beat: preview.beat } : editorOpen ? null : gameplayPanel;
+      count: preview.panels.length } : editorOpen ? null : gameplayPanel;
     editorDialog.hidden = !editorOpen;
     editorDialog.setAttribute('aria-hidden', String(Boolean(preview)));
     editorDialog.inert = Boolean(preview);
     panelDialog.hidden = !shown;
     if (shown) {
-      const appliedTask = (preview ? working : store.applied).tasks.find(candidate => candidate.id === shown.taskId);
-      $('story-panel-context').textContent = `${preview ? 'DRAFT PREVIEW · ' : ''}${appliedTask?.label ?? 'Story'} · ${shown.beat === 'completion' ? 'Complete' : 'Next task'}`;
-      $('story-panel-count').textContent = `${shown.index + 1} / ${shown.count}`;
-      $('story-panel-title').textContent = shown.title || appliedTask?.label || 'Story';
-      $('story-panel-speaker').textContent = shown.speaker;
-      $('story-panel-speaker').hidden = !shown.speaker;
-      $('story-panel-text').textContent = shown.text;
+      const shownTask = preview ? findPlanTask(working, shown.taskId)
+        : store.applied.tasks.find(candidate => candidate.id === shown.taskId);
+      const label = shown.sourceLabel ?? shownTask?.label ?? 'Story';
+      setText($('story-panel-context'), `${preview ? 'PLAN PREVIEW · ' : ''}${label} · ${shown.beat === 'completion' ? 'Complete' : 'Introduction'}`);
+      setText($('story-panel-count'), `${shown.index + 1} / ${shown.count}`);
+      setText($('story-panel-title'), shown.title || shownTask?.label || 'Story');
+      setText($('story-panel-speaker'), shown.speaker); $('story-panel-speaker').hidden = !shown.speaker;
+      setText($('story-panel-text'), shown.text);
+      const context = preview ? [shownTask?.when && `Planned start: ${shownTask.when}`,
+        shownTask?.doneWhen && `Planned completion: ${shownTask.doneWhen}`].filter(Boolean).join('\n') : '';
+      $('story-panel-plan-context').hidden = !context; setText($('story-panel-plan-context'), context);
       $('story-panel-back').disabled = shown.index === 0;
-      $('story-panel-next').textContent = shown.index + 1 < shown.count ? 'Next' : preview ? 'Back to editor' : 'Continue';
-      $('story-panel-skip').textContent = preview ? 'Close preview' : 'Skip story';
+      setText($('story-panel-next'), shown.index + 1 < shown.count ? 'Next' : preview ? 'Back to editor' : 'Continue');
+      setText($('story-panel-skip'), preview ? 'Close preview' : 'Skip story');
       panelDialog.dataset.task = shown.taskId; panelDialog.dataset.beat = shown.beat;
-      panelDialog.dataset.preview = String(Boolean(preview));
-      drawArtwork(shown.artwork);
+      panelDialog.dataset.preview = String(Boolean(preview)); drawArtwork(shown.artwork);
     }
     const nextPaused = editorOpen || Boolean(shown);
     if (nextPaused !== paused) { paused = nextPaused; if (paused) onPause(); else onResume(); }
     setModal(shown ? panelDialog : editorOpen ? editorDialog : null);
     const seen = getProgress().seen;
-    const available = store.applied.tasks.filter(candidate => seen.includes(`${candidate.id}:intro`)
-      || candidate.id === getTaskId());
+    const available = store.applied.tasks.filter(candidate => seen.includes(`${candidate.id}:intro`) || candidate.id === getTaskId());
     const choicesKey = available.map(candidate => candidate.id).join('|');
     if (choicesKey !== replayChoicesKey) {
       const selectedId = $('story-replay-task').value;
@@ -117,122 +131,215 @@ export function mountStoryUI({ document, window, store, getProgress, getTaskId,
       $('story-replay-task').value = available.some(candidate => candidate.id === selectedId) ? selectedId : getTaskId() ?? available[0]?.id ?? '';
       replayChoicesKey = choicesKey;
     }
-    $('story-replay').disabled = !available.length;
-    $('story-replay-task').disabled = !available.length;
+    $('story-replay').disabled = !available.length; $('story-replay-task').disabled = !available.length;
+  }
+
+  function selectTask(id) { taskId = id; selected = 0; renderFields(); }
+  function renderOutline() {
+    const flattened = entries();
+    $('story-task').replaceChildren(...flattened.map(({ node, parentId }) => option(node.id,
+      `${parentId ? '↳ ' : ''}${node.label || 'Untitled task'}`)));
+    $('story-task').value = taskId; $('story-task').disabled = !flattened.length;
+    const outline = $('story-outline'); outline.replaceChildren();
+    for (const [majorIndex, major] of working.tasks.entries()) {
+      const item = document.createElement('li');
+      const addButton = (node, label, parent) => {
+        const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
+        button.setAttribute('aria-current', String(node.id === taskId));
+        button.addEventListener('click', () => selectTask(node.id)); parent.append(button);
+      };
+      addButton(major, `${majorIndex + 1}. ${major.label || 'Untitled task'}`, item);
+      if (major.subtasks.length) {
+        const children = document.createElement('ol');
+        for (const [childIndex, child] of major.subtasks.entries()) {
+          const childItem = document.createElement('li');
+          addButton(child, `${majorIndex + 1}.${childIndex + 1} ${child.label || 'Untitled subtask'}`, childItem); children.append(childItem);
+        }
+        item.append(children);
+      }
+      outline.append(item);
+    }
+    $('story-task-count').textContent = `${working.tasks.length} major tasks · ${flattened.length - working.tasks.length} subtasks`;
   }
 
   function renderFields() {
-    const chosen = current();
-    $('story-task').value = taskId; $('story-beat').value = beat;
-    $('story-objective').value = task().objective;
-    for (let i = 0; i < 3; i++) $(`story-hint-${i + 1}`).value = task().hints[i];
+    const node = task(), chosen = current(), item = entry();
+    renderOutline();
+    $('story-plan-title').value = working.title; $('story-plan-notes').value = working.notes;
+    $('story-task-details').hidden = !node; $('story-empty-plan').hidden = Boolean(node);
+    const count = entries().length, parent = item?.parentId ? findPlanTask(working, item.parentId) : node;
+    $('story-task-add-major').disabled = count >= 40 || working.tasks.length >= 16;
+    $('story-task-add-subtask').disabled = !node || count >= 40 || parent.subtasks.length >= 24;
+    $('story-task-remove').disabled = !node || Boolean(node.subtasks?.length);
+    const list = node ? siblings() : [], position = list.findIndex(candidate => candidate.id === taskId);
+    $('story-task-up').disabled = !node || position <= 0;
+    $('story-task-down').disabled = !node || position >= list.length - 1;
+    $('story-preview-plan').disabled = !entries().some(({node: candidate}) => candidate.intro.length || candidate.completion.length);
+    if (!node) return;
+    $('story-task-label').value = node.label; $('story-objective').value = node.objective;
+    $('story-task-when').value = node.when; $('story-task-done').value = node.doneWhen; $('story-task-notes').value = node.notes;
+    $('story-task-game-ref').value = node.gameTaskId;
+    $('story-task-parent').replaceChildren(option('', 'Major task'), ...working.tasks.filter(candidate => candidate.id !== taskId)
+      .map(candidate => option(candidate.id, `Subtask of ${candidate.label || 'Untitled task'}`)));
+    $('story-task-parent').value = item.parentId ?? '';
+    $('story-task-parent').disabled = Boolean(node.subtasks?.length);
+    $('story-task-structure-help').textContent = node.subtasks?.length
+      ? 'Move or remove the subtasks before moving this major task inside another task or deleting it.'
+      : 'Move this item within its group, or change its parent. This edits the plan only.';
+    $('story-beat').value = beat;
+    for (let i = 0; i < 3; i++) $(`story-hint-${i + 1}`).value = node.hints[i];
     $('story-panel-picker').replaceChildren(...panels().map((panel, i) => option(String(i), `${i + 1} · ${panel.title || 'Untitled panel'}`)));
-    $('story-panel-picker').value = String(selected);
-    $('story-panel-picker').disabled = !chosen;
+    $('story-panel-picker').value = String(selected); $('story-panel-picker').disabled = !chosen;
     $('story-panel-fields').hidden = !chosen; $('story-no-panels').hidden = Boolean(chosen);
     for (const [id, key] of [['story-edit-title', 'title'], ['story-edit-speaker', 'speaker'], ['story-edit-text', 'text'], ['story-edit-artwork', 'artwork']]) $(id).value = chosen?.[key] ?? '';
-    $('story-panel-add').disabled = panels().length >= 8;
-    $('story-panel-remove').disabled = !chosen;
-    $('story-panel-up').disabled = !chosen || selected === 0;
-    $('story-panel-down').disabled = !chosen || selected >= panels().length - 1;
+    $('story-panel-add').disabled = panels().length >= 8; $('story-panel-remove').disabled = !chosen;
+    $('story-panel-up').disabled = !chosen || selected === 0; $('story-panel-down').disabled = !chosen || selected >= panels().length - 1;
     $('story-preview').disabled = !panels().length;
   }
 
   function openEditor() {
     if (editorOpen) return;
-    const currentTask = getTaskId();
-    if (working.tasks.some(candidate => candidate.id === currentTask)) taskId = currentTask;
+    if (!openedBefore) {
+      const match = entries().find(({node}) => node.gameTaskId === getTaskId());
+      if (match) taskId = match.parentId || match.node.id;
+      openedBefore = true;
+    }
     selected = 0; editorOpen = true;
-    status(edited ? 'Unsaved changes from this visit are still here.' : store.error ||
-      'Draft loaded. Save keeps your draft; Apply makes it the story used in play.');
+    status(edited ? 'Unsaved plan changes from this visit are still here.' : planStore.error ||
+      'Plan loaded. Save and export it as a brief for implementation. The current game is unchanged.');
     renderFields(); render();
   }
   function closeEditor() { preview = null; editorOpen = false; render(); }
   function advance(direction = 1) {
     if (preview) {
       const next = preview.index + direction;
-      if (next >= preview.panels.length) preview = null;
-      else preview.index = Math.max(0, next);
+      if (next >= preview.panels.length) preview = null; else preview.index = Math.max(0, next);
     } else onAdvance(direction);
     render();
   }
   function skip() { if (preview) preview = null; else onSkip(); render(); }
   function applyImport(json) {
-    const result = store.importDraft(json);
+    const result = planStore.importPlan(json);
     if (!result.ok) { status(result.error, true); return; }
-    working = store.draft; edited = false; selected = 0; renderFields();
-    status(`Imported and saved to draft. Apply when you want to use this story in play.${store.error ? ` ${store.error}` : ''}`);
+    working = planStore.draft; edited = false; selected = 0;
+    if (!findPlanTask(working, taskId)) taskId = working.tasks[0]?.id ?? '';
+    renderFields(); status(`Plan imported and saved. The current game is unchanged.${planStore.error ? ` ${planStore.error}` : ''}`);
+  }
+  function download(text, filename, type) {
+    if (!window.Blob || !window.URL?.createObjectURL) return;
+    const url = window.URL.createObjectURL(new window.Blob([text], { type }));
+    const link = document.createElement('a'); link.href = url; link.download = filename;
+    document.body.append(link); link.click(); link.remove(); window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+  }
+  function makePreview(all = false) {
+    try { validateStoryPlan(working); } catch (error) { status(error.message, true); return; }
+    const previewPanels = [];
+    const append = (node, chosenBeat, sourceLabel) => {
+      for (const panel of node[chosenBeat]) previewPanels.push({...clone(panel),taskId:node.id,beat:chosenBeat,sourceLabel});
+    };
+    if (all) {
+      for (const [i, major] of working.tasks.entries()) {
+        append(major, 'intro', `${i + 1}. ${major.label}`);
+        for (const [j, child] of major.subtasks.entries()) {
+          append(child, 'intro', `${i + 1}.${j + 1} ${child.label}`); append(child, 'completion', `${i + 1}.${j + 1} ${child.label}`);
+        }
+        append(major, 'completion', `${i + 1}. ${major.label}`);
+      }
+    } else if (task()) append(task(), beat, task().label);
+    if (!previewPanels.length) { status('There are no panels to preview. Add panels to a task first.'); return; }
+    preview = { panels: previewPanels, index: 0 }; render();
   }
 
-  $('story-task').replaceChildren(...working.tasks.map(entry => option(entry.id, entry.label)));
   $('story-edit-artwork').replaceChildren(...STORY_ARTWORK.map(art => option(art.id, art.label)));
-  $('story-editor-open').addEventListener('click', openEditor);
-  $('story-editor-close').addEventListener('click', closeEditor);
+  $('story-task-game-ref').replaceChildren(option('', 'Planned · no current game step'),
+    ...GAME_TASK_REFERENCES.map(reference => option(reference.id, `${reference.label} · reference only`)));
+  $('story-editor-open').addEventListener('click', openEditor); $('story-editor-close').addEventListener('click', closeEditor);
   $('story-replay').addEventListener('click', () => { onReplay($('story-replay-task').value || getTaskId()); render(); });
-  $('story-panel-next').addEventListener('click', () => advance());
-  $('story-panel-back').addEventListener('click', () => advance(-1));
+  $('story-panel-next').addEventListener('click', () => advance()); $('story-panel-back').addEventListener('click', () => advance(-1));
   $('story-panel-skip').addEventListener('click', skip);
-  $('story-task').addEventListener('change', event => { taskId = event.target.value; selected = 0; renderFields(); });
+  $('story-task').addEventListener('change', event => selectTask(event.target.value));
   $('story-beat').addEventListener('change', event => { beat = event.target.value; selected = 0; renderFields(); });
   $('story-panel-picker').addEventListener('change', event => { selected = Number(event.target.value); renderFields(); });
-  $('story-objective').addEventListener('input', event => { task().objective = event.target.value; changed(); });
-  for (let i = 0; i < 3; i++) $(`story-hint-${i + 1}`).addEventListener('input', event => { task().hints[i] = event.target.value; changed(); });
-  for (const [id, key] of [['story-edit-title', 'title'], ['story-edit-speaker', 'speaker'], ['story-edit-text', 'text'], ['story-edit-artwork', 'artwork']]) $(id).addEventListener(key === 'artwork' ? 'change' : 'input', event => {
-    if (!current()) return; current()[key] = event.target.value; changed();
-    if (key === 'title') $('story-panel-picker').options[selected].textContent = `${selected + 1} · ${event.target.value || 'Untitled panel'}`;
+  for (const [id, key] of [['story-plan-title','title'], ['story-plan-notes','notes']]) $(id).addEventListener('input', event => {
+    working[key] = event.target.value; changed();
   });
-  $('story-panel-add').addEventListener('click', () => {
-    if (panels().length >= 8) return;
-    const ids = new Set([...task().intro, ...task().completion].map(panel => panel.id));
-    let id; do { id = `${beat}-${++serial}`; } while (ids.has(id));
-    panels().push({ id, title: 'New panel', speaker: '', text: '', artwork: 'house' });
-    selected = panels().length - 1; changed(); renderFields(); $('story-edit-text').focus();
+  for (const [id, key] of [['story-task-label','label'],['story-objective','objective'],['story-task-when','when'],
+    ['story-task-done','doneWhen'],['story-task-notes','notes'],['story-task-game-ref','gameTaskId']]) $(id).addEventListener(key === 'gameTaskId' ? 'change' : 'input', event => {
+    if (!task()) return; task()[key] = event.target.value; changed(); if (key === 'label') renderOutline();
   });
-  $('story-panel-remove').addEventListener('click', () => {
-    if (!current()) return; panels().splice(selected, 1); selected = Math.max(0, selected - 1); changed(); renderFields();
+  for (let i = 0; i < 3; i++) $(`story-hint-${i + 1}`).addEventListener('input', event => { if(task()){task().hints[i] = event.target.value; changed();} });
+  $('story-task-add-major').addEventListener('click', () => {
+    if(entries().length >= 40 || working.tasks.length >= 16) return;
+    const node = {...newTask(uniqueId('major'),'New major task'),subtasks:[]}; working.tasks.push(node);
+    taskId=node.id; selected=0; changed(); renderFields(); $('story-task-label').focus();
   });
-  for (const [id, direction] of [['story-panel-up', -1], ['story-panel-down', 1]]) $(id).addEventListener('click', () => {
-    const next = selected + direction; if (next < 0 || next >= panels().length) return;
-    [panels()[selected], panels()[next]] = [panels()[next], panels()[selected]];
-    selected = next; changed(); renderFields();
+  $('story-task-add-subtask').addEventListener('click', () => {
+    const item=entry(), parent=item?.parentId ? findPlanTask(working,item.parentId) : task();
+    if(!parent || entries().length>=40 || parent.subtasks.length>=24)return;
+    const node=newTask(uniqueId('subtask'),'New subtask');parent.subtasks.push(node);
+    taskId=node.id;selected=0;changed();renderFields();$('story-task-label').focus();
   });
-  $('story-save').addEventListener('click', () => {
-    const result = store.saveDraft(working);
-    if (!result.ok) { status(result.error, true); return; }
-    edited = false; status(`Draft saved.${store.error ? ` ${store.error}` : ' Apply to use it during play.'}`);
+  $('story-task-remove').addEventListener('click', () => {
+    if(!task())return;
+    if(task().subtasks?.length){status('Move or remove this major task’s subtasks before deleting it.',true);return;}
+    const parentId=entry().parentId, list=siblings(), index=list.findIndex(node=>node.id===taskId);list.splice(index,1);
+    taskId=list[Math.min(index,list.length-1)]?.id ?? parentId ?? working.tasks[0]?.id ?? '';selected=0;changed();renderFields();
   });
-  $('story-apply').addEventListener('click', () => {
-    const result = store.apply(working);
-    if (!result.ok) { status(result.error, true); return; }
-    edited = false; onApply(); status(`Story applied. The current run and task order are unchanged.${store.error ? ` ${store.error}` : ''}`); render();
+  for(const [id,direction] of [['story-task-up',-1],['story-task-down',1]]) $(id).addEventListener('click',()=>{
+    if(!task())return;const list=siblings(),index=list.findIndex(node=>node.id===taskId),next=index+direction;
+    if(next<0||next>=list.length)return;[list[index],list[next]]=[list[next],list[index]];changed();renderFields();
   });
-  $('story-preview').addEventListener('click', () => {
-    try { validateStoryContent(working); } catch (error) { status(error.message, true); return; }
-    if (!panels().length) return;
-    preview = { taskId, beat, panels: clone(panels()), index: 0 }; render();
+  $('story-task-parent').addEventListener('change',event=>{
+    const node=task(), item=entry(), parentId=event.target.value;
+    if(!node)return;
+    if(node.subtasks?.length){status('Move or remove subtasks before nesting this major task.',true);renderFields();return;}
+    if((item.parentId??'')===parentId)return;
+    const parent=parentId?findPlanTask(working,parentId):null;
+    if(parentId&&(!parent||!Array.isArray(parent.subtasks)||parent.id===node.id)){renderFields();return;}
+    if(parent&&parent.subtasks.length>=24){status('That major task already has 24 subtasks.',true);renderFields();return;}
+    if(!parent&&working.tasks.length>=16){status('The plan already has 16 major tasks.',true);renderFields();return;}
+    const source=siblings();source.splice(source.findIndex(candidate=>candidate.id===node.id),1);
+    if(parent){delete node.subtasks;parent.subtasks.push(node);}else{node.subtasks=[];working.tasks.push(node);}
+    changed();renderFields();
   });
-  $('story-export').addEventListener('click', () => {
-    try {
-      const json = JSON.stringify(validateStoryContent(working), null, 2);
-      $('story-json').value = json; $('story-json-tools').open = true;
-      if (window.Blob && window.URL?.createObjectURL) {
-        const url = window.URL.createObjectURL(new window.Blob([json], { type: 'application/json' }));
-        const link = document.createElement('a'); link.href = url; link.download = 'kisses-story.json';
-        document.body.append(link); link.click(); link.remove(); window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
-      }
-      status('Exported the current editor draft. You can also copy its JSON below.');
-    } catch (error) { status(error.message, true); }
+  for (const [id, key] of [['story-edit-title','title'],['story-edit-speaker','speaker'],['story-edit-text','text'],['story-edit-artwork','artwork']]) $(id).addEventListener(key==='artwork'?'change':'input',event=>{
+    if(!current())return;current()[key]=event.target.value;changed();
+    if(key==='title')$('story-panel-picker').options[selected].textContent=`${selected+1} · ${event.target.value||'Untitled panel'}`;
   });
-  $('story-import').addEventListener('click', () => $('story-import-file').click());
-  $('story-import-file').addEventListener('change', async event => {
-    const file = event.target.files?.[0]; if (!file) return;
-    try {
-      if (file.size > MAX_STORY_BYTES) throw new Error('Choose a story JSON file smaller than 2 MB.');
-      applyImport(await file.text());
-    } catch (error) { status(error.message, true); }
-    event.target.value = '';
+  $('story-panel-add').addEventListener('click',()=>{
+    if(!task()||panels().length>=8)return;const ids=new Set([...task().intro,...task().completion].map(panel=>panel.id));
+    let id;do{id=`${beat}-${++serial}`;}while(ids.has(id));
+    panels().push({id,title:'New panel',speaker:'',text:'',artwork:'house'});selected=panels().length-1;changed();renderFields();$('story-edit-text').focus();
   });
-  $('story-import-text').addEventListener('click', () => applyImport($('story-json').value));
+  $('story-panel-remove').addEventListener('click',()=>{if(!current())return;panels().splice(selected,1);selected=Math.max(0,selected-1);changed();renderFields();});
+  for(const[id,direction]of[['story-panel-up',-1],['story-panel-down',1]])$(id).addEventListener('click',()=>{
+    const next=selected+direction;if(next<0||next>=panels().length)return;
+    [panels()[selected],panels()[next]]=[panels()[next],panels()[selected]];selected=next;changed();renderFields();
+  });
+  $('story-save').addEventListener('click',()=>{
+    const result=planStore.save(working);if(!result.ok){status(result.error,true);return;}
+    edited=false;status(`Plan saved. Export it for implementation; the current game is unchanged.${planStore.error?` ${planStore.error}`:''}`);
+  });
+  $('story-save-top').addEventListener('click',()=> $('story-save').click());
+  $('story-preview').addEventListener('click',()=>makePreview());
+  $('story-preview-plan').addEventListener('click',()=>makePreview(true));
+  $('story-export').addEventListener('click',()=>{
+    try{const json=JSON.stringify(validateStoryPlan(working),null,2);$('story-json').value=json;$('story-json-tools').open=true;
+      download(json,'kisses-story-plan.json','application/json');status('Exported the current plan. This is an implementation brief, not a change to the running game.');
+    }catch(error){status(error.message,true);}
+  });
+  $('story-export-brief').addEventListener('click',()=>{
+    try{const brief=exportStoryPlanBrief(working);$('story-brief').value=brief;$('story-brief-tools').open=true;
+      download(brief,'kisses-story-plan.md','text/markdown');status('Exported the implementation brief with task hierarchy, panels, hints and notes.');
+    }catch(error){status(error.message,true);}
+  });
+  $('story-import').addEventListener('click',()=>$('story-import-file').click());
+  $('story-import-file').addEventListener('change',async event=>{
+    const file=event.target.files?.[0];if(!file)return;
+    try{if(file.size>MAX_STORY_PLAN_BYTES)throw new Error('Choose a plan JSON file no larger than 20 MB.');applyImport(await file.text());}
+    catch(error){status(error.message,true);}event.target.value='';
+  });
+  $('story-import-text').addEventListener('click',()=>applyImport($('story-json').value));
 
   document.addEventListener('keydown', event => {
     if (!topDialog) return;

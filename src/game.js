@@ -25,9 +25,10 @@ import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prep
 import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=8-exposed-rear';
 import { isSightBlocked } from './visibility.js?v=1';
 import { createStoryStore } from './story-content.js?v=1';
+import { createStoryPlanStore } from './story-plan.js?v=1';
 import { createStoryProgress, syncStoryTask, completeStoryTask, advanceStoryPanel,
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=1';
-import { mountStoryUI } from './story-ui.js?v=1';
+import { mountStoryUI } from './story-ui.js?v=2-plan-authoring';
 import { createLornaHousehold } from "./lorna-household.js?v=1";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE } from "./living-room-mission.js?v=5-shared-geometry";
@@ -112,6 +113,9 @@ const scenario = query.get("scenario");
 // into on any setup; ordinary play includes it by default.
 const storyEnabled = query.get('story') === 'on' || (!scenario && query.get('story') !== 'off');
 const storyStore = createStoryStore(placementStorage);
+// Authoring describes proposed work for the programmer. It is never consumed
+// by the mission state machine or live story progression.
+const storyPlanStore = createStoryPlanStore(placementStorage, { legacyContent: storyStore.draft });
 let storyUI = null;
 const missionStartRank = scenario ? 0 : ['rug', 'furniture', 'lego', 'stealth', 'hoover'].indexOf(query.get('stage')) + 1;
 const hasFocusedGirlsObjectives = scenario === 'girls' || scenario === 'cats';
@@ -2641,11 +2645,10 @@ if (document.createElement) {
   editorUI = mountFurnitureEditor({ document, window, canvas, baseline: LEVEL_DATA, store: placementStore,
     onMode: setFurnitureEditing, onApply: applyFurnitureLayout, getPlayView: () => viewFor(canvasMetrics()) });
   if (query.get('edit') === '1') editorUI.setMode(true);
-  storyUI = mountStoryUI({ document, window, store: storyStore,
+  storyUI = mountStoryUI({ document, window, store: storyStore, planStore: storyPlanStore,
     getProgress: () => state.story, getTaskId: currentStoryTaskId,
     onPause: pauseForStory, onResume: resumeFromStory,
     onAdvance: advanceStory, onSkip: skipStory, onReplay: replayCurrentStory,
-    onApply: () => { updateHud(); },
   });
 }
 missionLocationButton.addEventListener('click', () => {
