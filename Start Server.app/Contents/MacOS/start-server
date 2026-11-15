@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+# LaunchServices executes this directly, without a terminal or Return key.
+kisses_project=$(CDPATH= cd "$(dirname "$0")/../../.." && pwd -P)
+mkdir -p "$kisses_project/.local"
+exec /bin/sh "$kisses_project/Kisses.command" </dev/null >>"$kisses_project/.local/launcher.log" 2>&1

@@ -6,6 +6,8 @@ import io
 import json
 import os
 from pathlib import Path
+import plistlib
+import shutil
 import signal
 import socket
 import subprocess
@@ -19,6 +21,34 @@ import server_launcher as launcher
 
 
 class LauncherTests(unittest.TestCase):
+    def test_app_launches_from_finder_environment_without_terminal_input(self):
+        bundle = launcher.PROJECT_ROOT / 'Start Server.app'
+        info = plistlib.loads((bundle / 'Contents/Info.plist').read_bytes())
+        self.assertEqual(info['CFBundlePackageType'], 'APPL')
+        self.assertTrue(info['LSUIElement'])
+        entry = bundle / 'Contents/MacOS' / info['CFBundleExecutable']
+        self.assertTrue(os.access(entry, os.X_OK))
+        with tempfile.TemporaryDirectory(prefix='Kisses launcher with spaces ') as directory:
+            project = Path(directory)
+            copied = project / 'Start Server.app'
+            shutil.copytree(bundle, copied)
+            shutil.copy2(launcher.PROJECT_ROOT / 'Kisses.command', project / 'Kisses.command')
+            scripts = project / 'scripts'
+            scripts.mkdir()
+            # Replace only the server operation: execute the real app and shell
+            # entry points, without opening a browser or using a real port.
+            (scripts / 'server_launcher.py').write_text(
+                'import json, os, sys\n'
+                'print(json.dumps({"args": sys.argv[1:], "cwd": os.getcwd(), "input": sys.stdin.read()}))\n')
+            result = subprocess.run([str(copied / 'Contents/MacOS' / info['CFBundleExecutable'])],
+                                    cwd='/', env={'PATH': '/usr/bin:/bin'},
+                                    input='This must not be read or need Enter.\n', text=True,
+                                    capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            output = json.loads((project / '.local/launcher.log').read_text())
+            self.assertEqual(output, {'args': ['restart', '--open'],
+                                     'cwd': str(project.resolve()), 'input': ''})
+
     def test_matches_only_our_exact_server_and_port(self):
         command = f"{sys.executable} {launcher.SCRIPT} serve --port 4173"
         self.assertTrue(launcher.command_matches(command, launcher.PROJECT_ROOT, 4173))

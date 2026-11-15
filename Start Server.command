@@ -1,3 +1,3 @@
 #!/bin/sh
 set -eu
-exec "$(dirname "$0")/Kisses.command"
+exec /usr/bin/open "$(dirname "$0")/Start Server.app"
