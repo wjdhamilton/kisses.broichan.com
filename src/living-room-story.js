@@ -94,8 +94,8 @@ export const LIVING_ROOM_STORY_CONTENT = freeze({
 // Shared phone/ponder recovery is the first implementation's attention trick.
 export const LIVING_ROOM_STORY_FALLBACKS = freeze({
   working: [
-    'Master is restoring the furniture. Put other loose things away while he works, and keep an eye on him.',
-    'Carry loose things to their matching storage circles. If Master stops for his phone, catch his eye again.',
+    'Master is restoring the furniture. Put other loose things away while he works, dodge the girls looking for cuddles, and keep an eye on him.',
+    'Carry loose things to their matching storage circles. A cuddle lasts three seconds; all girls leave you alone during the release cooldown. Remind Master if he finds his phone.',
     'Walk over a loose object, then touch its matching storage circle with it. Face Master and press B if he stops working.',
   ],
   phone: [

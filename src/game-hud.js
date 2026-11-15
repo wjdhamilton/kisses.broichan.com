@@ -1,5 +1,5 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=11-directional-return';
-import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=42-floor-return-flight';
+import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=43-cuddle-chase';
 import { floorCats, blockingCats } from './cat-system.js?v=13-floor-return-flight';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=11-household-calls';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=6-chapter-events';
@@ -182,6 +182,7 @@ export function createGameHud(runtime) {
       ?? lucy?.carriedToRoomCatId ?? '';
     const targetCatLabel = state.cats?.cats.find(cat => cat.id === targetCatId)?.label ?? targetCatId;
     const activityLabel = girl => ({
+      'chasing-cuddle': 'chasing Broichan for a cuddle',
       'roaming-to-destination': `roaming to ${girl.roamTargetLabel ?? 'another room'}`,
       'approaching-couch': 'heading for the couch',
       'couch-flipping': 'forward-flipping over the couch',

@@ -1,8 +1,8 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=1';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=15-exposed-rear';
-import { createGameHud } from './game-hud.js?v=16-living-room-story';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=16-cuddle-chase';
+import { createGameHud } from './game-hud.js?v=17-cuddle-chase';
 import { mountGameInput } from './game-input.js?v=2-story-panels';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
@@ -16,7 +16,7 @@ import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=30-
 import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=29-work-milestones";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=42-floor-return-flight";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=43-cuddle-chase";
 import { girlsScenario } from "./girls-scenario.js?v=23-cuddle-countdown";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=13-floor-return-flight";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
@@ -28,7 +28,7 @@ import { createStoryStore } from './story-content.js?v=1';
 import { createStoryPlanStore } from './story-plan.js?v=1';
 import { createStoryProgress, syncStoryTask, syncStoryEvents, completeStoryTask, advanceStoryPanel,
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=2-gameplay-events';
-import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=1';
+import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=2-cuddle-chase';
 import { mountStoryUI } from './story-ui.js?v=8-chapter-content';
 import { createLornaHousehold } from "./lorna-household.js?v=1";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
@@ -2208,6 +2208,8 @@ function update(dt) {
   if (state.girls) {
     updateGirls(state.girls, dt, {
       player: state.player,
+      cuddleChaseEnabled: Boolean(state.livingRoomMission?.chapterFlow
+        && state.livingRoomMission.furnitureWorkStarted && !state.livingRoomMission.complete),
       cats: state.cats,
       solids,
       callHeld: heldKeys.has('space'),

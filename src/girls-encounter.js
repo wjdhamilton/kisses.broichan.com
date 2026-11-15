@@ -20,13 +20,14 @@ import {
 
 import {
   GIRLS_PROTOTYPE, GIRL_FUTURE_TRAITS, normalise, distance, girlById,
-  canGirlStand, startRoute, plannedRoute,
+  canGirlStand, canGirlTraverse, startRoute, plannedRoute,
 } from './girls-behaviour-core.js?v=3-personal-cooldowns';
 import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=3-personal-cooldowns';
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
 } from './girls-roaming.js?v=4-floor-return-flight';
+import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=1';
 
 // Keep the established encounter API for the game, renderer and verification
 // scripts. Behaviour modules share helpers without importing this facade.
@@ -79,6 +80,7 @@ export function createGirlsEncounter(config) {
       roamTargetId: null,
       acrobatics: null,
       seat: null,
+      cuddleChase: null, cuddleChaseRetryRemaining: 0,
       carriedToRoomCatId: null,
       trait: GIRL_FUTURE_TRAITS[girl.id],
     })),
@@ -136,6 +138,7 @@ export function legoRemaining(encounter) {
 
 export function requestGirlsLego(encounter) {
   if (!encounter || encounter.legoStage !== 'packed') return false;
+  for (const girl of encounter.girls) stopGirlCuddleChase(girl, encounter);
   encounter.legoStage = 'gathering';
   return true;
 }
@@ -396,25 +399,30 @@ export function tryStartCuddle(encounter, player, girlId = encounter?.config.cud
   if (!encounter?.config.cuddleEnabled || encounter.cuddledBy || encounter.cuddleReleaseRemaining > 0
     || (!timedCuddle && (encounter.fartSupply <= 0 || !girlsFartAvailable(encounter)))
     || !player || player.impactRecovery > 0) return false;
-  const eligibleModes = timedCuddle ? ['mischief', 'roaming-to-destination', 'approaching-seat', 'approaching-couch']
+  const eligibleModes = timedCuddle ? ['mischief', 'roaming-to-destination', 'approaching-seat', 'approaching-couch', 'chasing-cuddle']
     : encounter.config.cuddleOnlyAfterRoomTidy ? ['mischief'] : ['playing', 'mischief'];
   const girl = girlById(encounter, girlId) ?? encounter.girls
     .filter(candidate => eligibleModes.includes(candidate.mode))
     .sort((left, right) => distance(left, player) - distance(right, player))[0];
   if (!girl || !eligibleModes.includes(girl.mode) || distance(girl, player) > GIRLS_PROTOTYPE.cuddleRange
     || isSightBlocked(player, girl, context.solids ?? [])) return false;
-  encounter.cuddleResumeMode = girl.mode;
+  encounter.cuddleResumeMode = girl.mode === 'chasing-cuddle' ? 'mischief' : girl.mode;
   encounter.cuddleRemaining = timedCuddle ? encounter.config.preLegoCuddleSeconds : null;
   encounter.cuddleDuration = encounter.cuddleRemaining;
   girl.mode = 'cuddling';
   girl.speech = 'Cuddle time!';
   girl.speechRemaining = Infinity;
   encounter.cuddledBy = girl.id;
+  for (const candidate of encounter.girls) stopGirlCuddleChase(candidate, encounter);
   context.onCuddleStarted?.(girl, encounter.cuddleRemaining);
   return true;
 }
 
 function finishGirlRoute(girl, encounter, context) {
+  if (girl.mode === 'chasing-cuddle') {
+    girl.route = null; girl.routeTarget = null;
+    return; // The existing cuddle gate decides whether this is a catch.
+  }
   if (girl.mode === 'going-to-lego') {
     girl.mode = 'waiting-for-lego';
     girl.leftPlayArea = true;
@@ -592,9 +600,12 @@ function advanceGirlRoute(girl, encounter, dt, context) {
   const remaining = Math.hypot(delta.x, delta.y);
   const facing = normalise(delta);
   girl.facing = facing;
-  const step = Math.min(remaining, GIRLS_PROTOTYPE.girlSpeed * dt);
+  const speed = girl.mode === 'chasing-cuddle' ? GIRLS_CUDDLE_CHASE.speed : GIRLS_PROTOTYPE.girlSpeed;
+  const step = Math.min(remaining, speed * dt);
   const next = { x: girl.x + facing.x * step, y: girl.y + facing.y * step };
-  if (!canGirlStand(girl, next, encounter, context)) {
+  if (!(girl.mode === 'chasing-cuddle'
+    ? canGirlTraverse(girl, girl, next, encounter, context)
+    : canGirlStand(girl, next, encounter, context))) {
     const blocker = context.blockerAt?.(girl, next) ?? null;
     girl.blockedFor = (girl.blockedFor ?? 0) + dt;
     girl.blockedById = blocker?.id ?? 'geometry';
@@ -617,7 +628,7 @@ function advanceGirlRoute(girl, encounter, dt, context) {
   girl.blockedById = null;
   girl.x = next.x;
   girl.y = next.y;
-  if (['roaming-to-destination', 'approaching-couch', 'approaching-seat'].includes(girl.mode)) {
+  if (['roaming-to-destination', 'approaching-couch', 'approaching-seat', 'chasing-cuddle'].includes(girl.mode)) {
     recordGirlTravel(girl, encounter, step, context);
   }
   if (remaining <= step + 0.001) girl.routeIndex += 1;
@@ -651,6 +662,7 @@ export function updateGirls(encounter, dt, context = {}) {
   for (const girl of encounter.girls) {
     girl.speechRemaining = Math.max(0, girl.speechRemaining - dt);
     girl.routeReplanRemaining = Math.max(0, (girl.routeReplanRemaining ?? 0) - dt);
+    updateGirlCuddleChase(girl, encounter, dt, context);
     gatherForLego(girl, encounter, context);
     if (girl.mode === 'reacting') {
       girl.reactionRemaining = Math.max(0, girl.reactionRemaining - dt);
@@ -660,7 +672,7 @@ export function updateGirls(encounter, dt, context = {}) {
       }
     }
     if (['going-to-room', 'returning-to-play', 'returning-from-push', 'going-to-cat', 'carrying-cat',
-      'roaming-to-destination', 'approaching-couch', 'approaching-seat', 'going-to-lego'].includes(girl.mode)) {
+      'roaming-to-destination', 'approaching-couch', 'approaching-seat', 'going-to-lego', 'chasing-cuddle'].includes(girl.mode)) {
       advanceGirlRoute(girl, encounter, dt, context);
     }
     if (girl.mode === 'mischief') advanceGirlWander(girl, encounter, dt, context);

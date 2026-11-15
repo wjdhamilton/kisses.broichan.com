@@ -95,6 +95,9 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## The girls
 
+- [x] Have nearby girls actively chase Broichan for cuddles during the furniture section, keeping their existing three-second holds and whole-cast 7/5/3-second release cooldowns. Use shared navigation, visible acquisition and physical catches; stop pursuit during cooldowns, protected activities and the Lego handoff — implemented 15 November 2026.
+- [ ] Playtest the furniture-section pursuit range/pace and crowding alongside James's two phone reminders. `GIRLS_CUDDLE_CHASE` holds provisional notice/break-off ranges, speed and replan/retry tuning; keep the existing cuddle duration and cooldowns.
+
 - [x] Give Broichan a cooldown after each cuddle ends, determined by the girl who released him: Elizabeth 7 seconds, Julia 5, Lucy 3. Every girl must leave him alone during that window. Apply it after both automatic release and fart escapes; pause it with Controls and clear it on restart — completed 10 November 2026.
 - [x] Show a small countdown ring beside the cuddling girl, shrinking with the actual automatic-release timer and displaying the seconds remaining. Use an F/ESCAPE badge for untimed cuddles; keep the three-second opening hold and later fart escape rule — completed 10 November 2026.
 

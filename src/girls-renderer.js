@@ -1,4 +1,4 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=42-floor-return-flight';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=43-cuddle-chase';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { addFurniturePath } from './cat-renderer.js?v=9-floor-return-flight';
@@ -60,7 +60,7 @@ export function drawGirl(context, { girl, time = 0 } = {}) {
   const palette = GIRL_PALETTES[girl.id] ?? { clothing: girl.colour, accent: '#fff', hair: '#765' };
   const floorSitting = girl.mode === 'playing';
   const walking = ['going-to-room', 'returning-to-play', 'mischief', 'going-to-cat', 'carrying-cat', 'restraining',
-    'returning-from-push', 'roaming-to-destination', 'approaching-couch', 'approaching-seat', 'going-to-lego'].includes(girl.mode);
+    'returning-from-push', 'roaming-to-destination', 'approaching-couch', 'approaching-seat', 'going-to-lego', 'chasing-cuddle'].includes(girl.mode);
   const reacting = girl.mode === 'reacting';
   const bounce = walking ? Math.sin(time * 12 + girl.x * 0.02) * 1.5 : reacting ? Math.sin(time * 18) * 2 : 0;
   const angle = Math.atan2(girl.facing.y, girl.facing.x);
