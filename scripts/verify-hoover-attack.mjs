@@ -3,14 +3,21 @@ import { gameHarness } from './lib/game-harness.mjs';
 import { HOOVER_ATTACK, hooverAttackPose } from '../src/hoover-attack.js';
 import { createBroichanCallAudio } from '../src/broichan-call-audio.js';
 import { broichanAnchors, drawBroichanBody } from '../src/broichan-renderer.js';
+import { GIRLS_PROTOTYPE } from '../src/girls-behaviour-core.js';
 
 for(const fps of [30,60,120]) {
   const game=await gameHarness('?stage=hoover');
   game.until("state.family.hoover.mode==='operating'",90,fps);
   game.run(`{
     const target=hooverPosition(state.family),radius=48;
+    // Collision-clear floor can still be inside the girls' larger cuddle
+    // reach. At 120 fps Julia could grab the fixture before updateFamily,
+    // correctly preventing the attack while the player was already busy.
+    // Retain the live cast and choose a valid attack encounter instead.
+    const cuddleClearance=${GIRLS_PROTOTYPE.cuddleRange}+${GIRLS_PROTOTYPE.girlSpeed}/ ${fps}+1;
     const point=Array.from({length:24},(_,i)=>({x:target.x+Math.cos(i*Math.PI/12)*radius,y:target.y+Math.sin(i*Math.PI/12)*radius}))
-      .find(p=>canStandAt(p.x,p.y,state.player.radius)&&!isSightBlocked(p,target,solids));
+      .find(p=>canStandAt(p.x,p.y,state.player.radius)&&!isSightBlocked(p,target,solids)
+        &&state.girls.girls.every(girl=>Math.hypot(p.x-girl.x,p.y-girl.y)>cuddleClearance));
     if(!point) throw new Error('A clear attack approach is required.');
     Object.assign(state.player,point,{action:null,velocity:{x:0,y:0}});
     const item=state.looseItems.find(i=>i.state==='loose'&&!i.playerOnly);
@@ -21,7 +28,9 @@ for(const fps of [30,60,120]) {
   }`);
   const carrying=game.run('state.player.carryingId');
   assert.ok(carrying);
+  assert.equal(game.run('state.girls.cuddledBy'),null,'The attack encounter starts without an unrelated cuddle.');
   game.until('state.family.attackRemaining>0',1,fps);
+  assert.equal(game.run('state.girls.cuddledBy'),null,'The attack approach must remain outside the cuddle trigger.');
   const start=game.json('({x:state.player.x,y:state.player.y})');
   const count=game.run('state.family.attackCount');
   assert.equal(game.run('playerVisualPose().kind'),'hoover-attack');

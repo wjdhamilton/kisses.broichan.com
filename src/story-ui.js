@@ -1,11 +1,11 @@
 import { STORY_ARTWORK } from './story-content.js?v=1';
-import { currentStoryPanel } from './story-progress.js?v=1';
+import { currentStoryPanel } from './story-progress.js?v=2-gameplay-events';
 import { createStoryPlanStore, validateStoryPlan, listPlanTasks, findPlanTask,
   GAME_TASK_REFERENCES, MAX_STORY_PLAN_BYTES, exportStoryPlanBrief } from './story-plan.js?v=1';
 
 // The editor authors a design brief. Its plan store is separate from playable
 // story content, and it never writes game rules, live text or mission state.
-export function mountStoryUI({ document, window, store, planStore, getProgress, getTaskId,
+export function mountStoryUI({ document, window, store, planStore, getProgress, getTaskId, getContent = () => store.applied,
   onPause = () => {}, onResume = () => {}, onAdvance = () => {}, onSkip = () => {}, onReplay = () => {} }) {
   const $ = id => document.querySelector(`#${id}`);
   const panelDialog = $('story-panel'), editorDialog = $('story-editor');
@@ -188,7 +188,8 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   }
 
   function render() {
-    const gameplayPanel = currentStoryPanel(getProgress(), store.applied);
+    const content = getContent();
+    const gameplayPanel = currentStoryPanel(getProgress(), content);
     const shown = preview ? { ...preview.panels[preview.index], index: preview.index,
       count: preview.panels.length } : editorOpen ? null : gameplayPanel;
     setProperty(editorDialog, 'hidden', !editorOpen);
@@ -197,7 +198,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     setProperty(panelDialog, 'hidden', !shown);
     if (shown) {
       const shownTask = preview ? findPlanTask(working, shown.taskId)
-        : store.applied.tasks.find(candidate => candidate.id === shown.taskId);
+        : content.tasks.find(candidate => candidate.id === shown.taskId);
       const label = shown.sourceLabel ?? shownTask?.label ?? 'Story';
       setText($('story-panel-context'), `${preview ? 'PLAN PREVIEW · ' : ''}${label} · ${shown.beat === 'completion' ? 'Complete' : 'Introduction'}`);
       setText($('story-panel-count'), `${shown.index + 1} / ${shown.count}`);
@@ -214,7 +215,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     if (nextPaused !== paused) { paused = nextPaused; if (paused) onPause(); else onResume(); }
     setModal(shown ? panelDialog : editorOpen ? editorDialog : null);
     const seen = getProgress().seen;
-    const available = store.applied.tasks.filter(candidate => seen.includes(`${candidate.id}:intro`) || candidate.id === getTaskId());
+    const available = content.tasks.filter(candidate => seen.includes(`${candidate.id}:intro`) || candidate.id === getTaskId());
     const choicesKey = available.map(candidate => candidate.id).join('|');
     if (choicesKey !== replayChoicesKey) {
       const selectedId = $('story-replay-task').value;

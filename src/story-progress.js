@@ -1,7 +1,7 @@
 // Story presentation observes real mission progress. None of these transitions
 // changes a world objective, inventory owner, timer or actor.
 export function createStoryProgress() {
-  return { currentTaskId: null, seen: [], queue: [], active: null, hintLevels: {} };
+  return { currentTaskId: null, seen: [], queue: [], active: null, hintLevels: {}, gameplayEventCount: 0 };
 }
 
 const taskFor = (content, id) => content.tasks.find(task => task.id === id);
@@ -34,6 +34,21 @@ export function syncStoryTask(progress, taskId, content, { silent = false } = {}
   progress.currentTaskId = taskId;
   enqueue(progress, task, 'intro', { silent });
   return true;
+}
+
+// Chapters with explicit gameplay events never infer completion from the
+// presentation order. Empty sequences still acknowledge their actual event.
+export function syncStoryEvents(progress, events, content, { silent = false } = {}) {
+  for (const event of events.slice(progress.gameplayEventCount ?? 0)) {
+    const task = taskFor(content, event.taskId);
+    if (event.type === 'start') {
+      progress.currentTaskId = event.taskId;
+      enqueue(progress, task, 'intro', { silent });
+    } else if (event.type === 'complete' && progress.seen.includes(`${event.taskId}:intro`)) {
+      enqueue(progress, task, 'completion', { silent });
+    }
+  }
+  progress.gameplayEventCount = events.length;
 }
 
 export function completeStoryTask(progress, content) {

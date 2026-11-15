@@ -2,7 +2,7 @@ import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=1';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
 import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=15-exposed-rear';
-import { createGameHud } from './game-hud.js?v=15-story-panels';
+import { createGameHud } from './game-hud.js?v=16-living-room-story';
 import { mountGameInput } from './game-input.js?v=2-story-panels';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
@@ -13,7 +13,7 @@ import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-acti
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
 import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=30-exposed-rear";
-import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=28-target-contact";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=29-work-milestones";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=42-floor-return-flight";
@@ -26,12 +26,13 @@ import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrie
 import { isSightBlocked } from './visibility.js?v=1';
 import { createStoryStore } from './story-content.js?v=1';
 import { createStoryPlanStore } from './story-plan.js?v=1';
-import { createStoryProgress, syncStoryTask, completeStoryTask, advanceStoryPanel,
-  skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=1';
-import { mountStoryUI } from './story-ui.js?v=7-save-feedback';
+import { createStoryProgress, syncStoryTask, syncStoryEvents, completeStoryTask, advanceStoryPanel,
+  skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=2-gameplay-events';
+import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=1';
+import { mountStoryUI } from './story-ui.js?v=8-chapter-content';
 import { createLornaHousehold } from "./lorna-household.js?v=1";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
-import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE } from "./living-room-mission.js?v=5-shared-geometry";
+import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=6-chapter-events";
 import { seededCatRandom } from "./cat-system.js?v=13-floor-return-flight";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=5-short-yip";
@@ -749,7 +750,8 @@ function newState() {
   } : null;
   if (openingSofaJob && !playOpening) openingSofaJob.restored = true;
   const james = hasFamily || scenario === "james" ? createJames({ ...jamesConfig,
-    ...(hasLivingRoomMission ? { distractionChance: 0.12, distractionAfterFurniture: 3, distractionLimit: 1 } : {}),
+    ...(hasLivingRoomMission ? !scenario ? LIVING_ROOM_CHAPTER_CONFIG.jamesWork
+      : { distractionChance: 0.12, distractionAfterFurniture: 3, distractionLimit: 1 } : {}),
     sofaRest,
     ...(playOpening ? { spawn: openingSpawn, startLying: false, opening: {
       entryPoint: openingEntry,
@@ -791,6 +793,7 @@ function newState() {
   const livingRoomMission = furnitureRestoration ? createLivingRoomMission({
     items: looseItems, room: layers.architecture.floorZones.find(zone => zone.id === 'living-room').rect,
     rug: familyConfig.rug,
+    chapterFlow: !scenario,
   }) : null;
   updateLivingRoomMission(livingRoomMission, 0, { james, player, jobs: furnitureRestoration?.jobs ?? [], items: looseItems });
   const openingCamera = playOpening ? {
@@ -847,6 +850,7 @@ function clearMovementKeys() {
 function currentStoryTaskId() {
   if (state.status === 'success') return 'finish';
   if (state.livingRoomMission && !state.livingRoomMission.complete) {
+    if (state.livingRoomMission.chapterFlow) return state.livingRoomMission.currentSubtaskId ?? 'living-room';
     return state.livingRoomMission.phase === 'rug' ? 'rug' : 'furniture';
   }
   if (state.householdSequence && ['living-room', 'library-gathering', 'library'].includes(state.householdSequence.phase)) return 'lego';
@@ -855,6 +859,15 @@ function currentStoryTaskId() {
   if (state.family) return state.family.pa.recruited
     ? state.family.hoover.mode === 'finished' ? 'finish' : 'hoover' : 'family';
   return scenario === 'girls' || scenario === 'cats' ? 'lego' : 'rug';
+}
+
+function playableStoryContent() {
+  const applied = storyStore.applied;
+  if (!state.livingRoomMission?.chapterFlow) return applied;
+  // Approved chapter copy is code-owned. Saved live copy and the independent
+  // editor brief remain intact; later chapters retain their existing content.
+  return { tasks: [...LIVING_ROOM_STORY_CONTENT.tasks,
+    ...applied.tasks.filter(task => !['rug', 'furniture'].includes(task.id))] };
 }
 
 function storyOverlayPaused() {
@@ -875,14 +888,19 @@ function resumeFromStory() {
 
 function syncStoryGuidance() {
   if (!storyEnabled || state.status === 'failure') return;
+  if (state.status === 'opening' && state.livingRoomMission?.chapterFlow) return;
   const activeBefore = Boolean(state.story.active);
-  syncStoryTask(state.story, currentStoryTaskId(), storyStore.applied);
-  if (state.status === 'success') completeStoryTask(state.story, storyStore.applied);
+  const content = playableStoryContent();
+  if (state.livingRoomMission?.chapterFlow) syncStoryEvents(state.story, state.livingRoomMission.events, content);
+  if (!state.livingRoomMission?.chapterFlow || state.livingRoomMission.complete) {
+    syncStoryTask(state.story, currentStoryTaskId(), content);
+  }
+  if (state.status === 'success') completeStoryTask(state.story, content);
   if (!activeBefore && state.story.active) pauseForStory();
 }
 
 function advanceStory(direction = 1) {
-  advanceStoryPanel(state.story, storyStore.applied, direction);
+  advanceStoryPanel(state.story, playableStoryContent(), direction);
   if (!state.story.active) resumeFromStory();
   storyUI?.render(); updateHud();
 }
@@ -894,9 +912,9 @@ function skipStory() {
 
 function replayCurrentStory(requestedTaskId = currentStoryTaskId()) {
   if (editingFurniture || state.story.active) return false;
-  if (!state.story.currentTaskId) syncStoryTask(state.story, currentStoryTaskId(), storyStore.applied, { silent: true });
+  if (!state.story.currentTaskId) syncStoryGuidance();
   if (!state.story.seen.includes(`${requestedTaskId}:intro`)) return false;
-  const replayed = replayStoryTask(state.story, requestedTaskId, storyStore.applied);
+  const replayed = replayStoryTask(state.story, requestedTaskId, playableStoryContent());
   if (replayed) pauseForStory();
   storyUI?.render(); updateHud();
   return replayed;
@@ -904,7 +922,13 @@ function replayCurrentStory(requestedTaskId = currentStoryTaskId()) {
 
 function currentStoryGuidance() {
   if (!storyEnabled) return null;
-  return storyTaskGuidance(state.story, currentStoryTaskId(), storyStore.applied);
+  const taskId = currentStoryTaskId();
+  const mission = state.livingRoomMission;
+  if (mission?.chapterFlow && !mission.complete) return livingRoomStoryGuidance(state.story, taskId, {
+    james: state.james, remainingFurniture: furnitureRemaining(), remainingItems: mission.remainingItems,
+    carryingItem: state.looseItems.find(item => item.id === state.player.carryingId),
+  });
+  return storyTaskGuidance(state.story, taskId, playableStoryContent());
 }
 
 function requiredItems() {
@@ -1019,7 +1043,7 @@ function updateMission(dt) {
 function requestMissionHint() {
   if (state.status !== 'playing' || storyOverlayPaused()) return;
   if (storyEnabled) {
-    requestStoryHint(state.story, currentStoryTaskId(), storyStore.applied);
+    requestStoryHint(state.story, currentStoryTaskId(), playableStoryContent());
     updateHud(); canvas.focus?.({ preventScroll: true }); return;
   }
   if (state.bedroomStealth?.phase === 'retrieving' && showRetrievalLocation()) { updateHud(); return; }
@@ -1117,6 +1141,16 @@ function startSelectedMission() {
   state.status = 'playing';
   state.cameraCue = null;
   const { james, girls, family, livingRoomMission: mission } = state;
+  if (mission) {
+    mission.events = []; mission.currentSubtaskId = null;
+    mission.furnitureWorkStarted = false;
+    // Later-stage inspection starts do not replay or complete an unplayed
+    // chapter. Their existing later-story and gameplay contracts are retained.
+    if (missionStartRank >= 3) mission.chapterFlow = false;
+  }
+  // Stage shortcuts are inspection setups: begin at the selected playable
+  // subtask without claiming a fictional refusal in the ordinary opening.
+  if (missionStartRank === 1 && mission?.chapterFlow) james.recruitmentRefusals = 1;
   if (missionStartRank >= 2) {
     for (const item of state.looseItems.filter(item => mission.itemIds.includes(item.id))) {
       item.state = 'stored'; item.ownerId = null;
@@ -2650,7 +2684,7 @@ if (document.createElement) {
     onMode: setFurnitureEditing, onApply: applyFurnitureLayout, getPlayView: () => viewFor(canvasMetrics()) });
   if (query.get('edit') === '1') editorUI.setMode(true);
   storyUI = mountStoryUI({ document, window, store: storyStore, planStore: storyPlanStore,
-    getProgress: () => state.story, getTaskId: currentStoryTaskId,
+    getProgress: () => state.story, getTaskId: currentStoryTaskId, getContent: playableStoryContent,
     onPause: pauseForStory, onResume: resumeFromStory,
     onAdvance: advanceStory, onSkip: skipStory, onReplay: replayCurrentStory,
   });

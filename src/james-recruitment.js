@@ -304,6 +304,9 @@ function phoneAfterWork(james, context, forced = false) {
   // Recovering him with B keeps the budget, so he cannot repeatedly stop.
   if (!hasUsefulWork(context) || james.workDistractionCount >= (james.config.distractionLimit ?? Infinity)) return false;
   if (forced) return true;
+  // An authored milestone schedule replaces random work failures. Item jobs
+  // and unscheduled furniture repairs cannot consume its reminder budget.
+  if (Array.isArray(james.config.furniturePhoneMilestones)) return false;
   if (james.restoredFurnitureCount < (james.config.distractionAfterFurniture ?? 0)) return false;
   return randomEvent(james, "distractionChance", JAMES_RECRUITMENT.distractionChance);
 }
@@ -854,7 +857,8 @@ function updateFurnitureWork(james, dt, context) {
     james.furnitureBlockedRemaining = 0;
     if (james.recoveryCount > 0) james.milestones.resumedUsefulHelp = true;
     say(james, `${job.label} back in place.`, context);
-    const forcedPhone = james.config.furniturePhoneAfter === james.restoredFurnitureCount;
+    const forcedPhone = james.config.furniturePhoneAfter === james.restoredFurnitureCount
+      || james.config.furniturePhoneMilestones?.includes(james.restoredFurnitureCount);
     james.pendingDistraction = phoneAfterWork(james, context, forcedPhone);
     james.postStoreRemaining = james.config.postStoreDelay ?? JAMES_RECRUITMENT.postStoreDelay;
     changeMode(james, "after-store");

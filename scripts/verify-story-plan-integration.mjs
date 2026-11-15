@@ -66,13 +66,13 @@ for (const fps of [30, 60, 120]) {
   assert.equal(reloaded.run('checkCompletion()'), false);
   reloaded.run(`for(const item of state.looseItems.filter(item=>state.livingRoomMission.itemIds.includes(item.id)))
     item.state='stored';updateMission(0);`);
-  assert.equal(reloaded.run('currentStoryTaskId()'), 'furniture',
+  assert.equal(reloaded.run('currentStoryTaskId()'), 'recruit-master',
     'Real rug storage, rather than plan order, still advances to furniture recruitment.');
   assert.equal(reloaded.run('state.family.pa.arrived'), false);
   assert.equal(reloaded.run('state.girls.legoStage'), 'packed');
 }
 
-for (const [stage, task] of [['rug','rug'], ['furniture','furniture'], ['lego','lego'], ['stealth','family'], ['hoover','hoover']]) {
+for (const [stage, task] of [['rug','rug'], ['furniture','recruit-master'], ['lego','lego'], ['stealth','family'], ['hoover','hoover']]) {
   const game = await gameHarness(`?stage=${stage}`, { storyPanels: true });
   game.run('plan=storyPlanStore.draft;plan.tasks.reverse();storyPlanStore.save(plan);resetGame()');
   assert.equal(game.run('currentStoryTaskId()'), task, 'Existing stage starts ignore authoring-plan order.');

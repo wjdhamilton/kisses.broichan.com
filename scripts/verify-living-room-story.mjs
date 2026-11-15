@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import { gameHarness } from './lib/game-harness.mjs';
+import { REVEAL_TIME, actionPose, startAction } from '../src/broichan-actions.js';
+import { broichanAnchors } from '../src/broichan-renderer.js';
+import { canJamesSeeReveal } from '../src/james-recruitment.js';
+import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from '../src/living-room-story.js';
+import { createStoryProgress, syncStoryEvents, currentStoryPanel, advanceStoryPanel,
+  skipStoryPanels, replayStoryTask } from '../src/story-progress.js';
+
+const clone = value => JSON.parse(JSON.stringify(value));
+const world = '({player:state.player,james:state.james,items:state.looseItems,jobs:state.furnitureRestoration.jobs,mission:state.livingRoomMission,family:state.family,girls:state.girls,camera:state.camera,tolerance:state.tolerance})';
+
+// Authored empty sequences acknowledge events without waiting for a button.
+// Populated sequences still page individually, including across event beats.
+const content = clone(LIVING_ROOM_STORY_CONTENT);
+const panel = (id, text) => ({ id, text, title: text, speaker: '', artwork: 'house' });
+content.tasks.find(task => task.id === 'ask-master').intro = [panel('one', 'First'), panel('two', 'Second')];
+content.tasks.find(task => task.id === 'ask-master').completion = [panel('three', 'Refused')];
+const progress = createStoryProgress();
+const events = [{ taskId: 'living-room', type: 'start' }, { taskId: 'ask-master', type: 'start' }];
+syncStoryEvents(progress, events, content);
+assert.equal(currentStoryPanel(progress).taskId, 'living-room');
+advanceStoryPanel(progress); assert.equal(currentStoryPanel(progress).text, 'First');
+advanceStoryPanel(progress); assert.equal(currentStoryPanel(progress).text, 'Second');
+advanceStoryPanel(progress, content, -1); assert.equal(currentStoryPanel(progress).text, 'First');
+events.push({ taskId: 'ask-master', type: 'complete' }, { taskId: 'rug', type: 'start' });
+syncStoryEvents(progress, events, content);
+advanceStoryPanel(progress); advanceStoryPanel(progress);
+assert.equal(currentStoryPanel(progress).text, 'Refused');
+advanceStoryPanel(progress); assert.equal(currentStoryPanel(progress), null);
+assert.ok(progress.seen.includes('rug:intro'));
+assert.ok(!progress.seen.includes('living-room:completion'));
+assert.equal(replayStoryTask(progress, 'living-room', content), true);
+assert.equal(progress.queue.length, 0, 'Replay cannot invent major completion.');
+skipStoryPanels(progress); syncStoryEvents(progress, events, content);
+assert.equal(currentStoryPanel(progress), null);
+const empty = createStoryProgress();
+syncStoryEvents(empty, [{ taskId: 'rug', type: 'start' }, { taskId: 'rug', type: 'complete' }], LIVING_ROOM_STORY_CONTENT);
+assert.equal(currentStoryPanel(empty), null);
+assert.deepEqual(empty.seen, ['rug:intro', 'rug:completion']);
+
+function installDelivery(game) {
+  game.run(`function deliverChapterItem(id) {
+    const item=state.looseItems.find(item=>item.id===id);
+    if(item.state==='stored')return;
+    if(state.player.carryingId!==id && !claimItem(state.player,item,'player'))throw new Error('Exclusive claim failed');
+    const storage=layers.storageDestinations.find(destination=>destination.id===item.correctStorageId);
+    for(const distance of [25,18,30,35,40])for(let index=0;index<32;index++) {
+      const angle=index*Math.PI/16;
+      const point={x:storage.position.x+Math.cos(angle)*distance,y:storage.position.y+Math.sin(angle)*distance};
+      if(!canStandAt(point.x,point.y,state.player.radius))continue;
+      Object.assign(state.player,point,{facing:{x:-Math.cos(angle),y:-Math.sin(angle)},action:null,velocity:{x:0,y:0}});
+      maybeStore();if(item.state==='stored')return;
+    }
+    throw new Error('No real storage approach for '+id);
+  }`);
+}
+
+function reveal(game, fps) {
+  if (game.run('Boolean(state.girls.cuddledBy)')) game.until('!state.girls.cuddledBy', 6, fps);
+  const scene = game.json('({james:state.james,player:state.player,solids,time:state.animationTime})');
+  const points = game.json(`(() => {
+    const points=[];
+    for(const distance of [96,88,80,72,64,56])for(let index=0;index<48;index++) {
+      const angle=Math.atan2(state.james.facing.y,state.james.facing.x)+(index%2?1:-1)*Math.ceil(index/2)*Math.PI/48;
+      const point={x:state.james.x+Math.cos(angle)*distance,y:state.james.y+Math.sin(angle)*distance,
+        facing:{x:-Math.cos(angle),y:-Math.sin(angle)}};
+      if(canStandAt(point.x,point.y,state.player.radius)
+        && state.girls.girls.every(girl=>Math.hypot(point.x-girl.x,point.y-girl.y)>65))points.push(point);
+    }return points;
+  })()`);
+  const point = points.find(point => {
+    const player = { ...scene.player, ...point, action: null };
+    const action = startAction('bumtache', player); action.elapsed = REVEAL_TIME;
+    const anchors = broichanAnchors(player, actionPose(action), scene.time);
+    return canJamesSeeReveal(scene.james, { player, origin: anchors.bum, direction: anchors.bumDirection, solids: scene.solids });
+  });
+  assert.ok(point, 'The actual furniture must leave a visible audience approach.');
+  game.run(`Object.assign(state.player,${JSON.stringify(point)},{action:null,velocity:{x:0,y:0}})`);
+  game.key('b'); game.advance(REVEAL_TIME - .04, fps);
+  const before = game.run('state.james.recruitmentRefusals + state.james.recruitmentCount');
+  game.advance(.1, fps); game.keyUp('b');
+  assert.equal(game.run('state.james.recruitmentRefusals + state.james.recruitmentCount'), before + 1);
+}
+
+for (const fps of [30, 60, 120]) for (const early of [false, true]) {
+  const storage = new Map([['kisses-story-plan-v1', '{"saved":"independent writing"}']]);
+  const game = await gameHarness('', { storyPanels: true, storage });
+  installDelivery(game);
+  assert.equal(game.run('state.status'), 'opening');
+  assert.equal(game.run('state.story.active'), null, 'Opening remains uninterrupted.');
+  game.until("state.status==='playing'", 30, fps);
+  assert.equal(game.run('state.story.active.taskId'), 'living-room');
+  assert.equal(game.run('currentStoryTaskId()'), 'ask-master');
+  assert.equal(game.run('state.james.onSofaPhone'), true);
+  const paused = game.json(world); game.advance(3, fps);
+  assert.deepEqual(game.json(world), paused);
+  game.run('skipStory();syncStoryGuidance();updateHud()');
+  assert.equal(game.run('state.story.active'), null);
+  assert.match(game.element('#mission-title').textContent, /bum-tache/);
+  if (!early) {
+    reveal(game, fps);
+    assert.equal(game.run('currentStoryTaskId()'), 'rug');
+    assert.equal(game.run('state.james.recruited'), false);
+    assert.equal(game.run('state.story.active'), null, 'Authored empty subtask panels never block play.');
+    assert.match(game.run('currentStoryGuidance().hint'), /loose things/);
+  }
+  const id = game.run('state.livingRoomMission.itemIds[0]');
+  game.run(`claimItem(state.player,state.looseItems.find(item=>item.id===${JSON.stringify(id)}),'player');updateMission(0);`);
+  if (!early) assert.match(game.run('currentStoryGuidance().hint'), /item in Broichan.*mouth/,
+    'During rug clearing, phone-seated James must not hide the useful carrying hint.');
+  const inventory = game.json('({items:state.looseItems,carrying:state.player.carryingId})');
+  game.run("replayCurrentStory('living-room')");
+  assert.deepEqual(game.json('({items:state.looseItems,carrying:state.player.carryingId})'), inventory);
+  const carried = game.json(world); game.advance(2, fps);
+  assert.deepEqual(game.json(world), carried, 'Story replay retains exclusive mouth ownership.');
+  game.run('advanceStory();skipStory()');
+  assert.equal(game.run('state.player.carryingId'), id);
+  assert.ok(game.run('state.livingRoomMission.remainingItems>0'));
+  game.run(`for(const id of state.livingRoomMission.itemIds)deliverChapterItem(id);updateMission(0);updateHud();`);
+  assert.equal(game.run('currentStoryTaskId()'), 'recruit-master');
+  assert.equal(game.run('state.james.recruitmentRefusals'), early ? 0 : 1);
+  assert.equal(game.run('state.livingRoomMission.itemIds.every(id=>state.looseItems.find(item=>item.id===id).state==="stored")'), true);
+  assert.equal(game.run('state.story.seen.includes("living-room:completion")'), false);
+  reveal(game, fps);
+  assert.equal(game.run('state.james.recruited'), true);
+  assert.equal(game.run('currentStoryTaskId()'), 'recruit-master', 'A visible response precedes actual getting-up completion.');
+  game.run('Object.assign(state.player,activeLevel.qaSpawns.kitchen,{action:null,velocity:{x:0,y:0}})');
+  game.until("currentStoryTaskId()==='kitty-interference'", 10, fps);
+  assert.equal(game.run('state.james.onSofaPhone'), false);
+  game.run('state.james.mode="distracted";updateMission(0);updateHud()');
+  assert.match(game.element('#mission-hint').textContent, /phone/);
+  assert.equal(game.run('state.story.seen.includes("living-room:completion")'), false);
+  // The shared furniture verifier performs all six physical repairs. Here
+  // probe the real predicate independently of later whole-house objectives.
+  game.run('for(const job of state.furnitureRestoration.jobs)job.restored=true;updateMission(0);');
+  assert.equal(game.run('state.story.active.taskId'), 'living-room');
+  assert.equal(game.run('state.story.active.beat'), 'completion');
+  assert.equal(game.run('state.livingRoomMission.complete'), true);
+  assert.equal(game.run('houseIsTidy()'), false);
+  assert.equal(game.run('state.family.pa.recruited'), false);
+  assert.equal(game.run('state.householdSequence.phase'), 'library-gathering');
+  const completed = game.json(world); game.advance(2, fps);
+  assert.deepEqual(game.json(world), completed);
+  game.run('advanceStory()');
+  assert.equal(game.run('state.story.active.taskId'), 'lego');
+  game.run('skipStory();syncStoryGuidance()');
+  assert.equal(game.run('state.story.active'), null);
+  assert.equal(storage.get('kisses-story-plan-v1'), '{"saved":"independent writing"}');
+  game.key('r'); game.keyUp('r');
+  assert.equal(game.run('state.status'), 'opening');
+  assert.deepEqual(game.json('state.story.seen'), []);
+  assert.equal(game.run('state.james.workDistractionCount'), 0);
+}
+assert.match(livingRoomStoryGuidance({ hintLevels: { 'ask-master': 2 } }, 'ask-master').hint, /press B/);
+assert.equal(LIVING_ROOM_STORY_CONTENT.tasks[4].objective, 'Helo to tidy up and stop Master getting distracted');
+console.log('Living-room story PASS: authored copy, event-only major/subtask beats, empty/multiple panels, normal/early B and actual delivery, post-prologue timing, carry ownership, phone hints, real completion, pause/replay/skip/restart at 30/60/120 fps.');

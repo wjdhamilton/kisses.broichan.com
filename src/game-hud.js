@@ -2,7 +2,7 @@ import { actionPose, canPerformAction } from './broichan-actions.js?v=11-directi
 import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=42-floor-return-flight';
 import { floorCats, blockingCats } from './cat-system.js?v=13-floor-return-flight';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=11-household-calls';
-import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=5-shared-geometry';
+import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=6-chapter-events';
 import { bedroomMissionText } from './bedroom-stealth.js?v=8-exposed-rear';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
@@ -53,7 +53,10 @@ export function createGameHud(runtime) {
         const task = storyGuidance.taskId;
         if (state.householdSequence?.phase === 'library-gathering') context = 'The girls are gathering in the library. Fart becomes available when they tip the Lego out.';
         else if (task === 'rug') context = `${mission?.remainingItems ?? 0} things remain on the rug.`;
-        else if (task === 'furniture') context = ['phone', 'ponder'].includes(mission?.phase)
+        else if (task === 'ask-master') context = 'Master is on his phone. Catch his eye in clear view.';
+        else if (task === 'recruit-master') context = state.james?.recruited
+          ? 'Master is putting his phone away and getting up.' : 'The original rug clutter is stored. Ask Master again.';
+        else if (task === 'furniture' || task === 'kitty-interference') context = ['phone', 'ponder'].includes(mission?.phase)
           ? 'James has stopped. Catch his eye again to get him working.'
           : `${furnitureRemaining()} pieces of furniture still need righting.`;
         else if (task === 'lego') context = `${legoRemaining(state.girls)} Lego blocks remain outside the tub.`;

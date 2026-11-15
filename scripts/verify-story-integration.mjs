@@ -9,13 +9,20 @@ const dismiss = game => game.run('skipStory()');
 
 for (const fps of [30, 60, 120]) {
   const game = await gameHarness('', { storyPanels: true });
-  assert.equal(game.run('currentStoryTaskId()'), 'rug');
-  assert.equal(game.run('state.status'), 'opening', 'Reading the first panel must retain the existing prologue.');
+  assert.equal(game.run('currentStoryTaskId()'), 'living-room');
+  assert.equal(game.run('state.status'), 'opening', 'Ordinary play retains the existing prologue.');
+  assert.equal(game.run('storyOverlayPaused()'), false, 'Chapter panels wait for the real prologue handoff.');
+  const openingTolerance = game.run('state.tolerance');
+  game.until("state.status==='playing'", 30, fps);
+  assert.equal(game.run('state.james.opening.complete'), true);
+  assert.equal(game.run('state.tolerance'), openingTolerance, 'The prologue spends no active-play pressure.');
+  assert.equal(game.run('currentStoryTaskId()'), 'ask-master');
+  assert.equal(game.run('state.story.active.taskId'), 'living-room', 'The major introduction precedes its empty first subtask sequence.');
   assert.equal(game.run('storyOverlayPaused()'), true);
   const initial = game.json(simulation);
   game.advance(5, fps);
   assert.deepEqual(game.json(simulation), initial,
-    'Reading freezes actors, pressure, visitor time, camera cues and opening animation.');
+    'Reading freezes actors, pressure, visitor time, camera cues and animation.');
   game.run('globalThis.originalPlayer=state.player');
   for (const key of ['w', 'a', 's', 'd', 'Shift', 'b', 't', 'f', ' ', 'q', 'r']) {
     game.key(key); game.keyUp(key);
@@ -26,9 +33,8 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('storyOverlayPaused()'), false);
   assert.equal(game.run('heldKeys.size'), 0, 'Dismissal clears held input.');
   assert.equal(game.run('remainingObjectives()>0'), true, 'Skipping text earns no objective credit.');
-  game.until("state.status==='playing'", 30, fps);
   const afterOpening = game.json(simulation);
-  game.run('replayCurrentStory()');
+  game.run("replayCurrentStory('living-room')");
   game.advance(2, fps);
   assert.deepEqual(game.json(simulation), afterOpening, 'Replay pauses the existing world without replaying its prologue.');
   dismiss(game);
@@ -39,7 +45,8 @@ for (const fps of [30, 60, 120]) {
   // advancing/skipping/replaying a panel or editing a story field.
   game.run(`for(const item of state.looseItems.filter(item=>state.livingRoomMission.itemIds.includes(item.id)))item.state='stored';
     updateMission(0);syncStoryGuidance();`);
-  assert.equal(game.run('currentStoryTaskId()'), 'furniture');
+  assert.equal(game.run('currentStoryTaskId()'), 'recruit-master');
+  assert.equal(game.run('storyOverlayPaused()'), false, 'Authored empty subtask sequences cannot block real rug progress.');
   assert.equal(game.run('state.family.pa.arrived'), false);
   assert.equal(game.run('state.girls.legoStage'), 'packed');
   dismiss(game);
@@ -112,10 +119,13 @@ for (const fps of [30, 60, 120]) {
 
 // Level starts show only their current task, and restart preserves applied
 // writing while rebuilding one-run acknowledgement and simulation state.
-for (const [stage, task] of [['rug','rug'],['furniture','furniture'],['lego','lego'],['stealth','family'],['hoover','hoover']]) {
+for (const [stage, task] of [['rug','rug'],['furniture','recruit-master'],['lego','lego'],['stealth','family'],['hoover','hoover']]) {
   const game = await gameHarness(`?stage=${stage}`, { storyPanels: true });
   assert.equal(game.run('currentStoryTaskId()'), task);
   assert.equal(game.run('state.story.currentTaskId'), task);
+  if (['lego', 'stealth', 'hoover'].includes(stage)) {
+    assert.equal(game.run('state.story.active.taskId'), task, 'Later stage starts show their own introduction without fictional chapter completion.');
+  }
   const before = game.json('({items:state.looseItems,jobs:state.furnitureRestoration.jobs,phase:state.householdSequence.phase})');
   game.run('advanceStory();skipStory();replayCurrentStory();skipStory();');
   assert.deepEqual(game.json('({items:state.looseItems,jobs:state.furnitureRestoration.jobs,phase:state.householdSequence.phase})'), before);
@@ -129,7 +139,7 @@ const explicit = await gameHarness('?scenario=stealth&story=on');
 assert.equal(explicit.run('storyOverlayPaused()'), true, 'Explicit QA opt-in uses the same story gate.');
 
 const storage = new Map();
-const writing = await gameHarness('?stage=rug', { storyPanels: true, storage });
+const writing = await gameHarness('?scenario=living-room&story=on', { storyPanels: true, storage });
 dismiss(writing);
 const originalTitle = writing.element('#mission-title').textContent;
 writing.run(`globalThis.editedStory=storyStore.draft;
@@ -149,7 +159,7 @@ assert.equal(writing.element('#mission-hint').textContent, 'My exact hint', 'Hin
 writing.key('r'); writing.keyUp('r');
 assert.equal(writing.element('#mission-title').textContent, 'My rug objective', 'Restart retains applied writing.');
 assert.equal(writing.element('#mission-hint').textContent, 'My gentle hint', 'Restart resets the per-run hint ladder.');
-const reloaded = await gameHarness('?stage=rug', { storyPanels: true, storage });
+const reloaded = await gameHarness('?scenario=living-room&story=on', { storyPanels: true, storage });
 assert.equal(reloaded.run('storyStore.applied.tasks[0].intro[0].text'), 'My opening words');
 assert.equal(reloaded.element('#mission-title').textContent, 'My rug objective', 'Reload restores applied guidance.');
 
