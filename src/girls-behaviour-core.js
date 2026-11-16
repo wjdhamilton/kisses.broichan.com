@@ -26,6 +26,7 @@ export const GIRLS_PROTOTYPE = Object.freeze({
   playCirclePushSpeed: 68,
   playCircleContactOverlap: 0,
   playCircleBlockedAbortDelay: 1.25,
+  playCircleApproachWaitLimit: 4,
   playCircleReleaseGrace: 0.8,
   roamPauseMin: 2.5,
   roamPauseMax: 6.5,

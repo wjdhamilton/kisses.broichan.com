@@ -712,4 +712,4 @@ export function drawBroichanGlory(ctx, { player, pose = {}, time = 0 }) {
   }
   ctx.restore();
 }
-import { BUMTACHE_LIGHT } from "./bumtache-light.js?v=1";
+import { BUMTACHE_LIGHT } from "./bumtache-light.js?v=2-target-view";

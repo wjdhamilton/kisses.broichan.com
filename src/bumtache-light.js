@@ -4,6 +4,21 @@ export const BUMTACHE_LIGHT = Object.freeze({
   endHalfWidth: 48,
 });
 
+// A target can see sources anywhere in its forward half-plane, including
+// either side-on boundary. Normalise both vectors so the tiny tolerance only
+// absorbs floating-point rotation error, regardless of distance or scale.
+export function canTargetSeeBumtacheSource(head, forward, source) {
+  if (![head?.x, head?.y, forward?.x, forward?.y, source?.x, source?.y].every(Number.isFinite)) return false;
+  const forwardLength = Math.hypot(forward.x, forward.y);
+  const dx = source.x - head.x, dy = source.y - head.y;
+  const sourceDistance = Math.hypot(dx, dy);
+  if (!(forwardLength > 0) || !Number.isFinite(forwardLength) || !Number.isFinite(sourceDistance)) return false;
+  if (sourceDistance === 0) return true;
+  const dot = forward.x / forwardLength * (dx / sourceDistance)
+    + forward.y / forwardLength * (dy / sourceDistance);
+  return dot >= -1e-9;
+}
+
 const segmentDistance = (point, start, end) => {
   const dx = end.x - start.x;
   const dy = end.y - start.y;

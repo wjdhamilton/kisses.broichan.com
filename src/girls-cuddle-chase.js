@@ -3,7 +3,7 @@
 import { isSightBlocked } from './visibility.js?v=1';
 import { GIRLS_PROTOTYPE, distance, normalise, canGirlStand, plannedRoute, startRoute,
   isRoutePending, waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation }
-  from './girls-behaviour-core.js?v=5-jump-landing';
+  from './girls-behaviour-core.js?v=6-push-approach';
 
 export const GIRLS_CUDDLE_CHASE = Object.freeze({
   noticeRange: 240, loseRange: 330, speed: 140,

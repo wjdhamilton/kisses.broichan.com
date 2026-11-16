@@ -1,12 +1,12 @@
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=1';
-import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=1';
+import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=2-target-view';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
-import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=31-jump";
+import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=32-target-view";
 import { drawJames } from "./james-renderer.js?v=14-rebuke";
-import { isJamesWatchingBedrooms } from './james-recruitment.js?v=27-household-calls';
+import { isJamesWatchingBedrooms } from './james-recruitment.js?v=34-target-view';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
-import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=34-feline";
+import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=35-push-approach";
 import { drawCats } from "./cat-renderer.js?v=12-feline";
 import { drawFamily } from "./family-renderer.js?v=5-rebuke";
 import { drawLornaHousehold } from "./lorna-household.js?v=2-rebuke";

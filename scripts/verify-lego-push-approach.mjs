@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import { gameHarness } from './lib/game-harness.mjs';
+import { GIRLS_PROTOTYPE } from '../src/girls-encounter.js';
+
+async function libraryGame(point) {
+  const game = await gameHarness('?stage=lego');
+  game.run(`state.catChallenge.available=true;state.catChallenge.recruited=true;
+    state.cats.cats.forEach((cat,index)=>Object.assign(cat,{
+      mode:'busy-in-room',busy:true,busyActivity:'lucy-bedroom',surface:'floor',
+      carriedBy:null,cuddledByLucy:false,reservedByLucy:false,
+      x:340+index*30,y:1357,route:[],routeTarget:null}));
+    updateCatChallenge(state.catChallenge,{cats:state.cats});
+    Object.assign(state.player,${JSON.stringify(point)},{velocity:{x:0,y:0}});
+    globalThis.pushProp=state.looseItems.find(item=>item.id==='loose-shoe');
+    Object.assign(pushProp,{state:'loose',ownerId:null,position:{x:state.player.x,y:state.player.y}});
+    if(!claimItem(state.player,pushProp,'player'))throw new Error('Real carried-item fixture failed');
+    if(!canStandAt(state.player.x,state.player.y,state.player.radius))throw new Error('Push fixture is not clear floor');`);
+  return game;
+}
+
+function checkBodies(game, previous, fps) {
+  assert.equal(game.run('state.girls.girls.every(girl=>Number.isFinite(girl.x)&&Number.isFinite(girl.y))'),true);
+  assert.equal(game.run(`state.girls.girls.some(girl=>Math.hypot(
+    girl.x-state.player.x,girl.y-state.player.y)<girl.radius+state.player.radius-.001)`), false,
+  'Approach and paired motion preserve full physical bodies.');
+  const player = game.json('({x:state.player.x,y:state.player.y})');
+  assert.ok(Math.hypot(player.x-previous.x,player.y-previous.y)
+    <= GIRLS_PROTOTYPE.playCirclePushSpeed/fps+.001, 'A push moves continuously without teleporting.');
+  assert.equal(game.run('pushProp.ownerId'), 'player');
+  assert.equal(game.run('state.player.carryingId'), 'loose-shoe');
+  assert.equal(game.run('state.catChallenge.deliveredIds.length'), 3);
+  assert.equal(game.run('state.cats.cats.every(cat=>cat.mode==="busy-in-room"&&!cat.carriedBy)'), true);
+  return player;
+}
+
+for (const fps of [30,60,120]) {
+  // The old axis-only goal join searched roughly 180,000 work units and left
+  // Elizabeth waiting for over twelve seconds before aborting this real spot.
+  const game = await libraryGame({x:150,y:1800});
+  game.advance(1/fps,fps);
+  assert.equal(game.run('state.girls.playCirclePush.girlId'), 'elizabeth');
+  let point = game.json('({x:state.player.x,y:state.player.y})');
+  let sawPush = false, frames = 0;
+  while (game.run('Boolean(state.girls.playCirclePush)') && frames < fps*3) {
+    game.advance(1/fps,fps); frames++;
+    sawPush ||= game.run('state.girls.playCirclePush?.phase==="pushing"');
+    point = checkBodies(game,point,fps);
+    if (game.run('state.girls.playCirclePush?.phase==="pushing"')) {
+      assert.equal(game.run('state.girls.girls.find(girl=>girl.id==="elizabeth").waitingForRoute'),false,
+        'A moving pusher no longer keeps a stale WAITING label.');
+    }
+  }
+  assert.equal(game.run('Boolean(state.girls.playCirclePush)'), false, 'The nearby approach completes promptly.');
+  assert.equal(sawPush, true, 'Elizabeth must physically reach and push Broichan, rather than merely release a timeout.');
+  assert.equal(game.run('state.girls.playCircleMustExit'), false);
+  assert.ok(game.run(`Math.hypot(state.player.x-state.girls.playCircle.centre.x,
+    state.player.y-state.girls.playCircle.centre.y)>=state.girls.playCircle.radius+state.player.radius`));
+  assert.ok(game.run('navigationQueue.stats().totalSteps')<2000,
+    'The oblique handhold does not expand into a whole-house refinement search.');
+  assert.equal(game.run('state.girls.lego.filter(piece=>!piece.tidy).length'),12);
+  assert.equal(game.run('state.householdSequence.phase'),'library');
+
+  // This narrow handhold can finish at a higher navigation work rate or be
+  // released by the no-progress bound. Neither route may freeze or teleport.
+  const narrow = await libraryGame({x:162,y:1794});
+  narrow.advance(1/fps,fps);
+  let narrowPoint = narrow.json('({x:state.player.x,y:state.player.y})');
+  for (let frame=0;frame<fps*8 && narrow.run('Boolean(state.girls.playCirclePush)');frame++) {
+    narrow.advance(1/fps,fps);
+    narrowPoint=checkBodies(narrow,narrowPoint,fps);
+  }
+  assert.equal(narrow.run('Boolean(state.girls.playCirclePush)'),false,
+    'The real narrow approach must finish or release within a bounded time.');
+  assert.equal(narrow.run('playerControlLocked()'),false);
+  assert.ok(narrow.run(`state.girls.playCircleMustExit || Math.hypot(
+    state.player.x-state.girls.playCircle.centre.x,state.player.y-state.girls.playCircle.centre.y)
+    >=state.girls.playCircle.radius+state.player.radius`),
+  'A completed push exits the circle; an unavailable approach grants protected release.');
+
+  // A duplicate/current-position waypoint is not physical progress. Replans
+  // that keep returning it before a blocked leg must not renew the lock.
+  const duplicates = await libraryGame({x:162,y:1794});
+  duplicates.run(`globalThis.regressionReplans=0;
+    navigationQueue.request=(actor,key)=>{
+      const [,x,y]=JSON.parse(key);
+      regressionReplans++;return {status:'found',route:[{x:actor.x,y:actor.y},{x,y}]};
+    }`);
+  duplicates.advance(1/fps,fps);
+  const duplicateStart=duplicates.json('({x:state.player.x,y:state.player.y})');
+  for(let frame=0;duplicates.run('Boolean(state.girls.playCirclePush)')
+    && frame<Math.ceil((GIRLS_PROTOTYPE.playCircleApproachWaitLimit+2)*fps);frame++) {
+    duplicates.advance(1/fps,fps);
+    assert.deepEqual(checkBodies(duplicates,duplicateStart,fps),duplicateStart);
+  }
+  assert.ok(duplicates.run('regressionReplans')>=3,'The fixture must exercise repeated zero-waypoint replans.');
+  assert.equal(duplicates.run('Boolean(state.girls.playCirclePush)'),false,
+    'Zero-distance waypoints cannot reset the no-progress deadline.');
+  assert.equal(duplicates.run('state.girls.playCircleMustExit'),true);
+  assert.equal(duplicates.run('playerControlLocked()'),false);
+
+  // A genuinely unfinished shared query may wait, but must never hold the
+  // player forever. Pause freezes the separate no-progress clock too.
+  const pending = await libraryGame({x:162,y:1794});
+  pending.run('navigationQueue.request=()=>({status:"pending"})');
+  pending.advance(1/fps,fps);
+  const start = pending.json('({x:state.player.x,y:state.player.y})');
+  pending.run('setControlsOpen(true)');
+  const idle = pending.run('state.girls.playCirclePush.approachIdleFor');
+  pending.advance(6,fps);
+  assert.equal(pending.run('state.girls.playCirclePush.approachIdleFor'),idle);
+  pending.run('setControlsOpen(false)');
+  const escape = pending.run(`[['d',1,0],['a',-1,0],['w',0,-1],['s',0,1]].find(([,x,y])=>
+    canPlayerTraverse(state.player,{x:state.player.x+x*40,y:state.player.y+y*40},state.player.radius))?.[0]`);
+  assert.ok(escape);
+  pending.key(escape);
+  for (let frame=0;pending.run('Boolean(state.girls.playCirclePush)')
+    && frame<Math.ceil((GIRLS_PROTOTYPE.playCircleApproachWaitLimit+.1)*fps);frame++) {
+    pending.advance(1/fps,fps);
+    assert.deepEqual(checkBodies(pending,start,fps),start,'Pending approach cannot move its restrained player.');
+  }
+  assert.equal(pending.run('Boolean(state.girls.playCirclePush)'),false);
+  assert.equal(pending.run('state.girls.playCircleMustExit'),true);
+  assert.equal(pending.run('playerControlLocked()'),false);
+  pending.advance(.25,fps); pending.keyUp(escape);
+  assert.ok(pending.run(`Math.hypot(state.player.x-${start.x},state.player.y-${start.y})`)>10,
+    'Held movement resumes when an unavailable approach releases Broichan.');
+  assert.equal(pending.run('state.girls.playCircleIntrusions'),1,
+    'A failed handhold cannot immediately reclaim him inside the circle.');
+}
+
+console.log('Lego push approach PASS: prompt physical oblique contact, bounded pending release, pause, held-input recovery, no overlap/teleport, carried-item and busy-cat ownership at 30/60/120 fps.');

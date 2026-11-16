@@ -1,7 +1,7 @@
 // Physical play-circle restraint: approach, paired movement and release.
 import { GIRLS_PROTOTYPE, distance, normalise, girlById, startRoute, plannedRoute, canGirlTraverse,
   isRoutePending, waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation }
-  from './girls-behaviour-core.js?v=5-jump-landing';
+  from './girls-behaviour-core.js?v=6-push-approach';
 
 const PLAY_CIRCLE_PROTESTS = Object.freeze({
   elizabeth: 'Go away, Broichan!',
@@ -9,10 +9,10 @@ const PLAY_CIRCLE_PROTESTS = Object.freeze({
   lucy: 'Not in the Lego!',
 });
 
-function clearPushTarget(centre, radius, player, canStand) {
+function* clearPushTargets(centre, radius, player, canStand) {
   const delta = { x: player.x - centre.x, y: player.y - centre.y };
   const playerDistance = Math.hypot(delta.x, delta.y);
-  if (playerDistance >= radius) return null;
+  if (playerDistance >= radius) return;
 
   const directAngle = playerDistance > 0.001 ? Math.atan2(delta.y, delta.x) : 0;
   const angularOffsets = [0, Math.PI / 8, -Math.PI / 8, Math.PI / 4, -Math.PI / 4,
@@ -25,9 +25,44 @@ function clearPushTarget(centre, radius, player, canStand) {
       x: centre.x + Math.cos(angle) * targetDistance,
       y: centre.y + Math.sin(angle) * targetDistance,
     };
-    if (!canStand || canStand(candidate, player.radius ?? 14)) return candidate;
+    if (!canStand || canStand(candidate, player.radius ?? 14)) yield candidate;
   }
-  return null;
+}
+
+function contactPointFor(player, direction, contactDistance) {
+  return { x: player.x - direction.x * contactDistance,
+    y: player.y - direction.y * contactDistance };
+}
+
+// Prefer a pushing side the girl can actually reach, rather than choosing
+// only Broichan's exit and then searching the whole house for a boxed-in handhold.
+// The original outward direction wins whenever both actors have a clear path.
+function chooseDirectPushApproach(encounter, player, girl, push, contactDistance, context) {
+  const circle = encounter.playCircle;
+  const targets = clearPushTargets(circle.centre, circle.radius, player,
+    (point, radius) => !context.canPlayerStand || context.canPlayerStand(point, radius, girl.id));
+  for (const target of targets) {
+    const direction = normalise({ x: target.x - player.x, y: target.y - player.y });
+    const contact = contactPointFor(player, direction, contactDistance);
+    if (!canGirlTraverse(girl, girl, contact, encounter, context)) continue;
+    const travel = distance(player, target);
+    const samples = Math.max(1, Math.ceil(travel / 3));
+    const playerClear = Array.from({ length: samples }, (_, index) => {
+      const amount = (index + 1) / samples;
+      return !context.canPlayerStand || context.canPlayerStand({
+        x: player.x + (target.x - player.x) * amount,
+        y: player.y + (target.y - player.y) * amount,
+      }, player.radius ?? 14, girl.id);
+    }).every(Boolean);
+    const girlTarget = contactPointFor(target, direction, contactDistance);
+    if (!playerClear || !canGirlTraverse(girl, contact, girlTarget, encounter,
+      { ...context, ignorePlayerForGirlId: girl.id })) continue;
+    push.target = target;
+    push.direction = direction;
+    return;
+  }
+  // A real walk-around route may still be valid. Keep the ordinary shared
+  // planner as the fallback, without ignoring Broichan or any other body.
 }
 
 /**
@@ -46,8 +81,8 @@ export function beginPlayCirclePush(encounter, player, { canStand, onMessage } =
     || playingGirls.length === 0) return { started: false };
 
   const girl = [...playingGirls].sort((left, right) => distance(left, player) - distance(right, player))[0];
-  const target = clearPushTarget(circle.centre, circle.radius, player,
-    (point, radius) => !canStand || canStand(point, radius, girl.id));
+  const target = clearPushTargets(circle.centre, circle.radius, player,
+    (point, radius) => !canStand || canStand(point, radius, girl.id)).next().value;
   if (!target) return { started: false };
 
   const direction = normalise({ x: target.x - player.x, y: target.y - player.y });
@@ -63,6 +98,8 @@ export function beginPlayCirclePush(encounter, player, { canStand, onMessage } =
     approachRoute: null,
     approachIndex: 0,
     approachReplanRemaining: 0,
+    approachSelected: false,
+    approachIdleFor: 0,
   };
   cancelGirlNavigation(girl);
   girl.mode = 'restraining';
@@ -119,10 +156,16 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
   player.velocity = { x: 0, y: 0 };
 
   if (push.phase === 'approaching') {
-    let contactPoint = {
-      x: player.x - push.direction.x * contactDistance,
-      y: player.y - push.direction.y * contactDistance,
-    };
+    if (!push.approachSelected) {
+      chooseDirectPushApproach(encounter, player, girl, push, contactDistance, context);
+      push.approachSelected = true;
+    }
+    push.approachIdleFor = (push.approachIdleFor ?? 0) + dt;
+    if (push.approachIdleFor + 1e-9 >= GIRLS_PROTOTYPE.playCircleApproachWaitLimit) {
+      abortBlockedPlayCirclePush(encounter, player, girl, push, context.onMessage);
+      return { active: false, moved: 0, waiting: false, aborted: true };
+    }
+    let contactPoint = contactPointFor(player, push.direction, contactDistance);
     if (push.approachPendingPoint) {
       if (distance(push.approachPendingPoint, contactPoint) > 1) {
         girl.navigationGeneration = (girl.navigationGeneration ?? 0) + 1;
@@ -133,7 +176,7 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
     if (!push.approachRoute && push.approachReplanRemaining === 0) {
       // Walk around Broichan to the pushing side. Ignoring his body here
       // allowed a failed approach to leave the two collision circles overlapped.
-      const route = plannedRoute(context, girl, contactPoint);
+      const route = plannedRoute(context, girl, contactPoint, { connector: 'direct' });
       if (isRoutePending(route)) {
         push.approachPendingPoint = { ...contactPoint };
         waitForGirlRoute(girl, 'play-circle');
@@ -144,6 +187,7 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
       push.approachRoute = route;
       push.approachIndex = 0;
       push.approachReplanRemaining = GIRLS_PROTOTYPE.routeReplanDelay;
+      girl.waitingForRoute = !route;
     }
     if (push.approachRoute?.length === 0 && distance(girl, contactPoint) <= 0.001) {
       push.phase = 'pushing';
@@ -160,6 +204,8 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
     girl.facing = direction;
     if (canGirlTraverse(girl, girl, next, encounter, context)) {
       push.blockedFor = 0;
+      if (distance(girl, next) > 0.0001) push.approachIdleFor = 0;
+      girl.waitingForRoute = false;
       girl.x = next.x;
       girl.y = next.y;
       if (remaining <= step + 0.001) push.approachIndex += 1;

@@ -429,9 +429,13 @@ const blockedCircle = createGirlsEncounter(compactConfig({
 const blockedPushPlayer = { x: 10, y: 0, radius: 14, velocity: { x: 0, y: 0 } };
 const blockedProtest = beginPlayCirclePush(blockedCircle, blockedPushPlayer, { canStand: () => true });
 assert.equal(blockedProtest.girl.id, 'elizabeth');
+// Let her choose a clear pushing side before the other girl walks into it.
+// An initially avoidable obstruction now correctly chooses another direction.
+updatePlayCirclePush(blockedCircle, 1 / 60, pushContext(blockedCircle, blockedPushPlayer));
 const secondGirlBlocker = girlById(blockedCircle, 'julia');
-secondGirlBlocker.x = 30;
-secondGirlBlocker.y = 22;
+const blockedExitDistance = blockedPushPlayer.radius + secondGirlBlocker.radius + 1;
+secondGirlBlocker.x = blockedPushPlayer.x + blockedCircle.playCirclePush.direction.x * blockedExitDistance;
+secondGirlBlocker.y = blockedPushPlayer.y + blockedCircle.playCirclePush.direction.y * blockedExitDistance;
 assert.ok(distance(secondGirlBlocker, blockedPushPlayer) >= secondGirlBlocker.radius + blockedPushPlayer.radius,
   'The persistent second-girl fixture must begin clear of Broichan.');
 assert.ok(distance(secondGirlBlocker, blockedProtest.girl) >= secondGirlBlocker.radius + blockedProtest.girl.radius,
@@ -1636,16 +1640,15 @@ assert.ok(boundaryGame.run('Math.hypot(state.player.x-state.girls.playCircle.cen
   'The girl must release Broichan completely beyond the play-circle edge.');
 assert.match(boundaryGame.element('#status-text').textContent, /releases Broichan outside the play circle/);
 
-// Reproduce a crowded failed approach in the real accepted library. A second
-// girl blocks Lucy's contact point, then Broichan must be able to walk away.
+// Reproduce a crowded blocked intervention in the real accepted library. A
+// second girl blocks the chosen exit after selection; Broichan must walk away.
 for (const fps of [30, 60, 120]) {
   const jam = await gameHarness();
   jam.run(`Object.assign(state.player,state.girls.playCircle.centre,{velocity:{x:0,y:0}});update(1/${fps});
     const push=state.girls.playCirclePush;
-    const pusher=state.girls.girls.find(girl=>girl.id===push.girlId);
     const blocker=state.girls.girls.find(girl=>girl.id!==push.girlId&&girl.id==='julia');
-    const clearance=state.player.radius+pusher.radius+6;
-    const blockedPoint={x:state.player.x-push.direction.x*clearance,y:state.player.y-push.direction.y*clearance};
+    const clearance=state.player.radius+blocker.radius;
+    const blockedPoint={x:state.player.x+push.direction.x*clearance,y:state.player.y+push.direction.y*clearance};
     if(!canAutonomousStand(blocker,blockedPoint))throw new Error('Blocked contact fixture must be on clear floor');
     Object.assign(blocker,blockedPoint);`);
   assert.equal(jam.run('state.girls.playCirclePush.girlId'), 'lucy');

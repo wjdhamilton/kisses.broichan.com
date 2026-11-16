@@ -1,5 +1,5 @@
 import { claimItem, ownsItem, storeItem } from './item-ownership.js?v=4-target-contact';
-import { canJamesSeeReveal } from './james-recruitment.js?v=32-traffic';
+import { canJamesSeeReveal } from './james-recruitment.js?v=34-target-view';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { isRoutePending, routePoints } from './navigation-result.js?v=1';

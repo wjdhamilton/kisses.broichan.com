@@ -1,5 +1,5 @@
 import { circleTouchesSolid, localPoint } from "./collision-geometry.js?v=2-prepared-colliders";
-import { BUMTACHE_LIGHT, bumtacheLightHitsCircle } from "./bumtache-light.js?v=1";
+import { BUMTACHE_LIGHT, bumtacheLightHitsCircle, canTargetSeeBumtacheSource } from "./bumtache-light.js?v=2-target-view";
 import { isSightBlocked } from "./visibility.js?v=1";
 import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=4-target-contact";
 import { isRoutePending, routePoints } from "./navigation-result.js?v=1";
@@ -416,8 +416,7 @@ export function canJamesSeeReveal(james, { origin, direction, player, solids = [
   const gaze = james.mode === "lounging"
     ? { x: -bodyFacing.x, y: -bodyFacing.y }
     : bodyFacing;
-  const towardsSource = normalise({ x: origin.x - head.x, y: origin.y - head.y });
-  if (gaze.x * towardsSource.x + gaze.y * towardsSource.y < 0) return false;
+  if (!canTargetSeeBumtacheSource(head, gaze, origin)) return false;
   const sofaId = james.onSofaPhone ? sofaPose(james)?.sofaId
     : james.mode === "lounging" ? james.config.lyingOnSolidId : null;
   const visibleSolids = sofaId

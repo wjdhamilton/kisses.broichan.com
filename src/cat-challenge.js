@@ -1,4 +1,4 @@
-import { bumtacheLightHitsCircle } from './bumtache-light.js?v=1';
+import { bumtacheLightHitsCircle, canTargetSeeBumtacheSource } from './bumtache-light.js?v=2-target-view';
 import { isSightBlocked } from './visibility.js?v=1';
 import { isCatBusyInBedroom } from './cat-system.js?v=18-c-search';
 
@@ -67,7 +67,7 @@ export function reactLucyToCatChallengeReveal(challenge, encounter, { origin, di
   const length = Math.hypot(facing.x, facing.y) || 1;
   const head = { x: lucy.x + facing.x / length * 7, y: lucy.y + facing.y / length * 7 };
   if (!bumtacheLightHitsCircle(origin, direction, head, 8)
-    || (origin.x - head.x) * facing.x + (origin.y - head.y) * facing.y < 0
+    || !canTargetSeeBumtacheSource(head, facing, origin)
     || isSightBlocked(origin, head, solids)) return null;
   const queued = ['gathering', 'tipping'].includes(encounter.legoStage)
     || (encounter.legoStage === 'out' && !lucy.leftPlayArea

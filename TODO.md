@@ -112,6 +112,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [x] Give Broichan a cooldown after each cuddle ends, determined by the girl who released him: Elizabeth 7 seconds, Julia 5, Lucy 3. Every girl must leave him alone during that window. Apply it after both automatic release and fart escapes; pause it with Controls and clear it on restart — completed 10 November 2026.
 - [x] Show a small countdown ring beside the cuddling girl, shrinking with the actual automatic-release timer and displaying the seconds remaining. Use an F/ESCAPE badge for untimed cuddles; keep the three-second opening hold and later fart escape rule — completed 10 November 2026.
 
+- [x] Avoid long waits before a Lego push: check a usable approach and paired exit, retain a shared checked route for oblique contact and release a no-progress approach after a provisional four seconds. Preserve collision, pending search, F escape and the leave-circle latch — corrected 16 November 2026.
+
 - [x] Fix Broichan being jammed after a blocked Lego push: route the approaching girl around his collision body, keep angled contact and paired movement continuous, preserve held movement through release, and prevent repeated grabs until he walks out of the circle. Actual held movement after release and non-overlap are checked at 30/60/120 fps — corrected 12 October 2026.
 - [x] Let Elizabeth, Julia and Lucy occasionally walk to a clear side of an applied chair, sofa or bed, sit briefly, and climb back off during their shared roaming. Skip overturned or cat-occupied furniture, wait for blocked exits, and let Lucy answer a cat call from her seat — completed 30 September 2026. Seat selection and timing are provisional.
 - [x] Make the Lego HUD and T-key hint use the same activity-state rule as the sweep: Lucy counts as having left when she departs the game, even while still physically near the blocks — completed 30 September 2026.
@@ -142,6 +144,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [ ] Playtest whether the full cast crowds the current house and tune actor timing or placements before considering a larger level. Keep the accepted furniture and house geometry unchanged for this pass.
 
 ## Broichan's bum-tache animation
+
+- [x] Share an inclusive ±π/2 target-view check for bum-tache reactions, measured around the target's forward sightline. Accept either exact side-on boundary without widening Broichan's beam or bypassing aim, range, visibility and real reveal timing — corrected 16 November 2026.
 
 - [ ] The bum-tache should point down — recorded 4 September 2026.
 - [ ] Broichan should pout while flashing his bum-tache — recorded 4 September 2026.
