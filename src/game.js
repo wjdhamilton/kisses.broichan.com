@@ -44,7 +44,7 @@ import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint
 import { seededCatRandom } from "./cat-system.js?v=16-traffic";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=5-short-yip";
-import { createCircusMusic } from './circus-music.js?v=7-intro-tune-start';
+import { createCircusMusic } from './circus-music.js?v=8-entry-autoplay';
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
 import { LEVEL_DATA } from "./level-data.js?v=125-bedroom-desks";
@@ -3182,17 +3182,19 @@ musicToggle.addEventListener('click', () => {
   syncMusic();
   if (circusMusic.enabled) void circusMusic.unlock();
 });
-// The opening can run before any input. Browsers permit music only once the
-// player interacts; do not restart the loop when they press another key.
+// Retry on input when the browser blocked the initial autoplay request.
+// A successful startup keeps its existing loop across later gestures.
+// Capture input before instruction panels consume it.
 for (const eventName of ['keydown', 'pointerdown']) window.addEventListener(eventName, event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
   syncMusic();
   void circusMusic.unlock();
   void broichanCall.unlock();
-});
+}, true);
 document.addEventListener?.('visibilitychange', () => {
   syncMusic();
   if (document.hidden) { choir.stop(); broichanCall.stop(); }
+  else void circusMusic.unlock();
 });
 window.addEventListener('pagehide', () => circusMusic.setPaused(true));
 
@@ -3235,6 +3237,7 @@ missionLocationButton.addEventListener('click', () => {
 });
 syncStoryGuidance();
 syncMusic();
+void circusMusic.unlock();
 storyUI?.render();
 updateHud();
 requestAnimationFrame(frame);

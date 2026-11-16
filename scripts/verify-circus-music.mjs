@@ -152,7 +152,7 @@ function fixture({ failing = false, fetchDelays = {} } = {}) {
 
 {
   const { music, context, sources, counts } = fixture();
-  assert.deepEqual(counts(), { created: 0, fetched: 0 }, 'No autoplay/context/fetch before a gesture.');
+  assert.deepEqual(counts(), { created: 0, fetched: 0 }, 'Constructing the player must not create a context or fetch before a start request.');
   await Promise.all([music.unlock(), music.unlock(), music.unlock()]);
   assert.equal(music.playing, true); assert.equal(sources.length, 1);
   assert.equal(sources[0].loop, true); assert.equal(sources[0].offset, 0);
@@ -191,7 +191,7 @@ function fixture({ failing = false, fetchDelays = {} } = {}) {
   assert.equal(music.arrangement, 'full', 'Existing callers keep the full arrangement by default.');
   music.setArrangement('bass');
   assert.equal(music.arrangement, 'bass');
-  assert.deepEqual(counts(), { created: 0, fetched: 0 }, 'Selecting the opening arrangement must not bypass gesture gating.');
+  assert.deepEqual(counts(), { created: 0, fetched: 0 }, 'Selecting the opening arrangement must not start loading before a start request.');
   assert.throws(() => music.setArrangement('unknown'), RangeError);
   await music.unlock();
   assert.equal(sources[0].buffer.arrangement, 'bass');
@@ -393,4 +393,97 @@ assert.equal(game.run('circusMusic.enabled'), true);
 assert.equal(game.run('circusMusic.playing'), false);
 game.run('setControlsOpen(true);setControlsOpen(false)');
 assert.equal(game.run('state.status'), 'playing');
-console.log('Circus music PASS: aligned full/bass PCM and isolated bass pulses, one active source/shared gain, optional restart-from-beginning and phase-preserving switches, gesture gating, mute/pause, loading races and per-arrangement retry/cache, suspension, restart and real game controls.');
+
+// Imported audio modules use the host globals, so exercise the real entry
+// point with permitted autoplay and with browsers that block its first resume.
+const originalAudioContext = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext');
+const originalFetch = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+const unhandledRejections = [];
+const onUnhandledRejection = reason => unhandledRejections.push(reason);
+process.on('unhandledRejection', onUnhandledRejection);
+try {
+  for (const mode of ['allowed', 'pending', 'rejected', 'muted']) {
+    const contexts = [], fetches = [];
+    const blockedResume = deferred();
+    class StartupAudioContext {
+      constructor() {
+        this.currentTime = 0;
+        this.state = contexts.length || mode === 'allowed' || mode === 'muted' ? 'running' : 'suspended';
+        this.destination = {};
+        this.resumeCalls = 0;
+        this.sources = [];
+        contexts.push(this);
+      }
+      resume() {
+        this.resumeCalls++;
+        if (this === contexts[0] && this.resumeCalls === 1) {
+          if (mode === 'pending') return blockedResume.promise;
+          if (mode === 'rejected') return Promise.reject(new Error('Autoplay blocked'));
+        }
+        this.state = 'running';
+        this.onstatechange?.();
+        return Promise.resolve();
+      }
+      createGain() { return { gain: {}, connect() {} }; }
+      decodeAudioData(bytes) {
+        return Promise.resolve({ duration: expectedFrames / 24000,
+          arrangement: new Uint8Array(bytes)[0] === 1 ? 'bass' : 'full' });
+      }
+      createBufferSource() {
+        const source = { connect() {}, disconnect() {}, stop() { this.stopped = true; },
+          start(when, offset) { this.offset = offset; } };
+        this.sources.push(source);
+        return source;
+      }
+    }
+    globalThis.AudioContext = StartupAudioContext;
+    globalThis.fetch = async url => {
+      fetches.push(url);
+      return { ok: true, arrayBuffer: async () => Uint8Array.of(url === CIRCUS_MUSIC.bassUrl ? 1 : 2).buffer };
+    };
+    const storage = mode === 'muted'
+      ? new Map([['kisses-movement-tuning-v3', JSON.stringify({ soundMuted: true })]]) : null;
+    const startup = await gameHarness('', { storyPanels: true, storage });
+    assert.equal(startup.run('state.status'), 'opening', 'Audio startup must not delay constructing the game.');
+    await flushLoading();
+    if (mode === 'muted') {
+      assert.equal(startup.element('#sound-toggle').textContent, 'Unmute');
+      assert.equal(contexts.length, 0, 'A saved mute preference suppresses automatic context creation.');
+      assert.equal(fetches.length, 0, 'A saved mute preference suppresses automatic music downloads.');
+      continue;
+    }
+    const musicContext = contexts[0];
+    assert.ok(musicContext, 'Entering the game must request music startup before any input.');
+    if (mode === 'allowed') {
+      assert.equal(startup.run('circusMusic.playing'), true, 'Permitted autoplay starts immediately without a click or key.');
+      assert.equal(musicContext.sources.length, 1);
+      assert.equal(musicContext.sources[0].buffer.arrangement, 'bass');
+      assert.equal(musicContext.sources[0].offset, 0);
+    } else {
+      assert.equal(startup.run('circusMusic.playing'), false);
+      startup.advance(.1);
+      assert.ok(startup.run('state.animationTime') > 0, 'Blocked audio must not hold up the opening simulation.');
+      startup.listeners.get('pointerdown')({ altKey: false, ctrlKey: false, metaKey: false, repeat: false });
+      await flushLoading();
+      assert.equal(startup.run('circusMusic.playing'), true, 'The existing first-interaction fallback recovers blocked autoplay.');
+      assert.equal(musicContext.resumeCalls, 2, 'The gesture retries the original audio context.');
+      assert.equal(musicContext.sources.length, 1);
+      assert.equal(musicContext.sources[0].buffer.arrangement, 'bass');
+      blockedResume.resolve();
+      await flushLoading();
+      assert.equal(musicContext.sources.length, 1, 'A late startup resume must not restart or stack the existing loop.');
+    }
+    assert.equal(fetches.filter(url => [CIRCUS_MUSIC.bassUrl, CIRCUS_MUSIC.url].includes(url)).length, 2,
+      'Startup and gesture retries share the two cached music buffers.');
+    startup.run('circusMusic.setPaused(true)');
+  }
+  await flushLoading();
+  assert.deepEqual(unhandledRejections, [], 'An autoplay rejection must not escape the fire-and-forget startup request.');
+} finally {
+  process.off('unhandledRejection', onUnhandledRejection);
+  if (originalAudioContext) Object.defineProperty(globalThis, 'AudioContext', originalAudioContext);
+  else delete globalThis.AudioContext;
+  if (originalFetch) Object.defineProperty(globalThis, 'fetch', originalFetch);
+  else delete globalThis.fetch;
+}
+console.log('Circus music PASS: aligned full/bass PCM, one active source/shared gain, optional restart and phase-preserving switches, permitted autoplay, blocked-start gesture recovery without stacking, saved mute, loading races/retry/cache, suspension, restart and real game controls.');

@@ -7,7 +7,7 @@ export const CIRCUS_MUSIC = Object.freeze({
 });
 
 // Phase-aligned arrangements share one gain and one active looping source.
-// Context creation/resume happen only inside an input gesture.
+// Start on entry when autoplay is allowed; input can retry a blocked resume.
 export function createCircusMusic({ createContext = () => {
   const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
   return AudioContext ? new AudioContext() : null;
@@ -63,7 +63,7 @@ export function createCircusMusic({ createContext = () => {
         output.connect(context.destination);
         context.onstatechange = reconcile;
       }
-      // Resume now, before awaiting fetch/decode loses the trusted gesture.
+      // Request resume immediately so retries can use a trusted input gesture.
       const resumed = context.state === 'running' ? Promise.resolve() : context.resume();
       await Promise.all([resumed, Promise.allSettled(['bass', 'full'].map(loadArrangement))]);
       reconcile();
