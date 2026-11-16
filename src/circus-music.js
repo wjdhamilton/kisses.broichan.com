@@ -14,23 +14,25 @@ export function createCircusMusic({ createContext = () => {
 }, fetchAudio = url => globalThis.fetch(url) } = {}) {
   let context, output, source;
   const buffers = new Map(), loading = new Map();
-  let arrangement = 'full';
+  let arrangement = 'full', restartPending = false;
   let enabled = true, muted = false, paused = false, offset = 0, startedAt = 0;
   const wanted = () => enabled && !muted && !paused;
 
   function reconcile() {
     const buffer = buffers.get(arrangement);
     const now = context?.currentTime ?? 0;
-    if (source && (!wanted() || context.state !== 'running' || (buffer && source.buffer !== buffer))) {
-      offset = (offset + Math.max(0, now - startedAt)) % source.buffer.duration;
+    if (source && (!wanted() || context.state !== 'running' || (buffer && (source.buffer !== buffer || restartPending)))) {
+      offset = restartPending ? 0 : (offset + Math.max(0, now - startedAt)) % source.buffer.duration;
       source.stop(); source.disconnect(); source = null;
     }
     if (!source && wanted() && buffer && context?.state === 'running') {
+      if (restartPending) offset = 0;
       source = context.createBufferSource();
       source.buffer = buffer; source.loop = true;
       source.connect(output);
       startedAt = now;
       source.start(0, offset);
+      restartPending = false;
     }
   }
 
@@ -77,10 +79,11 @@ export function createCircusMusic({ createContext = () => {
     setEnabled(value) { enabled = Boolean(value); reconcile(); },
     setMuted(value) { muted = Boolean(value); reconcile(); },
     setPaused(value) { paused = Boolean(value); reconcile(); },
-    setArrangement(value) {
+    setArrangement(value, { restart = false } = {}) {
       if (value !== 'bass' && value !== 'full') throw new RangeError('Music arrangement must be bass or full.');
-      if (value === arrangement) return;
+      if (value === arrangement && !restart) return;
       arrangement = value;
+      restartPending = restart;
       reconcile();
       if (context) void loadArrangement(value).catch(() => {});
     },

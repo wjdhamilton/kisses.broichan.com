@@ -238,6 +238,42 @@ function fixture({ failing = false, fetchDelays = {} } = {}) {
   assert.equal(sources.at(-1).offset, 12);
   assert.deepEqual(counts(), { created: 1, fetched: 2 }, 'Both successful arrangement buffers are reused.');
 }
+{
+  const { music, context, sources } = fixture();
+  music.setArrangement('bass');
+  await music.unlock();
+  context.currentTime = 5;
+  music.setArrangement('full', { restart: true });
+  assert.equal(sources[0].stopped, true);
+  assert.equal(sources.at(-1).buffer.arrangement, 'full');
+  assert.equal(sources.at(-1).offset, 0, 'Closing the introduction must start the full tune at its beginning.');
+  const count = sources.length;
+  context.currentTime = 8;
+  for (let frame = 0; frame < 240; frame++) {
+    music.setArrangement('full');
+    music.setPaused(false);
+  }
+  assert.equal(sources.length, count, 'Ordinary synchronization must not repeat the requested restart.');
+}
+for (const [stop, resume] of [['setPaused', 'setPaused'], ['setMuted', 'setMuted'], ['setEnabled', 'setEnabled']]) {
+  const { music, context, sources } = fixture();
+  music.setArrangement('bass');
+  await music.unlock();
+  context.currentTime = 5;
+  music[stop](stop !== 'setEnabled');
+  context.currentTime = 10;
+  music.setArrangement('full', { restart: true });
+  music.setArrangement('full');
+  assert.equal(music.playing, false, 'A requested arrangement restart must respect pause, mute and Music off.');
+  assert.equal(sources.length, 1);
+  context.currentTime = 20;
+  music[resume](resume === 'setEnabled');
+  assert.equal(sources.at(-1).buffer.arrangement, 'full');
+  assert.equal(sources.at(-1).offset, 0, `${stop}: resuming must consume the pending restart at the tune’s beginning.`);
+  const count = sources.length;
+  music.setArrangement('full');
+  assert.equal(sources.length, count);
+}
 
 const deferred = () => {
   let resolve;
@@ -262,6 +298,47 @@ const flushLoading = () => new Promise(resolve => setImmediate(resolve));
   assert.equal(sources.at(-1).buffer.arrangement, 'full');
   assert.equal(sources.at(-1).offset, 6, 'A delayed full arrangement joins the live phase when it becomes ready.');
   assert.deepEqual(counts(), { created: 1, fetched: 2 });
+}
+{
+  const full = deferred();
+  const { music, context, sources } = fixture({ fetchDelays: { full } });
+  music.setArrangement('bass');
+  const loading = music.unlock();
+  await flushLoading();
+  context.currentTime = 5;
+  music.setArrangement('full', { restart: true });
+  assert.equal(sources[0].stopped, undefined, 'The opening bass continues until the requested full restart can begin.');
+  assert.equal(sources.length, 1);
+  context.currentTime = 6;
+  music.setArrangement('full');
+  context.currentTime = 8;
+  full.resolve();
+  await loading;
+  assert.equal(sources[0].stopped, true);
+  assert.equal(sources.at(-1).buffer.arrangement, 'full');
+  assert.equal(sources.at(-1).offset, 0, 'A delayed full download must retain the restart request instead of joining the bass phase.');
+  assert.equal(sources.length, 2, 'Completing the download consumes the restart exactly once.');
+  music.setArrangement('full');
+  assert.equal(sources.length, 2);
+}
+{
+  const full = deferred();
+  const { music, context, sources } = fixture({ fetchDelays: { full } });
+  music.setArrangement('bass');
+  const loading = music.unlock();
+  await flushLoading();
+  context.currentTime = 5;
+  music.setPaused(true);
+  music.setArrangement('full', { restart: true });
+  full.resolve();
+  await loading;
+  assert.equal(music.playing, false);
+  assert.equal(sources.length, 1, 'A completed download cannot unpause the pending full restart.');
+  context.currentTime = 20;
+  music.setArrangement('full');
+  music.setPaused(false);
+  assert.equal(sources.at(-1).buffer.arrangement, 'full');
+  assert.equal(sources.at(-1).offset, 0, 'The restart survives both downloading and paused time.');
 }
 {
   const bass = deferred(), full = deferred();
@@ -316,4 +393,4 @@ assert.equal(game.run('circusMusic.enabled'), true);
 assert.equal(game.run('circusMusic.playing'), false);
 game.run('setControlsOpen(true);setControlsOpen(false)');
 assert.equal(game.run('state.status'), 'playing');
-console.log('Circus music PASS: aligned full/bass PCM and isolated bass pulses, one active source/shared gain, phase-preserving arrangement switches, gesture gating, mute/pause, loading races and per-arrangement retry/cache, suspension, restart and real game controls.');
+console.log('Circus music PASS: aligned full/bass PCM and isolated bass pulses, one active source/shared gain, optional restart-from-beginning and phase-preserving switches, gesture gating, mute/pause, loading races and per-arrangement retry/cache, suspension, restart and real game controls.');

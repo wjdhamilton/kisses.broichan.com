@@ -53,7 +53,7 @@ the note sequence and the actual WAV frequencies, so stale or incorrectly
 rendered audio cannot pass simply because its editable note data is correct.
 
 The game waits for an input gesture and retains one playing source; arrangement
-changes preserve the current musical position. Restart does not layer loops.
+changes normally preserve the current musical position; clearing the first instruction panel starts the full tune from its beginning. Restart does not layer loops.
 Pausing/muting remembers the position. The Music toggle leaves character effects
 available; Sound mutes both.
 
