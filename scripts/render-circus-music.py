@@ -1,4 +1,4 @@
-"""Render the simplified electronic Fučík theme; Python standard library only.
+"""Render the electronic Fučík theme and aligned bass; standard library only.
 
 Run: python3 scripts/render-circus-music.py
 The note data and source credit live in assets/audio/circus-theme.json.
@@ -18,16 +18,21 @@ RATE = 24000
 BEAT = 60 / score['quarterBpm']
 duration = len(score['bars']) * score['repeats'] * score['beatsPerBar'] * BEAT
 samples = array('f', [0]) * round(duration * RATE)
+bass_samples = array('f', [0]) * len(samples)
 rng = Random(68)
 
 
-def mix(at, length, sound):
+def mix(at, length, sound, bass=False):
     offset = round(at * RATE)
     for index in range(round(length * RATE)):
-        samples[(offset + index) % len(samples)] += sound(index / RATE)
+        sample_index = (offset + index) % len(samples)
+        value = sound(index / RATE)
+        samples[sample_index] += value
+        if bass:
+            bass_samples[sample_index] += value
 
 
-def note(at, pitch, beats, volume, voice):
+def note(at, pitch, beats, volume, voice, bass=False):
     length = max(.025, beats * BEAT)
     hz = 440 * 2 ** ((pitch - 69) / 12)
     def sound(t):
@@ -39,7 +44,7 @@ def note(at, pitch, beats, volume, voice):
         else:
             tone = sin(phase) - .11 * sin(3 * phase) + .04 * sin(5 * phase)
         return volume * tone * envelope
-    mix(at, length, sound)
+    mix(at, length, sound, bass=bass)
 
 
 def drum(at, snare=False):
@@ -66,18 +71,24 @@ for repeat in range(score['repeats']):
             beat += beats
         # Just one bass and a quiet two-note offbeat; no orchestral layers.
         for beat in (0, 2):
-            note(at + beat * BEAT, bar['bass'] - 12 + (7 if beat else 0), .70, .20, 'triangle')
+            note(at + beat * BEAT, bar['bass'] - 12 + (7 if beat else 0), .70, .20, 'triangle', bass=True)
             drum(at + beat * BEAT)
             for pitch in bar['chord']:
                 note(at + (beat + 1) * BEAT, pitch - 12, .43, .045, 'pulse')
             drum(at + (beat + 1) * BEAT, snare=True)
 
 gain = .80 * 32767 / max(abs(value) for value in samples)
-pcm = array('h', (round(value * gain) for value in samples))
-if sys.byteorder != 'little':
-    pcm.byteswap()
-target = ROOT / 'assets/audio/entrance-of-the-gladiators-electronic.wav'
-with wave.open(str(target), 'wb') as output:
-    output.setparams((1, 2, RATE, len(pcm), 'NONE', 'not compressed'))
-    output.writeframes(pcm.tobytes())
-print(f'{target.name}: {len(pcm) / RATE:.3f}s, {target.stat().st_size:,} bytes')
+# Both files retain the original full-mix gain and sample clock. The isolated
+# bass is not normalized louder, so switching arrangements preserves its level.
+for filename, signal in [
+    ('entrance-of-the-gladiators-electronic.wav', samples),
+    ('entrance-of-the-gladiators-bass.wav', bass_samples),
+]:
+    pcm = array('h', (round(value * gain) for value in signal))
+    if sys.byteorder != 'little':
+        pcm.byteswap()
+    target = ROOT / 'assets/audio' / filename
+    with wave.open(str(target), 'wb') as output:
+        output.setparams((1, 2, RATE, len(pcm), 'NONE', 'not compressed'))
+        output.writeframes(pcm.tobytes())
+    print(f'{target.name}: {len(pcm) / RATE:.3f}s, {target.stat().st_size:,} bytes')

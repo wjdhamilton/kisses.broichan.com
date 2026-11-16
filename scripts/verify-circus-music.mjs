@@ -22,6 +22,7 @@ for (const fps of [30, 60, 120]) {
     `The steady music pulse must match the actual full-speed gallop without tempo drift at ${fps} fps.`);
 }
 const wav = readFileSync(new URL('../assets/audio/entrance-of-the-gladiators-electronic.wav', import.meta.url));
+const bassWav = readFileSync(new URL('../assets/audio/entrance-of-the-gladiators-bass.wav', import.meta.url));
 assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
 assert.equal(wav.toString('ascii', 8, 12), 'WAVE');
 assert.equal(wav.readUInt16LE(20), 1, 'The local track must be ordinary uncompressed PCM.');
@@ -31,6 +32,8 @@ assert.equal(wav.readUInt16LE(34), 16);
 assert.equal(wav.readUInt32LE(40), wav.length - 44);
 const expectedFrames = Math.round(score.bars.length * score.repeats * score.beatsPerBar * 60 / score.quarterBpm * 24000);
 assert.equal((wav.length - 44) / 2, expectedFrames, 'The loop must end on a complete musical phrase.');
+assert.deepEqual(bassWav.subarray(0, 44), wav.subarray(0, 44),
+  'The isolated bass must use the identical PCM format, duration and sample clock.');
 assert.ok(expectedFrames / 24000 < 20, 'Use the short main-theme arrangement, rather than the full concert performance.');
 assert.deepEqual(score.bars.slice(0, 2).flatMap(bar => bar.melody.map(([pitch]) => pitch)),
   [84,83,82,83,82,81,80,79,78,79], 'Retain Fučík’s recognizable chromatic hook from the 1903 score.');
@@ -45,6 +48,7 @@ for (const bar of score.bars) {
 }
 assert.match(CIRCUS_MUSIC.title, /Entrance of the Gladiators/);
 assert.match(CIRCUS_MUSIC.performer, /electronic arrangement/);
+assert.match(CIRCUS_MUSIC.bassUrl, /entrance-of-the-gladiators-bass\.wav/);
 let energy = 0, peak = 0;
 for (let i = 44; i < wav.length; i += 2) {
   const sample = wav.readInt16LE(i) / 32768;
@@ -58,7 +62,7 @@ assert.ok(Math.abs(wav.readInt16LE(44) - wav.readInt16LE(wav.length - 2)) / 3276
 // Check the actual rendered lead, not only the note data. A stale WAV or a
 // renderer using the former high notes must fail even if the JSON is right.
 const beatSeconds = 60 / score.quarterBpm;
-function amplitudeAt(bar, beat, midi, seconds = .06) {
+function amplitudeAt(bar, beat, midi, seconds = .06, signal = wav) {
   const hz = 440 * 2 ** ((midi - 69) / 12);
   const start = Math.round(((bar * 4 + beat) * beatSeconds + .025) * 24000);
   // Short notes need a 60 ms window; semitone comparisons on quarter notes
@@ -66,7 +70,7 @@ function amplitudeAt(bar, beat, midi, seconds = .06) {
   const length = Math.round(seconds * 24000);
   let real = 0, imaginary = 0;
   for (let i = 0; i < length; i++) {
-    const sample = wav.readInt16LE(44 + (start + i) * 2) / 32768;
+    const sample = signal.readInt16LE(44 + (start + i) * 2) / 32768;
     const window = .5 - .5 * Math.cos(2 * Math.PI * i / (length - 1));
     const phase = 2 * Math.PI * hz * i / 24000;
     real += sample * window * Math.cos(phase);
@@ -85,22 +89,65 @@ for (const bar of [4, 5]) {
 assert.ok(amplitudeAt(7, 2, 69) > amplitudeAt(7, 2, 71) * 4);
 assert.ok(amplitudeAt(7, 3, 67) > amplitudeAt(7, 3, 69) * 4);
 
-function fixture({ failing = false } = {}) {
+// The opening stem contains the score's two short bass pulses per bar. Lead,
+// offbeat chords and drums must not leak into the silent spaces between them.
+const bassPulseFrames = new Uint8Array(expectedFrames);
+for (let repeat = 0; repeat < score.repeats; repeat++) for (const [index, bar] of score.bars.entries()) {
+  for (const beat of [0, 2]) {
+    const at = Math.round(((repeat * score.bars.length + index) * score.beatsPerBar + beat) * beatSeconds * 24000);
+    bassPulseFrames.fill(1, at, at + Math.round(.7 * beatSeconds * 24000));
+  }
+  const fundamental = amplitudeAt(index, 0, bar.bass - 12, .14, bassWav);
+  assert.ok(fundamental > .03, 'Each opening bass note must be present in the real PCM.');
+  assert.ok(fundamental > amplitudeAt(index, 0, bar.bass, .14, bassWav) * 10,
+    'The opening stem must retain the lower bass register.');
+  assert.ok(fundamental > amplitudeAt(index, 0, bar.melody[0][0] + score.leadTranspose, .14, bassWav) * 20,
+    'The full arrangement melody must be absent from the opening bass stem.');
+}
+let bassEnergy = 0, bassPeak = 0;
+for (let frame = 0; frame < expectedFrames; frame++) {
+  const pcm = bassWav.readInt16LE(44 + frame * 2);
+  if (!bassPulseFrames[frame]) assert.equal(pcm, 0, 'The bass-only opening has no lead, chord or drum tails.');
+  bassEnergy += (pcm / 32768) ** 2;
+  bassPeak = Math.max(bassPeak, Math.abs(pcm / 32768));
+}
+assert.ok(Math.sqrt(bassEnergy / expectedFrames) > .03);
+assert.ok(bassEnergy < energy && bassPeak < peak, 'The isolated bass retains the quieter full-mix level.');
+assert.equal(bassWav.readInt16LE(44), bassWav.readInt16LE(bassWav.length - 2));
+
+function fixture({ failing = false, fetchDelays = {} } = {}) {
   const sources = [];
+  const fetches = [], decoded = [], gains = [];
+  const attempts = new Map();
   let created = 0, fetched = 0;
   const context = { currentTime: 0, state: 'suspended', destination: {},
     resume() { this.state = 'running'; return Promise.resolve(); },
-    createGain() { return { gain: {}, connect() {} }; },
-    decodeAudioData() { return Promise.resolve({ duration: expectedFrames / 24000 }); },
+    createGain() { const gain = { gain: {}, connect() {} }; gains.push(gain); return gain; },
+    decodeAudioData(bytes) {
+      const arrangement = new Uint8Array(bytes)[0] === 1 ? 'bass' : 'full';
+      decoded.push(arrangement);
+      return Promise.resolve({ duration: expectedFrames / 24000, arrangement });
+    },
     createBufferSource() {
       const source = { connect() {}, disconnect() {}, stop() { this.stopped = true; },
-        start(when, offset) { this.offset = offset; } };
+        start(when, offset) {
+          assert.equal(sources.filter(other => other !== this && !other.stopped).length, 0,
+            'Switching arrangements must never stack active sources.');
+          this.offset = offset;
+        } };
       sources.push(source); return source;
     },
   };
   const music = createCircusMusic({ createContext() { created++; return context; },
-    fetchAudio() { fetched++; return Promise.resolve({ ok: !failing, arrayBuffer: async () => new ArrayBuffer(8) }); } });
-  return { music, context, sources, counts: () => ({ created, fetched }) };
+    fetchAudio(url) {
+      const arrangement = url === CIRCUS_MUSIC.bassUrl ? 'bass' : 'full';
+      const attempt = (attempts.get(arrangement) ?? 0) + 1;
+      attempts.set(arrangement, attempt); fetches.push(arrangement); fetched++;
+      const response = () => ({ ok: !(typeof failing === 'function' ? failing(arrangement, attempt) : failing),
+        arrayBuffer: async () => Uint8Array.of(arrangement === 'bass' ? 1 : 2).buffer });
+      return fetchDelays[arrangement] ? fetchDelays[arrangement].promise.then(response) : Promise.resolve(response());
+    } });
+  return { music, context, sources, fetches, decoded, gains, counts: () => ({ created, fetched }) };
 }
 
 {
@@ -109,7 +156,7 @@ function fixture({ failing = false } = {}) {
   await Promise.all([music.unlock(), music.unlock(), music.unlock()]);
   assert.equal(music.playing, true); assert.equal(sources.length, 1);
   assert.equal(sources[0].loop, true); assert.equal(sources[0].offset, 0);
-  assert.deepEqual(counts(), { created: 1, fetched: 1 });
+  assert.deepEqual(counts(), { created: 1, fetched: 2 });
   context.currentTime = 9;
   music.setPaused(true); assert.equal(music.playing, false); assert.equal(sources[0].stopped, true);
   context.currentTime = 20;
@@ -129,7 +176,7 @@ function fixture({ failing = false } = {}) {
   const { music, counts } = fixture({ failing: true });
   assert.equal(await music.unlock(), false);
   assert.equal(await music.unlock(), false);
-  assert.equal(counts().fetched, 2, 'A failed load must be retryable.');
+  assert.equal(counts().fetched, 4, 'Each failed arrangement load must be retryable.');
 }
 {
   const { music } = fixture();
@@ -138,6 +185,119 @@ function fixture({ failing = false } = {}) {
   await loading;
   assert.equal(music.playing, false, 'A late decode must respect a pause during loading.');
   music.setPaused(false); assert.equal(music.playing, true);
+}
+{
+  const { music, context, sources, gains, decoded, counts } = fixture();
+  assert.equal(music.arrangement, 'full', 'Existing callers keep the full arrangement by default.');
+  music.setArrangement('bass');
+  assert.equal(music.arrangement, 'bass');
+  assert.deepEqual(counts(), { created: 0, fetched: 0 }, 'Selecting the opening arrangement must not bypass gesture gating.');
+  assert.throws(() => music.setArrangement('unknown'), RangeError);
+  await music.unlock();
+  assert.equal(sources[0].buffer.arrangement, 'bass');
+  assert.deepEqual(decoded.sort(), ['bass', 'full']);
+  assert.equal(gains.length, 1);
+  assert.equal(gains[0].gain.value, CIRCUS_MUSIC.volume, 'Both arrangements share the original playback gain.');
+  context.currentTime = 5;
+  music.setArrangement('full');
+  assert.equal(sources[0].stopped, true);
+  assert.equal(sources[1].buffer.arrangement, 'full');
+  assert.equal(sources[1].offset, 5, 'The full arrangement joins the current bass phase without rewinding.');
+  const count = sources.length;
+  for (let frame = 0; frame < 240; frame++) music.setArrangement('full');
+  assert.equal(sources.length, count, 'Repeated frame synchronization must not recreate the music source.');
+  context.currentTime = 7;
+  music.setPaused(true);
+  context.currentTime = 30;
+  music.setArrangement('bass');
+  assert.equal(music.playing, false);
+  assert.equal(sources.length, count, 'An arrangement change while paused must remain silent.');
+  context.currentTime = 50;
+  music.setPaused(false);
+  assert.equal(sources.at(-1).buffer.arrangement, 'bass');
+  assert.equal(sources.at(-1).offset, 7, 'Paused arrangement selection must not spend musical time.');
+  context.currentTime = 52;
+  music.setMuted(true);
+  music.setArrangement('full');
+  context.currentTime = 100;
+  music.setMuted(false);
+  assert.equal(sources.at(-1).buffer.arrangement, 'full');
+  assert.equal(sources.at(-1).offset, 9, 'A muted arrangement change preserves the frozen phase.');
+  context.currentTime = 101;
+  music.setEnabled(false);
+  music.setArrangement('bass');
+  context.currentTime = 200;
+  music.setEnabled(true);
+  assert.equal(sources.at(-1).buffer.arrangement, 'bass');
+  assert.equal(sources.at(-1).offset, 10);
+  let clockReads = 0;
+  Object.defineProperty(context, 'currentTime', { configurable: true,
+    get() { clockReads++; return 202; } });
+  music.setArrangement('full');
+  assert.equal(clockReads, 1, 'Switching samples the playback clock once for stop and restart.');
+  assert.equal(sources.at(-1).offset, 12);
+  assert.deepEqual(counts(), { created: 1, fetched: 2 }, 'Both successful arrangement buffers are reused.');
+}
+
+const deferred = () => {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+};
+const flushLoading = () => new Promise(resolve => setImmediate(resolve));
+{
+  const full = deferred();
+  const { music, context, sources, counts } = fixture({ fetchDelays: { full } });
+  music.setArrangement('bass');
+  const loading = music.unlock();
+  await flushLoading();
+  assert.equal(music.playing, true, 'The ready opening bass must not wait for the full arrangement to download.');
+  assert.equal(sources[0].buffer.arrangement, 'bass');
+  context.currentTime = 4;
+  music.setArrangement('full');
+  assert.equal(sources[0].stopped, undefined, 'Keep the bass audible while the selected full arrangement is still loading.');
+  context.currentTime = 6;
+  full.resolve();
+  await loading;
+  assert.equal(sources.at(-1).buffer.arrangement, 'full');
+  assert.equal(sources.at(-1).offset, 6, 'A delayed full arrangement joins the live phase when it becomes ready.');
+  assert.deepEqual(counts(), { created: 1, fetched: 2 });
+}
+{
+  const bass = deferred(), full = deferred();
+  const { music, context, sources } = fixture({ fetchDelays: { bass, full } });
+  music.setArrangement('bass');
+  const loading = music.unlock();
+  music.setArrangement('full');
+  full.resolve();
+  await flushLoading();
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].buffer.arrangement, 'full', 'A loading race must use the final requested arrangement.');
+  context.currentTime = 3;
+  bass.resolve();
+  await loading;
+  assert.equal(sources.length, 1, 'A late bass decode must not replace the full arrangement or rewind it.');
+}
+{
+  const full = deferred();
+  const { music, sources } = fixture({ fetchDelays: { full } });
+  const loading = music.unlock();
+  music.setPaused(true);
+  music.setArrangement('bass');
+  full.resolve();
+  await loading;
+  assert.equal(sources.length, 0, 'Loading and arrangement changes cannot unpause music.');
+  music.setPaused(false);
+  assert.equal(sources[0].buffer.arrangement, 'bass');
+  assert.equal(sources[0].offset, 0);
+}
+{
+  const { music, sources, counts, decoded } = fixture({ failing: (name, attempt) => name === 'full' && attempt === 1 });
+  assert.equal(await music.unlock(), false);
+  assert.equal(await music.unlock(), true, 'A failed full arrangement can be retried after bass succeeds.');
+  assert.deepEqual(counts(), { created: 1, fetched: 3 }, 'Retry only the failed arrangement, keeping the decoded bass.');
+  assert.deepEqual(decoded.sort(), ['bass', 'full']);
+  assert.equal(sources[0].buffer.arrangement, 'full');
 }
 assert.equal(await createCircusMusic({ createContext: () => null }).unlock(), false);
 assert.ok(CIRCUS_MUSIC.volume > 0 && CIRCUS_MUSIC.volume < .5);
@@ -156,4 +316,4 @@ assert.equal(game.run('circusMusic.enabled'), true);
 assert.equal(game.run('circusMusic.playing'), false);
 game.run('setControlsOpen(true);setControlsOpen(false)');
 assert.equal(game.run('state.status'), 'playing');
-console.log('Circus music PASS: local PCM, seamless boundary/headroom, one decoded looping source, gesture gating, independent/master mute, phase-preserving pause, loading races/retry, suspension, restart and real game controls.');
+console.log('Circus music PASS: aligned full/bass PCM and isolated bass pulses, one active source/shared gain, phase-preserving arrangement switches, gesture gating, mute/pause, loading races and per-arrangement retry/cache, suspension, restart and real game controls.');

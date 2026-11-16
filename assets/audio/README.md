@@ -27,14 +27,22 @@ walks, stops or turns; this matches his running cadence, without resetting his
 animation phase or changing movement. Verification measures the real gait over
 three minutes at 30/60/120 fps to catch tempo drift if the movement is retuned.
 
-Regenerate locally using only Python's standard library:
+`entrance-of-the-gladiators-bass.wav` contains only those same triangle-bass
+notes, with no melody, chords or percussion. It has exactly the full mix's
+sample count and uses the same normalization gain, so both arrangements share
+their musical phase and bass level. The opening and its first living-room
+instruction panel use the isolated bass; clearing that panel brings in the full
+arrangement at the current position.
+
+Regenerate both arrangements locally using only Python's standard library:
 
 ```sh
 python3 scripts/render-circus-music.py
 ```
 
-The mono 24 kHz, 16-bit PCM mix peaks at 80%; short note envelopes and the cyclic
-render avoid clicks at the loop boundary. Default game gain remains 32%.
+Both files are mono 24 kHz, 16-bit PCM. The full mix peaks at 80%; the bass uses
+that same gain without independent normalization. Short note envelopes and the
+cyclic render avoid clicks at the loop boundary. Default game gain remains 32%.
 
 **Melody correction, 10 November 2026:** the two response bars now descend
 G5–D5–D5–C-sharp5–D5 before the renderer's octave shift. The former version
@@ -44,9 +52,10 @@ electronic instruments and volume are retained. Verification checks both
 the note sequence and the actual WAV frequencies, so stale or incorrectly
 rendered audio cannot pass simply because its editable note data is correct.
 
-The game waits for an input gesture, loads/decodes once and retains one source.
-Restart does not layer or restart music. Pausing/muting remembers the position.
-The Music toggle leaves character effects available; Sound mutes both.
+The game waits for an input gesture and retains one playing source; arrangement
+changes preserve the current musical position. Restart does not layer loops.
+Pausing/muting remembers the position. The Music toggle leaves character effects
+available; Sound mutes both.
 
 
 ## Broichan’s stun yip — real dog recording

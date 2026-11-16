@@ -44,7 +44,7 @@ import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint
 import { seededCatRandom } from "./cat-system.js?v=16-traffic";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=5-short-yip";
-import { createCircusMusic } from './circus-music.js?v=5-running-tempo';
+import { createCircusMusic } from './circus-music.js?v=6-intro-arrangement';
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
 import { LEVEL_DATA } from "./level-data.js?v=125-bedroom-desks";
@@ -1167,6 +1167,7 @@ function newState() {
     bedroomStealth,
     householdSequence: !scenario ? createHouseholdSequence() : null,
     story: createStoryProgress(),
+    introMusicComplete: Boolean(scenario || missionStartRank),
     cameraCue: null,
     camera: clonePoint(openingCamera ?? playerSpawn),
     cameraStart: clonePoint(openingCamera ?? playerSpawn),
@@ -1363,6 +1364,7 @@ function syncStoryGuidance() {
 
 function advanceStory(direction = 1) {
   advanceStoryPanel(state.story, playableStoryContent(), direction);
+  syncMusic();
   if (!state.story.active) resumeFromStory();
   storyUI?.render(); updateHud();
 }
@@ -1669,6 +1671,7 @@ function resetGame() {
   ensurePlaytestSpawn();
   startSelectedMission();
   syncStoryGuidance();
+  syncMusic();
   storyUI?.render();
   setMessage(state.message);
   updateHud();
@@ -2661,6 +2664,7 @@ function update(dt) {
       state.status = 'playing';
       clearMovementKeys();
       updateMission(0);
+      syncMusic();
     }
     return;
   }
@@ -3159,7 +3163,13 @@ function toggleCharacterSound() {
 }
 
 function syncMusic() {
+  const initialIntroPending = [state.story.active, ...state.story.queue].some(beat =>
+    beat?.taskId === 'living-room' && beat.beat === 'intro' && !beat.replay);
+  if (!state.introMusicComplete && state.status !== 'opening' && !initialIntroPending
+    && (!storyEnabled || state.story.seen.includes('living-room:intro'))) state.introMusicComplete = true;
+  circusMusic.setArrangement(state.introMusicComplete ? 'full' : 'bass');
   circusMusic.setPaused(editingFurniture || Boolean(storyUI?.editing) || !controlsPanel.hidden || Boolean(document.hidden));
+  musicToggle.dataset.arrangement = circusMusic.arrangement;
   musicToggle.dataset.playing = String(circusMusic.playing);
 }
 
@@ -3222,6 +3232,7 @@ missionLocationButton.addEventListener('click', () => {
   if (showRetrievalLocation()) updateHud();
 });
 syncStoryGuidance();
+syncMusic();
 storyUI?.render();
 updateHud();
 requestAnimationFrame(frame);
