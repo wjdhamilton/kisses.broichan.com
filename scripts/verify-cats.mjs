@@ -92,8 +92,17 @@ assert.ok(normalCatsConfig.cats.every(cat => cat.initialSurface === 'furniture')
   'The normal game must start all three cats at their distinct initial furniture spots.');
 
 const visualSignatures = identities.map(catVisualSignature);
-assert.equal(new Set(visualSignatures).size, 3,
-  'Coats and large-scale marking signatures must distinguish all three cats.');
+assert.equal(new Set(visualSignatures).size, 2,
+  'Dusky and Columbo share a black coat; Momo retains her black-and-white coat.');
+for (const cat of [CAT_CHARACTERS.dusky, CAT_CHARACTERS.columbo]) {
+  assert.equal(cat.coat, '#171b20', `${cat.label} must have a black coat.`);
+  assert.equal(cat.secondaryCoat, cat.coat, `${cat.label} must have no contrasting coat patch.`);
+  assert.equal(cat.marking, cat.coat, `${cat.label} must have no contrasting stripes or rings.`);
+  assert.equal(cat.markingStyle, 'solid', `${cat.label} must be entirely black.`);
+}
+assert.equal(CAT_CHARACTERS.momo.coat, '#252a31');
+assert.equal(CAT_CHARACTERS.momo.secondaryCoat, '#f1eee7');
+assert.equal(CAT_CHARACTERS.momo.markingStyle, 'tuxedo', 'Momo retains her existing black-and-white markings.');
 const behaviourSignatures = catsConfig.cats.map(cat => JSON.stringify({
   temperament: cat.temperament,
   reactionStyle: cat.reactionStyle,
@@ -201,7 +210,9 @@ for (const cat of createCatSystem(catsConfig).cats) {
   drawCat(context, { cat, time: 0.5 });
   const styles = context.operations.map(operation => operation.style);
   assert.ok(styles.includes(cat.coat), `${cat.label}'s main coat must be rendered.`);
-  assert.ok(styles.includes(cat.secondaryCoat), `${cat.label}'s contrasting coat must be rendered.`);
+  if (cat.markingStyle === 'tuxedo') {
+    assert.ok(styles.includes(cat.secondaryCoat), `${cat.label}'s white coat markings must be rendered.`);
+  }
   assert.ok(context.operations.some(operation => operation.type === 'text'
     && operation.text === cat.label.toUpperCase()),
   `${cat.label}'s greybox identity label must be rendered.`);

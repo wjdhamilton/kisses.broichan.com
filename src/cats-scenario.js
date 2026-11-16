@@ -149,8 +149,8 @@ export function catFurnitureRestSpots(furnitureIds = SHARED_CAT_FURNITURE_IDS) {
 
 export const SHARED_CAT_FURNITURE_SPOTS = catFurnitureRestSpots();
 
-// Working greybox identities. The names, coats and broad markings make the
-// actors readable at game scale without treating this as final character art.
+// Working identities retain the real cats' coats. Stable names/IDs and
+// behaviour distinguish Dusky and Columbo, who are both entirely black.
 export const CAT_CHARACTERS = Object.freeze({
   dusky: Object.freeze({
     id: 'reading-room-cat',
@@ -158,10 +158,10 @@ export const CAT_CHARACTERS = Object.freeze({
     temperament: 'watchful',
     reactionStyle: 'glare',
     reactionText: 'Hiss!',
-    coat: '#727985',
-    secondaryCoat: '#aeb3bc',
-    marking: '#3f4652',
-    markingStyle: 'tabby',
+    coat: '#171b20',
+    secondaryCoat: '#171b20',
+    marking: '#171b20',
+    markingStyle: 'solid',
     speed: 54,
     restSeconds: Object.freeze([18, 28]),
     floorSeconds: Object.freeze([1.4, 2.2]),
@@ -175,10 +175,10 @@ export const CAT_CHARACTERS = Object.freeze({
     temperament: 'sociable',
     reactionStyle: 'greet',
     reactionText: 'Mrrp?',
-    coat: '#c97835',
-    secondaryCoat: '#f0bd72',
-    marking: '#8e4825',
-    markingStyle: 'ginger-rings',
+    coat: '#171b20',
+    secondaryCoat: '#171b20',
+    marking: '#171b20',
+    markingStyle: 'solid',
     speed: 66,
     restSeconds: Object.freeze([10, 16]),
     floorSeconds: Object.freeze([2.8, 4.6]),

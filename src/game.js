@@ -1,7 +1,7 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=1';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=20-c-search';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=21-feline-camera';
 import { createGameHud } from './game-hud.js?v=21-c-search';
 import { mountGameInput } from './game-input.js?v=4-c-sniff-space-jump';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -25,9 +25,9 @@ import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJ
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
 import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=52-c-search";
-import { girlsScenario } from "./girls-scenario.js?v=24-c-search";
+import { girlsScenario } from "./girls-scenario.js?v=25-black-cats";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=18-c-search";
-import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=9-c-search";
+import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=10-black-cats";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=14-traffic";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=6-pa-pace";
 import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=10-c-search';
@@ -187,12 +187,12 @@ function saveTuning() {
 }
 
 // Keep roughly one living-room footprint on screen. The camera only moves
-// when Broichan leaves its central dead zone, so nearby activity stays legible
-// without pinning him rigidly to the centre of the view.
+// when Broichan leaves its small central dead zone. The wider edge margin
+// leaves room to see a jump ahead without pinning him rigidly to the centre.
 const CAMERA_WORLD_WIDTH = 855;
 const CAMERA_WORLD_HEIGHT = 630;
 const CAMERA_BASE_EDGE_MARGIN = 92;
-const CAMERA_DEAD_ZONE_SCALE = 0.6;
+const CAMERA_DEAD_ZONE_SCALE = 0.35;
 const SWEEP_BACKWARD_SPEED = 100;
 
 function clonePoint(value) {

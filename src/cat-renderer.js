@@ -19,117 +19,110 @@ function drawCatSpeech(context, cat) {
   context.fillText(cat.speech, 0, -35);
 }
 
-function drawMarkings(context, cat) {
-  context.fillStyle = cat.marking;
-  context.strokeStyle = cat.marking;
-  if (cat.markingStyle === 'tabby') {
-    context.lineWidth = 2;
-    for (const x of [-7, -2, 3]) {
-      context.beginPath();
-      context.moveTo(x, -7);
-      context.lineTo(x + 2, -2);
-      context.stroke();
-    }
-    context.beginPath();
-    context.moveTo(10, -5); context.lineTo(13, -1);
-    context.moveTo(10, 3); context.lineTo(13, 1);
-    context.stroke();
-  } else if (cat.markingStyle === 'ginger-rings') {
-    context.lineWidth = 2.2;
-    for (const x of [-6, 0, 6]) {
-      context.beginPath();
-      context.arc(x, 0, 5.5, -0.95, 0.95);
-      context.stroke();
-    }
-    context.fillStyle = cat.secondaryCoat;
-    context.beginPath();
-    context.ellipse(10.5, 1.5, 4.8, 3.4, 0, 0, Math.PI * 2);
-    context.fill();
-  } else if (cat.markingStyle === 'tuxedo') {
-    context.fillStyle = cat.secondaryCoat;
-    context.beginPath();
-    context.ellipse(4, 0, 7.5, 5.5, 0, 0, Math.PI * 2);
-    context.fill();
-    context.beginPath();
-    context.ellipse(12, 0, 4.2, 5.2, 0, 0, Math.PI * 2);
-    context.fill();
-    context.fillRect(-10, -7, 4, 3);
-    context.fillRect(-10, 4, 4, 3);
-  }
+function ellipse(context, x, y, rx, ry, fill, angle = 0) {
+  context.fillStyle = fill;
+  context.beginPath();
+  context.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
+  context.fill();
 }
 
-export function drawCat(context, { cat, time = 0 } = {}) {
+function drawCatBody(context, cat, { resting, moving, time }) {
+  const outline = '#0e1318';
+  const tuxedo = cat.markingStyle === 'tuxedo';
+  const stride = moving ? Math.sin(time * 12 + cat.x * 0.03) * 2 : 0;
+  const tailSway = moving ? Math.sin(time * 6) * 2 : 0;
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+
+  // The tail grows from the haunches and curls beside a resting cat.
+  context.beginPath(); context.moveTo(-10, 1);
+  if (resting) {
+    context.bezierCurveTo(-21, 2, -20, 13, -7, 11);
+    context.quadraticCurveTo(-2, 10, -1, 8);
+  } else {
+    context.bezierCurveTo(-19, 1, -21, -8 + tailSway, -24, -7 + tailSway);
+  }
+  context.strokeStyle = outline; context.lineWidth = 4.5; context.stroke();
+  context.strokeStyle = cat.coat; context.lineWidth = 3.2; context.stroke();
+
+  // Small lateral paws tuck under the chest when resting.
+  for (const side of [-1, 1]) {
+    const foot = tuxedo ? cat.secondaryCoat : cat.coat;
+    ellipse(context, -7 - side * stride, side * 6, 3.3, 2.3, cat.coat);
+    ellipse(context, resting ? 7 : 8 + side * stride, side * 6.2,
+      resting ? 3 : 3.8, 2, foot);
+  }
+
+  // Rounded haunches, a narrower waist and tapered shoulders. These are
+  // visual changes only; the physical cat and its perch do not move.
+  context.fillStyle = cat.coat; context.strokeStyle = outline; context.lineWidth = 0.85;
+  context.beginPath(); context.moveTo(-12, -3);
+  context.bezierCurveTo(-13, -8, -6, -9.5, -1, -7);
+  context.bezierCurveTo(3, -5.5, 7, -7.5, 10, -4.5);
+  context.quadraticCurveTo(13, 0, 10, 4.5);
+  context.bezierCurveTo(7, 7.5, 3, 5.5, -1, 7);
+  context.bezierCurveTo(-6, 9.5, -13, 8, -12, -3);
+  context.closePath(); context.fill(); context.stroke();
+  ellipse(context, -3, -1, 8.8, 5.4, '#ffffff0c', -0.05);
+  ellipse(context, -7, 0.5, 4.7, 5.7, '#00000012');
+  if (tuxedo) ellipse(context, 6, 0, 5.5, 5.3, cat.secondaryCoat);
+
+  // Overhead ears attach to opposite sides of the back of the skull.
+  // Previously both ears were on the same side of the head.
+  for (const side of [-1, 1]) {
+    context.fillStyle = cat.coat; context.strokeStyle = outline;
+    context.beginPath(); context.moveTo(4.6, side * 4);
+    context.lineTo(5.8, side * 10.5);
+    context.quadraticCurveTo(6.1, side * 11, 6.8, side * 10.3);
+    context.lineTo(11.4, side * 5.4);
+    context.closePath(); context.fill(); context.stroke();
+    context.fillStyle = '#5c4248';
+    context.beginPath(); context.moveTo(6.2, side * 5.6);
+    context.lineTo(6.5, side * 8.8); context.lineTo(9.2, side * 6);
+    context.closePath(); context.fill();
+  }
+  context.fillStyle = cat.coat;
+  context.beginPath(); context.moveTo(5.4, -4.2);
+  context.quadraticCurveTo(7.5, -7.4, 12, -6.3);
+  context.quadraticCurveTo(16, -5.7, 18, -2.7);
+  context.quadraticCurveTo(20, 0, 18, 2.7);
+  context.quadraticCurveTo(16, 5.7, 12, 6.3);
+  context.quadraticCurveTo(7.5, 7.4, 5.4, 4.2);
+  context.quadraticCurveTo(3.7, 0, 5.4, -4.2);
+  context.closePath(); context.fill(); context.stroke();
+  ellipse(context, 9.8, -0.7, 4.5, 4.1, '#ffffff09');
+
+  const muzzle = tuxedo ? cat.secondaryCoat : '#22272c';
+  ellipse(context, 16.6, -1.35, 2.5, 2.1, muzzle);
+  ellipse(context, 16.6, 1.35, 2.5, 2.1, muzzle);
+  for (const side of [-1, 1]) {
+    ellipse(context, 13.4, side * 3.35, 1.55, 0.95, '#bac77a', side * -0.3);
+    ellipse(context, 13.7, side * 3.35, 0.35, 0.85, '#0b1012');
+    context.strokeStyle = '#c3bcb27d'; context.lineWidth = 0.42;
+    context.beginPath(); context.moveTo(17, side * 2.3); context.lineTo(21, side * 5.1);
+    context.moveTo(17.5, side * 1.8); context.lineTo(22, side * 2.5); context.stroke();
+  }
+  context.fillStyle = '#a37479'; context.beginPath();
+  context.moveTo(18.2, -1.1); context.lineTo(19.6, 0);
+  context.lineTo(18.2, 1.1); context.closePath(); context.fill();
+}
+
+export function drawCat(context, { cat, time = 0, labels = true } = {}) {
   if (!cat) return;
   const renderPoint = catRenderPoint(cat);
   const angle = Math.atan2(cat.facing?.y ?? 0, cat.facing?.x ?? 1);
   const moving = cat.surface === 'floor'
     && ['wandering', 'socialising', 'returning-to-furniture'].includes(cat.mode) && !cat.waitingForRoute;
-  const bounce = moving ? Math.sin(time * 13 + cat.x * 0.03) * 1.2 : 0;
+  const bounce = moving ? Math.sin(time * 13 + cat.x * 0.03) * 0.45 : 0;
   const resting = cat.surface === 'furniture' || cat.mode === 'resting'
     || cat.mode === 'cuddling-in-room' || isCatBusyInBedroom(cat);
-  const restingScale = resting ? 0.9 : 1;
   const warningScale = cat.warningRemaining > 0 || cat.reactionRemaining > 0
-    ? 1 + Math.sin(time * 20) * 0.05 : 1;
-  context.save();
-  context.translate(renderPoint.x, renderPoint.y + bounce);
-  context.rotate(angle);
-  context.scale(warningScale, restingScale);
-
-  context.strokeStyle = '#20262e';
-  context.lineWidth = 2;
-  context.lineCap = 'round';
-  context.beginPath();
-  context.moveTo(-11, 0);
-  if (resting) {
-    context.quadraticCurveTo(-19, -11, -9, -15);
-  } else if (cat.reactionStyle === 'greet' && cat.reactionRemaining > 0) {
-    context.quadraticCurveTo(-17, -13, -14, -23);
-  } else {
-    context.quadraticCurveTo(-23, -11, -18, -21);
-  }
-  context.strokeStyle = cat.coat;
-  context.lineWidth = 5;
-  context.stroke();
-  context.strokeStyle = '#20262e';
-  context.lineWidth = 1.4;
-  context.stroke();
-
-  context.fillStyle = cat.coat;
-  context.strokeStyle = '#20262e';
-  context.lineWidth = 2;
-  context.beginPath();
-  context.ellipse(0, 0, 13, 8, 0, 0, Math.PI * 2);
-  context.fill();
-  context.stroke();
-  context.beginPath();
-  context.arc(11, 0, 7, 0, Math.PI * 2);
-  context.fill();
-  context.stroke();
-
-  context.beginPath();
-  context.moveTo(8, -5); context.lineTo(9, -12); context.lineTo(13, -6);
-  context.moveTo(13, -6); context.lineTo(17, -12); context.lineTo(18, -4);
-  context.fill();
-  context.stroke();
-  drawMarkings(context, cat);
-
-  context.fillStyle = cat.secondaryCoat;
-  context.beginPath();
-  context.ellipse(15, 0, 2.8, 3.4, 0, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = '#f0d96b';
-  context.beginPath();
-  context.arc(12.5, -2.4, 1.25, 0, Math.PI * 2);
-  context.arc(12.5, 2.4, 1.25, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = '#171b20';
-  context.beginPath();
-  context.arc(12.8, -2.4, 0.55, 0, Math.PI * 2);
-  context.arc(12.8, 2.4, 0.55, 0, Math.PI * 2);
-  context.fill();
-
-  context.rotate(-angle);
-  context.scale(1 / warningScale, 1 / restingScale);
+    ? 1 + Math.sin(time * 20) * 0.035 : 1;
+  context.save(); context.translate(renderPoint.x, renderPoint.y + bounce);
+  context.save(); context.rotate(angle); context.scale(warningScale, resting ? 0.94 : 1);
+  drawCatBody(context, cat, { resting, moving, time });
+  context.restore();
+  if (!labels) { context.restore(); return; }
   context.font = '800 8px system-ui, sans-serif';
   context.fillStyle = '#f0f2f6';
   context.textAlign = 'center';

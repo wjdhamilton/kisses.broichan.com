@@ -119,7 +119,11 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [x] Keep the Lego scatter clear of the applied reading chair and leave a collision-clear tail-sweep approach/path to the tub; check the full swept segment before movement or receipt. Preserve every block, accepted furniture and genuine visible-tail contact. Clearance/search spacing remains provisional — corrected 10 November 2026.
 - [x] While the tail visibly touches Lego during an active sweep, move each block toward the tub at least as fast as Broichan’s current tail-first movement, including diagonals; retain a 45-unit/second minimum when he is still. A block stops when contact ends.
 
+- [x] Start the normal camera follow sooner so Broichan has more visible room for jumps; widen edge margins with the provisional 0.35 dead-zone scale and retain zoom/cue/world-edge behaviour — implemented 16 November 2026.
+
 ## Cats
+
+- [x] Improve the overhead cat drawing, including paired ears on opposite sides of the head, feline proportions and readable paws/tail; correct Dusky and Columbo to entirely black coats while retaining Momo’s black-and-white markings — implemented 16 November 2026.
 
 - [x] Implement the optional “Pesky kitties” challenge from `kisses-story-plan (5).json`: three separate real slowdowns unlock its authored introduction/hints; one visible B recruits Lucy for all three cats, one at a time. Delivered cats remain busy in her bedroom until restart, with no Lucy ownership, roaming, slowdown or recollection. Retain optional progress across chapters; safely pause collection for Lego after finishing any held cat, then resume. Keep panels/replay and mandatory completion gates independent — implemented 16 November 2026 on `codex/optional-cat-challenge`.
 - [ ] Playtest optional cat-collection pacing, bedroom landing positions and congestion alongside the living-room and Lego tasks. Supplemental dialogue/retry configuration and shared navigation tuning remain provisional; preserve three distinct slowdown encounters, one B recruitment, busy delivered cats and optional completion.

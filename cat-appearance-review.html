@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cats · appearance study</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;padding:30px;background:#20282c;color:#f8edda;font:16px system-ui,sans-serif}
+  main{max-width:1100px;margin:auto}h1{font-size:27px;margin:0 0 8px}p{color:#c5cecd;line-height:1.5}
+  .controls{display:flex;flex-wrap:wrap;gap:15px;align-items:center;margin:22px 0}button,select,a{font:inherit;color:inherit}
+  button,select{background:#354246;border:1px solid #61716e;padding:8px 12px;border-radius:8px}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.card{border:1px solid #5e6869;border-radius:12px;overflow:hidden;background:#283532}
+  h2{font-size:19px;margin:17px 20px 3px}.card p{margin:0 20px 15px;font-size:14px}canvas{display:block;width:100%;height:338px}
+  @media(max-width:720px){body{padding:18px}.grid{grid-template-columns:1fr}}
+</style>
+<main>
+  <h1>Cats · appearance study</h1>
+  <p>The same cat drawing used in the house, enlarged and at game size.</p>
+  <div class="controls">
+    <label>Facing <select id="direction"><option value="0">Right</option><option value="1.5707963267948966">Down</option><option value="3.141592653589793">Left</option><option value="-1.5707963267948966">Up</option></select></label>
+    <label>Pose <select id="pose"><option value="resting">Resting</option><option value="wandering">Walking</option><option value="carried">Carried</option><option value="busy-in-room">Busy in Lucy’s room</option></select></label>
+    <button id="pause" type="button" aria-pressed="false">Pause</button>
+    <a href="/?scenario=cats">Cats in the house</a>
+    <a href="character-motion-review.html">Broichan’s movement study</a>
+  </div>
+  <div class="grid">
+    <section class="card"><h2>Dusky</h2><p>All black · watchful</p><canvas data-cat="dusky" aria-label="Dusky at four times and normal game size"></canvas></section>
+    <section class="card"><h2>Columbo</h2><p>All black · sociable</p><canvas data-cat="columbo" aria-label="Columbo at four times and normal game size"></canvas></section>
+    <section class="card"><h2>Momo</h2><p>Black and white · restless</p><canvas data-cat="momo" aria-label="Momo at four times and normal game size"></canvas></section>
+  </div>
+</main>
+<script type="module">
+  import {drawCat} from './src/cat-renderer.js?v=12-feline';
+  import {CAT_CHARACTERS} from './src/cats-scenario.js?v=10-black-cats';
+  const direction=document.querySelector('#direction'),pose=document.querySelector('#pose'),pause=document.querySelector('#pause');
+  const cards=[...document.querySelectorAll('canvas')].map(canvas=>({canvas,identity:CAT_CHARACTERS[canvas.dataset.cat]}));
+  let paused=false,previous=0,time=0;
+  pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Play':'Pause';pause.setAttribute('aria-pressed',String(paused));};
+  function frame(now){
+    time+=paused?0:Math.min(.05,previous?(now-previous)/1000:0);previous=now;
+    const angle=Number(direction.value),mode=pose.value;
+    for(const {canvas,identity} of cards){
+      const width=canvas.clientWidth,height=canvas.clientHeight,ratio=devicePixelRatio||1;
+      if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
+        canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+      }
+      const ctx=canvas.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);
+      ctx.fillStyle='#a27661';ctx.fillRect(0,0,width,242);
+      ctx.strokeStyle='#b28772';ctx.lineWidth=1;
+      for(let x=0;x<width;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,242);ctx.stroke();}
+      ctx.fillStyle='#89929b';ctx.fillRect(0,242,width,height-242);
+      ctx.fillStyle='#f7f1e6';ctx.font='600 12px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='top';
+      ctx.fillText('Enlarged · 4×',12,11);ctx.fillStyle='#172027';ctx.fillText('Game size · 1×',12,254);
+      const cat={...identity,x:0,y:0,radius:12,facing:{x:Math.cos(angle),y:Math.sin(angle)},mode,
+        surface:mode==='carried'?'carried':'floor',busy:mode==='busy-in-room',busyActivity:mode==='busy-in-room'?'lucy-bedroom':null,
+        carriedBy:mode==='carried'?'lucy':null,waitingForRoute:false,warningRemaining:0,reactionRemaining:0,speechRemaining:0};
+      for(const [scale,y] of [[4,132],[1,296]]){
+        ctx.save();ctx.translate(width/2,y);ctx.scale(scale,scale);drawCat(ctx,{cat,time,labels:false});ctx.restore();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</html>

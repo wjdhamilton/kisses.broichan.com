@@ -1,7 +1,7 @@
 import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=52-c-search';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
-import { addFurniturePath } from './cat-renderer.js?v=11-c-search';
+import { addFurniturePath } from './cat-renderer.js?v=12-feline';
 import { furnitureVisualLayer } from './cat-occlusion.js?v=7-c-search';
 import { furnitureBounds } from './furniture-placements.js?v=114-bedroom-desks';
 
