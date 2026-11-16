@@ -1,4 +1,6 @@
 import { isSightBlocked } from './visibility.js?v=1';
+import { sweptCircleTouchesSolid } from './collision-geometry.js?v=3-swept-circles';
+import { isRoutePending, routePoints } from './navigation-result.js?v=1';
 
 export const CAT_PROTOTYPE = Object.freeze({
   radius: 13,
@@ -119,6 +121,7 @@ function createCat(config, index) {
     route: [],
     routeIndex: 0,
     routeTarget: null,
+    routePending: false,
     waitingForRoute: false,
     replanRemaining: 0,
     blockedFor: 0,
@@ -235,6 +238,7 @@ export function reserveCatForLucy(system, id) {
   cat.route = [];
   cat.routeIndex = 0;
   cat.routeTarget = null;
+  cat.routePending = false;
   cat.waitingForRoute = false;
   return true;
 }
@@ -255,6 +259,8 @@ export function releaseCatReservation(system, id) {
   cat.route = cloneRoute(resume?.route);
   cat.routeIndex = resume?.routeIndex ?? 0;
   cat.routeTarget = resume?.routeTarget ? { ...resume.routeTarget } : null;
+  cat.routePending = false;
+  cat.replanRemaining = 0;
   return true;
 }
 
@@ -320,6 +326,7 @@ export function settleCatWithLucy(system, id, position = null, { isClear } = {})
   cat.route = [];
   cat.routeIndex = 0;
   cat.routeTarget = null;
+  cat.routePending = false;
   cat.activityTimer = Infinity;
   cat.speech = 'Purr…';
   cat.speechRemaining = 1.8;
@@ -371,6 +378,7 @@ export function releaseCatFromLucy(system, id, { isClear } = {}) {
   cat.route = [];
   cat.routeIndex = 0;
   cat.routeTarget = null;
+  cat.routePending = false;
   cat.activityTimer = 0;
   cat.speech = 'Mrrp!';
   cat.speechRemaining = 1.2;
@@ -526,18 +534,29 @@ function socialDestination(system, cat, context) {
 
 function requestRoute(cat, target, context) {
   cat.routeTarget = { ...target };
+  cat.mode = target.kind === 'furniture-return'
+    ? 'returning-to-furniture' : target.kind === 'social' ? 'socialising' : 'wandering';
   const planned = context.planRoute?.(cat, target);
-  if (planned === null) {
+  cat.routePending = isRoutePending(planned);
+  if (cat.routePending) {
+    cat.waitingForRoute = true;
+    cat.replanRemaining = 0;
+    return false;
+  }
+  const points = planned === undefined ? [{ ...target }] : routePoints(planned);
+  if (!points) {
     cat.waitingForRoute = true;
     cat.replanRemaining = CAT_PROTOTYPE.routeReplanDelay;
     return false;
   }
-  cat.route = planned?.length ? cloneRoute(planned) : [{ ...target }];
+  cat.route = points.length ? cloneRoute(points) : [{ ...target }];
   cat.routeIndex = 0;
   cat.waitingForRoute = false;
   cat.replanRemaining = 0;
-  cat.mode = target.kind === 'furniture-return'
-    ? 'returning-to-furniture' : target.kind === 'social' ? 'socialising' : 'wandering';
+  if (cat.surface !== 'furniture' || catPathStatus(cat, cat, cat, context).clear) {
+    cat.surface = 'floor';
+    cat.furnitureContext = null;
+  }
   return true;
 }
 
@@ -589,18 +608,27 @@ function beginFurnitureReturn(cat, system, context, { cycleCandidate = false } =
   cat.route = [];
   cat.routeIndex = 0;
   cat.routeTarget = null;
+  cat.routePending = false;
   cat.waitingForRoute = false;
   cat.replanRemaining = 0;
   cat.blockedFor = 0;
   cat.blockedById = null;
   cat.mode = 'returning-to-furniture';
-  cat.surface = 'floor';
-  cat.furnitureContext = null;
+  if (cat.surface !== 'furniture' || catPathStatus(cat, cat, cat, context).clear) {
+    cat.surface = 'floor';
+    cat.furnitureContext = null;
+  }
   for (const target of candidates.slice(0, CAT_PROTOTYPE.returnRouteAttemptLimit)) {
-    const planned = context.planRoute?.(cat, target);
-    if (planned === null) continue;
     cat.routeTarget = { ...target };
-    cat.route = planned?.length ? cloneRoute(planned) : [{ ...target }];
+    const planned = context.planRoute?.(cat, target);
+    if (isRoutePending(planned)) {
+      cat.routePending = true;
+      cat.waitingForRoute = true;
+      return false;
+    }
+    const points = planned === undefined ? [{ ...target }] : routePoints(planned);
+    if (!points) continue;
+    cat.route = points.length ? cloneRoute(points) : [{ ...target }];
     cat.waitingForRoute = false;
     return true;
   }
@@ -633,6 +661,7 @@ function chooseActivity(system, cat, context, { abandonCurrent = false } = {}) {
     target = pool[index];
   }
   if (!requestRoute(cat, target, context)) {
+    if (cat.routePending) return false;
     cat.route = [];
     cat.routeIndex = 0;
     cat.routeTarget = null;
@@ -643,9 +672,7 @@ function chooseActivity(system, cat, context, { abandonCurrent = false } = {}) {
     return false;
   }
   cat.activityCount += 1;
-  cat.surface = 'floor';
   cat.fleeingFromPlayer = false;
-  cat.furnitureContext = null;
   return true;
 }
 
@@ -663,9 +690,10 @@ function tryYield(cat, desired, blocker, context, dt) {
   const step = Math.min(speed * 0.45 * dt, 5);
   for (const direction of directions) {
     const next = { x: cat.x + direction.x * step, y: cat.y + direction.y * step };
-    if (!context.canStand(cat, next)) continue;
+    if (!catPathStatus(cat, cat, next, context).clear) continue;
     cat.x = next.x;
     cat.y = next.y;
+    cat.moving = true;
     cat.facing = { ...direction };
     cat.lastClearPoint = { ...next };
     cat.route = [];
@@ -697,10 +725,58 @@ function arrive(cat, system) {
   cat.route = [];
   cat.routeIndex = 0;
   cat.routeTarget = null;
+  cat.routePending = false;
   cat.waitingForRoute = false;
   cat.blockedFor = 0;
   cat.blockedById = null;
   cat.fleeingFromPlayer = false;
+}
+
+function catPathStatus(cat, from, to, context) {
+  if ((context.solids ?? []).some(solid => sweptCircleTouchesSolid(from, to, cat.radius, solid))) {
+    return { clear: false, blocker: null };
+  }
+  const preciseClear = !context.canTraverse || context.canTraverse(cat, from, to);
+  const samples = Math.max(1, Math.ceil(distance(from, to) / 3));
+  for (let sample = 1; sample <= samples; sample += 1) {
+    const fraction = sample / samples;
+    const point = {
+      x: from.x + (to.x - from.x) * fraction,
+      y: from.y + (to.y - from.y) * fraction,
+    };
+    const blocker = context.blockerAt?.(cat, point) ?? null;
+    if (blocker || (context.canStand && !context.canStand(cat, point))) {
+      return { clear: false, blocker };
+    }
+  }
+  return { clear: preciseClear, blocker: null };
+}
+
+function evadeNearbyPlayer(cat, dt, context) {
+  // Broichan can walk through a grounded cat's navigation footprint. Keep a
+  // nearby flight physical while its queued route catches up to the live cast.
+  const player = context.player;
+  if (cat.surface !== 'floor' || !cat.fleeingFromPlayer || !player) return false;
+  if (context.blockerAt?.(cat, player)?.id !== (player.id ?? 'player')) return false;
+  const speed = Math.max(cat.speed ?? 60, CAT_PROTOTYPE.fleeSpeed);
+  const safeGap = cat.radius + (player.radius ?? 12) + speed * dt * 2 + 4;
+  if (distance(cat, player) > (cat.routePending ? CAT_PROTOTYPE.reactionRange : safeGap)) return false;
+  const away = Math.atan2(cat.y - player.y, cat.x - player.x);
+  const step = speed * dt;
+  let best = null;
+  for (const offset of [0, 1, -1, 2, -2, 3, -3, 4]) {
+    const angle = away + offset * Math.PI / 4;
+    const next = { x: cat.x + Math.cos(angle) * step, y: cat.y + Math.sin(angle) * step };
+    if ((!best || distance(next, player) > distance(best, player))
+      && distance(next, player) > distance(cat, player)
+      && catPathStatus(cat, cat, next, context).clear) best = next;
+  }
+  if (!best) return false;
+  cat.facing = normalise({ x: best.x - cat.x, y: best.y - cat.y });
+  cat.x = best.x; cat.y = best.y;
+  cat.moving = true;
+  cat.lastClearPoint = { ...best };
+  return true;
 }
 
 function advanceCat(cat, system, dt, context) {
@@ -715,73 +791,95 @@ function advanceCat(cat, system, dt, context) {
     else chooseActivity(system, cat, context);
     return;
   }
+  if (evadeNearbyPlayer(cat, dt, context)) return;
+  if (cat.surface === 'floor' && context.trafficStep?.(cat, target, dt,
+    cat.fleeingFromPlayer ? Math.max(cat.speed ?? 60, CAT_PROTOTYPE.fleeSpeed) : cat.speed ?? 60)) {
+    cat.waitingForRoute = !cat.moving;
+    return;
+  }
   if (!cat.route.length) {
     cat.waitingForRoute = true;
-    cat.blockedFor += dt;
-    if (cat.blockedFor >= CAT_PROTOTYPE.blockedRetargetDelay) {
-      if (target.kind === 'furniture-return') beginFurnitureReturn(cat, system, context, { cycleCandidate: true });
-      else beginFurnitureReturn(cat, system, context);
+    if (cat.routePending) {
+      if (!requestRoute(cat, target, context)) {
+        if (!cat.routePending && target.kind === 'furniture-return') {
+          beginFurnitureReturn(cat, system, context, { cycleCandidate: true });
+        }
+        evadeNearbyPlayer(cat, dt, context);
+        return;
+      }
+    } else {
+      if (!cat.trafficWaiting && !cat.trafficYielding) cat.blockedFor += dt;
+      if (!cat.trafficWaiting && !cat.trafficYielding && cat.blockedFor >= CAT_PROTOTYPE.blockedRetargetDelay) {
+        if (target.kind === 'furniture-return') beginFurnitureReturn(cat, system, context, { cycleCandidate: true });
+        else beginFurnitureReturn(cat, system, context);
+        return;
+      }
+      if (cat.replanRemaining > 0 || !requestRoute(cat, target, context)) return;
+    }
+  }
+  const speed = cat.fleeingFromPlayer
+    ? Math.max(cat.speed ?? 60, CAT_PROTOTYPE.fleeSpeed) : cat.speed ?? 60;
+  // A perched cat owns a separate floor access point. Keep it raised if a
+  // walker occupies that landing while its asynchronous outing is planned.
+  if (cat.surface === 'furniture' && !catPathStatus(cat, cat, cat, context).clear) {
+    cat.waitingForRoute = true;
+    return;
+  }
+  let budget = speed * dt;
+  while (budget > 0) {
+    // Shortcuts must clear the cat's entire body, the live cast and the floor.
+    // Bound the lookahead so a long authored route cannot monopolise a frame.
+    for (let skipped = 0; skipped < 4 && cat.routeIndex + 1 < cat.route.length; skipped += 1) {
+      if (!catPathStatus(cat, cat, cat.route[cat.routeIndex + 1], context).clear) break;
+      cat.routeIndex += 1;
+    }
+    const waypoint = cat.route[cat.routeIndex];
+    if (!waypoint) { arrive(cat, system); return; }
+    const delta = { x: waypoint.x - cat.x, y: waypoint.y - cat.y };
+    const remaining = Math.hypot(delta.x, delta.y);
+    if (remaining <= 0.001) {
+      cat.routeIndex += 1;
+      if (cat.routeIndex >= cat.route.length) { arrive(cat, system); return; }
+      continue;
+    }
+    const direction = normalise(delta);
+    const step = Math.min(remaining, budget);
+    const next = { x: cat.x + direction.x * step, y: cat.y + direction.y * step };
+    const path = catPathStatus(cat, cat, next, context);
+    if (!path.clear) {
+      // Earlier waypoints may already have consumed part of this frame.
+      const waitingTime = speed > 0 ? budget / speed : 0;
+      cat.waitingForRoute = true;
+      if (!cat.trafficWaiting && !cat.trafficYielding) cat.blockedFor += waitingTime;
+      cat.blockedById = path.blocker?.id ?? 'geometry';
+      if (!context.trafficStep && cat.blockedFor >= CAT_PROTOTYPE.blockedYieldDelay && path.blocker
+        && tryYield(cat, direction, path.blocker, context, waitingTime)) return;
+      if (cat.replanRemaining <= 0) {
+        cat.route = [];
+        cat.routeIndex = 0;
+        cat.replanRemaining = CAT_PROTOTYPE.routeReplanDelay;
+      }
+      if (!cat.trafficWaiting && !cat.trafficYielding && cat.blockedFor >= CAT_PROTOTYPE.blockedRetargetDelay) {
+        if (target.kind === 'furniture-return') beginFurnitureReturn(cat, system, context, { cycleCandidate: true });
+        else beginFurnitureReturn(cat, system, context);
+      }
       return;
     }
-    if (cat.replanRemaining > 0 || !requestRoute(cat, target, context)) return;
-  }
-  const waypoint = cat.route[cat.routeIndex];
-  if (!waypoint) {
-    arrive(cat, system);
-    return;
-  }
-  const delta = { x: waypoint.x - cat.x, y: waypoint.y - cat.y };
-  const remaining = Math.hypot(delta.x, delta.y);
-  if (remaining <= 0.001) {
-    cat.routeIndex += 1;
-    if (cat.routeIndex >= cat.route.length) arrive(cat, system);
-    return;
-  }
-  const direction = normalise(delta);
-  const step = Math.min(remaining,
-    (cat.fleeingFromPlayer ? Math.max(cat.speed ?? 60, CAT_PROTOTYPE.fleeSpeed) : cat.speed ?? 60) * dt);
-  const next = { x: cat.x + direction.x * step, y: cat.y + direction.y * step };
-  // A fleeing cat can cover several units in one frame. Check the swept
-  // route so a fast dart cannot skip a thin wall or another actor.
-  let blocker = null;
-  let pathClear = true;
-  const samples = Math.max(1, Math.ceil(step / 3));
-  for (let sample = 1; sample <= samples; sample += 1) {
-    const point = { x: cat.x + direction.x * step * sample / samples,
-      y: cat.y + direction.y * step * sample / samples };
-    blocker = context.blockerAt?.(cat, point) ?? null;
-    if (blocker || (context.canStand && !context.canStand(cat, point))) {
-      pathClear = false;
-      break;
+    cat.waitingForRoute = false;
+    cat.blockedFor = 0;
+    cat.blockedById = null;
+    cat.surface = 'floor';
+    cat.furnitureContext = null;
+    cat.x = next.x;
+    cat.y = next.y;
+    cat.moving = true;
+    cat.facing = direction;
+    cat.lastClearPoint = { ...next };
+    budget -= step;
+    if (remaining <= step + 0.001) {
+      cat.routeIndex += 1;
+      if (cat.routeIndex >= cat.route.length) { arrive(cat, system); return; }
     }
-  }
-  if (!pathClear) {
-    cat.waitingForRoute = true;
-    cat.blockedFor += dt;
-    cat.blockedById = blocker?.id ?? 'geometry';
-    if (cat.blockedFor >= CAT_PROTOTYPE.blockedYieldDelay && blocker
-      && tryYield(cat, direction, blocker, context, dt)) return;
-    if (cat.replanRemaining <= 0) {
-      cat.route = [];
-      cat.routeIndex = 0;
-      cat.replanRemaining = CAT_PROTOTYPE.routeReplanDelay;
-    }
-    if (cat.blockedFor >= CAT_PROTOTYPE.blockedRetargetDelay) {
-      if (target.kind === 'furniture-return') beginFurnitureReturn(cat, system, context, { cycleCandidate: true });
-      else beginFurnitureReturn(cat, system, context);
-    }
-    return;
-  }
-  cat.waitingForRoute = false;
-  cat.blockedFor = 0;
-  cat.blockedById = null;
-  cat.x = next.x;
-  cat.y = next.y;
-  cat.facing = direction;
-  cat.lastClearPoint = { ...next };
-  if (remaining <= step + 0.001) {
-    cat.routeIndex += 1;
-    if (cat.routeIndex >= cat.route.length) arrive(cat, system);
   }
 }
 
@@ -801,6 +899,7 @@ function reactToPlayer(cat, system, context, dt) {
     const spot = cat.furnitureRestSpots[cat.routeTarget?.furnitureSpotIndex];
     context.onFurnitureRetreat?.(cat, spot);
     if (started) advanceCat(cat, system, dt, context);
+    else evadeNearbyPlayer(cat, dt, context);
     return true;
   }
   return false;
@@ -823,6 +922,7 @@ export function shooCatsFromFurniture(system, furnitureId, context = {}) {
     cat.surface = 'floor'; cat.furnitureContext = null;
     cat.mode = 'resting'; cat.activityTimer = 0;
     cat.route = []; cat.routeIndex = 0; cat.routeTarget = null;
+    cat.routePending = false;
     cat.waitingForRoute = false; cat.replanRemaining = 0; cat.blockedFor = 0; cat.blockedById = null;
     cat.fleeingFromPlayer = false;
     cat.speech = 'Mrrp!'; cat.speechRemaining = 1.2;
@@ -835,6 +935,7 @@ export function shooCatsFromFurniture(system, furnitureId, context = {}) {
 export function updateCats(system, dt, context = {}) {
   if (!system) return;
   for (const cat of [...system.cats].sort((left, right) => left.id.localeCompare(right.id))) {
+    cat.moving = false;
     cat.warningRemaining = Math.max(0, cat.warningRemaining - dt);
     cat.reactionRemaining = Math.max(0, cat.reactionRemaining - dt);
     cat.reactionCooldownRemaining = Math.max(0, cat.reactionCooldownRemaining - dt);

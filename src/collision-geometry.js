@@ -73,6 +73,49 @@ export function circleTouchesSolid(x, y, radius, solid) {
   throw new Error(`Unsupported collision shape: ${solid.type}`);
 }
 
+// Sweep a whole circular body, including both endpoints. Rounded rectangle
+// corners need their own circles; expanding only the bounding box would
+// reject valid routes around furniture corners.
+export function sweptCircleTouchesSolid(from, to, radius, solid) {
+  const segmentCircle = (start, end, x, y, clearance) => {
+    const dx = end.x - start.x, dy = end.y - start.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared > 0
+      ? Math.max(0, Math.min(1, ((x - start.x) * dx + (y - start.y) * dy) / lengthSquared)) : 0;
+    return Math.hypot(start.x + dx * t - x, start.y + dy * t - y) < clearance;
+  };
+  const clearance = Math.max(0, radius - 0.000001);
+  if (solid.type === 'circle') {
+    return segmentCircle(from, to, solid.x, solid.y, clearance + solid.radius);
+  }
+  if (!['rect', 'rotated-rect'].includes(solid.type)) throw new Error(`Unsupported collision shape: ${solid.type}`);
+  const start = localPoint(from, solid), end = localPoint(to, solid);
+  const { x, y, width, height } = solid;
+  if (Math.max(start.x, end.x) < x - clearance || Math.min(start.x, end.x) > x + width + clearance
+    || Math.max(start.y, end.y) < y - clearance || Math.min(start.y, end.y) > y + height + clearance) return false;
+  const segmentRect = rect => {
+    let enter = 0, exit = 1;
+    for (const [origin, delta, minimum, maximum] of [
+      [start.x, end.x - start.x, rect.x, rect.x + rect.width],
+      [start.y, end.y - start.y, rect.y, rect.y + rect.height],
+    ]) {
+      if (Math.abs(delta) < 0.000000001) {
+        if (origin < minimum || origin > maximum) return false;
+      } else {
+        const first = (minimum - origin) / delta, second = (maximum - origin) / delta;
+        enter = Math.max(enter, Math.min(first, second));
+        exit = Math.min(exit, Math.max(first, second));
+        if (enter > exit) return false;
+      }
+    }
+    return true;
+  };
+  return segmentRect({ x: x - clearance, y, width: width + 2 * clearance, height })
+    || segmentRect({ x, y: y - clearance, width, height: height + 2 * clearance })
+    || [[x, y], [x + width, y], [x, y + height], [x + width, y + height]]
+      .some(([cornerX, cornerY]) => segmentCircle(start, end, cornerX, cornerY, clearance));
+}
+
 // Prepared colliders are immutable snapshots for a collision world's lifetime.
 // Keep the public query above fresh: callers may move a raw solid in place.
 export function prepareCollider(solid) {

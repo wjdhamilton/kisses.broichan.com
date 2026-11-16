@@ -2,9 +2,10 @@
 // mess created during real travel. Mandatory route completion stays in the
 // encounter coordinator so its state-transition order remains explicit.
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
-import { activeCatFurnitureSpot, releaseCatReservation } from './cat-system.js?v=13-floor-return-flight';
-import { GIRLS_PROTOTYPE, distance, normalise, startRoute, plannedRoute, canGirlStand }
-  from './girls-behaviour-core.js?v=3-personal-cooldowns';
+import { activeCatFurnitureSpot, releaseCatReservation } from './cat-system.js?v=16-traffic';
+import { GIRLS_PROTOTYPE, distance, normalise, startRoute, plannedRoute, canGirlStand,
+  isRoutePending, waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation }
+  from './girls-behaviour-core.js?v=5-jump-landing';
 
 function randomUnit(encounter) {
   const value = Number(encounter.random());
@@ -21,21 +22,8 @@ function beginCouchAcrobatics(girl, encounter, context) {
   if (!couch || !(couch.girlIds ?? ['julia']).includes(girl.id)) return false;
   if (context.seatAvailable?.(couch.furnitureId) === false) return false;
   if (randomUnit(encounter) >= (couch.chance ?? 0.24)) return false;
-  const route = plannedRoute(context, girl, couch.approach);
-  if (!route) return false;
-  girl.acrobatics = {
-    approach: { ...couch.approach },
-    seated: { ...couch.seated },
-    stand: { ...couch.stand },
-    direction: normalise(couch.direction ?? { x: 0, y: 1 }),
-    elapsed: 0,
-    progress: 0,
-    blockedFor: 0,
-  };
-  girl.speech = 'I’m going over the sofa!';
-  girl.speechRemaining = 1.8;
-  startRoute(girl, 'approaching-couch', route);
-  return true;
+  girl.pendingRoamRoute = { kind: 'couch', goal: { ...couch.approach }, couch };
+  return pollRoamRoute(girl, encounter, context);
 }
 
 function seatOccupied(girl, encounter, seat, context) {
@@ -70,23 +58,53 @@ function beginFurnitureSit(girl, encounter, context) {
     for (const approach of candidate.approaches) {
       if (!canGirlStand(girl, approach, encounter, context)) continue;
       if (!seatPathClear(girl, candidate, approach, context)) continue;
-      const route = plannedRoute(context, girl, approach);
-      if (!route) continue;
-      girl.seat = {
-        furnitureId: candidate.furnitureId,
-        point: { ...candidate.point }, approach: { ...approach },
-        approaches: candidate.approaches.map(point => ({ ...point })),
-        elapsed: 0,
-        remaining: GIRLS_PROTOTYPE.furnitureSitMin + randomUnit(encounter)
-          * (GIRLS_PROTOTYPE.furnitureSitMax - GIRLS_PROTOTYPE.furnitureSitMin),
-      };
-      girl.speech = 'A little sit down.';
-      girl.speechRemaining = 1.4;
-      startRoute(girl, 'approaching-seat', route);
-      return true;
+      girl.pendingRoamRoute = { kind: 'seat', goal: { ...approach }, candidate };
+      if (pollRoamRoute(girl, encounter, context)) return true;
     }
   }
   return false;
+}
+
+function pollRoamRoute(girl, encounter, context) {
+  const request = girl.pendingRoamRoute;
+  if (!request) return false;
+  if ((request.kind === 'seat' && (seatOccupied(girl, encounter, request.candidate, context)
+      || context.seatAvailable?.(request.candidate.furnitureId) === false))
+    || (request.kind === 'couch' && context.seatAvailable?.(request.couch.furnitureId) === false)
+    || (request.kind !== 'visit' && context.cuddleChaseAggressive)) {
+    cancelGirlNavigation(girl);
+    resetRoamTimer(girl, encounter);
+    return false;
+  }
+  const route = plannedRoute(context, girl, request.goal);
+  if (isRoutePending(route)) {
+    waitForGirlRoute(girl, 'roam');
+    return true;
+  }
+  girl.pendingRoamRoute = null;
+  clearGirlRouteWait(girl, 'roam');
+  if (!route) { resetRoamTimer(girl, encounter); return false; }
+  if (request.kind === 'couch') {
+    const couch = request.couch;
+    girl.acrobatics = { approach: { ...couch.approach }, seated: { ...couch.seated },
+      stand: { ...couch.stand }, direction: normalise(couch.direction ?? { x: 0, y: 1 }),
+      elapsed: 0, progress: 0, blockedFor: 0 };
+    girl.speech = 'I’m going over the sofa!'; girl.speechRemaining = 1.8;
+    startRoute(girl, 'approaching-couch', route);
+  } else if (request.kind === 'seat') {
+    const candidate = request.candidate;
+    girl.seat = { furnitureId: candidate.furnitureId, point: { ...candidate.point },
+      approach: { ...request.goal }, approaches: candidate.approaches.map(point => ({ ...point })),
+      elapsed: 0, remaining: GIRLS_PROTOTYPE.furnitureSitMin + randomUnit(encounter)
+        * (GIRLS_PROTOTYPE.furnitureSitMax - GIRLS_PROTOTYPE.furnitureSitMin) };
+    girl.speech = 'A little sit down.'; girl.speechRemaining = 1.4;
+    startRoute(girl, 'approaching-seat', route);
+  } else {
+    girl.roamTargetLabel = request.target.label;
+    girl.speech = `Off to ${request.target.label}.`; girl.speechRemaining = 1.5;
+    startRoute(girl, 'roaming-to-destination', route);
+  }
+  return true;
 }
 
 export function beginSeatExit(girl) {
@@ -150,10 +168,15 @@ export function advanceFurnitureSit(girl, encounter, dt, context) {
   } else {
     const pendingRoute = seat.pendingRoute;
     const pendingOrigin = seat.pendingOrigin;
-    girl.seat = null;
     if (pendingRoute) {
       const route = pendingOrigin && distance(girl, pendingOrigin) > 0.001
         ? plannedRoute(context, girl, pendingRoute[pendingRoute.length - 1]) : pendingRoute;
+      if (isRoutePending(route)) {
+        waitForGirlRoute(girl, 'cat-landing');
+        return;
+      }
+      clearGirlRouteWait(girl, 'cat-landing');
+      girl.seat = null;
       if (route) startRoute(girl, 'going-to-cat', route);
       else {
         releaseCatReservation(context.cats, girl.catTask?.targetCatId);
@@ -165,13 +188,17 @@ export function advanceFurnitureSit(girl, encounter, dt, context) {
         context.onLucyRouteBlocked?.();
       }
     }
-    else { girl.mode = 'mischief'; resetRoamTimer(girl, encounter); }
+    else { girl.seat = null; girl.mode = 'mischief'; resetRoamTimer(girl, encounter); }
   }
 }
 
 export function beginRoamActivity(girl, encounter, context) {
-  if (beginCouchAcrobatics(girl, encounter, context)) return true;
-  if (beginFurnitureSit(girl, encounter, context)) return true;
+  if (girl.pendingRoamRoute) return pollRoamRoute(girl, encounter, context);
+  if (girl.pendingNavigationPurpose) return false;
+  if (!context.cuddleChaseAggressive) {
+    if (beginCouchAcrobatics(girl, encounter, context)) return true;
+    if (beginFurnitureSit(girl, encounter, context)) return true;
+  }
   const targets = (encounter.config.roamTargets ?? [])
     .filter(target => target.id !== girl.roamTargetId && distance(girl, target.position) > 80);
   if (!targets.length) {
@@ -182,16 +209,8 @@ export function beginRoamActivity(girl, encounter, context) {
   // Even a destination rejected before departure should not be selected
   // repeatedly while another actor keeps occupying it.
   girl.roamTargetId = target.id;
-  const route = plannedRoute(context, girl, target.position);
-  if (!route) {
-    resetRoamTimer(girl, encounter);
-    return false;
-  }
-  girl.roamTargetLabel = target.label;
-  girl.speech = `Off to ${target.label}.`;
-  girl.speechRemaining = 1.5;
-  startRoute(girl, 'roaming-to-destination', route);
-  return true;
+  girl.pendingRoamRoute = { kind: 'visit', goal: { ...target.position }, target };
+  return pollRoamRoute(girl, encounter, context);
 }
 
 function chooseWander(girl, encounter) {
@@ -218,6 +237,15 @@ export function recordGirlTravel(girl, encounter, step, context) {
 }
 
 export function advanceGirlWander(girl, encounter, dt, context) {
+  const trafficTarget = girl.pendingChaseRoute?.target ?? girl.pendingRoamRoute?.goal
+    ?? girl.pendingCatApproach?.candidates[girl.pendingCatApproach.index]
+    ?? (girl.pendingNavigationPurpose === 'lego' ? girl.spawn : null)
+    ?? (girl.wanderPause <= 0 && girl.wanderRemaining > 0
+      ? { x: girl.x + girl.wanderDirection.x * GIRLS_PROTOTYPE.girlSpeed,
+        y: girl.y + girl.wanderDirection.y * GIRLS_PROTOTYPE.girlSpeed } : null);
+  if (context.trafficStep?.(girl, trafficTarget, dt, GIRLS_PROTOTYPE.girlSpeed * .62)) return;
+  if (girl.pendingRoamRoute) { pollRoamRoute(girl, encounter, context); return; }
+  if (girl.pendingNavigationPurpose) return;
   girl.roamActivityRemaining = Math.max(0, girl.roamActivityRemaining - dt);
   if (girl.roamActivityRemaining === 0 && beginRoamActivity(girl, encounter, context)) return;
   if (girl.wanderPause > 0) {

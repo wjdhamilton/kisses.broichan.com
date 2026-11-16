@@ -47,6 +47,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Broichan movement and interaction
 
+- [ ] Let Broichan jump over the girls to escape their pursuit. Consider also allowing him to jump over furniture — recorded 16 November 2026.
+
 - [ ] If Broichan goes up to a toilet, he takes a drink; consider adding a thirst bar — recorded 11 November 2026.
 
 - [x] Play one short yelp when Broichan is stunned, respecting master mute and existing pause/restart audio controls — completed 11 November 2026; now uses a real CC0 dog recording, with excerpt/gain awaiting listening review.
@@ -68,6 +70,13 @@ Each unchecked item describes work that is not implemented yet. Where an item re
   - Lucy's bed is high enough for Broichan to walk underneath normally; entry should use continuous movement, without teleporting or requiring a crawl.
   - Lying down underneath should make him less visible to Lorna. Being underneath and lying down should be distinct states and controls. Entry no longer grants full concealment: the current body/tail coverage check requires him to crawl fully under cover.
   - When implemented, check walking in and out, lying down and getting up, and the resulting visibility to Lorna. Keep this distinct from the sofa crawl interaction and compatible with the planned hold-to-sniff control.
+
+## Navigation
+
+- [x] Preserve movement across route points for the girls, cats and Broichan's forced returns, with full-body collision checks for smoothing and physical movement. Use only the remaining frame time after a girl arrives at a new activity; retain actual turns and collision recovery during forced returns. Dense routes, moving blockers, rotated furniture and task arrivals are checked at 30/60/120 fps — implemented 16 November 2026.
+- [x] Share incremental A* searches across James, the girls, cats, Grandma/Pa and Broichan's forced returns. Spend a combined provisional two milliseconds per active frame, with a bounded work cap and fair turns. Pending searches preserve tasks and reservations; superseded tasks, restart and furniture changes invalidate results. Movement still checks live collisions — implemented 16 November 2026.
+- [x] Coordinate opposing walkers in narrow passages through shared right-of-way, increasing waiting priority and physical retreats into clear bays. Include followers blocking a retreat, preserve original tasks and carried items/cats, and use the shared search budget for courtesy routes. Pause, restart, task changes and furniture edits retain their existing ownership and geometry rules — implemented 16 November 2026.
+- [x] Recover physically usable passages missed by the coarse grid using checked doorway anchors and bounded local two-unit refinement around openings, failed approaches and narrow furniture gaps. Keep ordinary successful routes on their configured coarse grid, preserve full-body/axis movement checks and the shared search budget, and retry stale moving-body snapshots without starving refinement — implemented 16 November 2026.
 
 ## James
 
@@ -95,8 +104,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## The girls
 
-- [x] Have nearby girls actively chase Broichan for cuddles during the furniture section, keeping their existing three-second holds and whole-cast 7/5/3-second release cooldowns. Use shared navigation, visible acquisition and physical catches; stop pursuit during cooldowns, protected activities and the Lego handoff — implemented 15 November 2026.
-- [ ] Playtest the furniture-section pursuit range/pace and crowding alongside James's two phone reminders. `GIRLS_CUDDLE_CHASE` holds provisional notice/break-off ranges, speed and replan/retry tuning; keep the existing cuddle duration and cooldowns.
+- [x] Have nearby free girls actively chase Broichan for cuddles throughout ordinary play, keeping the existing three-second opening holds, later F escapes and whole-cast 7/5/3-second release cooldowns. Before the Lego is cleared, prioritise pursuit over new sitting/acrobatics, notice Broichan farther away, move faster and briefly search his last visible position. Restore the gentler pursuit and optional activities after the last Lego block is tidied. Protected tasks and the Lego handoff retain priority — implemented 15 November 2026, extended 16 November 2026.
+- [ ] Playtest the stronger early pursuit alongside tidying and James's two phone reminders, then the return to gentler behaviour after Lego. `GIRLS_CUDDLE_CHASE_AGGRESSIVE` provisionally uses 420/560-unit notice/break-off ranges, 190-unit/second pursuit and 2.5 seconds of last-seen memory; ordinary later pursuit retains 240/330/140. Tune crowding and routes while keeping the existing cuddle durations and cooldowns.
 
 - [x] Give Broichan a cooldown after each cuddle ends, determined by the girl who released him: Elizabeth 7 seconds, Julia 5, Lucy 3. Every girl must leave him alone during that window. Apply it after both automatic release and fart escapes; pause it with Controls and clear it on restart — completed 10 November 2026.
 - [x] Show a small countdown ring beside the cuddling girl, shrinking with the actual automatic-release timer and displaying the seconds remaining. Use an F/ESCAPE badge for untimed cuddles; keep the three-second opening hold and later fart escape rule — completed 10 November 2026.
@@ -114,7 +123,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 - [ ] If a cat is on the reading chair when Broichan farts to clear the Lego, it should squeal and run away too — recorded 10 November 2026.
 
-- [ ] When Broichan calls Lucy to remove a cat, she takes it to her room and leaves it there so the collected cats accumulate. Once she has taken all three cats there, show them dancing together in the middle of her room while Broichan runs around the house — recorded 12 October 2026. This replaces the current delivery-and-cuddle/release behaviour; it is not implemented yet.
+- [ ] Develop Lucy's cat-collection idea: she collects the cats in her bedroom, where they start having a party. The cats stay there as she collects them; once all three have arrived, show them dancing together while Broichan runs around the house. Develop the collection and party behaviour before implementation. This replaces the current delivery-and-cuddle/release behaviour and is not implemented yet — recorded 12 October 2026, reaffirmed 16 November 2026.
 
 - [x] Lucy carries only one cat at a time; Broichan can call her only after clearing every Lego block. Called from Lego play, she returns the cat to Lego; from later activity, she takes it to her room. A second completed Space call releases her current cat through a collision-clear point before she can collect another. The focused cats check records cats handled across releases.
 - [x] Keep the living-room rug in the cats' shared resting pool but treat it as floor level, not a perch. Broichan's approach sends a rug cat to raised furniture; it only makes him slow and glance over once perched. Autonomous actors avoid a rug cat as a floor actor.

@@ -291,6 +291,8 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
   ctx.fill();
   ctx.fillStyle = JAMES_PALETTE.labelText;
   ctx.fillText(label, james.x, james.y + 34.5);
-  speechBubble(ctx, james.speechRemaining > 0 ? james.speech : "", james.x, james.y - 32, reacting);
+  const rebuke = james.furnitureRebuke;
+  speechBubble(ctx, rebuke?.remaining > 0 ? rebuke.text : james.speechRemaining > 0 ? james.speech : "",
+    james.x, james.y - 32, reacting);
   ctx.restore();
 }

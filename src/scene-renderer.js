@@ -1,15 +1,15 @@
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=1';
 import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=1';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
-import { actionPose } from "./broichan-actions.js?v=11-directional-return";
-import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=30-exposed-rear";
-import { drawJames } from "./james-renderer.js?v=13-household-calls";
+import { actionPose } from "./broichan-actions.js?v=13-surfaces";
+import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=31-jump";
+import { drawJames } from "./james-renderer.js?v=14-rebuke";
 import { isJamesWatchingBedrooms } from './james-recruitment.js?v=27-household-calls';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
-import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=30-cuddle-chase";
+import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=31-rebuke";
 import { drawCats } from "./cat-renderer.js?v=9-floor-return-flight";
-import { drawFamily } from "./family-renderer.js?v=4-dyson-guidance";
-import { drawLornaHousehold } from "./lorna-household.js?v=1";
+import { drawFamily } from "./family-renderer.js?v=5-rebuke";
+import { drawLornaHousehold } from "./lorna-household.js?v=2-rebuke";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=2-opening-sofa";
 import { drawKissesEnding } from "./kisses-ending.js?v=1";
 
@@ -290,7 +290,7 @@ export function createSceneRenderer(runtime) {
       context.textBaseline = "middle";
       const labelX = zone.entryRegion ? zone.entryRegion.x + zone.entryRegion.width / 2 : zone.entryPoint.x;
       const labelY = zone.entryRegion ? zone.entryRegion.y - 9 : zone.entryPoint.y + zone.entryRadius + 10;
-      context.fillText(isHideZone ? "SPACE • HIDE" : "SPACE • CRAWL", labelX, labelY);
+      context.fillText(isHideZone ? "HOLD SPACE • HIDE" : "HOLD SPACE • CRAWL", labelX, labelY);
     }
   }
 
@@ -541,7 +541,7 @@ export function createSceneRenderer(runtime) {
     context.beginPath(); context.roundRect(-92 * pixel, -17 * pixel, 184 * pixel, 38 * pixel, 6 * pixel);
     context.fill(); context.stroke(); context.textAlign = 'center'; context.fillStyle = '#c6ffe9';
     context.font = `800 ${13 * pixel}px system-ui, sans-serif`;
-    context.fillText(mission?.config.dialogue.hidePrompt ?? 'SPACE • HIDE HERE', 0, -2 * pixel);
+    context.fillText(mission?.config.dialogue.hidePrompt ?? 'HOLD SPACE • HIDE HERE', 0, -2 * pixel);
     context.font = `600 ${10 * pixel}px system-ui, sans-serif`;
     context.fillText(zone.label, 0, 13 * pixel, 172 * pixel); context.restore();
   }
@@ -591,7 +591,17 @@ export function createSceneRenderer(runtime) {
     const { player } = state;
     const isCrawling = Boolean(player.crawlSpaceId);
     const pose = runtime.playerVisualPose?.() ?? actionPose(player.action);
+    const jumpHeight = player.jump?.height ?? player.elevation ?? 0;
+    if (player.jump) {
+      context.save();
+      context.fillStyle = 'rgba(35, 25, 18, 0.25)';
+      context.beginPath();
+      context.ellipse(player.x, player.y + 7, 20 - jumpHeight * 0.1, 9 - jumpHeight * 0.04, 0, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
     context.save();
+    context.translate(0, -jumpHeight);
     if (state.family?.attackRemaining > 0) {
       // A small braced, shaking attack pose; the physical body stays collision-safe.
       context.translate(Math.sin(state.animationTime * 33) * 1.5, Math.cos(state.animationTime * 29));
@@ -637,10 +647,11 @@ export function createSceneRenderer(runtime) {
       : player.forcedReturn ? "BROICHAN • RETURNING" : cover?.hidesFromWatchers
         ? uncoveredPlayerPoints(player, cover, pose, state.animationTime, coverRect).length ? 'BROICHAN • STILL EXPOSED' : 'BROICHAN • HIDDEN'
         : isCrawling ? "BROICHAN • CRAWLING"
-        : pose.kind === "bumtache" ? "BUM-TACHE!" : pose.kind === "sweep" ? "TAIL SWEEP"
+        : player.jump ? "BROICHAN • JUMPING" : player.furnitureSurface ? "BROICHAN • ON THE FURNITURE"
+          : pose.kind === "bumtache" ? "BUM-TACHE!" : pose.kind === "sweep" ? "TAIL SWEEP"
           : pose.kind === "fart" ? "FART!" : "BROICHAN";
     const labelHeight = pose.kind === "bumtache" ? 48 : player.impactRecovery > 0 ? 38 : 28;
-    context.fillText(playerLabel, player.x, player.y - labelHeight);
+    context.fillText(playerLabel, player.x, player.y - labelHeight - jumpHeight);
   }
 
   function drawOverlay(metrics) {

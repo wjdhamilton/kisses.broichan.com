@@ -10,6 +10,7 @@ import { REVEAL_TIME } from '../src/broichan-actions.js';
 import { retrievalDestination } from '../src/bedroom-stealth.js';
 
 const close = (a, b, message, epsilon = 1e-6) => assert.ok(Math.abs(a - b) <= epsilon, `${message}: ${a} versus ${b}`);
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const itemExpr = "state.looseItems.find(item => item.id === state.bedroomStealth.config.item.id)";
 const snapshot = game => game.json(`({mission:state.bedroomStealth, james:{x:state.james.x,y:state.james.y,mode:state.james.mode,facing:state.james.facing},
   girls:state.girls.girls.map(girl=>({id:girl.id,x:girl.x,y:girl.y,mode:girl.mode})),cats:state.cats.cats.map(cat=>({id:cat.id,x:cat.x,y:cat.y,mode:cat.mode})),
@@ -305,7 +306,7 @@ for (const fps of [30, 60, 120]) {
 
   // Real Space entry preserves the same mouth ownership while hiding.
   game.run(`{const hide=concealmentById.get('lucy-daybed-under');Object.assign(state.player,{x:hide.entryPoint.x,y:hide.entryRegion.y+10,action:null,velocity:{x:0,y:0}})}`);
-  game.key(' '); game.keyUp(' ');
+  game.key(' '); game.advance(.2, fps); game.keyUp(' ');
   assert.equal(game.run('state.player.crawlSpaceId'), 'lucy-daybed-under');
   game.key('s'); game.until('bedroomSightPoints().length===0', 2, fps); game.keyUp('s');
   const detections = game.run('state.bedroomStealth.detections');
@@ -355,14 +356,24 @@ for (const fps of [30, 60, 120]) {
   const pressureInput = game.json('({remainingItems:remainingObjectives(),originalItems:state.originalItemCount+(state.family?1:0)+(state.furnitureRestoration?.jobs.length??0),originalTime:state.originalTime,failureThreshold:state.toleranceThreshold,fullLoadSeconds:state.toleranceFullLoadSeconds,currentTolerance:state.tolerance})');
   const time = game.run('state.timeLeft'), taxi = game.run('state.family.visitorElapsed'), tolerance = game.run('state.tolerance');
   const catchPosition = game.json('({x:state.player.x,y:state.player.y})');
-  game.key('a'); game.advance(1, fps); game.keyUp('a');
+  game.key('a');
+  const closestIntervention = game.run(`(() => {
+    let closest = Math.hypot(state.james.x-${catchPosition.x}, state.james.y-${catchPosition.y});
+    for (let frame=0; frame<${fps}; frame+=1) {
+      update(${1 / fps});
+      closest = Math.min(closest, Math.hypot(state.james.x-${catchPosition.x}, state.james.y-${catchPosition.y}));
+    }
+    return closest;
+  })()`);
+  game.keyUp('a');
   close(game.run('state.player.x'), catchPosition.x, 'A blocked return must not teleport');
   close(game.run('state.player.y'), catchPosition.y, 'A blocked return waits physically');
   close(time - game.run('state.timeLeft'), 1, 'Only existing household time is charged');
   close(game.run('state.family.visitorElapsed') - taxi, 1, 'Existing taxi time advances once');
   assert.ok(game.run('state.tolerance') < tolerance);
   close(game.run('state.tolerance'), toleranceForState({...pressureInput,elapsedSeconds:1}).tolerance, 'A sighting adds no extra pressure charge');
-  assert.ok(game.run(`Math.hypot(state.james.x-${jamesCaughtAt.x},state.james.y-${jamesCaughtAt.y})>10`), 'James must physically intervene after the sighting.');
+  assert.ok(closestIntervention < distance(jamesCaughtAt, catchPosition) - 10,
+    'James must physically approach the observed spot before making room for the forced return.');
   assert.equal(game.run('state.james.bedroomWatch.lastSeen.y'), 1350, 'Intervention targets the observed position rather than tracking through walls.');
   assert.equal(game.run(`${itemExpr}.ownerId`), null);
   assert.equal(game.run(`${itemExpr}.state`), 'loose');

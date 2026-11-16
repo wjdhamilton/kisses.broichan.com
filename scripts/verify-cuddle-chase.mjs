@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { createGirlsEncounter, updateGirls, requestGirlsLego, GIRLS_PROTOTYPE } from '../src/girls-encounter.js';
-import { updateGirlCuddleChase } from '../src/girls-cuddle-chase.js';
+import { createGirlsEncounter, updateGirls, requestGirlsLego, tryStartCuddle, emitFart, GIRLS_PROTOTYPE } from '../src/girls-encounter.js';
+import { GIRLS_CUDDLE_CHASE, GIRLS_CUDDLE_CHASE_AGGRESSIVE, updateGirlCuddleChase } from '../src/girls-cuddle-chase.js';
+import { beginRoamActivity } from '../src/girls-roaming.js';
 import { circleTouchesSolid } from '../src/collision-geometry.js';
 import { gameHarness } from './lib/game-harness.mjs';
 
@@ -49,10 +50,12 @@ function fixture(firstGirl = 'lucy', extras = {}) {
     girl: encounter.girls.find(girl => girl.id === firstGirl) };
 }
 
-for (const fps of [30, 60, 120]) for (const id of ids) {
-  const f = fixture(id);
+for (const fps of [30, 60, 120]) for (const id of ids) for (const aggressive of [false, true]) {
+  const f = fixture(id, { cuddleChaseAggressive: aggressive });
   f.step(1 / fps);
   assert.equal(f.girl.mode, 'chasing-cuddle');
+  assert.equal(f.girl.speech, "I'm going to catch you!");
+  assert.equal(f.girl.speechRemaining, 1.5, 'A new pursuit announces itself once.');
   assert.ok(f.girl.x > 0, 'A visible girl should physically pursue a distant dog.');
   f.until(() => f.encounter.cuddledBy !== null, 3, fps);
   assert.equal(f.encounter.cuddledBy, id);
@@ -86,6 +89,50 @@ for (const fps of [30, 60, 120]) for (const id of ids) {
   assert.ok(f.encounter.cuddledBy, 'Cuddles become available when the existing cooldown actually expires.');
   assert.equal(f.player.carryingId, 'owned-prop');
   assert.deepEqual(f.item, { id: 'owned-prop', state: 'carried', ownerId: 'player' });
+}
+
+// Announce only when the first usable route starts. Incremental search waits
+// and later approach replans must not restart or replace the active bubble.
+for (const id of ids) for (const aggressive of [false, true]) {
+  let ready = false, routeRequests = 0;
+  const f = fixture(id, { cuddleChaseAggressive: aggressive,
+    planRoute(_girl, target) {
+      routeRequests++;
+      return ready ? [{ ...target }] : { status: 'pending' };
+    },
+  });
+  f.girl.speech = 'An earlier remark.';
+  f.girl.speechRemaining = .7;
+  updateGirlCuddleChase(f.girl, f.encounter, .1, f.context);
+  assert.ok(f.girl.pendingChaseRoute);
+  assert.equal(f.girl.speech, 'An earlier remark.', 'A pending initial route is not yet a physical pursuit.');
+  assert.equal(f.girl.speechRemaining, .7);
+  ready = true;
+  updateGirlCuddleChase(f.girl, f.encounter, .1, f.context);
+  assert.equal(f.girl.mode, 'chasing-cuddle');
+  assert.equal(f.girl.speech, "I'm going to catch you!");
+  assert.equal(f.girl.speechRemaining, 1.5, 'The initial route may complete after a pending search.');
+  const requestsBeforeReplan = routeRequests;
+  f.girl.speechRemaining = .4;
+  f.girl.routeReplanRemaining = 0;
+  f.player.y = 40;
+  updateGirlCuddleChase(f.girl, f.encounter, .1, f.context);
+  assert.ok(routeRequests > requestsBeforeReplan, 'Moving Broichan must actually produce another approach route.');
+  assert.equal(f.girl.speechRemaining, .4, 'Replanning must not extend the chase announcement.');
+  f.girl.speech = 'A newer remark.';
+  f.girl.speechRemaining = .2;
+  f.girl.routeReplanRemaining = 0;
+  f.player.y = 80;
+  updateGirlCuddleChase(f.girl, f.encounter, .1, f.context);
+  assert.equal(f.girl.speech, 'A newer remark.', 'Replanning must not overwrite a later line.');
+  assert.equal(f.girl.speechRemaining, .2);
+  f.context.cuddleChaseEnabled = false;
+  updateGirlCuddleChase(f.girl, f.encounter, .1, f.context);
+  assert.equal(f.girl.cuddleChase, null);
+  f.context.cuddleChaseEnabled = true;
+  updateGirlCuddleChase(f.girl, f.encounter, 1, f.context);
+  assert.equal(f.girl.speech, "I'm going to catch you!", 'A genuinely new pursuit may announce itself again.');
+  assert.equal(f.girl.speechRemaining, 1.5);
 }
 
 for (const fps of [30, 60, 120]) {
@@ -123,17 +170,92 @@ for (const fps of [30, 60, 120]) {
   const ended = fixture(); ended.advance(.1, fps); ended.context.cuddleChaseEnabled = false;
   ended.step(1 / fps);
   assert.equal(ended.girl.mode, 'mischief');
-  assert.equal(ended.girl.cuddleChase, null, 'Chapter completion clears pursuit immediately.');
+  assert.equal(ended.girl.cuddleChase, null, 'An explicit pursuit opt-out clears the chase immediately.');
   const lego = fixture(); lego.advance(.1, fps); requestGirlsLego(lego.encounter);
   assert.equal(lego.encounter.girls.some(girl => girl.cuddleChase), false);
   lego.step(1 / fps);
   assert.equal(lego.encounter.girls.some(girl => girl.mode === 'chasing-cuddle'), false,
     'Lego gathering must never restore a stale chase route.');
+
+  for (const unavailable of ['empty-supply', 'disabled-fart']) {
+    const noEscape = fixture();
+    noEscape.encounter.legoStage = 'out';
+    noEscape.encounter.fartSupply = unavailable === 'empty-supply' ? 0 : 1;
+    noEscape.encounter.config.fartEnabled = unavailable !== 'disabled-fart';
+    noEscape.advance(.5, fps);
+    assert.equal(noEscape.girl.mode, 'mischief',
+      'A girl must not pursue for a post-Lego hold Broichan cannot escape.');
+    assert.equal(noEscape.targets.length, 0);
+    assert.equal(noEscape.encounter.cuddledBy, null);
+  }
+
+  const reassigned = fixture();
+  reassigned.step(1 / fps);
+  assert.ok(reassigned.girl.cuddleChase);
+  Object.assign(reassigned.girl, {
+    mode: 'going-to-cat', catTask: { targetCatId: 'reserved-cat' },
+    route: [{ x: 75, y: 60 }, { x: 100, y: 100 }], routeIndex: 1,
+    routeTarget: { x: 100, y: 100 },
+  });
+  const assignedRoute = copy({ mode: reassigned.girl.mode, route: reassigned.girl.route,
+    index: reassigned.girl.routeIndex, target: reassigned.girl.routeTarget,
+    task: reassigned.girl.catTask });
+  updateGirlCuddleChase(reassigned.girl, reassigned.encounter, 1 / fps, reassigned.context);
+  assert.equal(reassigned.girl.cuddleChase, null);
+  assert.deepEqual(copy({ mode: reassigned.girl.mode, route: reassigned.girl.route,
+    index: reassigned.girl.routeIndex, target: reassigned.girl.routeTarget,
+    task: reassigned.girl.catTask }), assignedRoute,
+  'Stopping an old chase must preserve the newly assigned mandatory cat route.');
+
+  const summoned = fixture();
+  summoned.step(1 / fps);
+  assert.ok(summoned.girl.cuddleChase);
+  summoned.encounter.lucyCall = { targetCatId: 'reserved-cat' };
+  updateGirlCuddleChase(summoned.girl, summoned.encounter, 1 / fps, summoned.context);
+  assert.equal(summoned.girl.cuddleChase, null,
+    'A pending cat call must stop Lucy pursuing Broichan before her route is assigned.');
+  Object.assign(summoned.girl, { x: summoned.player.x - 29, y: summoned.player.y });
+  assert.equal(tryStartCuddle(summoned.encounter, summoned.player, 'lucy', summoned.context), false,
+    'Lucy must not interrupt the held cat call with a contact cuddle.');
+  const sister = summoned.encounter.girls.find(girl => girl.id === 'elizabeth');
+  Object.assign(sister, { x: summoned.player.x + 29, y: summoned.player.y });
+  updateGirlCuddleChase(sister, summoned.encounter, 1 / fps, summoned.context);
+  assert.equal(sister.mode, 'chasing-cuddle', 'A pending Lucy call must leave the other free girls eligible.');
+  assert.equal(tryStartCuddle(summoned.encounter, summoned.player, undefined, summoned.context), true);
+  assert.equal(summoned.encounter.cuddledBy, 'elizabeth',
+    'Automatic contact selection must skip reserved Lucy and allow a different free girl.');
+  assert.equal(summoned.encounter.lucyCall.targetCatId, 'reserved-cat');
+}
+
+// Once Lego is out, a free girl can still pursue and use the existing
+// F-to-escape cuddle. Pursuit must not silently turn this into a timed hold.
+for (const fps of [30, 60, 120]) for (const id of ids) {
+  const f = fixture(id);
+  f.encounter.legoStage = 'out';
+  f.encounter.fartSupply = 1;
+  f.girl.leftPlayArea = true;
+  f.step(1 / fps);
+  assert.equal(f.girl.mode, 'chasing-cuddle', `${id} must pursue after Lego is out.`);
+  f.until(() => f.encounter.cuddledBy !== null, 3, fps);
+  assert.equal(f.encounter.cuddledBy, id);
+  assert.equal(f.encounter.cuddleDuration, null, 'Post-Lego catches retain the existing F escape.');
+  f.advance(3, fps);
+  assert.equal(f.encounter.cuddledBy, id, 'Waiting alone must not change a post-Lego cuddle.');
+  const released = emitFart(f.encounter, {
+    origin: f.player,
+    direction: { x: f.girl.x - f.player.x, y: f.girl.y - f.player.y },
+    solids: f.context.solids,
+  });
+  assert.ok(released.affected.some(girl => girl.id === id));
+  assert.equal(f.encounter.cuddledBy, null);
+  assert.equal(f.encounter.cuddleReleaseRemaining, GIRLS_PROTOTYPE.cuddleReleaseGraceByGirl[id]);
+  assert.equal(f.player.carryingId, 'owned-prop');
+  assert.deepEqual(f.item, { id: 'owned-prop', state: 'carried', ownerId: 'player' });
 }
 
 for (const mode of ['going-to-room', 'going-to-cat', 'carrying-cat', 'tidying',
-  'going-to-lego', 'playing', 'seated-on-furniture', 'climbing-onto-seat', 'couch-flipping']) {
-  const f = fixture(); f.girl.mode = mode;
+  'going-to-lego', 'playing', 'seated-on-furniture', 'climbing-onto-seat', 'couch-flipping']) for (const aggressive of [false, true]) {
+  const f = fixture('lucy', { cuddleChaseAggressive: aggressive }); f.girl.mode = mode;
   f.girl.carriedToRoomCatId = mode === 'carrying-cat' ? 'reserved-cat' : null;
   const before = copy({ mode: f.girl.mode, carried: f.girl.carriedToRoomCatId });
   updateGirlCuddleChase(f.girl, f.encounter, .1, f.context);
@@ -141,13 +263,134 @@ for (const mode of ['going-to-room', 'going-to-cat', 'carrying-cat', 'tidying',
     'Pursuit may not interrupt mandatory work, perched activities or carried cats.');
 }
 
-function placeRuntimeAudience(game) {
+// Early pursuit is visibly broader and faster; the later profile retains
+// the original pace. These checks measure actual movement and acquisition.
+for (const fps of [30, 60, 120]) {
+  for (const [aggressive, speed] of [[false, 140], [true, 190]]) {
+    const f = fixture('lucy', { cuddleChaseAggressive: aggressive });
+    f.player.x = 220;
+    f.advance(.5, fps);
+    assert.ok(Math.abs(f.girl.x - speed * .5) < 1e-6,
+      `The ${aggressive ? 'early' : 'later'} pursuit must move at its actual ${speed} unit pace.`);
+    assert.equal(f.encounter.cuddledBy, null);
+  }
+  const wide = fixture('lucy', { cuddleChaseAggressive: true });
+  wide.player.x = 350; wide.step(1 / fps);
+  assert.equal(wide.girl.mode, 'chasing-cuddle', 'An early free girl must notice Broichan beyond the gentle notice range.');
+  const gentle = fixture(); gentle.player.x = 350; gentle.step(1 / fps);
+  assert.equal(gentle.girl.mode, 'mischief', 'The later gentle profile keeps its original notice range.');
+
+  const memory = fixture('lucy', { cuddleChaseAggressive: true });
+  memory.player.x = 300; memory.advance(.1, fps);
+  const seen = { x: memory.player.x, y: memory.player.y };
+  const acquired = { x: memory.girl.x, y: memory.girl.y };
+  const beforeHiddenPlans = memory.targets.length;
+  const wall = { type: 'rect', x: 150, y: -200, width: 8, height: 400 };
+  memory.context.solids.push(wall);
+  memory.player.x = 1000; memory.player.y = 100;
+  memory.advance(.3, fps);
+  assert.equal(memory.girl.mode, 'chasing-cuddle', 'Losing sight must leave a short search toward the last visible position.');
+  assert.ok(memory.girl.x > acquired.x, 'The girl must physically continue her recorded search.');
+  assert.ok(memory.targets.slice(beforeHiddenPlans).every(point => distance(point, seen) <= GIRLS_PROTOTYPE.cuddleRange),
+    'Routes after occlusion must remain anchored to what was seen, never follow the hidden dog.');
+  assert.equal(memory.encounter.cuddledBy, null);
+  assert.equal(circleTouchesSolid(memory.girl.x, memory.girl.y, memory.girl.radius, wall), false);
+  memory.advance(GIRLS_CUDDLE_CHASE_AGGRESSIVE.lastSeenSeconds + .1, fps);
+  assert.equal(memory.girl.cuddleChase, null, 'Last-seen searching must expire instead of tracking through walls forever.');
+  assert.equal(memory.girl.mode, 'mischief');
+
+  for (const routeBlocked of [false, true]) {
+    const corner = fixture('lucy', { cuddleChaseAggressive: true });
+    Object.assign(corner.girl, { x: 0, y: 30 });
+    Object.assign(corner.player, { x: 130, y: -20 });
+    const cornerWall = { type: 'rect', x: 100, y: 0, width: 10, height: 100 };
+    corner.context.solids.push(cornerWall);
+    corner.step(1 / fps);
+    assert.equal(corner.girl.mode, 'chasing-cuddle');
+    const lastVisible = { x: corner.player.x, y: corner.player.y };
+    corner.player.y = 0;
+    assert.equal(corner.context.canActorStand(corner.girl, lastVisible), false,
+      'The dog just around the corner must still physically overlap the exact remembered point.');
+    const attempts = [];
+    corner.context.planRoute = (_girl, point) => {
+      attempts.push({ ...point });
+      return routeBlocked ? null : [{ ...point }];
+    };
+    for (let frame = 0; frame < Math.round(.3 * fps); frame++) {
+      corner.step(1 / fps);
+      assert.equal(corner.girl.mode, 'chasing-cuddle',
+        'A remembered point occupied by the nearby hidden dog must not blink the search off.');
+      assert.equal(circleTouchesSolid(corner.girl.x, corner.girl.y, corner.girl.radius, cornerWall), false);
+    }
+    assert.ok(attempts.length > 0, 'The expired replan must try a safe frozen approach shell.');
+    assert.ok(attempts.every(point => distance(point, lastVisible) <= GIRLS_PROTOTYPE.cuddleRange));
+    if (routeBlocked) {
+      corner.player.y = 90;
+      const beforeMovedPlans = attempts.length;
+      corner.advance(.8, fps);
+      assert.equal(corner.girl.mode, 'chasing-cuddle', 'A rejected hidden route must retain its remaining bounded search.');
+      assert.ok(attempts.length > beforeMovedPlans, 'The blocked search must retry safe approaches.');
+      assert.ok(attempts.slice(beforeMovedPlans).every(point => distance(point, lastVisible) <= GIRLS_PROTOTYPE.cuddleRange),
+        'Retries must use the old visible point even after the hidden dog moves farther behind the wall.');
+      corner.advance(GIRLS_CUDDLE_CHASE_AGGRESSIVE.lastSeenSeconds + .1, fps);
+      assert.equal(corner.girl.cuddleChase, null, 'Failed approaches must never extend the last-seen timeout.');
+      assert.equal(corner.girl.mode, 'mischief');
+    }
+  }
+
+  const reacquired = fixture('lucy', { cuddleChaseAggressive: true });
+  reacquired.player.x = 300; reacquired.advance(.1, fps);
+  reacquired.context.solids.push({ ...wall });
+  reacquired.player.y = 100; reacquired.advance(.2, fps);
+  const beforeVisiblePlans = reacquired.targets.length;
+  reacquired.context.solids = [];
+  reacquired.advance(.3, fps);
+  assert.equal(reacquired.girl.mode, 'chasing-cuddle');
+  assert.ok(reacquired.targets.slice(beforeVisiblePlans).some(point => point.y > 50),
+    'Seeing Broichan again must replace the old search with his newly visible position.');
+  reacquired.player.crawlSpaceId = 'under-test-furniture';
+  reacquired.step(1 / fps);
+  assert.equal(reacquired.girl.cuddleChase, null, 'Hiding must cancel pursuit immediately, including last-seen memory.');
+  assert.equal(reacquired.girl.mode, 'mischief');
+
+  for (const activity of ['seat', 'couch']) {
+    const f = fixture(activity === 'couch' ? 'julia' : 'lucy', { cuddleChaseAggressive: true });
+    f.player.x = 1000;
+    f.encounter.random = () => 0;
+    f.encounter.config.furnitureSitChance = 1;
+    if (activity === 'seat') f.encounter.config.seats = { [f.girl.id]: [{
+      furnitureId: 'test-seat', point: { x: 80, y: 0 }, approaches: [{ x: 60, y: 0 }],
+    }] };
+    else f.encounter.config.couchAcrobatics = { furnitureId: 'test-couch',
+      girlIds: [f.girl.id], chance: 1, approach: { x: 60, y: 0 },
+      seated: { x: 100, y: 0 }, stand: { x: 140, y: 0 }, direction: { x: 1, y: 0 } };
+    assert.equal(beginRoamActivity(f.girl, f.encounter, f.context), false,
+      'Early free girls must not reserve a new leisure activity instead of remaining available to chase.');
+    assert.equal(f.girl.seat, null); assert.equal(f.girl.acrobatics, null);
+    f.context.cuddleChaseAggressive = false;
+    assert.equal(beginRoamActivity(f.girl, f.encounter, f.context), true,
+      'The normal profile must restore ordinary seating and sofa activities.');
+    assert.equal(f.girl.mode, activity === 'seat' ? 'approaching-seat' : 'approaching-couch');
+    const reserved = copy({ mode: f.girl.mode, route: f.girl.route,
+      seat: f.girl.seat, acrobatics: f.girl.acrobatics });
+    f.context.cuddleChaseAggressive = true;
+    updateGirlCuddleChase(f.girl, f.encounter, 1 / fps, f.context);
+    assert.deepEqual(copy({ mode: f.girl.mode, route: f.girl.route,
+      seat: f.girl.seat, acrobatics: f.girl.acrobatics }), reserved,
+    'A profile change must not interrupt an activity already in progress.');
+  }
+}
+
+function placeRuntimeAudience(game, radii = [80, 100, 120, 150], direct = false) {
   game.run(`{
     const girl=state.girls.girls.find(girl=>girl.id==='lucy');
     const player=state.player;
-    const point=[80,100,120,150].flatMap(radius=>Array.from({length:16},(_,index)=>({
+    const point=${JSON.stringify(radii)}.flatMap(radius=>Array.from({length:16},(_,index)=>({
       x:player.x+Math.cos(index*Math.PI/8)*radius,y:player.y+Math.sin(index*Math.PI/8)*radius})))
-      .find(point=>canAutonomousStand(girl,point)&&!isSightBlocked(point,player,solids));
+      .find(point=>canAutonomousStand(girl,point)&&!isSightBlocked(point,player,solids)
+        && (!${direct} || canAutonomousTraverse(girl,point,{
+          x:player.x+(point.x-player.x)*28/Math.hypot(point.x-player.x,point.y-player.y),
+          y:player.y+(point.y-player.y)*28/Math.hypot(point.x-player.x,point.y-player.y)})));
     if(!point)throw new Error('A real collision-clear chase start is required.');
     Object.assign(girl,point,{mode:'mischief',seat:null,acrobatics:null,catTask:null,
       carriedToRoomCatId:null,route:null,routeTarget:null,cuddleChase:null,
@@ -158,10 +401,9 @@ function placeRuntimeAudience(game) {
 for (const fps of [30, 60, 120]) {
   const game = await gameHarness('?stage=furniture');
   placeRuntimeAudience(game); game.advance(.1, fps);
-  assert.equal(game.run('state.girls.girls.some(girl=>girl.mode==="chasing-cuddle")'), false,
-    'The furniture entry must still let Broichan recruit James before pursuit starts.');
-  game.run('state.livingRoomMission.furnitureWorkStarted=true');
-  game.until('state.girls.girls.some(girl=>girl.mode==="chasing-cuddle")', 3, fps);
+  assert.equal(game.run('state.livingRoomMission.furnitureWorkStarted'), false);
+  assert.equal(game.run('state.girls.girls.some(girl=>girl.mode==="chasing-cuddle")'), true,
+    'A free girl must pursue Broichan before James has started furniture work.');
   const paused = game.json('({girls:state.girls,items:state.looseItems,player:state.player})');
   game.run('controlsPanel.hidden=false'); game.advance(2, fps);
   assert.deepEqual(game.json('({girls:state.girls,items:state.looseItems,player:state.player})'), paused);
@@ -169,8 +411,7 @@ for (const fps of [30, 60, 120]) {
   game.advance(2, fps);
   assert.deepEqual(game.json('({girls:state.girls,items:state.looseItems,player:state.player})'), paused,
     'Story reading freezes pursuit and ownership together.');
-  game.run('storyUI=null;state.livingRoomMission.complete=true;update(0)');
-  assert.equal(game.run('state.girls.girls.some(girl=>girl.mode==="chasing-cuddle"||girl.cuddleChase)'), false);
+  game.run('storyUI=null');
   game.key('r'); game.keyUp('r');
   assert.equal(game.run('state.livingRoomMission.furnitureWorkStarted'), false);
   assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 0);
@@ -178,6 +419,69 @@ for (const fps of [30, 60, 120]) {
   const qa = await gameHarness('?scenario=living-room');
   placeRuntimeAudience(qa); qa.run('state.livingRoomMission.furnitureWorkStarted=true'); qa.advance(.1, fps);
   assert.equal(qa.run('state.girls.girls.some(girl=>girl.mode==="chasing-cuddle")'), false,
-    'Existing focused living-room QA remains an opt-out from ordinary chapter pursuit.');
+    'Existing focused living-room QA remains an opt-out from ordinary household pursuit.');
 }
-console.log('Cuddle chase PASS: visible physical pursuit/catch, moving-target routes, walls/lost sight/range, blocked recovery, one cuddle with original whole-cast7/5/3s grace and3s hold, protected activities/ownership, chapter/Lego cancellation, runtime gating, pause/restart and QA opt-out at30/60/120fps.');
+
+// Exercise each ordinary entry point without inventing furniture-work or
+// chapter-completion flags. Only the audience's free position is arranged;
+// all collision, household and cuddle gates remain the real stage setup.
+for (const fps of [30, 60, 120]) for (const stage of ['rug', 'furniture', 'lego', 'stealth', 'hoover']) {
+  const game = await gameHarness(`?stage=${stage}`);
+  placeRuntimeAudience(game);
+  const before = game.json('({started:state.livingRoomMission.furnitureWorkStarted,complete:state.livingRoomMission.complete,chapter:state.livingRoomMission.chapterFlow,lego:state.girls.legoStage})');
+  if (['rug', 'furniture'].includes(stage)) assert.equal(before.started, false);
+  else assert.deepEqual({ complete: before.complete, chapter: before.chapter, lego: before.lego },
+    { complete: true, chapter: false, lego: 'out' });
+  game.until('state.girls.girls.some(girl=>girl.mode==="chasing-cuddle")', 3, fps);
+  game.until('Boolean(state.girls.cuddledBy)', 5, fps);
+  assert.equal(game.run('state.girls.cuddledBy'), 'lucy', `${stage} at ${fps} fps must use the visible pursuing girl.`);
+  assert.equal(game.run('canAutonomousStand(state.girls.girls.find(girl=>girl.id==="lucy"),state.girls.girls.find(girl=>girl.id==="lucy"))'), true,
+    'A real-stage catch must leave the girl clear of Broichan, furniture and other actors.');
+  assert.equal(game.run('state.girls.cuddleDuration'), before.lego === 'packed' ? 3 : null);
+  if (before.lego === 'out') {
+    if (['stealth', 'hoover'].includes(stage)) {
+      assert.equal(game.run('state.girls.girls.find(girl=>girl.id==="lucy").leftPlayArea'), true,
+        'Later-stage free girls retain their completed play-area departure.');
+    }
+    const releasedBefore = game.run('state.girls.cuddleReleasedCount');
+    game.key('f'); game.advance(.4, fps); game.keyUp('f');
+    assert.equal(game.run('state.girls.cuddledBy'), null,
+      `${stage} at ${fps} fps: F must release a chasing girl even after she has left the play area.`);
+    assert.equal(game.run('state.girls.cuddleReleasedCount'), releasedBefore + 1);
+    assert.ok(game.run('state.girls.cuddleReleaseRemaining') > 0);
+    assert.equal(game.run('state.girls.girls.some(girl=>girl.mode==="chasing-cuddle")'), false,
+      'The releasing girl’s grace protects Broichan from every other pursuer.');
+  }
+}
+
+// The last real Lego block changes the ordinary runtime profile. The
+// furniture chapter has already finished here, but early pursuit persists.
+for (const fps of [30, 60, 120]) {
+  const game = await gameHarness('?stage=lego');
+  placeRuntimeAudience(game, [300], true);
+  game.run('state.girls.lego.forEach((piece,index)=>piece.tidy=index<state.girls.lego.length-1);updateMission(0)');
+  assert.equal(game.run('state.livingRoomMission.complete'), true);
+  assert.equal(game.run('legoRemaining(state.girls)'), 1);
+  assert.equal(game.run('state.householdSequence.parentsReady'), false);
+  game.until('state.girls.girls.find(girl=>girl.id==="lucy").mode==="chasing-cuddle"', 3, fps);
+  const beforeEarly = game.json('({x:state.girls.girls.find(girl=>girl.id==="lucy").x,y:state.girls.girls.find(girl=>girl.id==="lucy").y})');
+  game.advance(1 / fps, fps);
+  const early = game.json('({x:state.girls.girls.find(girl=>girl.id==="lucy").x,y:state.girls.girls.find(girl=>girl.id==="lucy").y,mode:state.girls.girls.find(girl=>girl.id==="lucy").mode})');
+  assert.equal(early.mode, 'chasing-cuddle', 'Early acquisition must continue until the final Lego block is put away.');
+  assert.ok(Math.abs(distance(early, beforeEarly) - 190 / fps) < 1e-6);
+
+  game.run('state.girls.lego.at(-1).tidy=true;updateMission(0)');
+  assert.equal(game.run('legoRemaining(state.girls)'), 0);
+  assert.equal(game.run('state.householdSequence.parentsReady'), true);
+  game.advance(1 / fps, fps);
+  const afterLego = game.json('({x:state.girls.girls.find(girl=>girl.id==="lucy").x,y:state.girls.girls.find(girl=>girl.id==="lucy").y,mode:state.girls.girls.find(girl=>girl.id==="lucy").mode})');
+  assert.equal(afterLego.mode, 'chasing-cuddle', 'A visible active pursuit may continue at the gentler pace.');
+  assert.ok(Math.abs(distance(afterLego, early) - GIRLS_CUDDLE_CHASE.speed / fps) < 1e-6,
+    'Finishing Lego must immediately restore the ordinary pursuit speed.');
+  placeRuntimeAudience(game, [300], true);
+  game.advance(1 / fps, fps);
+  assert.equal(game.run('state.girls.girls.find(girl=>girl.id==="lucy").mode'), 'mischief',
+    'After Lego, a fresh pursuit must use the original shorter notice range.');
+}
+
+console.log('Cuddle chase PASS: stronger early pursuit until the final Lego block, original later pace, bounded non-omniscient last-seen searches, leisure restored after Lego, physical pursuit/catches throughout ordinary play, original whole-cast7/5/3s grace and hold rules, protected work/cat calls/ownership, pause/restart and QA opt-out at30/60/120fps.');

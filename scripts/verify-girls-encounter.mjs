@@ -544,8 +544,8 @@ const plannedSeatOrigins = [];
 assert.equal(beginLucyCall(seatedLucyEncounter, seatedLucyCats, seatedCallPlayer), true);
 const seatedCallContext = { player: seatedCallPlayer, cats: seatedLucyCats, callHeld: true,
   isWalkable: () => true, solids: [], canActorStand: () => true,
-  planRoute: (girl, target) => {
-    plannedSeatOrigins.push({ x: girl.x, y: girl.y });
+  planRoute: (girl, target, options = {}) => {
+    plannedSeatOrigins.push(options.start ?? { x: girl.x, y: girl.y });
     return [{ ...target }];
   } };
 updateGirls(seatedLucyEncounter, CAT_PROTOTYPE.lucyCallHold + 0.01, seatedCallContext);
@@ -1430,7 +1430,7 @@ const moveNormalPlayerHome = () => normalGame.run(`state.player.x=${normalPlayer
 assert.equal(placeNormalCaller(normalCatIds[2]), true,
   'Momo needs a clear calling point away from the sofa’s separate hidden-shoe interaction.');
 assert.equal(normalGame.run('lucyCallAvailability(state.girls,state.cats,state.player).status'), 'lego-pending');
-normalGame.key(' ');
+normalGame.key(' '); normalGame.advance(.2);
 assert.match(normalGame.element('#status-text').textContent, /help with cats after.*Lego task/i,
   'Space near a cat must explain why Lucy is not yet available.');
 normalGame.keyUp(' ');
@@ -1444,9 +1444,17 @@ assert.equal(normalGame.run('state.girls.legoStage'), 'out', 'The shared girls m
 normalGame.run('state.girls.lego.forEach(piece=>{piece.tidy=true})');
 assert.equal(placeNormalCaller(normalCatIds[0]), true, 'Dusky needs a clear normal-game calling point.');
 assert.equal(normalGame.run('lucyCallAvailability(state.girls,state.cats,state.player).status'), 'available');
+normalGame.key(' ');
+assert.equal(normalGame.run(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(normalCatIds[0])}).callAttention`), true,
+  'Pending Space holds must keep the nearby cat available until jump or call intent is known.');
+normalGame.listeners.get('blur')();
+assert.equal(normalGame.run(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(normalCatIds[0])}).callAttention`), false,
+  'Cancelling a pending Space hold must release the cat’s attention.');
+assert.equal(normalGame.run('state.girls.lucyCall'), null, 'A cancelled pending hold must not summon Lucy.');
+assert.equal(normalGame.run('state.player.jump'), null, 'Losing focus must not launch a jump.');
 normalGame.run('updateHud()');
 assert.match(normalGame.element('#cats-readout').textContent, /Hold Space near a cat.*Lucy/i);
-normalGame.key(' ');
+normalGame.key(' '); normalGame.advance(.2);
 assert.match(normalGame.element('#status-text').textContent, /Hold Space.*Lucy/i,
   'Real Space input must begin Broichan’s call in ordinary play.');
 normalGame.run(`update(${CAT_PROTOTYPE.lucyCallHold / 2})`);
@@ -1457,20 +1465,25 @@ assert.equal(normalGame.run('state.girls.lucyCall'), null,
 assert.equal(normalGame.run(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(normalCatIds[0])}).callAttention`), false);
 
 assert.equal(placeNormalCaller(normalCatIds[0]), true);
-normalGame.key(' ');
+normalGame.key(' '); normalGame.advance(.2);
 normalGame.run(`update(${CAT_PROTOTYPE.lucyCallHold + 0.01})`);
+assert.equal(normalGame.run(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(normalCatIds[0])}).reservedByLucy`), true,
+  'The selected cat must remain reserved while its incremental approach is pending.');
+assert.equal(normalGame.run('state.girls.lucyCall?.committed||Boolean(state.girls.girls[0].catTask)'), true);
+normalGame.keyUp(' ');
+normalGame.until('state.girls.girls[0].mode==="going-to-cat"', 15, 60);
 assert.equal(normalGame.run('state.girls.girls[0].mode'), 'going-to-cat');
 assert.equal(normalGame.run('state.girls.girls[0].catTask.targetCatId'), normalCatIds[0],
   'The normal-game held call must lock the selected cat by ID.');
 normalGame.keyUp(' ');
 
-normalGame.key(' ');
+normalGame.key(' '); normalGame.advance(.2);
 assert.match(normalGame.element('#status-text').textContent, /already helping with a cat/i,
   'Retrying beside Lucy’s reserved target must report that she is busy instead of falling through to a sniff.');
 normalGame.keyUp(' ');
 
 assert.equal(placeNormalCaller(normalCatIds[1]), true);
-normalGame.key(' ');
+normalGame.key(' '); normalGame.advance(.2);
 assert.match(normalGame.element('#status-text').textContent, /already helping with a cat/i,
   'Calling while Lucy is occupied must report that she is busy instead of falling through to an ordinary sniff.');
 normalGame.keyUp(' ');
@@ -1486,7 +1499,7 @@ assert.ok(normalGame.run(`Math.hypot(state.cats.cats[0].x-state.girls.config.pla
 
 for (const [index, catId] of normalCatIds.slice(1).entries()) {
   assert.equal(placeNormalCaller(catId), true, `${catId} needs a clear normal-game calling point.`);
-  normalGame.key(' ');
+  normalGame.key(' '); normalGame.advance(.2);
   assert.match(normalGame.element('#status-text').textContent, /let .* go/i,
     'A new call must first release Lucy’s current cat.');
   normalGame.run(`update(${CAT_PROTOTYPE.lucyCallHold + 0.01})`);
@@ -1495,7 +1508,7 @@ for (const [index, catId] of normalCatIds.slice(1).entries()) {
     `The previous cat must be free before Lucy can collect another: ${normalGame.run('JSON.stringify({message:state.message,call:state.girls.lucyCall,lego:legoRemaining(state.girls),lucy:state.girls.girls[0].mode,player:state.player,cat:state.cats.cats.find(cat=>cat.cuddledByLucy)})')}`);
   assert.equal(normalGame.run('state.cats.cats.filter(cat=>cat.cuddledByLucy||cat.carriedBy==="lucy").length'), 0);
   assert.equal(placeNormalCaller(catId), true);
-  normalGame.key(' ');
+  normalGame.key(' '); normalGame.advance(.2);
   normalGame.run(`update(${CAT_PROTOTYPE.lucyCallHold + 0.01})`);
   normalGame.run('for(let frame=0;frame<180&&!state.girls.girls[0].catTask;frame+=1)update(1/60)');
   const normalCallState = JSON.parse(normalGame.run(`JSON.stringify({
@@ -1703,8 +1716,10 @@ assert.equal(routedGame.run(`(() => {
   return canStandAt(state.player.x,state.player.y,state.player.radius);
 })()`), true, 'Broichan needs a clear calling position near the cat.');
 routedGame.run('state.girls.lego.forEach(piece=>{piece.tidy=true})');
-routedGame.key(' ');
+routedGame.key(' '); routedGame.advance(.2);
 routedGame.run(`update(${CAT_PROTOTYPE.lucyCallHold + 0.01})`);
+routedGame.keyUp(' ');
+routedGame.until('state.girls.girls.find(g=>g.id==="lucy").mode==="going-to-cat"', 15, 60);
 assert.equal(routedGame.run('state.girls.girls.find(g=>g.id==="lucy").mode'), 'going-to-cat',
   'Holding real Space input near the cat must summon Lucy.');
 routedGame.keyUp(' ');
@@ -1767,8 +1782,10 @@ assert.ok(Math.abs(sprintNearCat.walkingAfterSprint - WALK_SPEED * CAT_PROTOTYPE
 assert.equal(sprintNearCat.wasSprinting, false);
 assert.ok(sprintNearCat.speeds[0] > sprintNearCat.walkingAfterSprint,
   'Running past a cat must remain faster than walking past it.');
-catGuardGame.key(' ');
+catGuardGame.key(' '); catGuardGame.advance(.2);
 catGuardGame.run(`update(${CAT_PROTOTYPE.lucyCallHold + 0.01})`);
+catGuardGame.keyUp(' ');
+catGuardGame.until('state.girls.girls.find(g=>g.id==="lucy").mode==="going-to-cat"', 15, 60);
 assert.equal(catGuardGame.run('state.girls.girls.find(g=>g.id==="lucy").mode'), 'going-to-cat',
   'Only the Lucy call should begin removing the guarded cat.');
 catGuardGame.keyUp(' ');
@@ -1777,10 +1794,12 @@ const immediateCallGame = await gameHarness();
 immediateCallGame.run('state.girls.lego.forEach(piece=>{piece.tidy=true})');
 immediateCallGame.run(`state.player.x=state.cats.cats[0].x-${CAT_PROTOTYPE.lucyCallRange - 4};
   state.player.y=state.cats.cats[0].y; state.player.velocity={x:0,y:0}`);
-immediateCallGame.key(' ');
+immediateCallGame.key(' '); immediateCallGame.advance(.2);
 assert.match(immediateCallGame.element('#status-text').textContent, /Hold Space.*Lucy/i,
-  'Real Space input near the cat must start Lucy’s call immediately.');
+  'Holding Space past the jump threshold near the cat must start Lucy’s call.');
 immediateCallGame.run(`update(${CAT_PROTOTYPE.lucyCallHold + 0.01})`);
+immediateCallGame.keyUp(' ');
+immediateCallGame.until('state.girls.girls.find(g=>g.id==="lucy").mode==="going-to-cat"', 15, 60);
 assert.equal(immediateCallGame.run('state.girls.girls.find(g=>g.id==="lucy").mode'), 'going-to-cat',
   'Lucy must answer from her initial playing state.');
 assert.equal(immediateCallGame.run('state.girls.girls.find(g=>g.id==="lucy").leftPlayArea'), true);

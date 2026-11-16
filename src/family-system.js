@@ -1,7 +1,8 @@
 import { claimItem, ownsItem, storeItem } from './item-ownership.js?v=4-target-contact';
-import { canJamesSeeReveal } from './james-recruitment.js?v=28-target-contact';
+import { canJamesSeeReveal } from './james-recruitment.js?v=32-traffic';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
+import { isRoutePending, routePoints } from './navigation-result.js?v=1';
 
 export const FAMILY_PROTOTYPE = Object.freeze({
   radius: 17, paSpeed: 140, visitorSpeed: 70, reprieveSeconds: 15,
@@ -16,6 +17,7 @@ const normalise = vector => {
   return { x: vector.x / length, y: vector.y / length };
 };
 const point = actor => ({ x: actor.x, y: actor.y });
+const trafficActive = actor => Boolean(actor.trafficWaiting || actor.trafficYielding);
 const ids = ['pa', 'grandma', 'granny', 'grandpa'];
 
 function createActor(id, config = {}) {
@@ -25,7 +27,7 @@ function createActor(id, config = {}) {
     radius: config.radius ?? FAMILY_PROTOTYPE.radius,
     facing: normalise(config.facing ?? { x: 1, y: 0 }),
     arrived: false, mode: 'absent', moving: false, route: [], routeTarget: null,
-    waitingForRoute: false, replanRemaining: 0, blockedFor: 0,
+    waitingForRoute: false, routePending: false, replanRemaining: 0, blockedFor: 0,
     routeAttempts: 0, approachIndex: 0, travelledDistance: 0,
     speech: '', speechRemaining: 0,
   };
@@ -85,9 +87,11 @@ function say(actor, message, context, seconds = 4) {
 }
 
 function changeMode(actor, mode) {
+  actor.navigationGeneration = (actor.navigationGeneration ?? 0) + 1;
   actor.mode = mode;
   actor.route = [];
   actor.routeTarget = null;
+  actor.routePending = false;
   actor.replanRemaining = 0;
   actor.approachIndex = 0;
   actor.blockedFor = 0;
@@ -138,18 +142,33 @@ function tryYield(family, actor, context, dt, speed) {
 }
 
 function moveTo(family, actor, target, dt, context, speed, reach = 2) {
-  if (distance(actor, target) <= reach) { actor.blockedFor = 0; actor.waitingForRoute = false; return true; }
+  if (context.trafficStep?.(actor, target, dt, speed, reach)) {
+    actor.waitingForRoute = !actor.moving;
+    return false;
+  }
+  if (distance(actor, target) <= reach) {
+    actor.blockedFor = 0; actor.waitingForRoute = false; actor.routePending = false; return true;
+  }
   if (!actor.routeTarget || distance(actor.routeTarget, target) > 1) {
     actor.route = [];
     actor.routeTarget = { ...target };
+    actor.routePending = false;
     actor.replanRemaining = 0;
   }
-  if (!actor.route.length && actor.replanRemaining <= 0) {
+  if (!actor.route.length && (actor.routePending || actor.replanRemaining <= 0)) {
     actor.routeAttempts += 1;
-    const route = standClear(family, actor, target, context)
-      ? (traverseClear(family, actor, actor, target, context)
-        ? [{ ...target }] : context.planRoute?.(actor, target)) : null;
-    actor.route = route?.map(position => ({ ...position })) ?? [];
+    const planned = context.planRoute ? context.planRoute(actor, target)
+      : standClear(family, actor, target, context) && traverseClear(family, actor, actor, target, context)
+        ? [{ ...target }] : null;
+    actor.routePending = isRoutePending(planned);
+    if (actor.routePending) {
+      actor.waitingForRoute = true;
+      actor.replanRemaining = 0;
+      return false;
+    }
+    const points = planned === undefined && standClear(family, actor, target, context)
+      && traverseClear(family, actor, actor, target, context) ? [{ ...target }] : routePoints(planned);
+    actor.route = points?.map(position => ({ ...position })) ?? [];
     actor.replanRemaining = FAMILY_PROTOTYPE.routeRetrySeconds;
   }
   let budget = dt * speed;
@@ -172,8 +191,8 @@ function moveTo(family, actor, target, dt, context, speed, reach = 2) {
     if (step >= gap - 0.001) actor.route.shift();
   }
   actor.waitingForRoute = !actor.moving;
-  actor.blockedFor = actor.moving ? 0 : actor.blockedFor + dt;
-  if (actor.blockedFor > 0.8) tryYield(family, actor, context, dt, speed * 0.5);
+  actor.blockedFor = actor.moving ? 0 : trafficActive(actor) ? actor.blockedFor : actor.blockedFor + dt;
+  if (!context.trafficStep && actor.blockedFor > 0.8) tryYield(family, actor, context, dt, speed * 0.5);
   return distance(actor, target) <= reach;
 }
 
@@ -188,7 +207,9 @@ function approachCandidates(actor, target, reach) {
 }
 
 function approach(family, actor, target, reach, dt, context, speed) {
-  if (distance(actor, target) <= reach + 2 && !isSightBlocked(actor, target, context.solids ?? [])) return true;
+  if (distance(actor, target) <= reach + 2 && !isSightBlocked(actor, target, context.solids ?? [])) {
+    return !context.trafficStep?.(actor, target, dt, speed, reach + 2);
+  }
   if (!actor.approachTarget || distance(actor.approachTarget, target) > 1 || actor.approachReach !== reach) {
     actor.approachTarget = { ...target };
     actor.approachReach = reach;
@@ -196,7 +217,8 @@ function approach(family, actor, target, reach, dt, context, speed) {
     actor.approachIndex = 0;
   }
   let candidate = actor.approaches[actor.approachIndex % actor.approaches.length];
-  if ((!standClear(family, actor, candidate, context) || (actor.waitingForRoute && actor.replanRemaining <= 0))) {
+  if (!trafficActive(actor) && (!standClear(family, actor, candidate, context)
+    || (actor.waitingForRoute && !actor.routePending && actor.replanRemaining <= 0))) {
     actor.approachIndex += 1;
     candidate = actor.approaches[actor.approachIndex % actor.approaches.length];
   }
@@ -360,7 +382,7 @@ function updatePa(family, dt, context) {
         pa.targetItemId = null;
         family.milestones.pickedUp = true;
         changeMode(pa, 'storing');
-      } else if (pa.blockedFor > FAMILY_PROTOTYPE.blockedRetargetSeconds) {
+      } else if (!trafficActive(pa) && pa.blockedFor > FAMILY_PROTOTYPE.blockedRetargetSeconds) {
         pa.deferredItems[target.id] = family.elapsed + 4;
         pa.targetItemId = null;
         changeMode(pa, 'seeking');

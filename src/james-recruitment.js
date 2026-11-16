@@ -2,6 +2,7 @@ import { circleTouchesSolid, localPoint } from "./collision-geometry.js?v=2-prep
 import { BUMTACHE_LIGHT, bumtacheLightHitsCircle } from "./bumtache-light.js?v=1";
 import { isSightBlocked } from "./visibility.js?v=1";
 import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=4-target-contact";
+import { isRoutePending, routePoints } from "./navigation-result.js?v=1";
 
 export const JAMES_RECRUITMENT = Object.freeze({
   radius: 17,
@@ -25,6 +26,8 @@ export const JAMES_RECRUITMENT = Object.freeze({
   navigationCellSize: 12,
   navigationNodesPerFrame: 24,
   navigationMillisecondsPerFrame: 3,
+  householdYieldDelay: 0.8,
+  householdYieldTimeout: 8,
 });
 
 export const JAMES_PHONE_REMARKS = Object.freeze([
@@ -46,6 +49,7 @@ const EMPTY_SOLIDS = Object.freeze([]);
 const clockNow = () => globalThis.performance?.now() ?? Date.now();
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const trafficActive = actor => Boolean(actor.trafficWaiting || actor.trafficYielding);
 const normalise = (vector) => {
   const length = Math.hypot(vector.x, vector.y);
   return length > 0.0001 ? { x: vector.x / length, y: vector.y / length } : { x: 0, y: 1 };
@@ -77,7 +81,7 @@ export function createJames(config = {}) {
     stuporInterruptions: 0, recoveryCount: 0, distractionCount: 0, workDistractionCount: 0, pendingDistraction: false,
     lyingAmount: startsLying ? 1 : 0, getUpRemaining: 0, getUpStart: null,
     getUpDestination: null, getUpBlockedFor: 0, waitingToStand: false,
-    moving: false, waitingForPath: false, travelledDistance: 0, route: [], routeTarget: null,
+    moving: false, waitingForPath: false, routePending: false, travelledDistance: 0, route: [], routeTarget: null,
     replanRemaining: 0, obstructionRemaining: 0, obstructionRemarkCount: 0,
     milestones: {
       obstructed: false, recruited: false, pickedUp: false, pondering: false,
@@ -169,6 +173,71 @@ function nextHouseholdTask(duty) {
   duty.waypointIndex = duty.routineBag.pop();
 }
 
+function householdYieldPoint(james, blocker, duty, context) {
+  const next = blocker.route?.[blocker.routeIndex] ?? blocker.routeTarget;
+  const away = normalise({ x: james.x - blocker.x, y: james.y - blocker.y });
+  const travel = next ? normalise({ x: next.x - blocker.x, y: next.y - blocker.y }) : away;
+  const direction = travel.x * away.x + travel.y * away.y > 0 ? travel : away;
+  const side = { x: -direction.y, y: direction.x };
+  const areas = duty.config.waypoints.map(waypoint => waypoint.area).filter(Boolean);
+  const inRoutineArea = point => !areas.length || areas.some(area => point.x >= area.x
+    && point.y >= area.y && point.x <= area.x + area.width && point.y <= area.y + area.height);
+  const passingGap = james.radius + (blocker.radius ?? 14) + 8;
+  for (const back of [48, 72, 96]) {
+    for (const offset of [-32, 32, -24, 24, -16, 16]) {
+      const point = { x: james.x + direction.x * back + side.x * offset,
+        y: james.y + direction.y * back + side.y * offset };
+      if (!walkable(james, context, point) || !traversable(james, context, james, point)) continue;
+      const steps = Math.ceil(distance(james, point) / 6);
+      if (!Array.from({ length: steps + 1 }, (_, step) => ({
+        x: james.x + (point.x - james.x) * step / steps,
+        y: james.y + (point.y - james.y) * step / steps,
+      })).every(inRoutineArea)) continue;
+      // Backing up in the middle of a narrow passage still blocks the girl.
+      // The bay must also have a clear parallel lane beside James.
+      if (![1, -1].some(sign => {
+        const lane = { x: point.x + side.x * passingGap * sign,
+          y: point.y + side.y * passingGap * sign };
+        return inRoutineArea(lane) && walkable(james, context, lane, false);
+      })) continue;
+      return point;
+    }
+  }
+  return null;
+}
+
+function updateHouseholdYield(james, duty, dt, context, speedScale) {
+  if (context.trafficStep) return false;
+  if (duty.config.kind !== 'household' || duty.report || duty.lastSeen) return false;
+  let yielding = duty.yield;
+  if (!yielding) {
+    const moved = !duty.trafficPosition || distance(james, duty.trafficPosition) > 0.1;
+    duty.trafficPosition = { x: james.x, y: james.y };
+    const blocker = (context.dynamicActors ?? []).find(actor => actor.waitingForRoute
+      && actor.blockedById === james.id
+      && distance(james, actor) < james.radius + (actor.radius ?? 14) + 28);
+    duty.trafficBlockedSeconds = blocker && !moved ? (duty.trafficBlockedSeconds ?? 0) + dt : 0;
+    if (duty.trafficBlockedSeconds < JAMES_RECRUITMENT.householdYieldDelay) return false;
+    duty.trafficBlockedSeconds = 0;
+    const point = householdYieldPoint(james, blocker, duty, context);
+    if (!point) return false;
+    changeMode(james, james.mode);
+    yielding = duty.yield = { point, blockerId: blocker.id, elapsed: 0, settledFor: 0 };
+  }
+  if (!james.routePending) yielding.elapsed += dt;
+  const blocker = (context.dynamicActors ?? []).find(actor => actor.id === yielding.blockerId);
+  const laneClear = !blocker || (distance(james, blocker) > james.radius + (blocker.radius ?? 14) + 8
+    && !isSightBlocked(james, duty.approach, [{ type: 'circle', x: blocker.x, y: blocker.y,
+      radius: james.radius + (blocker.radius ?? 14) + 4 }]));
+  if (yielding.elapsed >= JAMES_RECRUITMENT.householdYieldTimeout
+    || (yielding.settledFor >= 0.5 && laneClear)) {
+    changeMode(james, james.mode);
+    return false;
+  }
+  if (moveTo(james, yielding.point, 1, dt * speedScale, context)) yielding.settledFor += dt;
+  return true;
+}
+
 function updateBedroomWatch(james, dt, context) {
   const duty = james.bedroomWatch;
   if (!duty) return false;
@@ -247,7 +316,10 @@ function updateBedroomWatch(james, dt, context) {
       ?? candidates.sort((a, b) => distance(james, a) - distance(james, b))[0];
     duty.approachIndex = approachKey;
   }
-  const hadSearch = Boolean(navigationStates.get(james)?.search);
+  // Only a nearby walker waiting specifically for James can interrupt a
+  // routine search. Slow searches elsewhere keep their incremental progress.
+  if (duty.approach && updateHouseholdYield(james, duty, dt, context, speedScale)) return true;
+  const hadSearch = james.routePending || Boolean(navigationStates.get(james)?.search);
   if (duty.approach && moveTo(james, duty.approach, 2, dt * speedScale, context)) {
     duty.blockedSeconds = 0;
     duty.dwellRemaining = waypoint.dwellSeconds ?? duty.config.dwellSeconds ?? 3;
@@ -258,11 +330,11 @@ function updateBedroomWatch(james, dt, context) {
     // A browser may spend several frames on the bounded route search. That
     // search is progress, not a blocked route: changing watch points here
     // would repeatedly discard it before it could finish on a slower frame.
-    const searching = Boolean(navigationStates.get(james)?.search);
+    const searching = trafficActive(james) || james.routePending || Boolean(navigationStates.get(james)?.search);
     const searchFailed = hadSearch && !searching && !james.route.length && !james.moving;
     duty.blockedSeconds = james.moving ? 0 : searching ? duty.blockedSeconds
       : searchFailed ? (duty.config.blockedRetrySeconds ?? 2.5) : duty.blockedSeconds + dt;
-    if (duty.blockedSeconds >= (duty.config.blockedRetrySeconds ?? 2.5)) {
+    if (!trafficActive(james) && duty.blockedSeconds >= (duty.config.blockedRetrySeconds ?? 2.5)) {
       // Retry this task when its route clears, without teleporting or losing
       // an incremental route search on a slower frame.
       duty.approach = null;
@@ -274,8 +346,9 @@ function updateBedroomWatch(james, dt, context) {
       // A reported sighting goes stale if James cannot make physical progress,
       // including repeated failed searches. Ordinary household jobs still keep
       // their unbounded incremental-search/retry contract below the same wall.
-      report.blockedFor = james.moving ? 0 : (report.blockedFor ?? 0) + dt;
-      if (report.blockedFor >= duty.config.girlCall.blockedSeconds) {
+      report.blockedFor = james.moving ? 0 : (james.routePending || trafficActive(james))
+        ? (report.blockedFor ?? 0) : (report.blockedFor ?? 0) + dt;
+      if (!trafficActive(james) && report.blockedFor >= duty.config.girlCall.blockedSeconds) {
         duty.report = null; duty.approach = null;
         duty.callQuietRemaining = duty.config.girlCall.quietSeconds;
         changeMode(james, dutyTravelMode(duty));
@@ -360,12 +433,19 @@ export function jamesHeadPosition(james) {
 }
 
 function changeMode(james, mode) {
+  james.navigationGeneration = (james.navigationGeneration ?? 0) + 1;
   james.mode = mode;
   james.route = [];
   james.routeTarget = null;
+  james.routePending = false;
   james.replanRemaining = 0;
   james.moving = false;
   james.waitingForPath = false;
+  if (james.bedroomWatch) {
+    james.bedroomWatch.yield = null;
+    james.bedroomWatch.trafficPosition = null;
+    james.bedroomWatch.trafficBlockedSeconds = 0;
+  }
   const navigation = navigationStates.get(james);
   if (navigation) navigation.search = null;
 }
@@ -484,10 +564,13 @@ function navigationFor(james, context) {
 }
 
 function dynamicObstacles(james, context) {
-  const actors = [context.player, ...(context.dynamicActors ?? [])].filter(Boolean);
+  const playerBody = context.player?.jump
+    ? { ...context.player, ...context.player.jump.end, id: context.player.id ?? 'player' }
+    : context.player;
+  const actors = [playerBody, ...(context.dynamicActors ?? [])].filter(Boolean);
   const seen = new Set();
   return actors.filter(actor => {
-    const id = actor.id ?? (actor === context.player ? 'player' : null);
+    const id = actor.id ?? (actor === playerBody ? 'player' : null);
     if (!id || id === james.id || seen.has(id)) return false;
     seen.add(id);
     return true;
@@ -688,17 +771,46 @@ function reached(james, target, reach, context) {
 }
 
 function moveTo(james, target, reach, dt, context) {
-  if (reached(james, target, reach, context)) return true;
+  if (context.trafficStep?.(james, target, dt, james.config.speed ?? JAMES_RECRUITMENT.speed, reach)) {
+    james.waitingForPath = !james.moving;
+    return false;
+  }
+  if (reached(james, target, reach, context)) {
+    james.routePending = false;
+    return true;
+  }
   const targetChanged = !james.routeTarget || distance(james.routeTarget, target) > 4;
   if (targetChanged) {
     james.route = [];
     james.routeTarget = { ...target };
+    james.routePending = false;
     james.replanRemaining = 0;
   }
   const navigation = navigationFor(james, context);
   if (targetChanged) navigation.search = null;
-  if (!james.route.length && !navigation.search && james.replanRemaining <= 0) startRouteSearch(james, target, reach, context);
-  if (!james.route.length) advanceRouteSearch(james, context);
+  if (context.planRoute) {
+    navigation.search = null;
+    if (!james.route.length && (james.routePending || james.replanRemaining <= 0)) {
+      const planned = context.planRoute(james, target, {
+        reach,
+        cellSize: james.config.navigation?.cellSize ?? JAMES_RECRUITMENT.navigationCellSize,
+        connector: 'direct',
+        canReachTarget: point => !isSightBlocked(point, target, context.solids ?? []),
+      });
+      james.routePending = isRoutePending(planned);
+      if (james.routePending) {
+        james.waitingForPath = true;
+        james.replanRemaining = 0;
+        return false;
+      }
+      james.route = routePoints(planned)?.map(point => ({ ...point })) ?? [];
+      james.replanRemaining = james.route.length ? 0 : JAMES_RECRUITMENT.replanDelay;
+    }
+  } else {
+    james.routePending = false;
+    if (!james.route.length && !navigation.search && james.replanRemaining <= 0) startRouteSearch(james, target, reach, context);
+    if (!james.route.length) advanceRouteSearch(james, context);
+  }
   james.waitingForPath = !james.route.length;
   let budget = (james.config.speed ?? JAMES_RECRUITMENT.speed) * dt;
   while (james.route.length && budget > 0) {
@@ -831,8 +943,9 @@ function updateFurnitureWork(james, dt, context) {
   if (!reached(james, job.position, 3, context)) {
     if (james.mode !== "seeking") changeMode(james, "seeking");
     if (!moveTo(james, job.position, 3, dt, context)) {
-      james.furnitureBlockedRemaining = james.moving ? 0 : james.furnitureBlockedRemaining + dt;
-      if (james.furnitureBlockedRemaining >=
+      james.furnitureBlockedRemaining = james.moving ? 0 : (james.routePending || trafficActive(james))
+        ? james.furnitureBlockedRemaining : james.furnitureBlockedRemaining + dt;
+      if (!trafficActive(james) && james.furnitureBlockedRemaining >=
           (james.config.furnitureBlockedTimeout ?? JAMES_RECRUITMENT.furnitureBlockedTimeout)) {
         deferFurniture(james, job, context);
       }
@@ -950,8 +1063,9 @@ function updateSofaReturn(james, dt, context) {
     return;
   }
   james.waitingForPath = !james.moving;
-  sofa.blockedSeconds = james.moving ? 0 : sofa.blockedSeconds + dt;
-  if (sofa.blockedSeconds >= 2.5) {
+  sofa.blockedSeconds = james.moving ? 0 : (james.routePending || trafficActive(james))
+    ? sofa.blockedSeconds : sofa.blockedSeconds + dt;
+  if (!trafficActive(james) && sofa.blockedSeconds >= 2.5) {
     const index = candidates.findIndex(point => distance(point, sofa.approach) < 0.001);
     sofa.approach = candidates[(index + 1) % candidates.length];
     james.route = []; james.routeTarget = null; james.replanRemaining = 0;
@@ -1001,8 +1115,9 @@ export function updateJamesOpening(james, dt, context) {
       james.route = []; james.routeTarget = null;
     }
     const reachedSofa = moveTo(james, job.position, 0.5, dt, context);
-    opening.blockedSeconds = james.moving || reachedSofa ? 0 : opening.blockedSeconds + dt;
-    if (opening.blockedSeconds >= 2.5 && safeApproaches.length > 1) {
+    opening.blockedSeconds = james.moving || reachedSofa ? 0 : (james.routePending || trafficActive(james))
+      ? opening.blockedSeconds : opening.blockedSeconds + dt;
+    if (!trafficActive(james) && opening.blockedSeconds >= 2.5 && safeApproaches.length > 1) {
       const index = safeApproaches.findIndex(point => distance(point, job.position) < 0.001);
       job.position = safeApproaches[(index + 1) % safeApproaches.length];
       opening.approachIndex = job.alternatePositions?.indexOf(job.position) ?? 0;
@@ -1195,13 +1310,13 @@ export function updateJames(james, dt, context) {
     const enoughJourneyRemains = destination && distance(james, destination.position) >=
       james.radius + destination.radius +
       (james.config.ponderDestinationClearance ?? JAMES_RECRUITMENT.ponderDestinationClearance);
-    if (james.pendingPonder && james.travelledDistance >= james.ponderAtTravelledDistance) {
+    if (!trafficActive(james) && james.pendingPonder && james.travelledDistance >= james.ponderAtTravelledDistance) {
       if (enoughJourneyRemains) beginPondering(james, context);
       else clearPendingPonder(james);
       if (james.mode === "pondering") return;
     }
     const reachedDestination = destination && moveTo(james, destination.position, destination.radius - 1, dt, context);
-    if (james.pendingPonder && james.travelledDistance >= james.ponderAtTravelledDistance) {
+    if (!trafficActive(james) && james.pendingPonder && james.travelledDistance >= james.ponderAtTravelledDistance) {
       const stillEnoughJourney = distance(james, destination.position) >=
         james.radius + destination.radius +
         (james.config.ponderDestinationClearance ?? JAMES_RECRUITMENT.ponderDestinationClearance);

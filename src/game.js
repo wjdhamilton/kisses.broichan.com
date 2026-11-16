@@ -1,39 +1,47 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=1';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=16-cuddle-chase';
-import { createGameHud } from './game-hud.js?v=17-cuddle-chase';
-import { mountGameInput } from './game-input.js?v=2-story-panels';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=18-furniture-landings';
+import { createGameHud } from './game-hud.js?v=19-surfaces';
+import { mountGameInput } from './game-input.js?v=3-space-jump';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
 import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=114-exact-accepted-export";
 import { mountFurnitureEditor } from "./furniture-editor.js?v=113-cat-preferences";
-import { entityCollider, circleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=2-prepared-colliders";
-import { advanceLocomotion } from "./broichan-locomotion.js?v=8-directional-actions";
+import { entityCollider, circleTouchesSolid, sweptCircleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=3-swept-circles";
+import { createCollisionWorld } from './collision-world.js?v=1';
+import { createNavigationQueue } from './navigation-queue.js?v=1';
+import { createRouteSearch } from './navigation-search.js?v=2-adaptive-passages';
+import { createNavigationPortals, createGapRefinementRegions } from './navigation-portals.js?v=1';
+import { isRoutePending, routePoints } from './navigation-result.js?v=1';
+import { createTrafficCoordinator } from './traffic-coordinator.js?v=1';
+import { advanceLocomotion } from "./broichan-locomotion.js?v=9-jump";
+import { planJump, advanceJump } from './broichan-jump.js?v=2-surfaces';
+import { furnitureLandingAt, furnitureOutsideDistance, rebukeFurnitureLanding } from './furniture-jump-rebuke.js?v=2-edge-distance';
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
-import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=11-directional-return";
-import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=30-exposed-rear";
-import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=29-work-milestones";
+import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=13-surfaces";
+import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=31-jump";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=33-jump-landing";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=43-cuddle-chase";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=50-surfaces";
 import { girlsScenario } from "./girls-scenario.js?v=23-cuddle-countdown";
-import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=13-floor-return-flight";
+import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, holdCatForLucyCall, releaseCatFromLucyCall, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=16-traffic";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=12-target-contact";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=14-traffic";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=6-pa-pace";
-import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=8-exposed-rear';
+import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=9-space-hold';
 import { isSightBlocked } from './visibility.js?v=1';
-import { createStoryStore } from './story-content.js?v=1';
+import { createStoryStore } from './story-content.js?v=2-space-hold';
 import { createStoryPlanStore } from './story-plan.js?v=1';
 import { createStoryProgress, syncStoryTask, syncStoryEvents, completeStoryTask, advanceStoryPanel,
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=2-gameplay-events';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=2-cuddle-chase';
 import { mountStoryUI } from './story-ui.js?v=8-chapter-content';
-import { createLornaHousehold } from "./lorna-household.js?v=1";
+import { createLornaHousehold } from "./lorna-household.js?v=2-rebuke";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=6-chapter-events";
-import { seededCatRandom } from "./cat-system.js?v=13-floor-return-flight";
+import { seededCatRandom } from "./cat-system.js?v=16-traffic";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=5-short-yip";
 import { createCircusMusic } from './circus-music.js?v=5-running-tempo';
@@ -100,8 +108,25 @@ const { world } = LEVEL_DATA;
 let editingFurniture = false;
 let editorUI = null;
 const runtimeWorld = createRuntimeWorld(layers);
+const navigationQueue = createNavigationQueue({ budgetMs: 2, maxSteps: 256, now: () => performance.now() });
+const navigationPortalFactories = new Map();
+const navigationGapRegions = new Map();
+let navigationOriginRevisions = new WeakMap();
+let navigationFallbackRetries = new WeakMap();
+const traffic = createTrafficCoordinator({ getId: actorId });
+const trafficPaths = new Map();
+const trafficRoutineRegions = new WeakMap();
+let trafficFrame = 0;
+let trafficFrameSeconds = 0;
 let { furniture, furnitureById, fixedFixtures, fixturesById, concealmentById, solids } = runtimeWorld.geometry;
 function refreshRuntimeWorld(nextFurniture = furniture, nextFixedFixtures = fixedFixtures) {
+  navigationQueue.clear();
+  navigationPortalFactories.clear();
+  navigationGapRegions.clear();
+  navigationOriginRevisions = new WeakMap();
+  navigationFallbackRetries = new WeakMap();
+  traffic.clear();
+  trafficPaths.clear();
   ({ furniture, furnitureById, fixedFixtures, fixturesById, concealmentById, solids } = runtimeWorld.rebuild(layers, {
     furniture: nextFurniture, fixedFixtures: nextFixedFixtures,
   }));
@@ -276,7 +301,8 @@ function actorId(actor) {
 
 function floorActors() {
   const actors = [];
-  if (state?.player) actors.push({ ...state.player, id: 'player' });
+  // Reserve the landing rather than an airborne body on the floor.
+  if (state?.player) actors.push({ ...state.player, ...(state.player.jump?.end ?? {}), id: 'player' });
   if (state?.james && state.james.mode !== 'lounging' && !state.james.onSofaPhone) actors.push(state.james);
   actors.push(...(state?.girls?.girls ?? []).filter(girl =>
     !['seated-on-furniture', 'climbing-onto-seat', 'climbing-off-seat'].includes(girl.mode)));
@@ -309,7 +335,16 @@ function canAutonomousStand(actor, point, { ignoreActorIds = [] } = {}) {
   return staticActorStand(actor, point) && !dynamicBlockerAt(actor, point, { ignoreActorIds });
 }
 
+function actorSegmentClear(actor, from, to, blockers, ignoredSolidIds = new Set()) {
+  const radius = actor.radius ?? 14;
+  return !solids.some(solid => !ignoredSolidIds.has(solid.id) && sweptCircleTouchesSolid(from, to, radius, solid))
+    && !blockers.some(blocker => sweptCircleTouchesSolid(from, to, radius,
+      { type: 'circle', x: blocker.x, y: blocker.y, radius: blocker.radius ?? 14 }));
+}
+
 function canAutonomousTraverse(actor, from, to, options = {}) {
+  const ignored = new Set([actorId(actor), ...(options.ignoreActorIds ?? [])]);
+  if (!actorSegmentClear(actor, from, to, floorActors().filter(candidate => !ignored.has(candidate.id)))) return false;
   const travel = Math.hypot(to.x - from.x, to.y - from.y);
   const steps = Math.max(1, Math.ceil(travel / 3));
   for (let step = 1; step <= steps; step += 1) {
@@ -323,14 +358,15 @@ function canAutonomousTraverse(actor, from, to, options = {}) {
 }
 
 function planActorRoute(actor, target, options = {}) {
-  // A search is synchronous, so one snapshot of moving blockers is exact for
-  // the whole search. Movement still rechecks the live actors at every step.
+  // Offline layout probes retain the synchronous API. Runtime callbacks use
+  // requestActorRoute below and share one cooperative frame budget.
   const ignored = new Set([actorId(actor), ...(options.ignoreActorIds ?? [])]);
   const blockers = floorActors().filter(candidate => !ignored.has(candidate.id));
   const walkable = point => staticActorStand(actor, point) && !blockers.some(candidate =>
     Math.hypot(point.x - candidate.x, point.y - candidate.y)
       < (actor.radius ?? 14) + (candidate.radius ?? 14) - 0.001);
   const traversable = (from, to) => {
+    if (!actorSegmentClear(actor, from, to, blockers)) return false;
     const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 3));
     for (let step = 1; step <= steps; step += 1) {
       const t = step / steps;
@@ -351,6 +387,314 @@ function planActorRoute(actor, target, options = {}) {
   });
 }
 
+function navigationIntent(actor) {
+  return JSON.stringify([actor.mode, actor.navigationGeneration ?? 0, actor.roamTargetId,
+    actor.catTask?.targetCatId, actor.carriedToRoomCatId, actor.targetItemId,
+    actor.targetFurnitureId, actor.carryingId, actor.crawlSpaceId,
+    actor.routeTarget?.kind, actor.routeTarget?.furnitureId, actor.routeTarget?.x, actor.routeTarget?.y,
+    actor === state?.player ? [Boolean(actor.forcedReturn), actor.forcedReturn?.returnData.watcherId,
+      actor.forcedReturn?.returnData.safeReturnPoint?.x, actor.forcedReturn?.returnData.safeReturnPoint?.y] : null]);
+}
+
+function requestActorRoute(actor, target, options = {}) {
+  if (!target || ![target.x, target.y].every(Number.isFinite)) return { status: 'unreachable' };
+  const origin = options.start ?? actor;
+  const start = { x: origin.x, y: origin.y };
+  const goal = { x: target.x, y: target.y };
+  const radius = actor.radius ?? 14;
+  const sourceSolids = solids, sourceLength = solids.length;
+  const originRevision = navigationOriginRevisions.get(actor) ?? 0;
+  const intent = options.trafficKey ?? navigationIntent(actor);
+  const ignored = new Set([actorId(actor), ...(options.ignoreActorIds ?? [])]);
+  const blockers = floorActors().filter(candidate => !ignored.has(candidate.id))
+    .map(candidate => ({ id: candidate.id, x: candidate.x, y: candidate.y, radius: candidate.radius ?? 14 }));
+  const zone = options.forcedReturn && actor.crawlSpaceId ? concealmentById.get(actor.crawlSpaceId) : null;
+  const ignoredHost = new Set(zone?.ignoredSolidIds ?? (zone ? [zone.furnitureId] : []));
+  const reach = options.reach ?? 0, cellSize = options.cellSize ?? 12;
+  const refine = options.refine !== false, fineCellSize = options.fineCellSize ?? 2;
+  const connector = options.connector ?? 'axis';
+  const bounds = options.bounds ?? { x: 0, y: 0, width: world.width, height: world.height };
+  const key = JSON.stringify([intent, goal.x, goal.y, radius, reach, cellSize, connector,
+    refine, fineCellSize, options.portals !== false,
+    bounds.x, bounds.y, bounds.width, bounds.height,
+    options.start ? [start.x, start.y] : null, [...ignored].sort(), options.forcedReturn ?? false]);
+  let staleSnapshot = false;
+  const isCurrent = () => !staleSnapshot && sourceSolids === solids && sourceLength === solids.length
+    && (options.trafficKey ? options.isCurrent?.() === true : navigationIntent(actor) === intent
+      && (navigationOriginRevisions.get(actor) ?? 0) === originRevision);
+  const priority = options.priority ?? (actor === state?.player ? 100
+    : ['roaming-to-destination', 'approaching-seat', 'approaching-couch', 'mischief', 'wandering'].includes(actor.mode) ? 0 : 20);
+  return navigationQueue.request(actor, key, function* () {
+    // Copy the entire search environment once. Moving bodies never alter an
+    // in-progress graph; actual movement still checks the live world.
+    const snapshotSolids = [];
+    for (const solid of sourceSolids) { snapshotSolids.push({ ...solid }); yield; }
+    const collision = createCollisionWorld(snapshotSolids);
+    const bodyHits = new Map();
+    const recordBodyHit = (blocker, point) => {
+      if (!blocker.id) return;
+      let entry = bodyHits.get(blocker.id);
+      if (!entry) { entry = { blocker, points: [] }; bodyHits.set(blocker.id, entry); }
+      if (entry.points.length < 8 && !entry.points.some(p => Math.hypot(p.x - point.x, p.y - point.y) < 3)) {
+        entry.points.push({ x: point.x, y: point.y });
+      }
+    };
+    const walkable = point => {
+      if (options.isAllowed && !options.isAllowed(point)) return false;
+      if (!hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius))) return false;
+      const insideHost = zone && ((zone.partialBedCrawl ? bedCrawlFits(zone, point, radius)
+        : pointInsideRect(point, zone.traversalRect)) || (zone.entryRegion && pointInsideRect(point, zone.entryRegion)));
+      if (collision.hitsSolid(point.x, point.y, radius, insideHost ? ignoredHost : undefined)) return false;
+      const blocker = blockers.find(body => Math.hypot(point.x - body.x, point.y - body.y) < radius + body.radius - 0.001);
+      if (blocker) { recordBodyHit(blocker, point); return false; }
+      return true;
+    };
+    const traversable = (from, to) => {
+      if (snapshotSolids.some(solid => !ignoredHost.has(solid.id)
+        && sweptCircleTouchesSolid(from, to, radius, solid))) return false;
+      const blocker = blockers.find(body => sweptCircleTouchesSolid(from, to, radius, { type: 'circle', ...body }));
+      if (blocker) {
+        const dx = to.x - from.x, dy = to.y - from.y;
+        const t = Math.max(0, Math.min(1, ((blocker.x - from.x) * dx + (blocker.y - from.y) * dy) / (dx * dx + dy * dy || 1)));
+        recordBodyHit(blocker, { x: from.x + t * dx, y: from.y + t * dy });
+        return false;
+      }
+      return walkable(to);
+    };
+    const canContinue = () => {
+      if (!bodyHits.size) return true;
+      const current = new Map(floorActors().map(body => [body.id, body]));
+      const cleared = [...bodyHits].some(([id, { blocker, points }]) => {
+        // A pursuit keeps its chosen moving target until that query finishes.
+        if (id === 'player' && (actor.cuddleChase || actor.pendingChaseRoute)) return false;
+        const body = current.get(id);
+        if (!body) return true;
+        if (Math.hypot(body.x - blocker.x, body.y - blocker.y) < Math.max(8, (radius + blocker.radius) / 2)) return false;
+        return points.some(p => Math.hypot(p.x - body.x, p.y - body.y) >= radius + (body.radius ?? 14) + 0.001);
+      });
+      if (!cleared) return true;
+      const retryKey = `${key}:${originRevision}`;
+      let retry = navigationFallbackRetries.get(actor);
+      const task = trafficTaskToken(actor);
+      if (!retry || retry.source !== sourceSolids || retry.length !== sourceLength
+        || retry.origin !== originRevision || retry.task !== task) {
+        retry = { source: sourceSolids, length: sourceLength, origin: originRevision, task, entries: new Map() };
+        navigationFallbackRetries.set(actor, retry);
+      }
+      // Restart only after a coarse miss, and only twice for this task/goal.
+      // Continuous crowd motion must not starve a genuine local refinement.
+      const count = retry.entries.get(retryKey) ?? 0;
+      if (count >= 2) return true;
+      if (!retry.entries.has(retryKey) && retry.entries.size >= 32) retry.entries.delete(retry.entries.keys().next().value);
+      retry.entries.delete(retryKey);
+      retry.entries.set(retryKey, count + 1);
+      staleSnapshot = true;
+      return false;
+    };
+    let factory = navigationPortalFactories.get(cellSize);
+    if (!factory) {
+      factory = createNavigationPortals({ architecture: layers.architecture,
+        collisionGeometry: layers.collisionGeometry,
+        bounds: { x: 0, y: 0, width: world.width, height: world.height }, cellSize });
+      navigationPortalFactories.set(cellSize, factory);
+    }
+    const hints = factory.forRadius(radius);
+    const gapKey = `${radius}:${cellSize}`;
+    const getRefineRegions = function* () {
+      const cached = navigationGapRegions.get(gapKey);
+      if (cached?.source === sourceSolids && cached.length === sourceLength) return cached.regions;
+      const regions = yield* createGapRefinementRegions({ solids: snapshotSolids, radius, cellSize,
+        bounds: { x: 0, y: 0, width: world.width, height: world.height } });
+      // Only immutable geometry hints are shared. Every route still checks its
+      // own frozen body snapshot and rechecks live bodies during movement.
+      if (sourceSolids === solids && sourceLength === solids.length) {
+        navigationGapRegions.set(gapKey, { source: sourceSolids, length: sourceLength, regions });
+      }
+      return regions;
+    };
+    return yield* createRouteSearch({ start, target: goal,
+      bounds,
+      cellSize, reach, connector, isWalkable: walkable, canTraverse: traversable,
+      canReachTarget: options.canReachTarget,
+      portals: options.portals === false ? [] : hints.portals,
+      refineRegions: hints.refineRegions, getRefineRegions, refine, fineCellSize, canContinue });
+  }, { isCurrent, priority, consumeFound: true });
+}
+
+function trafficTaskToken(actor) {
+  // A detour belongs to the chore, not a particular A* result. Replanning a
+  // moving pursuit must not revoke right-of-way halfway through a retreat.
+  return JSON.stringify([actor.mode, actor.targetItemId, actor.targetFurnitureId,
+    actor.carryingId, actor.catTask?.targetCatId, actor.carriedToRoomCatId,
+    actor.reservedByLucy, actor.carriedBy, actor.opening?.phase, actor.roamTargetId,
+    actor.id === 'lucy' && state.girls?.lucyCall?.committed ? state.girls.lucyCall.targetCatId : null,
+    actor === state?.player ? [Boolean(actor.forcedReturn),
+      actor.forcedReturn?.returnData.safeReturnPoint?.x,
+      actor.forcedReturn?.returnData.safeReturnPoint?.y] : null]);
+}
+
+function trafficActorEligible(actor) {
+  if (actor === state?.player) return Boolean(actor.forcedReturn) && !actor.crawlSpaceId;
+  if (actor.id === state?.girls?.playCirclePush?.girlId) return false;
+  return !['absent', 'playing', 'cuddling', 'collecting-cat', 'tidying', 'reacting',
+    'climbing-onto-seat', 'seated-on-furniture', 'climbing-off-seat',
+    'couch-flipping', 'couch-sitting', 'couch-standing-up', 'lounging',
+    'cooking', 'helping-lorna', 'chatting', 'visiting', 'finished',
+    'resting', 'carried', 'cuddling-in-room', 'hearing-girl-call'].includes(actor.mode)
+    && !['household-task', 'watching-bedroom-wing', 'pondering', 'reaction',
+      'restoring-furniture'].includes(actor.mode)
+    && !actor.onSofaPhone && !actor.carriedBy && !actor.reservedByLucy;
+}
+
+function trafficPriority(actor) {
+  if (actor === state?.player) return 3;
+  if (actor.id === 'lucy' && state.girls?.lucyCall?.committed) return 2;
+  if (actor.carryingId || actor.catTask || actor.carriedToRoomCatId) return 2;
+  return ['going-to-room', 'going-to-lego', 'returning-to-lego', 'storing',
+    'approaching-furniture', 'checking-girl-report'].includes(actor.mode) ? 1 : 0;
+}
+
+function trafficAreaAllows(actor, point) {
+  const duty = actor === state?.james ? actor.bedroomWatch : null;
+  if (duty?.config.kind !== 'household' || duty.report || duty.lastSeen) return true;
+  let areas = trafficRoutineRegions.get(duty.config);
+  if (!areas) {
+    const rooms = [...new Map(duty.config.waypoints.map(waypoint => waypoint.area).filter(Boolean)
+      .map(area => [JSON.stringify(area), area])).values()];
+    // Room rectangles stop at their door thresholds. Admit bridges connecting
+    // two permitted rooms, retaining the same real floor and solid checks.
+    const bridges = layers.collisionGeometry.doorwayBridges.map(bridge => bridge.rect)
+      .filter(bridge => rooms.filter(room => bridge.x < room.x + room.width
+        && bridge.x + bridge.width > room.x && bridge.y < room.y + room.height
+        && bridge.y + bridge.height > room.y).length >= 2);
+    areas = [...rooms, ...bridges];
+    trafficRoutineRegions.set(duty.config, areas);
+  }
+  return !areas.length || areas.some(area => point.x >= area.x && point.y >= area.y
+    && point.x <= area.x + area.width && point.y <= area.y + area.height);
+}
+
+function canTrafficTraverseStatic(actor, from, to) {
+  if (!actorSegmentClear(actor, from, to, [])) return false;
+  const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 3));
+  for (let index = 1; index <= steps; index++) {
+    const t = index / steps;
+    const point = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+    if (!trafficAreaAllows(actor, point) || !hasFloorAt(point.x, point.y,
+      Math.min(actor.radius ?? 14, layers.collisionGeometry.playerRadius))) return false;
+  }
+  return true;
+}
+
+function canTrafficTraverse(actor, from, to) {
+  return canTrafficTraverseStatic(actor, from, to) && canAutonomousTraverse(actor, from, to);
+}
+
+function advanceTraffic(dt) {
+  trafficFrame++;
+  trafficFrameSeconds = dt;
+  const allActors = floorActors().filter(actor => actor.id !== 'player');
+  if (state.player.forcedReturn) allActors.push(state.player);
+  const actors = allActors.filter(trafficActorEligible);
+  traffic.beginFrame(dt, actors, {
+    taskToken: trafficTaskToken,
+    canStandStatic: (actor, point) => trafficAreaAllows(actor, point) && staticActorStand(actor, point),
+    canTraverseStatic: canTrafficTraverseStatic,
+    canStand: canAutonomousStand, canTraverse: canTrafficTraverse,
+    hasLineOfSight: (from, to) => !isSightBlocked(from, to, solids),
+  });
+  for (const [actor, path] of trafficPaths) if (!traffic.valid(actor, path.leaseId)) {
+    actor.trafficWaiting = false; actor.trafficYielding = false;
+    trafficPaths.delete(actor);
+  }
+  for (const actor of allActors) {
+    const decision = traffic.decision(actor);
+    actor.trafficWaiting = Boolean(decision);
+    actor.trafficYielding = decision?.kind === 'retreat';
+    if (!decision) trafficPaths.delete(actor);
+  }
+}
+
+function trafficStep(actor, target, dt, speed, reach = 0) {
+  if (!trafficActorEligible(actor)) return false;
+  if (target && [target.x, target.y].every(Number.isFinite)) {
+    const gap = Math.hypot(target.x - actor.x, target.y - actor.y);
+    const stop = gap > reach ? {
+      x: target.x + (actor.x - target.x) * reach / gap,
+      y: target.y + (actor.y - target.y) * reach / gap,
+    } : { x: actor.x, y: actor.y };
+    const startIndex = actor.routeIndex ?? 0;
+    const next = actor.route?.slice(startIndex, startIndex + 8)
+      .find(point => Math.hypot(point.x - actor.x, point.y - actor.y) > 0.001);
+    // A route may approach the same doorway from opposite sides even when
+    // both final chores lie west of it. Advertise the next physical leg.
+    const heading = next ? { x: next.x - actor.x, y: next.y - actor.y } : undefined;
+    traffic.intent(actor, stop, { speed, heading, priority: trafficPriority(actor),
+      movable: actor !== state.player });
+  } else if (!traffic.decision(actor) || !traffic.renew(actor)) {
+    traffic.intent(actor, actor, { speed: 0 });
+  }
+  const decision = traffic.decision(actor);
+  actor.trafficWaiting = Boolean(decision);
+  actor.trafficYielding = decision?.kind === 'retreat';
+  if (!decision) return false;
+  if (decision.kind === 'wait') return true;
+  let path = trafficPaths.get(actor);
+  if (!path || path.leaseId !== decision.leaseId) {
+    path = { leaseId: decision.leaseId, route: [], index: 0, retry: 0, frame: -1, secondsLeft: 0 };
+    trafficPaths.set(actor, path);
+  }
+  // Family motion can use several simulation substeps. Share the outer frame's
+  // time allowance across calls, retaining its full pace at every frame rate.
+  if (path.frame !== trafficFrame) {
+    path.frame = trafficFrame;
+    path.secondsLeft = trafficFrameSeconds;
+  }
+  const seconds = Math.min(Math.max(0, dt), path.secondsLeft);
+  path.secondsLeft -= seconds;
+  if (seconds <= 0) return true;
+  path.retry = Math.max(0, path.retry - seconds);
+  if (!path.route.length) {
+    if (path.retry > 0) return true;
+    const planned = requestActorRoute(actor, decision.point, {
+      trafficKey: `traffic:${decision.leaseId}`,
+      isCurrent: () => traffic.valid(actor, decision.leaseId), priority: 3,
+      isAllowed: point => trafficAreaAllows(actor, point),
+    });
+    if (isRoutePending(planned)) return true;
+    path.route = routePoints(planned) ?? [];
+    path.index = 0;
+    if (!path.route.length) { path.retry = 0.25; return true; }
+  }
+  let budget = Math.max(0, speed * seconds);
+  while (path.route[path.index] && budget > 0) {
+    for (let skipped = 0; skipped < 4 && path.index + 1 < path.route.length
+      && canTrafficTraverse(actor, actor, path.route[path.index + 1]); skipped++) path.index++;
+    const waypoint = path.route[path.index];
+    const gap = Math.hypot(waypoint.x - actor.x, waypoint.y - actor.y);
+    if (gap < 0.000001) { path.index++; continue; }
+    const step = Math.min(gap, budget);
+    const direction = { x: (waypoint.x - actor.x) / gap, y: (waypoint.y - actor.y) / gap };
+    const next = { x: actor.x + direction.x * step, y: actor.y + direction.y * step };
+    if (!canTrafficTraverse(actor, actor, next)) {
+      path.route = []; path.index = 0; path.retry = 0.2;
+      return true;
+    }
+    if (!path.rebased) {
+      // Courtesy moved this actor away from the search's physical origin.
+      // Retain the chore, but discard its old frozen-body route snapshot.
+      navigationOriginRevisions.set(actor, (navigationOriginRevisions.get(actor) ?? 0) + 1);
+      path.rebased = true;
+    }
+    actor.x = next.x; actor.y = next.y; actor.facing = direction;
+    actor.moving = true;
+    if (Number.isFinite(actor.travelledDistance)) actor.travelledDistance += step;
+    budget -= step;
+    if (gap <= step + 0.000001) path.index++;
+  }
+  return true;
+}
+
 function pointInsideRect(point, shape) {
   if (shape.rotationDegrees) point = localPoint(point, { ...shape, type: 'rotated-rect' });
   return point.x >= shape.x && point.x <= shape.x + shape.width &&
@@ -366,7 +710,8 @@ function distanceToEntry(point, zone) {
   return Math.hypot(point.x - nearestX, point.y - nearestY);
 }
 
-function canStandAt(x, y, radius, { ignoredGirlId = null, ignoredActorIds = [] } = {}) {
+function canStandAt(x, y, radius, { ignoredGirlId = null, ignoredActorIds = [],
+  allowFurnitureSurface = true, ignoredFurnitureIds = [] } = {}) {
   const activeCrawlSpace = state?.player?.crawlSpaceId
     ? concealmentById.get(state.player.crawlSpaceId)
     : null;
@@ -380,6 +725,8 @@ function canStandAt(x, y, radius, { ignoredGirlId = null, ignoredActorIds = [] }
   const ignoredSolidIds = insideCrawlTunnel || insideCrawlEntry
     ? new Set(activeCrawlSpace.ignoredSolidIds ?? [activeCrawlSpace.furnitureId])
     : new Set();
+  for (const id of ignoredFurnitureIds) ignoredSolidIds.add(id);
+  if (allowFurnitureSurface && state?.player?.furnitureSurface) ignoredSolidIds.add(state.player.furnitureSurface.id);
   const james = state?.james;
   const ignored = new Set(ignoredActorIds);
   const jamesAtFloorLevel = james && james.mode !== "lounging" && !james.onSofaPhone;
@@ -429,9 +776,18 @@ function planGirlRoute(girl, target, options = {}) {
   return planActorRoute(girl, target, options);
 }
 
+function requestGirlRoute(girl, target, options = {}) {
+  return requestActorRoute(girl, target, options);
+}
+
 function planCatRoute(cat, target, options = {}) {
   if (target.kind === 'furniture-return' && jamesReservesSofa(target.furnitureId)) return null;
   return planActorRoute(cat, target, options);
+}
+
+function requestCatRoute(cat, target, options = {}) {
+  if (target.kind === 'furniture-return' && jamesReservesSofa(target.furnitureId)) return { status: 'unreachable' };
+  return requestActorRoute(cat, target, options);
 }
 
 function jamesReservesSofa(id) {
@@ -441,14 +797,15 @@ function jamesReservesSofa(id) {
 }
 
 function jamesSofaAvailable(id) {
-  return !state.girls?.girls.some(girl => (girl.seat?.furnitureId === id)
+  return state.player.furnitureSurface?.id !== id && state.player.jump?.landingFurnitureId !== id
+    && !state.girls?.girls.some(girl => (girl.seat?.furnitureId === id)
     || (state.girls.config.couchAcrobatics?.furnitureId === id && girl.acrobatics))
     && !state.cats?.cats.some(cat => cat.surface === 'furniture'
       && activeCatFurnitureSpot(cat)?.furnitureId === id);
 }
 
 function playerControlLocked() {
-  return isPlayerControlLocked(state.player) || Boolean(state.girls?.cuddledBy)
+  return Boolean(state.player.jump) || isPlayerControlLocked(state.player) || Boolean(state.girls?.cuddledBy)
     || girlsRestrainingPlayer(state.girls) || (state.family?.attackRemaining ?? 0) > 0;
 }
 
@@ -682,6 +1039,10 @@ function newState() {
     wasSprinting: impactQa,
     sprinting: false,
     crawlSpaceId: null,
+    jump: null,
+    furnitureSurface: null,
+    elevation: 0,
+    spacePress: null,
     impactRecovery: 0,
     impactBounceRemaining: 0,
     forcedReturn: null,
@@ -843,6 +1204,107 @@ const movementPresses = new Map();
 function clearMovementKeys() {
   heldKeys.clear();
   movementPresses.clear();
+  cancelSpacePress();
+}
+
+const SPACE_HOLD_SECONDS = 0.2;
+
+function cancelSpacePress() {
+  const id = state.player.spacePress?.attentionCatId;
+  if (id && state.girls?.lucyCall?.targetCatId !== id) releaseCatFromLucyCall(state.cats, id);
+  state.player.spacePress = null;
+}
+
+function beginSpacePress() {
+  if (state.status !== 'playing' || playerControlLocked()) return;
+  const availability = lucyCallAvailability(state.girls, state.cats, state.player);
+  const attentionCatId = availability.status === 'available' ? availability.cat.id : null;
+  if (attentionCatId) holdCatForLucyCall(state.cats, attentionCatId);
+  state.player.spacePress = { elapsed: 0, usedHold: false, attentionCatId };
+}
+
+function endSpacePress() {
+  const press = state.player.spacePress;
+  cancelSpacePress();
+  if (press && !press.usedHold) beginPlayerJump();
+}
+
+function updateSpacePress(dt) {
+  const press = state.player.spacePress;
+  if (!press || press.usedHold) return;
+  if (playerControlLocked() || !heldKeys.has('space')) { cancelSpacePress(); return; }
+  press.elapsed += dt;
+  if (press.elapsed + 1e-9 >= SPACE_HOLD_SECONDS) {
+    press.usedHold = true;
+    useDogAction();
+  }
+}
+
+function canJumpTraverse(from, to) {
+  const radius = state.player.radius;
+  const protectedBeds = new Set(['elizabeth-bunk', 'julia-bunk']);
+  const vaultable = new Set([...furniture, ...fixedFixtures.filter(item => item.planId)]
+    .filter(item => !protectedBeds.has(item.id)).map(item => item.id));
+  if (solids.some(solid => !vaultable.has(solid.id) && sweptCircleTouchesSolid(from, to, radius, solid))) return false;
+  const girls = new Set(state.girls?.girls.map(girl => girl.id) ?? []);
+  if (floorActors().some(actor => actor.id !== 'player' && !girls.has(actor.id)
+    && !floorCats(state.cats).some(cat => cat.id === actor.id)
+    && sweptCircleTouchesSolid(from, to, radius, { type: 'circle', ...actor }))) return false;
+  const samples = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 2));
+  for (let i = 0; i <= samples; i++) {
+    const t = i / samples;
+    if (!hasFloorAt(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, radius)) return false;
+  }
+  return true;
+}
+
+function beginPlayerJump() {
+  if (editingFurniture || storyOverlayPaused() || !controlsPanel.hidden || state.status !== 'playing'
+    || state.player.crawlSpaceId || playerControlLocked()) return false;
+  const input = heldMovement(heldKeys);
+  const direction = Math.hypot(input.x, input.y) > 0 ? input : state.player.facing;
+  const catClear = (point, margin) => !(state.cats?.cats ?? []).some(cat => cat.surface !== 'carried'
+    && Math.hypot(point.x - cat.x, point.y - cat.y) < state.player.radius + cat.radius + margin);
+  const occupantsClear = (point, margin) => catClear(point, margin) && humanActors().every(actor =>
+    Math.hypot(point.x - actor.x, point.y - actor.y) >= state.player.radius + (actor.radius ?? 17) + margin);
+  const jump = planJump({ position: state.player, direction, canTraverse: canJumpTraverse,
+    canLand: (point, margin) => occupantsClear(point, margin)
+      && canStandAt(point.x, point.y, state.player.radius + margin, { allowFurnitureSurface: false }),
+    furnitureAt: (point, margin) => {
+      const surface = furnitureLandingAt(point, state.player.radius + margin, [...furniture, ...fixedFixtures]);
+      if (!surface || !canStandAt(point.x, point.y, state.player.radius + margin,
+        { allowFurnitureSurface: false, ignoredFurnitureIds: [surface.id] })) return null;
+      if (!occupantsClear(point, margin)) return null;
+      return surface;
+    } });
+  if (!jump) { setMessage('Broichan needs a clear landing spot to jump.'); return false; }
+  cancelTapSteps(); cancelCharacterAction(); choir.stop(); broichanCall.stop();
+  state.player.action = null;
+  state.player.jump = jump;
+  state.player.facing = { x: (jump.end.x - jump.start.x) / jump.distance, y: (jump.end.y - jump.start.y) / jump.distance };
+  state.player.velocity = { x: 0, y: 0 };
+  state.player.wasSprinting = false;
+  setMessage('Broichan jumps!');
+  return true;
+}
+
+function humanActors() {
+  return [...(state.james ? [state.james] : []), ...(state.girls?.girls ?? []),
+    ...familyActors(state.family), ...(state.lorna ? [state.lorna] : [])];
+}
+
+function updateFurnitureSupport() {
+  const surface = state.player.furnitureSurface;
+  if (!surface || state.player.jump) return;
+  const host = furnitureById.get(surface.id) ?? fixturesById.get(surface.id);
+  const outside = furnitureOutsideDistance(host, state.player);
+  if (outside >= state.player.radius) {
+    state.player.furnitureSurface = null;
+    state.player.elevation = 0;
+    return;
+  }
+  // Walking off an edge lowers the dog over the last body-width of support.
+  state.player.elevation = surface.height * Math.max(0, 1 - outside / state.player.radius);
 }
 
 // Story observes the existing mission gates. Content cannot recruit actors,
@@ -1166,7 +1628,7 @@ function startSelectedMission() {
     state.householdSequence.parentsReady = true;
     updateFamily(family, 1 / 60, {
       player: state.player, items: state.looseItems, destinations: layers.storageDestinations, solids,
-      canStand: canAutonomousStand, canTraverse: canAutonomousTraverse, planRoute: planActorRoute,
+      canStand: canAutonomousStand, canTraverse: canAutonomousTraverse, planRoute: requestActorRoute,
       arrivalTriggers: { 'library-cleared': true }, pressureRunning: false,
     });
     // Setup is not elapsed play time and spends none of Grandma's reprieve.
@@ -1346,6 +1808,26 @@ function updateTapStep(dt) {
 
 function updatePlayer(dt) {
   state.player.sprinting = false;
+  if (state.player.jump) {
+    const activeJump = state.player.jump;
+    const before = { x: state.player.x, y: state.player.y };
+    const step = advanceJump(state.player.jump, dt);
+    Object.assign(state.player, step.position, { jump: step.jump, elevation: step.height });
+    if (step.complete) {
+      state.player.furnitureSurface = activeJump.landingFurnitureId
+        ? { id: activeJump.landingFurnitureId, height: activeJump.landingHeight } : null;
+      if (state.player.furnitureSurface) {
+        const witnesses = rebukeFurnitureLanding({ player: state.player, furnitureId: activeJump.landingFurnitureId,
+          actors: humanActors(), solids });
+        const label = furnitureById.get(activeJump.landingFurnitureId)?.label
+          ?? fixturesById.get(activeJump.landingFurnitureId)?.label ?? 'furniture';
+        setMessage(`Broichan lands on ${label.toLowerCase()}.${witnesses.length ? ' Someone spotted him!' : ''} Tap Space to jump down.`);
+      }
+    }
+    state.player.velocity = step.complete || dt <= 0 ? { x: 0, y: 0 }
+      : { x: (state.player.x - before.x) / dt, y: (state.player.y - before.y) / dt };
+    return;
+  }
   if ((state.family?.attackRemaining ?? 0) > 0) {
     state.player.action = null;
     state.player.velocity = { x: 0, y: 0 };
@@ -1563,6 +2045,8 @@ function updatePlayer(dt) {
 }
 
 function beginBedroomWingReturn(watcher, region) {
+  navigationQueue.cancel(state.player);
+  state.player.navigationGeneration = (state.player.navigationGeneration ?? 0) + 1;
   cancelTapSteps();
   state.player.action = null;
   choir.stop();
@@ -1575,16 +2059,9 @@ function beginBedroomWingReturn(watcher, region) {
   Object.assign(state.player, beginRestrictedReturn(state.player, {
     ...region.forcedReturn, route: [], watcherId: watcher.id,
   }));
-  const route = findForcedReturnRoute({
-    start: state.player,
-    returnData: region.forcedReturn,
-    isWalkable: (position) => canStandAt(position.x, position.y, state.player.radius),
-    canTraverse: (from, to) => canTraverseReturnRoute(from, to),
-  });
   // A blocked exit costs time and retries; it never discards the sighting or
   // teleports the dog. James's catch has already released mouth ownership.
-  state.player.forcedReturn.returnData.route = route ?? [];
-  state.player.forcedReturn.replanRemaining = 0.5;
+  requestPlayerReturnRoute();
   if (watcher.id === 'james') {
     reactJamesToBedroomSighting(state.james, state.player);
     state.bedroomStealth.detections += 1;
@@ -1593,7 +2070,27 @@ function beginBedroomWingReturn(watcher, region) {
     : `Spotted in the restricted bedroom wing by ${watcher.label}. Broichan is running back to the bedroom-corridor doorway.`);
 }
 
+function requestPlayerReturnRoute() {
+  const player = state.player, returning = player.forcedReturn;
+  const data = returning.returnData;
+  const result = requestActorRoute(player, data.safeReturnPoint ?? data.route.at(-1), {
+    forcedReturn: true, bounds: data.navigation?.bounds,
+    cellSize: data.navigation?.cellSize ?? 12, priority: 3,
+  });
+  returning.routePending = isRoutePending(result);
+  if (returning.routePending) return false;
+  let route = routePoints(result);
+  if (route && !route.length) route = [{ ...data.safeReturnPoint }];
+  returning.returnData.route = route ?? [];
+  returning.routeIndex = 0;
+  returning.replanRemaining = route ? 0 : 0.5;
+  return Boolean(route?.length);
+}
+
 function canTraverseReturnRoute(from, to) {
+  const zone = concealmentById.get(state.player.crawlSpaceId);
+  const ignoredSolidIds = new Set(zone?.ignoredSolidIds ?? (zone ? [zone.furnitureId] : []));
+  if (!actorSegmentClear(state.player, from, to, floorActors().filter(actor => actor.id !== 'player'), ignoredSolidIds)) return false;
   const distance = Math.hypot(to.x - from.x, to.y - from.y);
   const steps = Math.max(1, Math.ceil(distance / 3));
   for (let step = 1; step <= steps; step += 1) {
@@ -1609,77 +2106,82 @@ function canTraverseReturnRoute(from, to) {
 
 function updateForcedReturn(dt) {
   const player = state.player;
+  if (trafficStep(player, player.forcedReturn.returnData.safeReturnPoint, dt,
+    player.forcedReturn.returnData.runSpeed)) {
+    player.velocity = { x: 0, y: 0 };
+    return;
+  }
   const previousPosition = { x: player.x, y: player.y };
   if (!player.forcedReturn.returnData.route.length) {
     player.velocity = { x: 0, y: 0 };
-    player.forcedReturn.replanRemaining = Math.max(0, (player.forcedReturn.replanRemaining ?? 0) - dt);
-    if (player.forcedReturn.replanRemaining > 0) return;
-    const route = findForcedReturnRoute({ start: player, returnData: player.forcedReturn.returnData,
-      isWalkable: position => canStandAt(position.x, position.y, player.radius),
-      canTraverse: canTraverseReturnRoute });
-    player.forcedReturn.returnData.route = route ?? [];
-    player.forcedReturn.routeIndex = 0;
-    player.forcedReturn.replanRemaining = 0.5;
-    return;
+    if (!player.forcedReturn.routePending) {
+      player.forcedReturn.replanRemaining = Math.max(0, (player.forcedReturn.replanRemaining ?? 0) - dt);
+      if (player.forcedReturn.replanRemaining > 0) return;
+    }
+    if (!requestPlayerReturnRoute()) return;
   }
   const returningWatcherId = player.forcedReturn.returnData.watcherId;
-  const step = nextForcedReturnStep({
-    position: player,
-    forcedReturn: player.forcedReturn,
-    dt: player.crawlSpaceId ? dt * crawlSpeedAtDepth(activeCrawlContext().depth) / player.forcedReturn.returnData.runSpeed : dt,
-  });
-  const movement = movePlayer(step.position.x - player.x, step.position.y - player.y);
-  if (!movement.movedX || !movement.movedY) {
-    // A furniture collision can invalidate a route only if the level changes
-    // underneath this rule. Re-plan from his actual physical position rather
-    // than converting a catch into an unrelated level failure.
-    const route = findForcedReturnRoute({
-      start: player,
-      returnData: player.forcedReturn.returnData,
-      isWalkable: (position) => canStandAt(position.x, position.y, player.radius),
-      canTraverse: (from, to) => canTraverseReturnRoute(from, to),
+  let secondsLeft = dt;
+  while (player.forcedReturn && secondsLeft > 0.000000001) {
+    const returning = player.forcedReturn;
+    const route = returning.returnData.route;
+    // Collinear grid points can be skipped without changing movePlayer's
+    // axis-by-axis collision path. Keep physical turns as separate moves.
+    while (returning.routeIndex + 1 < route.length) {
+      const first = route[returning.routeIndex], next = route[returning.routeIndex + 1];
+      const sameAxis = (Math.abs(first.x - player.x) < 0.000001 && Math.abs(next.x - player.x) < 0.000001)
+        || (Math.abs(first.y - player.y) < 0.000001 && Math.abs(next.y - player.y) < 0.000001);
+      if (!sameAxis || !canTraverseReturnRoute(player, next)) break;
+      returning.routeIndex++;
+    }
+    const speed = player.crawlSpaceId ? crawlSpeedAtDepth(activeCrawlContext().depth) : returning.returnData.runSpeed;
+    if (!(speed > 0)) break;
+    const beforeStep = { x: player.x, y: player.y };
+    const step = nextForcedReturnStep({
+      position: player, forcedReturn: returning,
+      dt: secondsLeft * speed / returning.returnData.runSpeed,
     });
-    if (route) {
-      player.forcedReturn = {
-        ...player.forcedReturn,
-        routeIndex: 0,
-        returnData: { ...player.forcedReturn.returnData, route },
-      };
+    const bend = { x: step.position.x, y: player.y };
+    const clearMove = canTraverseReturnRoute(player, bend) && canTraverseReturnRoute(bend, step.position);
+    const movement = clearMove ? movePlayer(step.position.x - player.x, step.position.y - player.y)
+      : { movedX: false, movedY: false };
+    if (!movement.movedX || !movement.movedY) {
+      // A live blocker invalidates only the remaining movement. Retry from
+      // the actual position, preserving movement already made this frame.
+      navigationQueue.cancel(player);
+      player.navigationGeneration = (player.navigationGeneration ?? 0) + 1;
+      player.forcedReturn = { ...returning, routeIndex: 0,
+        returnData: { ...returning.returnData, route: [] }, replanRemaining: 0 };
+      requestPlayerReturnRoute();
+      player.velocity = { x: (player.x - previousPosition.x) / dt, y: (player.y - previousPosition.y) / dt };
       setMessage("Broichan is finding a clear route back to the bedroom-corridor doorway.");
       return;
     }
-    player.forcedReturn.returnData.route = [];
-    player.forcedReturn.replanRemaining = 0.5;
-    player.velocity = { x: 0, y: 0 };
-    setMessage("Broichan needs a clear route to the bedroom-corridor doorway before he can return.");
-    return;
+    player.facing = step.facing;
+    secondsLeft = Math.max(0, secondsLeft - Math.hypot(player.x - beforeStep.x, player.y - beforeStep.y) / speed);
+    if (player.crawlSpaceId) {
+      const zone = concealmentById.get(player.crawlSpaceId);
+      const touchingHost = solids.some(solid => (zone.ignoredSolidIds ?? [zone.furnitureId]).includes(solid.id)
+        && circleTouchesSolid(player.x, player.y, player.radius, solid));
+      if (!insideCrawlRect(player, zone.traversalRect) && !touchingHost) player.crawlSpaceId = null;
+    }
+    player.forcedReturn = step.forcedReturn;
+    if (step.complete) {
+      navigationQueue.cancel(player);
+      player.velocity = { x: 0, y: 0 };
+      player.crawlSpaceId = null;
+      if (returningWatcherId === 'james') {
+        state.bedroomStealth.returns += 1;
+        finishJamesBedroomReturn(state.james);
+        setMessage(state.james.speech);
+      } else setMessage("Broichan is back at the bedroom-corridor doorway. Player control restored.");
+      return;
+    }
   }
-  player.facing = step.facing;
   player.velocity = {
-    x: (step.position.x - previousPosition.x) / dt,
-    y: (step.position.y - previousPosition.y) / dt,
+    x: (player.x - previousPosition.x) / dt,
+    y: (player.y - previousPosition.y) / dt,
   };
-  if (player.crawlSpaceId) {
-    const zone = concealmentById.get(player.crawlSpaceId);
-    const touchingHost = solids.some(solid => (zone.ignoredSolidIds ?? [zone.furnitureId]).includes(solid.id)
-      && circleTouchesSolid(player.x, player.y, player.radius, solid));
-    if (!insideCrawlRect(player, zone.traversalRect) && !touchingHost) player.crawlSpaceId = null;
-  }
-  // Advance through every authored/grid route waypoint. Without this, a
-  // multi-waypoint return reaches the first turn and remains locked there.
-  player.forcedReturn = step.forcedReturn;
-  if (step.complete) {
-    player.x = step.position.x;
-    player.y = step.position.y;
-    player.velocity = { x: 0, y: 0 };
-    player.forcedReturn = null;
-    player.crawlSpaceId = null;
-    if (returningWatcherId === 'james') {
-      state.bedroomStealth.returns += 1;
-      finishJamesBedroomReturn(state.james);
-      setMessage(state.james.speech);
-    } else setMessage("Broichan is back at the bedroom-corridor doorway. Player control restored.");
-  }
 }
 
 function bedroomSightPoints() {
@@ -1689,7 +2191,7 @@ function bedroomSightPoints() {
 }
 
 function checkRestrictedDetection() {
-  if (state.player.forcedReturn) return;
+  if (state.player.forcedReturn || state.player.jump || state.player.furnitureSurface) return;
   const visiblePoints = bedroomSightPoints();
   if (!visiblePoints.length) return;
   const stealth = state.bedroomStealth;
@@ -1845,6 +2347,7 @@ function enterCrawlSpace(zone) {
 function useDogAction() {
   if (storyOverlayPaused()) return;
   if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden || playerControlLocked()) return;
+  if (state.player.furnitureSurface) { setMessage('Tap Space to jump down before sniffing or crawling.'); return; }
   cancelTapSteps();
   cancelCharacterAction();
   state.sniffPulse = 0.65;
@@ -1903,7 +2406,7 @@ function useDogAction() {
     const revealedItems = concealedItemsIn(hiddenTarget.zone).filter((item) => item.state === "hidden");
     for (const item of revealedItems) item.state = "revealed";
     const itemLabel = revealedItems.length === 1 ? revealedItems[0].label.toLowerCase() : "some hidden items";
-    setMessage(`Broichan sniffed out the ${itemLabel} beneath the grey sofa. Move to the highlighted opening and press Space.`);
+    setMessage(`Broichan sniffed out the ${itemLabel} beneath the grey sofa. Move to the highlighted opening and hold Space.`);
     return;
   }
 
@@ -1991,6 +2494,7 @@ function releaseCarriedItem({ allowedRegion = null } = {}) {
 function dropCarriedItem() {
   if (storyOverlayPaused()) return;
   if (playerControlLocked()) return;
+  if (state.player.furnitureSurface) { setMessage('Jump down before dropping what is in Broichan’s mouth.'); return; }
   if (state.player.crawlSpaceId) {
     setMessage("Broichan must crawl back out before dropping what is in his mouth.");
     return;
@@ -2014,6 +2518,7 @@ function playerCarriedItemPose() {
     y: anchors.mouth.y + direction.y * 9 - player.y,
   };
   const mouthDistance = Math.hypot(mouthOffset.x, mouthOffset.y) || 1;
+  if (player.jump || player.furnitureSurface) return { position: { x: player.x + mouthOffset.x, y: player.y + mouthOffset.y }, direction };
   const carryFacing = { x: mouthOffset.x / mouthDistance, y: mouthOffset.y / mouthDistance };
   let carryDistance = mouthDistance;
   while (carryDistance > 0) {
@@ -2063,6 +2568,7 @@ function maybeStore() {
 }
 
 function checkCompletion() {
+  if (state.player.jump) return false;
   if (hasFocusedGirlsObjectives && state.girls) {
     if (!state.girls.complete || completedItems().length !== requiredItems().length) return false;
     state.status = "success";
@@ -2124,6 +2630,10 @@ function fail(reason) {
 
 function update(dt) {
   if (editingFurniture || !controlsPanel.hidden || storyOverlayPaused()) return;
+  if (['playing', 'opening'].includes(state.status)) {
+    advanceTraffic(dt);
+    navigationQueue.advance();
+  }
   if (state.status === 'mission-cue') {
     advanceLegoTip(state.girls, dt);
     state.cameraCue.elapsed += dt;
@@ -2142,6 +2652,8 @@ function update(dt) {
       restoreFurniture: restoreMissionFurniture,
       player: state.player, solids, bounds: jamesConfig.navigation.bounds,
       dynamicActors: floorActors().filter(actor => actor.id !== 'james' && actor.id !== 'player'),
+      planRoute: requestActorRoute,
+      trafficStep,
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       onMessage: setMessage,
     });
@@ -2155,11 +2667,16 @@ function update(dt) {
   if (state.status !== "playing") return;
   state.animationTime += dt;
   state.sniffPulse = Math.max(0, state.sniffPulse - dt);
+  for (const actor of humanActors()) {
+    if (actor.furnitureRebuke) actor.furnitureRebuke.remaining = Math.max(0, actor.furnitureRebuke.remaining - dt);
+  }
+  updateSpacePress(dt);
   updateWatchers(dt);
   const animationStart = { x:state.player.x, y:state.player.y };
   updatePlayer(dt);
+  updateFurnitureSupport();
   let protest = { started: false };
-  if (state.girls && !(state.family?.attackRemaining > 0)) {
+  if (state.girls && !state.player.furnitureSurface && !(state.family?.attackRemaining > 0)) {
     protest = beginPlayCirclePush(state.girls, state.player, {
       canStand: (point, radius, ignoredGirlId) => canStandAt(point.x, point.y, radius, { ignoredGirlId }),
       onMessage: setMessage,
@@ -2175,7 +2692,7 @@ function update(dt) {
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       canPlayerStand: (point, radius, ignoredGirlId) => canStandAt(point.x, point.y, radius, { ignoredGirlId }),
       canActorStand: canAutonomousStand,
-      planRoute: planActorRoute,
+      planRoute: requestActorRoute,
       onMessage: setMessage,
     });
     if (physicalPush.active) {
@@ -2185,10 +2702,13 @@ function update(dt) {
   if (state.cats) {
     updateCats(state.cats, dt, {
       player: state.player,
+      solids,
       socialTargets: [...(state.girls?.girls ?? []), ...(state.james ? [state.james] : [])],
       canStand: canAutonomousStand,
+      canTraverse: canAutonomousTraverse,
       blockerAt: dynamicBlockerAt,
-      planRoute: planCatRoute,
+      planRoute: requestCatRoute,
+      trafficStep,
       onFurnitureRetreat: (cat, spot) => setMessage(
         `${cat.label} darts toward ${spot?.label ?? 'a clear perch'} before Broichan can get any closer.`,
       ),
@@ -2201,24 +2721,26 @@ function update(dt) {
   state.player.locomotion = advanceLocomotion(state.player.locomotion, state.player, actionPose(state.player.action), dt,
     Math.hypot(state.player.x - animationStart.x, state.player.y - animationStart.y));
   checkRestrictedDetection();
-  if (!state.player.forcedReturn && !girlsRestrainingPlayer(state.girls) && !(state.family?.attackRemaining > 0)) {
+  if (!state.player.jump && !state.player.furnitureSurface && !state.player.forcedReturn && !girlsRestrainingPlayer(state.girls) && !(state.family?.attackRemaining > 0)) {
     maybePickUp();
     maybeStore();
   }
   if (state.girls) {
     updateGirls(state.girls, dt, {
       player: state.player,
-      cuddleChaseEnabled: Boolean(state.livingRoomMission?.chapterFlow
-        && state.livingRoomMission.furnitureWorkStarted && !state.livingRoomMission.complete),
+      cuddleChaseEnabled: !scenario,
+      cuddleChaseAggressive: !scenario && !state.householdSequence.parentsReady,
       cats: state.cats,
       solids,
       callHeld: heldKeys.has('space'),
-      playerBusy: Boolean(state.player.forcedReturn || state.family?.attackRemaining > 0 || girlsShouldCallInWing()),
+      playerBusy: Boolean(state.player.jump || state.player.furnitureSurface || state.player.forcedReturn || state.family?.attackRemaining > 0 || girlsShouldCallInWing()),
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
-      planRoute: planGirlRoute,
+      planRoute: requestGirlRoute,
+      trafficStep,
       seatAvailable: id => !jamesReservesSofa(id)
         && !state.furnitureRestoration?.jobs.some(job => job.id === id && !job.restored),
       canActorStand: canAutonomousStand,
+      canActorTraverse: canAutonomousTraverse,
       blockerAt: dynamicBlockerAt,
       onLucySummoned: (cat) => {
         broichanCall.play();
@@ -2263,6 +2785,8 @@ function update(dt) {
         onShoo: cat => setMessage(`James shoos ${cat.label} off the sofa before sitting down.`) }),
       solids, bounds: jamesConfig.navigation.bounds, config: jamesConfig,
       dynamicActors: floorActors().filter(actor => actor.id !== 'james' && actor.id !== 'player'),
+      planRoute: requestActorRoute,
+      trafficStep,
       // Floor-region overlaps are authored with Broichan's padding. Reusing
       // that admission keeps real door bridges connected for a larger actor;
       // James's full radius is still swept against every wall and fixture.
@@ -2279,11 +2803,11 @@ function update(dt) {
   const familyStep = state.family ? updateFamily(state.family, dt, {
     player: state.player, items: state.looseItems, destinations: layers.storageDestinations, solids,
     canStand: canAutonomousStand, canTraverse: canAutonomousTraverse,
-    planRoute: planActorRoute, blockerAt: dynamicBlockerAt,
+    planRoute: requestActorRoute, blockerAt: dynamicBlockerAt, trafficStep,
     pressureRunning: timerRunning,
     arrivalTriggers: { 'library-cleared': Boolean(state.householdSequence?.parentsReady) },
     isHouseTidy: houseIsTidy,
-    playerBusy: Boolean(state.player.forcedReturn || state.girls?.cuddledBy || girlsRestrainingPlayer(state.girls)),
+    playerBusy: Boolean(state.player.jump || state.player.furnitureSurface || state.player.forcedReturn || state.girls?.cuddledBy || girlsRestrainingPlayer(state.girls)),
     onMessage: setMessage,
   }) : null;
   if (familyStep?.attackStarted) {
@@ -2463,6 +2987,8 @@ function frame(timestamp) {
     state.ending.elapsed += dt;
   }
   update(dt);
+  canvas.dataset.navigation = JSON.stringify(navigationQueue.stats());
+  canvas.dataset.traffic = JSON.stringify(traffic.stats());
   syncStoryGuidance();
   storyUI?.render();
   updateHud();
@@ -2668,7 +3194,7 @@ mountGameInput({
   window, document, canvas, controlsPanel, heldKeys, movementPresses, actionButtons,
   soundToggle, restartButton, dropButton, debugTimerToggle, woodFrictionInput, tuning,
   jamesToleranceSecondsInput, lornaEnabledInput, controlsToggle, controlsClose,
-  infoToggle, missionHintButton, useDogAction, performCharacterAction, normaliseKey,
+  infoToggle, missionHintButton, useDogAction, beginSpacePress, endSpacePress, cancelSpacePress, performCharacterAction, normaliseKey,
   beginMovementPress, resetGame, dropCarriedItem, setControlsOpen, toggleInfoPanels,
   endMovementPress, cancelCharacterAction, setCameraZoom, clearMovementKeys,
   cancelTapSteps, choir, broichanCall, toggleCharacterSound, toggleDebugTimer,

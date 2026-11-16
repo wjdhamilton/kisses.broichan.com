@@ -1,6 +1,8 @@
 // Shared girls configuration and actor-motion contracts. Each caller supplies
 // the live encounter/context; this module owns no mutable runtime state.
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
+import { isRoutePending, routePoints, ROUTE_PENDING } from './navigation-result.js?v=1';
+export { isRoutePending, ROUTE_PENDING } from './navigation-result.js?v=1';
 
 export const GIRLS_PROTOTYPE = Object.freeze({
   girlRadius: 14,
@@ -64,7 +66,7 @@ export function canGirlStand(girl, point, encounter, context) {
   if (context.ignorePlayerForGirlId === girl.id) ignoredActorIds.push('player');
   if (context.canActorStand && !context.canActorStand(girl, point, { ignoreActorIds: ignoredActorIds })) return false;
   if (context.player && context.ignorePlayerForGirlId !== girl.id
-    && distance(point, context.player) < girl.radius + (context.player.radius ?? 14) - 0.001) return false;
+    && distance(point, context.player.jump?.end ?? context.player) < girl.radius + (context.player.radius ?? 14) - 0.001) return false;
   return true;
 }
 
@@ -78,6 +80,8 @@ export function canGirlTraverse(girl, from, to, encounter, context) {
 }
 
 export function startRoute(girl, mode, route) {
+  cancelGirlNavigation(girl);
+  if (mode !== 'chasing-cuddle') girl.cuddleChase = null;
   girl.mode = mode;
   girl.route = route;
   girl.routeIndex = 0;
@@ -88,8 +92,30 @@ export function startRoute(girl, mode, route) {
   girl.waitingForRoute = false;
 }
 
+export function cancelGirlNavigation(girl) {
+  girl.navigationGeneration = (girl.navigationGeneration ?? 0) + 1;
+  girl.pendingNavigationPurpose = null;
+  girl.pendingChaseRoute = null;
+  girl.pendingRoamRoute = null;
+  girl.pendingCatApproach = null;
+  girl.pendingRouteReplan = false;
+  girl.pendingLegoReturn = null;
+  girl.waitingForRoute = false;
+}
+
+export function waitForGirlRoute(girl, purpose) {
+  girl.pendingNavigationPurpose = purpose;
+  girl.waitingForRoute = true;
+}
+
+export function clearGirlRouteWait(girl, purpose) {
+  if (girl.pendingNavigationPurpose === purpose) girl.pendingNavigationPurpose = null;
+}
+
 export function plannedRoute(context, girl, target, options = {}) {
   const planned = context.planRoute?.(girl, target, options);
-  if (planned === null) return null;
-  return planned?.length ? planned : [{ ...target }];
+  if (isRoutePending(planned)) return ROUTE_PENDING;
+  if (planned === undefined) return [{ ...target }];
+  const route = routePoints(planned);
+  return route ? Array.isArray(planned) && !route.length ? [{ ...target }] : route : null;
 }

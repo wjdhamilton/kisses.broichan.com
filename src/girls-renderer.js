@@ -12,9 +12,11 @@ export const GIRL_PALETTES = Object.freeze({
 });
 
 function drawSpeech(context, girl) {
-  if (!(girl.speechRemaining > 0)) return;
+  const speech = girl.furnitureRebuke?.remaining > 0 ? girl.furnitureRebuke.text
+    : girl.speechRemaining > 0 ? girl.speech : '';
+  if (!speech) return;
   context.font = '700 9px system-ui, sans-serif';
-  const width = context.measureText(girl.speech).width + 12;
+  const width = context.measureText(speech).width + 12;
   context.fillStyle = 'rgba(14, 22, 31, 0.92)';
   context.beginPath();
   context.roundRect(-width / 2, -58, width, 18, 6);
@@ -22,7 +24,7 @@ function drawSpeech(context, girl) {
   context.fillStyle = '#fff';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillText(girl.speech, 0, -49);
+  context.fillText(speech, 0, -49);
 }
 
 // Read the same countdown that releases the dog. Draw after actors so neither

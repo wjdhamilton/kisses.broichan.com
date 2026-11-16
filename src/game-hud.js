@@ -1,4 +1,4 @@
-import { actionPose, canPerformAction } from './broichan-actions.js?v=11-directional-return';
+import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
 import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=43-cuddle-chase';
 import { floorCats, blockingCats } from './cat-system.js?v=13-floor-return-flight';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=11-household-calls';
@@ -232,7 +232,7 @@ export function createGameHud(runtime) {
         : cat.routeTarget?.kind === 'furniture-return' ? cat.routeTarget.furnitureId : '',
     }]));
     const lucyActivity = state.girls?.lucyCall
-      ? 'listening for Broichan'
+      ? state.girls.lucyCall.committed ? 'finding a route to the cat' : 'listening for Broichan'
       : lucy?.carriedToRoomCatId
         ? 'taking the cat to her room'
       : ({

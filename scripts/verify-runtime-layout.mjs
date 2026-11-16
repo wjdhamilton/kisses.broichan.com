@@ -11,6 +11,9 @@ run(`function finishOpening() {
   controlsPanel.hidden=true;
   for (let frame=0;frame<25*60 && state.status==='opening';frame++) update(1/60);
   if (state.status!=='playing') throw new Error('Ordinary opening did not hand control to Broichan');
+  // These positioning/crawl checks require uninterrupted input. Shared pursuit
+  // and cuddle locks are covered separately; retain the live collision cast.
+  state.girls.config.cuddleEnabled=false;
 }`);
 assert.equal(run('SHAPES.wall'), '#ffffff', 'The rendered house walls must be white.');
 assert.equal(run('state.camera.x'), run('state.player.x'), 'The initial camera must centre on Broichan horizontally.');
@@ -58,6 +61,7 @@ const spaceEvent = () => ({key:' ', code:'Space', repeat:false, target:{tagName:
 for (let press=0; press<2; press++) {
   const down=spaceEvent();
   windowListeners.get('keydown')(down);
+  run('for(let frame=0;frame<12;frame++) update(1/60)');
   const up=spaceEvent();
   windowListeners.get('keyup')(up);
   assert.ok(down.defaultPrevented && up.defaultPrevented,'Space can activate the focused help button during play');

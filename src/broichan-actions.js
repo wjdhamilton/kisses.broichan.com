@@ -15,7 +15,7 @@ const smooth = (value) => {
 };
 
 export function canPerformAction(player) {
-  return !player.crawlSpaceId && !player.forcedReturn && !(player.impactRecovery > 0);
+  return !player.jump && !player.furnitureSurface && !player.crawlSpaceId && !player.forcedReturn && !(player.impactRecovery > 0);
 }
 
 export function startAction(kind, player, { held = false } = {}) {

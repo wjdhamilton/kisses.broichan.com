@@ -101,7 +101,7 @@ for(const {id,label} of Object.values(CAT_CHARACTERS)) {
   }`);
   assert.equal(game.run("lucyCallAvailability(state.girls,state.cats,state.player).status"),'available',
     'The fixture must reproduce competing Space actions.');
-  game.key(' ');game.keyUp(' ');
+  game.key(' ');game.advance(.2);game.keyUp(' ');
   assert.equal(game.run('state.player.crawlSpaceId'),'lucy-daybed-under',
     'A cat near the entrance must not prevent bedroom hiding.');
   assert.equal(game.run('state.cats.cats[0].reservedByLucy'),false);

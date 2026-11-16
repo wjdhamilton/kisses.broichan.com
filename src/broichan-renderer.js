@@ -1,4 +1,4 @@
-import { locomotionPose, legChain, torsoMotion } from "./broichan-locomotion.js?v=8-directional-actions";
+import { locomotionPose, legChain, torsoMotion } from "./broichan-locomotion.js?v=9-jump";
 import { TAIL_SEGMENT_WEIGHTS } from "./canine-tail-data.js?v=1";
 
 // Canvas character rig. Coordinates are visual only: the player's collision
@@ -572,7 +572,7 @@ export function drawBroichanBody(ctx, { player, pose = {}, time = 0 }) {
   ctx.scale(r.scale, r.scale * r.handedness);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ellipse(ctx, -1, 2, r.sitting ? 13 : 19, r.crawling ? 8 : 10.5, "rgba(38, 23, 14, 0.23)", null);
+  if (!player.jump) ellipse(ctx, -1, 2, r.sitting ? 13 : 19, r.crawling ? 8 : 10.5, "rgba(38, 23, 14, 0.23)", null);
   if (r.speed > 241 && !r.sitting) {
     ctx.strokeStyle = "rgba(255, 232, 195, 0.55)";
     ctx.lineWidth = 1.5;

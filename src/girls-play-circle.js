@@ -1,6 +1,7 @@
 // Physical play-circle restraint: approach, paired movement and release.
-import { GIRLS_PROTOTYPE, distance, normalise, girlById, startRoute, plannedRoute, canGirlTraverse }
-  from './girls-behaviour-core.js?v=3-personal-cooldowns';
+import { GIRLS_PROTOTYPE, distance, normalise, girlById, startRoute, plannedRoute, canGirlTraverse,
+  isRoutePending, waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation }
+  from './girls-behaviour-core.js?v=5-jump-landing';
 
 const PLAY_CIRCLE_PROTESTS = Object.freeze({
   elizabeth: 'Go away, Broichan!',
@@ -34,6 +35,7 @@ function clearPushTarget(centre, radius, player, canStand) {
  * approaches him. Actual paired motion is advanced by updatePlayCirclePush().
  */
 export function beginPlayCirclePush(encounter, player, { canStand, onMessage } = {}) {
+  if (player?.jump || player?.furnitureSurface) return { started: false };
   const circle = encounter?.playCircle;
   if (circle && player && encounter.playCircleMustExit) {
     if (distance(player, circle.centre) >= circle.radius + (player.radius ?? 14)) encounter.playCircleMustExit = false;
@@ -62,6 +64,7 @@ export function beginPlayCirclePush(encounter, player, { canStand, onMessage } =
     approachIndex: 0,
     approachReplanRemaining: 0,
   };
+  cancelGirlNavigation(girl);
   girl.mode = 'restraining';
   girl.speech = speech;
   girl.speechRemaining = 2.4;
@@ -116,17 +119,36 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
   player.velocity = { x: 0, y: 0 };
 
   if (push.phase === 'approaching') {
-    const contactPoint = {
+    let contactPoint = {
       x: player.x - push.direction.x * contactDistance,
       y: player.y - push.direction.y * contactDistance,
     };
+    if (push.approachPendingPoint) {
+      if (distance(push.approachPendingPoint, contactPoint) > 1) {
+        girl.navigationGeneration = (girl.navigationGeneration ?? 0) + 1;
+        push.approachPendingPoint = null;
+      } else contactPoint = push.approachPendingPoint;
+    }
     push.approachReplanRemaining = Math.max(0, push.approachReplanRemaining - dt);
     if (!push.approachRoute && push.approachReplanRemaining === 0) {
       // Walk around Broichan to the pushing side. Ignoring his body here
       // allowed a failed approach to leave the two collision circles overlapped.
-      push.approachRoute = plannedRoute(context, girl, contactPoint);
+      const route = plannedRoute(context, girl, contactPoint);
+      if (isRoutePending(route)) {
+        push.approachPendingPoint = { ...contactPoint };
+        waitForGirlRoute(girl, 'play-circle');
+        return { active: true, moved: 0, waiting: true, planning: true };
+      }
+      push.approachPendingPoint = null;
+      clearGirlRouteWait(girl, 'play-circle');
+      push.approachRoute = route;
       push.approachIndex = 0;
       push.approachReplanRemaining = GIRLS_PROTOTYPE.routeReplanDelay;
+    }
+    if (push.approachRoute?.length === 0 && distance(girl, contactPoint) <= 0.001) {
+      push.phase = 'pushing';
+      girl.facing = { ...push.direction };
+      return { active: true, moved: 0 };
     }
     const waypoint = push.approachRoute?.[push.approachIndex];
     if (!waypoint) return waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context.onMessage);

@@ -38,7 +38,7 @@ import {
   updateGirls,
 } from '../src/girls-encounter.js';
 import { GIRLS_SCENARIOS } from '../src/girls-scenario.js';
-import { circleTouchesSolid, entityCollider } from '../src/collision-geometry.js';
+import { circleTouchesSolid, entityCollider, sweptCircleTouchesSolid } from '../src/collision-geometry.js';
 import { DEFAULT_LEVEL_DATA } from '../src/furniture-defaults.js';
 import {
   applyFurniturePlacements,
@@ -415,6 +415,11 @@ function actorEnvironment(system, fixedActors = []) {
   const canStand = (actor, point, options = {}) => defaultGeometry.staticallyClear(actor, point)
     && !blockerAt(actor, point, options);
   const canTraverse = (actor, from, to, options = {}) => {
+    if (defaultGeometry.solids.some(solid => sweptCircleTouchesSolid(from, to, actor.radius, solid))) return false;
+    const ignored = new Set([actorId(actor), ...(options.ignoreActorIds ?? [])]);
+    if (allActors().some(other => !ignored.has(actorId(other))
+      && sweptCircleTouchesSolid(from, to, actor.radius,
+        { type: 'circle', x: other.x, y: other.y, radius: other.radius }))) return false;
     const travel = distance(from, to);
     const steps = Math.max(1, Math.ceil(travel / 3));
     for (let step = 1; step <= steps; step += 1) {
@@ -509,6 +514,7 @@ updateCats(returnSystem, 1 / 60, {
   player: encounterPlayer,
   socialTargets: [],
   canStand: returnEnvironment.canStand,
+  canTraverse: returnEnvironment.canTraverse,
   blockerAt: returnEnvironment.blockerAt,
   planRoute: returnEnvironment.planRoute,
   onFurnitureRetreat: (cat, spot) => {
@@ -530,6 +536,7 @@ for (let frame = 0; frame < 900 && returningCat.surface !== 'furniture'; frame +
     player: encounterPlayer,
     socialTargets: [],
     canStand: returnEnvironment.canStand,
+    canTraverse: returnEnvironment.canTraverse,
     blockerAt: returnEnvironment.blockerAt,
     planRoute: returnEnvironment.planRoute,
   });
@@ -576,6 +583,7 @@ let rugRetreatNotices = 0;
 const rugContext = {
   player: rugPlayer, socialTargets: [],
   canStand: rugEnvironment.canStand,
+  canTraverse: rugEnvironment.canTraverse,
   blockerAt: rugEnvironment.blockerAt,
   planRoute: rugEnvironment.planRoute,
   onFurnitureRetreat: (_cat, spot) => {
@@ -609,6 +617,7 @@ function runAcceptedActivity(seconds = 120) {
     updateCats(system, 1 / 60, {
       socialTargets: [],
       canStand: environment.canStand,
+      canTraverse: environment.canTraverse,
       blockerAt: environment.blockerAt,
       planRoute: environment.planRoute,
     });
@@ -656,6 +665,7 @@ function deterministicTrace() {
     updateCats(system, 1 / 60, {
       socialTargets: [],
       canStand: environment.canStand,
+      canTraverse: environment.canTraverse,
       blockerAt: environment.blockerAt,
       planRoute: environment.planRoute,
     });
@@ -1027,6 +1037,7 @@ for (const [index, targetId] of catsConfig.requiredCatIds.entries()) {
     updateGirls(lucyEncounter, CAT_PROTOTYPE.lucyCallHold + 0.01, {
       cats: lucyCats, player: caller, callHeld: true, solids: [], isWalkable: () => true,
       canActorStand: releaseEnvironment.canStand, blockerAt: releaseEnvironment.blockerAt,
+      canActorTraverse: releaseEnvironment.canTraverse,
       planRoute: releaseEnvironment.planRoute,
     });
     assert.equal(catById(lucyCats, heldId).cuddledByLucy, false,
@@ -1051,6 +1062,7 @@ for (const [index, targetId] of catsConfig.requiredCatIds.entries()) {
     solids: [],
     isWalkable: () => true,
     canActorStand: approachEnvironment.canStand,
+    canActorTraverse: approachEnvironment.canTraverse,
     blockerAt: approachEnvironment.blockerAt,
     planRoute: (actor, destination, options = {}) => {
       approachRouteCalls.push({ destination: { ...destination }, options });
@@ -1076,6 +1088,7 @@ for (const [index, targetId] of catsConfig.requiredCatIds.entries()) {
       solids: [],
       isWalkable: () => true,
       canActorStand: environment.canStand,
+      canActorTraverse: environment.canTraverse,
       blockerAt: environment.blockerAt,
       planRoute: environment.planRoute,
     });

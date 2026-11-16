@@ -5,7 +5,8 @@ export function mountGameInput(runtime) {
   const {
     window, document, canvas, controlsPanel, heldKeys, movementPresses, actionButtons, soundToggle,
     restartButton, dropButton, debugTimerToggle, woodFrictionInput, tuning, jamesToleranceSecondsInput,
-    lornaEnabledInput, controlsToggle, controlsClose, infoToggle, missionHintButton, useDogAction,
+    lornaEnabledInput, controlsToggle, controlsClose, infoToggle, missionHintButton,
+    beginSpacePress, endSpacePress, cancelSpacePress,
     performCharacterAction, normaliseKey, beginMovementPress, resetGame, dropCarriedItem,
     setControlsOpen, toggleInfoPanels, endMovementPress, cancelCharacterAction, setCameraZoom,
     clearMovementKeys, cancelTapSteps, choir, broichanCall, toggleCharacterSound, toggleDebugTimer,
@@ -18,8 +19,9 @@ export function mountGameInput(runtime) {
     // button still has keyboard focus. Suppress the browser's button click.
     if (event.code === "Space" && controlsPanel.hidden) {
       event.preventDefault();
+      const alreadyHeld = heldKeys.has('space');
       heldKeys.add('space');
-      if (!event.repeat) useDogAction();
+      if (!event.repeat && !alreadyHeld) beginSpacePress();
       return;
     }
     // Native form keys are appropriate only while the settings are visible.
@@ -51,10 +53,6 @@ export function mountGameInput(runtime) {
       event.preventDefault();
       if (!event.repeat) dropCarriedItem();
     }
-    if (event.code === "Space") {
-      event.preventDefault();
-      if (!event.repeat) useDogAction();
-    }
     if (event.key.toLowerCase() === "h") {
       event.preventDefault();
       if (!event.repeat) setControlsOpen(controlsPanel.hidden);
@@ -67,11 +65,17 @@ export function mountGameInput(runtime) {
   });
 
   window.addEventListener("keyup", (event) => {
-    if (runtime.editingFurniture || runtime.storyPaused) return;
-    if (event.code === "Space" && controlsPanel.hidden) {
-      event.preventDefault();
+    if (event.code === "Space") {
+      if (runtime.editingFurniture || runtime.storyPaused || !controlsPanel.hidden) {
+        cancelSpacePress?.();
+      } else {
+        event.preventDefault();
+        endSpacePress();
+      }
       heldKeys.delete('space');
+      return;
     }
+    if (runtime.editingFurniture || runtime.storyPaused) return;
     if (event.key.toLowerCase() === "t" && runtime.state.player.action?.kind === "sweep" && runtime.state.player.action.held) {
       event.preventDefault();
       cancelCharacterAction();
@@ -90,6 +94,8 @@ export function mountGameInput(runtime) {
   }, { passive: false });
 
   window.addEventListener("blur", () => {
+    cancelSpacePress?.();
+    heldKeys.delete('space');
     if (runtime.editingFurniture) return;
     clearMovementKeys();
     cancelTapSteps();

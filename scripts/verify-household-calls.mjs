@@ -44,7 +44,10 @@ async function setup(fps, id = 'lucy') {
   assert.equal(game.run('state.bedroomStealth.girlAlert.girlId'), id);
   assert.equal(game.run('state.player.forcedReturn'), null, 'A girl’s call must not immediately catch Broichan.');
   assert.equal(game.run('state.girls.cuddledBy'), null, 'Girls report wing trespasses instead of starting a cuddle there.');
-  assert.match(game.element('#mission-strip').textContent || game.run('state.message'), /call|Hide/);
+  // Render the same mission warning as the browser. Another helper can put
+  // away an item in this frame and legitimately replace the ambient message.
+  game.run('updateHud()');
+  assert.match(game.element('#mission-hint').textContent, /called James! Hide now/);
   return game;
 }
 
@@ -57,7 +60,7 @@ for (const fps of [30, 60, 120]) {
     game.element('#controls-panel').hidden = false; game.advance(2, fps);
     assert.equal(game.run('state.james.bedroomWatch.report.warningRemaining'), remaining);
     game.element('#controls-panel').hidden = true;
-    game.key(' '); game.keyUp(' ');
+    game.key(' '); game.advance(.2, fps); game.keyUp(' ');
     assert.equal(game.run('state.player.crawlSpaceId'), 'lucy-daybed-under', 'Space remains usable throughout the warning.');
     assert.ok(game.run('bedroomSightPoints().length') > 0, 'Entering leaves an exposed rear to tuck under the bed.');
     game.key('s'); game.until('bedroomSightPoints().length===0', 2, fps); game.keyUp('s');

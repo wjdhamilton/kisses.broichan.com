@@ -757,8 +757,14 @@ const selectedCat = combined.run(`(() => {
 })()`);
 assert.equal(selectedCat, 'reading-room-cat');
 combined.key(' ');
-advanceChecked(combined, 0.7);
+advanceChecked(combined, 0.9);
 combined.keyUp(' ');
+assert.equal(combined.run('state.girls.lucyCall?.targetCatId'
+  + '??state.girls.girls.find(girl=>girl.id==="lucy").catTask?.targetCatId'), selectedCat,
+  'The real held-Space call must retain its selected cat while the shared route search is pending.');
+for (let batch = 0; batch < 150 && combined.run('state.girls.girls.find(girl=>girl.id==="lucy").catTask?.targetCatId') !== selectedCat; batch += 1) {
+  advanceChecked(combined, 0.1);
+}
 assert.equal(combined.run('state.girls.girls.find(girl=>girl.id==="lucy").catTask?.targetCatId'), selectedCat,
   'The real held-Space call must lock Dusky after Lego clears while family, James and bedroom work coexist.');
 combined.run('Object.assign(state.player,state.family.config.playerSpawn,{velocity:{x:0,y:0},action:null})');

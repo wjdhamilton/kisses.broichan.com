@@ -5,6 +5,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 const approach = (a, b, dt) => a + Math.sign(b - a) * Math.min(Math.abs(b - a), dt / 0.16);
 
 export function locomotionState(player, pose = {}, speed = Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0)) {
+  if (player.jump) return 'jump';
   if (player.crawlSpaceId) return "crouch";
   if (player.impactRecovery > 0) return "sit";
   if (pose.kind === "bumtache" || pose.kind === "fart" || (pose.kind === "sweep" && !(pose.held && speed > 0.5))) return "stand";
@@ -40,6 +41,11 @@ function sample(clip, key, phase) {
 }
 
 export function locomotionPose(player, pose = {}, time = 0) {
+  if (player.jump) {
+    const progress = player.jump.elapsed / player.jump.duration;
+    return { state: 'jump', sit: 0, crouch: 0, run: 1, phase: 0.35,
+      moving: false, action: false, airborne: Math.sin(Math.PI * progress) };
+  }
   const speed = Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0);
   const state = locomotionState(player, pose);
   const moving = speed > 0.5 || player.stepPhase != null;
@@ -79,6 +85,9 @@ export function legChain(motion, front, side) {
     y += side * motion.crouch * i / (walk.length - 1) * 4;
     x = mix(x, seated[i][0], motion.sit);
     y = mix(y, seated[i][1], motion.sit);
+    const tuck = (motion.airborne ?? 0) * i / (walk.length - 1);
+    x = mix(x, front ? -4 : 5, tuck);
+    y = mix(y, side * 3, tuck);
     return { x, y };
   });
 }

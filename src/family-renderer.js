@@ -52,11 +52,13 @@ function label(context, text, x, y, fill, size = 10) {
 }
 
 function speech(context, actor) {
-  if (!(actor.speechRemaining > 0) || !actor.speech) return;
+  const text = actor.furnitureRebuke?.remaining > 0 ? actor.furnitureRebuke.text
+    : actor.speechRemaining > 0 ? actor.speech : '';
+  if (!text) return;
   context.font = '700 10px system-ui, sans-serif';
   const lines = [];
   let current = '';
-  for (const word of actor.speech.split(/\s+/)) {
+  for (const word of text.split(/\s+/)) {
     const next = current ? `${current} ${word}` : word;
     if (current && context.measureText(next).width > 155) {
       lines.push(current); current = word;

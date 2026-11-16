@@ -76,7 +76,7 @@ for (const fps of [30, 60, 120]) for (const zoneData of zones) for (const side o
   }`);
   assert.equal(h.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
   const before = h.json('({x:state.player.x,y:state.player.y})');
-  h.key(' '); h.keyUp(' ');
+  h.key(' '); h.advance(.2, fps); h.keyUp(' ');
   assert.equal(h.run('state.player.crawlSpaceId'), zoneData.id);
   assert.deepEqual(h.json('({x:state.player.x,y:state.player.y})'), before, 'Space must never teleport into the new crawlspace.');
   assert.equal(h.run(`insideCrawlRect(state.player,concealmentById.get('${zoneData.id}').traversalRect,state.player.radius)`), false,
@@ -117,14 +117,14 @@ for (const fps of [30,60,120]) {
   h.run("applyFurnitureLayout({...placementStore.applied,'elizabeth-bunk':{x:220,y:750,rotationDegrees:37}})");
   h.run("Object.assign(state.player,concealmentById.get('elizabeth-bunk-under').entries[0].point,{velocity:{x:0,y:0}})");
   const p=h.json('({x:state.player.x,y:state.player.y})');
-  h.key(' ');h.keyUp(' ');
+  h.key(' ');h.advance(.2,fps);h.keyUp(' ');
   assert.deepEqual(h.json('({x:state.player.x,y:state.player.y})'),p);
   h.key('d');h.key('s');h.advance(.75,fps);h.keyUp('d');h.keyUp('s');
   assert.equal(h.run("insideCrawlRect(state.player,concealmentById.get('elizabeth-bunk-under').traversalRect,state.player.radius)"),true);
   h.key('a');h.key('w');h.advance(1.25,fps);h.keyUp('a');h.keyUp('w');
   assert.equal(h.run('state.player.crawlSpaceId'),null);
   h.run("Object.assign(state.player,concealmentById.get('elizabeth-bunk-under').entries[0].point,{velocity:{x:0,y:0}})");
-  h.key(' ');h.keyUp(' ');h.key('r');h.keyUp('r');
+  h.key(' ');h.advance(.2,fps);h.keyUp(' ');h.key('r');h.keyUp('r');
   assert.equal(h.run('state.player.crawlSpaceId'),null,'Restart clears the active crawlspace.');
   assert.equal(h.run('canStandAt(state.player.x,state.player.y,state.player.radius)'),true);
 }
