@@ -119,6 +119,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Cats
 
+- [ ] Develop the optional “Pesky kitties” challenge from `kisses-story-plan (5).json` (`living-room` / `subtask-5`): introduce it after Broichan has been slowed by cats three times; keep it available for the rest of the game; bum-tache Lucy so she takes all three cats to her bedroom. Completing it must remain optional and must not gate the living-room or whole-house objectives. Record the planned B recruitment separately from the current post-Lego held-Space interaction; settle the collection behaviour before implementation — noted 16 November 2026.
+
 - [x] Make cats already walking back to furniture flee when Broichan approaches; preserve their faster escape once triggered without restarting its route every frame. Add ordinary-play return coverage alongside the resting-floor-cat checks — corrected 10 November 2026.
 
 - [ ] If a cat is on the reading chair when Broichan farts to clear the Lego, it should squeal and run away too — recorded 10 November 2026.
