@@ -17,6 +17,7 @@ export const CAT_PROTOTYPE = Object.freeze({
   reactionRange: 82,
   reactionCooldown: 3.2,
   fleeSpeed: 360,
+  optionalRecruitHint: 'Face Lucy in clear view and press B to ask her to take the cats to her room.',
 });
 
 const distance = (left, right) => Math.hypot(left.x - right.x, left.y - right.y);
@@ -52,7 +53,7 @@ function cloneFurnitureSpots(spots) {
 }
 
 export function activeCatFurnitureSpot(cat) {
-  if (!cat || cat.surface !== 'furniture') return null;
+  if (!cat || isCatBusyInBedroom(cat) || cat.surface !== 'furniture') return null;
   if (cat.mode === 'cuddling-in-room') return cat.cuddleFurnitureSpot ?? null;
   return cat.furnitureRestSpots?.[cat.activeFurnitureSpotIndex] ?? null;
 }
@@ -129,6 +130,8 @@ function createCat(config, index) {
     lastClearPoint: { x: initialPoint.x, y: initialPoint.y },
     carriedBy: null,
     cuddledByLucy: false,
+    busy: false,
+    busyActivity: null,
     reservedByLucy: false,
     callAttention: false,
     resumeAfterLucy: null,
@@ -159,13 +162,17 @@ export function catById(system, id) {
   return system?.cats.find(cat => cat.id === id) ?? null;
 }
 
+export function isCatBusyInBedroom(cat) {
+  return Boolean(cat && cat.mode === 'busy-in-room');
+}
+
 export function isCatGrounded(cat) {
   return Boolean(cat && cat.mode !== 'carried'
     && (cat.surface === 'floor' || activeCatFurnitureSpot(cat)?.groundLevel));
 }
 
 export function isCatFloorObstacle(cat) {
-  return isCatGrounded(cat) && cat.mode !== 'cuddling-in-room';
+  return isCatGrounded(cat) && cat.mode !== 'cuddling-in-room' && !isCatBusyInBedroom(cat);
 }
 
 export function floorCats(system) {
@@ -175,7 +182,7 @@ export function floorCats(system) {
 // Raised cats make Broichan wary; grounded cats remain live obstacles for
 // autonomous routes as they flee.
 export function isCatBlocking(cat) {
-  return Boolean(cat && cat.surface === 'furniture'
+  return Boolean(cat && !isCatBusyInBedroom(cat) && cat.surface === 'furniture'
     && !activeCatFurnitureSpot(cat)?.groundLevel
     && !['being-collected', 'carried', 'cuddling-in-room'].includes(cat.mode));
 }
@@ -185,7 +192,8 @@ export function blockingCats(system) {
 }
 
 export function catsNeedingLucy(system) {
-  return system?.cats.filter(cat => !['being-collected', 'carried', 'cuddling-in-room'].includes(cat.mode)
+  return system?.cats.filter(cat => !isCatBusyInBedroom(cat)
+    && !['being-collected', 'carried', 'cuddling-in-room'].includes(cat.mode)
     && !cat.reservedByLucy) ?? [];
 }
 
@@ -195,6 +203,7 @@ export function nearestCallableCat(system, player, { allowedIds = null, targetCa
   return system.cats
     .filter(cat => (!targetCatId || cat.id === targetCatId)
       && (!allowed || allowed.has(cat.id))
+      && !isCatBusyInBedroom(cat)
       && !['being-collected', 'carried', 'cuddling-in-room'].includes(cat.mode)
       && (!cat.reservedByLucy || cat.id === targetCatId)
       && catProximityDistance(cat, player) <= CAT_PROTOTYPE.lucyCallRange)
@@ -204,21 +213,21 @@ export function nearestCallableCat(system, player, { allowedIds = null, targetCa
 
 export function holdCatForLucyCall(system, id) {
   const cat = catById(system, id);
-  if (!cat || ['being-collected', 'carried', 'cuddling-in-room'].includes(cat.mode)) return false;
+  if (!cat || isCatBusyInBedroom(cat) || ['being-collected', 'carried', 'cuddling-in-room'].includes(cat.mode)) return false;
   cat.callAttention = true;
   return true;
 }
 
 export function releaseCatFromLucyCall(system, id) {
   const cat = catById(system, id);
-  if (!cat || cat.reservedByLucy) return false;
+  if (!cat || isCatBusyInBedroom(cat) || cat.reservedByLucy) return false;
   cat.callAttention = false;
   return true;
 }
 
 export function reserveCatForLucy(system, id) {
   const cat = catById(system, id);
-  if (!cat || ['being-collected', 'carried', 'cuddling-in-room'].includes(cat.mode)) return false;
+  if (!cat || isCatBusyInBedroom(cat) || ['being-collected', 'carried', 'cuddling-in-room'].includes(cat.mode)) return false;
   if (!cat.reservedByLucy) {
     cat.resumeAfterLucy = {
       mode: cat.mode,
@@ -245,7 +254,7 @@ export function reserveCatForLucy(system, id) {
 
 export function releaseCatReservation(system, id) {
   const cat = catById(system, id);
-  if (!cat || !cat.reservedByLucy) return false;
+  if (!cat || isCatBusyInBedroom(cat) || !cat.reservedByLucy) return false;
   const resume = cat.resumeAfterLucy;
   cat.reservedByLucy = false;
   cat.callAttention = false;
@@ -266,7 +275,7 @@ export function releaseCatReservation(system, id) {
 
 export function beginCatCollection(system, id) {
   const cat = catById(system, id);
-  if (!cat || !cat.reservedByLucy) return false;
+  if (!cat || isCatBusyInBedroom(cat) || !cat.reservedByLucy) return false;
   cat.mode = 'being-collected';
   cat.speech = cat.reactionStyle === 'greet' ? 'Purr…' : 'Mrrrow.';
   cat.speechRemaining = 1.4;
@@ -275,7 +284,8 @@ export function beginCatCollection(system, id) {
 
 export function carryCat(system, id, carrierId) {
   const cat = catById(system, id);
-  if (!cat || cat.mode !== 'being-collected') return false;
+  if (!cat || cat.mode !== 'being-collected' || !carrierId
+    || system.cats.some(other => other !== cat && other.mode === 'carried' && other.carriedBy === carrierId)) return false;
   cat.mode = 'carried';
   cat.surface = 'carried';
   cat.fleeingFromPlayer = false;
@@ -335,13 +345,59 @@ export function settleCatWithLucy(system, id, position = null, { isClear } = {})
 }
 
 export function catWithLucy(system) {
-  return system?.cats.find(cat => cat.carriedBy === 'lucy' || cat.cuddledByLucy) ?? null;
+  return system?.cats.find(cat => !isCatBusyInBedroom(cat)
+    && (cat.carriedBy === 'lucy' || cat.cuddledByLucy)) ?? null;
 }
 
-export function pickUpCuddledCatWithLucy(system, id, lucy) {
+// Physical arrival is owned by Lucy's route. This operation only puts down
+// the cat she actually carries, after a clear floor landing has been found.
+// The delivered cat stays occupied until the world is rebuilt on restart.
+export function settleBusyCatInBedroom(system, id, { destination, room, isClear } = {}) {
   const cat = catById(system, id);
-  if (!cat || !lucy || cat.mode !== 'cuddling-in-room' || cat.surface !== 'floor'
-    || !cat.cuddledByLucy) return false;
+  const finitePoint = point => Number.isFinite(point?.x) && Number.isFinite(point?.y);
+  if (!cat || cat.mode !== 'carried' || cat.carriedBy !== 'lucy'
+    || !finitePoint(destination) || !finitePoint(room)
+    || !Number.isFinite(room.width) || !Number.isFinite(room.height)
+    || room.width <= 0 || room.height <= 0 || typeof isClear !== 'function') return false;
+  const radius = cat.radius;
+  const withinRoom = point => point.x >= room.x + radius && point.y >= room.y + radius
+    && point.x <= room.x + room.width - radius && point.y <= room.y + room.height - radius;
+  const candidates = [{ x: destination.x, y: destination.y }];
+  for (let offset = radius * 2 + 4; offset <= 128; offset += 16) {
+    for (let index = 0; index < 16; index++) {
+      const angle = index * Math.PI * 2 / 16;
+      candidates.push({ x: destination.x + Math.cos(angle) * offset,
+        y: destination.y + Math.sin(angle) * offset });
+    }
+  }
+  const landing = candidates.find(point => withinRoom(point)
+    && !system.cats.some(other => other !== cat && isCatBusyInBedroom(other)
+      && distance(point, other) < radius + other.radius + 2)
+    && isClear(cat, point));
+  if (!landing) return false;
+  Object.assign(cat, landing, {
+    mode: 'busy-in-room', busy: true, busyActivity: 'lucy-bedroom',
+    surface: 'floor', furnitureContext: null, carriedBy: null, cuddledByLucy: false,
+    reservedByLucy: false, callAttention: false, resumeAfterLucy: null,
+    route: [], routeIndex: 0, routeTarget: null, routePending: false,
+    waitingForRoute: false, replanRemaining: 0, blockedFor: 0, blockedById: null,
+    moving: false, fleeingFromPlayer: false, warningRemaining: 0,
+    reactionRemaining: 0, reactionCooldownRemaining: 0, activityTimer: Infinity,
+    lastClearPoint: { ...landing }, speech: '', speechRemaining: 0,
+  });
+  if (!system.handledCatIds.includes(id)) system.handledCatIds.push(id);
+  if (system.nervousCatId === id) system.nervousCatId = null;
+  return true;
+}
+
+export function pickUpCuddledCatWithLucy(system, id, lucy, { allowFurniture = false } = {}) {
+  const cat = catById(system, id);
+  // The optional collection coordinator can adopt a legacy furniture cuddle
+  // only after Lucy has physically reached its existing access point.
+  const allowedSurface = cat?.surface === 'floor' || (allowFurniture && cat?.surface === 'furniture');
+  if (!cat || !lucy || cat.mode !== 'cuddling-in-room' || !allowedSurface
+    || !cat.cuddledByLucy || system.cats.some(other => other !== cat
+      && other.mode === 'carried' && other.carriedBy === lucy.id)) return false;
   cat.mode = 'carried';
   cat.surface = 'carried';
   cat.furnitureContext = null;
@@ -354,7 +410,7 @@ export function pickUpCuddledCatWithLucy(system, id, lucy) {
 
 export function releaseCatFromLucy(system, id, { isClear } = {}) {
   const cat = catById(system, id);
-  if (!cat || (cat.carriedBy !== 'lucy' && !cat.cuddledByLucy)) return false;
+  if (!cat || isCatBusyInBedroom(cat) || (cat.carriedBy !== 'lucy' && !cat.cuddledByLucy)) return false;
   const origin = { x: cat.x, y: cat.y };
   const candidates = [origin];
   for (const radius of [30, 44, 60]) {
@@ -397,6 +453,7 @@ export function ensureCollisionSafeCatSpawns(system, { isClear } = {}) {
   if (!system || !isClear) return system;
   const placed = [];
   for (const cat of system.cats) {
+    if (isCatBusyInBedroom(cat)) { placed.push(cat); continue; }
     const furnitureCandidates = cat.furnitureRestSpots.flatMap((spot, spotIndex) =>
       spot.accessPoints.map((point, accessIndex) => ({
         point, surface: 'furniture', spotIndex, accessIndex, furnitureId: spot.furnitureId,
@@ -481,6 +538,7 @@ export function reactPlayerToCats(system, player, { lucyCallStatus, onMessage } 
   const furnitureLabel = activeCatFurnitureSpot(cat)?.label ?? 'furniture';
   const callStatus = lucyCallStatus?.(cat) ?? 'available';
   const instruction = callStatus === 'available' ? 'Hold Space nearby to call Lucy.'
+    : callStatus === 'optional-available' ? CAT_PROTOTYPE.optionalRecruitHint
     : callStatus === 'lego-first' ? 'Lucy is still busy with the Lego.'
     : callStatus === 'lego-pending' ? 'Lucy will help with cats after the library task.'
       : callStatus === 'busy' ? 'Lucy is already helping with a cat.' : '';
@@ -887,7 +945,7 @@ function reactToPlayer(cat, system, context, dt) {
   const player = context.player;
   // A normal walk back to furniture can still be interrupted by Broichan.
   // Skip only an existing flight, so proximity cannot restart its route.
-  if (!player || !isCatGrounded(cat) || (cat.mode === 'returning-to-furniture' && cat.fleeingFromPlayer)
+  if (!player || isCatBusyInBedroom(cat) || !isCatGrounded(cat) || (cat.mode === 'returning-to-furniture' && cat.fleeingFromPlayer)
     || cat.reservedByLucy || distance(cat, player) > CAT_PROTOTYPE.reactionRange) return false;
   cat.reactionRemaining = 0.85;
   cat.reactionCooldownRemaining = CAT_PROTOTYPE.reactionCooldown;
@@ -909,7 +967,7 @@ function reactToPlayer(cat, system, context, dt) {
 // drawn perch. Shooing uses those authored get-down points, never an inland
 // teleport or a Lucy collection credit, then resumes shared furniture seeking.
 export function shooCatsFromFurniture(system, furnitureId, context = {}) {
-  const cats = system?.cats.filter(cat => cat.surface === 'furniture'
+  const cats = system?.cats.filter(cat => !isCatBusyInBedroom(cat) && cat.surface === 'furniture'
     && activeCatFurnitureSpot(cat)?.furnitureId === furnitureId) ?? [];
   for (const cat of cats) {
     if (cat.reservedByLucy || cat.callAttention || cat.mode === 'being-collected') return false;
@@ -935,6 +993,7 @@ export function shooCatsFromFurniture(system, furnitureId, context = {}) {
 export function updateCats(system, dt, context = {}) {
   if (!system) return;
   for (const cat of [...system.cats].sort((left, right) => left.id.localeCompare(right.id))) {
+    if (isCatBusyInBedroom(cat)) continue;
     cat.moving = false;
     cat.warningRemaining = Math.max(0, cat.warningRemaining - dt);
     cat.reactionRemaining = Math.max(0, cat.reactionRemaining - dt);

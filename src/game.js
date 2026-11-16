@@ -1,8 +1,8 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=1';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=18-furniture-landings';
-import { createGameHud } from './game-hud.js?v=19-surfaces';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=19-optional-cats';
+import { createGameHud } from './game-hud.js?v=20-optional-cats';
 import { mountGameInput } from './game-input.js?v=3-space-jump';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
@@ -24,9 +24,9 @@ import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=31-
 import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=33-jump-landing";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=50-surfaces";
+import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=51-optional-cats";
 import { girlsScenario } from "./girls-scenario.js?v=23-cuddle-countdown";
-import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, holdCatForLucyCall, releaseCatFromLucyCall, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=16-traffic";
+import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, holdCatForLucyCall, releaseCatFromLucyCall, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=17-busy-bedroom";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=14-traffic";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=6-pa-pace";
@@ -34,14 +34,16 @@ import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrie
 import { isSightBlocked } from './visibility.js?v=1';
 import { createStoryStore } from './story-content.js?v=2-space-hold';
 import { createStoryPlanStore } from './story-plan.js?v=1';
-import { createStoryProgress, syncStoryTask, syncStoryEvents, completeStoryTask, advanceStoryPanel,
-  skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=2-gameplay-events';
+import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryTask, completeStoryTask, advanceStoryPanel,
+  skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=3-optional-task';
+import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
+  catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=1';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=2-cuddle-chase';
-import { mountStoryUI } from './story-ui.js?v=8-chapter-content';
+import { mountStoryUI } from './story-ui.js?v=9-optional-cats';
 import { createLornaHousehold } from "./lorna-household.js?v=2-rebuke";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=6-chapter-events";
-import { seededCatRandom } from "./cat-system.js?v=16-traffic";
+import { seededCatRandom } from "./cat-system.js?v=17-busy-bedroom";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=5-short-yip";
 import { createCircusMusic } from './circus-music.js?v=8-entry-autoplay';
@@ -91,6 +93,10 @@ const missionHint = document.querySelector("#mission-hint");
 const missionHintButton = document.querySelector("#mission-hint-button");
 const missionLocationButton = document.querySelector('#mission-location-button');
 const missionContext = document.querySelector('#mission-context');
+const catChallengeStrip = document.querySelector('#cat-challenge-strip');
+const catChallengeTitle = document.querySelector('#cat-challenge-title');
+const catChallengeHint = document.querySelector('#cat-challenge-hint');
+const catChallengeHintButton = document.querySelector('#cat-challenge-hint-button');
 const cameraZoomOutput = document.querySelector("#camera-zoom");
 const choir = createBumtacheAudio();
 const broichanCall = createBroichanCallAudio();
@@ -540,7 +546,7 @@ function trafficActorEligible(actor) {
     'climbing-onto-seat', 'seated-on-furniture', 'climbing-off-seat',
     'couch-flipping', 'couch-sitting', 'couch-standing-up', 'lounging',
     'cooking', 'helping-lorna', 'chatting', 'visiting', 'finished',
-    'resting', 'carried', 'cuddling-in-room', 'hearing-girl-call'].includes(actor.mode)
+    'resting', 'carried', 'cuddling-in-room', 'busy-in-room', 'hearing-girl-call'].includes(actor.mode)
     && !['household-task', 'watching-bedroom-wing', 'pondering', 'reaction',
       'restoring-furniture'].includes(actor.mode)
     && !actor.onSofaPhone && !actor.carriedBy && !actor.reservedByLucy;
@@ -1177,6 +1183,7 @@ function newState() {
     openingCamera,
     girls,
     cats,
+    catChallenge: !scenario ? createCatChallenge(cats) : null,
     family,
     lorna,
     watcherStates: Object.fromEntries(watchers.map((watcher) => [watcher.id, initialWatcherState(watcher)])),
@@ -1326,11 +1333,11 @@ function currentStoryTaskId() {
 
 function playableStoryContent() {
   const applied = storyStore.applied;
-  if (!state.livingRoomMission?.chapterFlow) return applied;
   // Approved chapter copy is code-owned. Saved live copy and the independent
   // editor brief remain intact; later chapters retain their existing content.
-  return { tasks: [...LIVING_ROOM_STORY_CONTENT.tasks,
-    ...applied.tasks.filter(task => !['rug', 'furniture'].includes(task.id))] };
+  const tasks = state.livingRoomMission?.chapterFlow ? [...LIVING_ROOM_STORY_CONTENT.tasks,
+    ...applied.tasks.filter(task => !['rug', 'furniture'].includes(task.id))] : applied.tasks;
+  return state.catChallenge ? { tasks: [...tasks, CAT_CHALLENGE_STORY] } : { tasks };
 }
 
 function storyOverlayPaused() {
@@ -1358,6 +1365,10 @@ function syncStoryGuidance() {
   if (!state.livingRoomMission?.chapterFlow || state.livingRoomMission.complete) {
     syncStoryTask(state.story, currentStoryTaskId(), content);
   }
+  if (state.catChallenge) syncOptionalStoryTask(state.story, CAT_CHALLENGE_STORY.id, content, {
+    available: state.catChallenge.available && state.status !== 'success',
+    complete: state.catChallenge.complete,
+  });
   if (state.status === 'success') completeStoryTask(state.story, content);
   if (!activeBefore && state.story.active) pauseForStory();
 }
@@ -1488,6 +1499,7 @@ function updateBedroomMission({ showCue = true } = {}) {
 
 function updateMission(dt) {
   updateBedroomMission();
+  updateCatChallenge(state.catChallenge, { cats: state.cats });
   const mission = state.livingRoomMission;
   const wasComplete = mission?.complete;
   updateLivingRoomMission(mission, dt, {
@@ -1882,7 +1894,10 @@ function updatePlayer(dt) {
     const grandmaReaction = state.family && reactGrandmaToReveal(state.family, {
       origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
     });
-    setMessage(paReaction || grandmaReaction || reaction || (state.james
+    const lucyReaction = reactLucyToCatChallengeReveal(state.catChallenge, state.girls, {
+      origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
+    });
+    setMessage(lucyReaction || paReaction || grandmaReaction || reaction || (state.james
       ? ["lounging", "getting-up", "obstruct", "pondering", "distracted"].includes(state.james.mode)
         ? "Face James in clear view, a few steps away. He needs to see the light."
         : "James is already helping."
@@ -2677,6 +2692,9 @@ function update(dt) {
   updateSpacePress(dt);
   updateWatchers(dt);
   const animationStart = { x:state.player.x, y:state.player.y };
+  const startedOnFoot = !state.player.jump && !state.player.furnitureSurface
+    && !state.player.crawlSpaceId && !state.player.forcedReturn && !(state.player.impactRecovery > 0)
+    && !state.girls?.cuddledBy && !girlsRestrainingPlayer(state.girls);
   updatePlayer(dt);
   updateFurnitureSupport();
   let protest = { started: false };
@@ -2719,8 +2737,16 @@ function update(dt) {
     });
   }
   reactPlayerToCats(state.cats, state.player, {
-    lucyCallStatus: cat => lucyCallAvailability(state.girls, state.cats, state.player, cat.id).status,
+    lucyCallStatus: cat => state.catChallenge?.available && !state.catChallenge.recruited
+      ? 'optional-available' : lucyCallAvailability(state.girls, state.cats, state.player, cat.id).status,
     onMessage: setMessage,
+  });
+  updateCatChallenge(state.catChallenge, {
+    nervous: nervousCatNearPlayer(state.cats, state.player), cats: state.cats,
+    moving: startedOnFoot && !state.player.jump && !state.player.furnitureSurface && !state.player.crawlSpaceId
+      && !state.player.forcedReturn && !state.girls?.cuddledBy && !girlsRestrainingPlayer(state.girls)
+      && !(state.player.impactRecovery > 0)
+      && Math.hypot(state.player.x - animationStart.x, state.player.y - animationStart.y) > 0.0001,
   });
   state.player.locomotion = advanceLocomotion(state.player.locomotion, state.player, actionPose(state.player.action), dt,
     Math.hypot(state.player.x - animationStart.x, state.player.y - animationStart.y));
@@ -2732,6 +2758,8 @@ function update(dt) {
   if (state.girls) {
     updateGirls(state.girls, dt, {
       player: state.player,
+      catChallenge: state.catChallenge,
+      catChallengeRoom: layers.architecture.floorZones.find(zone => zone.id === 'lucy-bedroom')?.rect,
       cuddleChaseEnabled: !scenario,
       cuddleChaseAggressive: !scenario && !state.householdSequence.parentsReady,
       cats: state.cats,
@@ -2861,6 +2889,7 @@ function update(dt) {
 
 const { updateHud, updateFamilyHud, updateGirlsHud, updateCatsHud, updateJamesHud } = createGameHud({
   scenario, tuning, missionStrip, missionTitle, missionHint, missionHintButton, missionLocationButton, missionContext,
+  catChallengeStrip, catChallengeTitle, catChallengeHint, catChallengeHintButton,
   actionButtons, controlsPanel, characterReadout, familyReadout, girlsReadout,
   catsReadout, jamesReadout, toleranceValue, toleranceTitle, woodFrictionValue,
   woodFrictionInput, toleranceFill, toleranceNote, debugTimerToggle, progressValue,
@@ -2868,6 +2897,7 @@ const { updateHud, updateFamilyHud, updateGirlsHud, updateCatsHud, updateJamesHu
   carriedIcon, dropButton, jamesPressureMode, requiredItems, completedItems,
   girlsRemainingItems, furnitureRemaining, playerControlLocked,
   get storyGuidance() { return currentStoryGuidance(); },
+  get catGuidance() { return catChallengeGuidance(state.catChallenge, state.story); },
   get storyPaused() { return storyOverlayPaused(); },
   drawCarriedItemIcon: (...args) => drawCarriedItemIcon(...args),
   get state() { return state; },
@@ -3234,6 +3264,11 @@ if (document.createElement) {
 missionLocationButton.addEventListener('click', () => {
   if (storyOverlayPaused() || state.status !== 'playing') return;
   if (showRetrievalLocation()) updateHud();
+});
+catChallengeHintButton.addEventListener('click', () => {
+  if (storyOverlayPaused() || state.status !== 'playing' || !state.catChallenge?.available) return;
+  requestStoryHint(state.story, CAT_CHALLENGE_STORY.id, playableStoryContent());
+  updateHud(); canvas.focus?.({ preventScroll: true });
 });
 syncStoryGuidance();
 syncMusic();

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=122-save-feedback" />
+    <link rel="stylesheet" href="styles.css?v=123-optional-cats" />
   </head>
   <body>
     <main class="app-shell">
@@ -92,6 +92,10 @@
           <div class="mission-heading"><strong id="mission-title"></strong><button id="mission-location-button" type="button" hidden>Show Dyson</button><button id="mission-hint-button" type="button">Hint</button></div>
           <p id="mission-hint" aria-live="polite"></p>
           <p id="mission-context" class="mission-context" aria-live="polite" hidden></p>
+          <section id="cat-challenge-strip" class="cat-challenge-strip" aria-label="Optional cat challenge" hidden>
+            <div class="mission-heading"><strong id="cat-challenge-title"></strong><button id="cat-challenge-hint-button" type="button">Cat hint</button></div>
+            <p id="cat-challenge-hint" aria-live="polite"></p>
+          </section>
         </aside>
 
         <div id="carried-indicator" class="carried-indicator is-empty" aria-label="Held item: empty" aria-live="polite">
@@ -315,6 +319,6 @@
         </section>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=231-entry-music"></script>
+    <script type="module" src="src/game.js?v=232-optional-cats"></script>
   </body>
 </html>

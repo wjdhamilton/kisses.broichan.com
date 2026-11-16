@@ -1,5 +1,5 @@
-import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=13-floor-return-flight';
-import { catOccludingFurniture } from './cat-occlusion.js?v=5-floor-return-flight';
+import { activeCatFurnitureSpot, catRenderPoint, isCatBusyInBedroom } from './cat-system.js?v=17-busy-bedroom';
+import { catOccludingFurniture } from './cat-occlusion.js?v=6-busy-bedroom';
 
 export function catVisualSignature(cat) {
   return `${cat.coat}|${cat.secondaryCoat}|${cat.marking}|${cat.markingStyle}`;
@@ -65,7 +65,9 @@ export function drawCat(context, { cat, time = 0 } = {}) {
   const moving = cat.surface === 'floor'
     && ['wandering', 'socialising', 'returning-to-furniture'].includes(cat.mode) && !cat.waitingForRoute;
   const bounce = moving ? Math.sin(time * 13 + cat.x * 0.03) * 1.2 : 0;
-  const restingScale = cat.surface === 'furniture' || cat.mode === 'resting' || cat.mode === 'cuddling-in-room' ? 0.9 : 1;
+  const resting = cat.surface === 'furniture' || cat.mode === 'resting'
+    || cat.mode === 'cuddling-in-room' || isCatBusyInBedroom(cat);
+  const restingScale = resting ? 0.9 : 1;
   const warningScale = cat.warningRemaining > 0 || cat.reactionRemaining > 0
     ? 1 + Math.sin(time * 20) * 0.05 : 1;
   context.save();
@@ -78,7 +80,7 @@ export function drawCat(context, { cat, time = 0 } = {}) {
   context.lineCap = 'round';
   context.beginPath();
   context.moveTo(-11, 0);
-  if (cat.surface === 'furniture' || cat.mode === 'resting' || cat.mode === 'cuddling-in-room') {
+  if (resting) {
     context.quadraticCurveTo(-19, -11, -9, -15);
   } else if (cat.reactionStyle === 'greet' && cat.reactionRemaining > 0) {
     context.quadraticCurveTo(-17, -13, -14, -23);
@@ -139,7 +141,8 @@ export function drawCat(context, { cat, time = 0 } = {}) {
     ? 'CALL LUCY'
     : cat.waitingForRoute ? `WAITING · ${cat.blockedById ?? 'ROUTE'}`
       : cat.mode === 'cuddling-in-room' ? 'CUDDLING'
-        : cat.surface === 'furniture' ? `ON ${furnitureSpot?.label?.toUpperCase() ?? 'FURNITURE'}`
+        : isCatBusyInBedroom(cat) ? 'BUSY IN LUCY’S ROOM'
+          : cat.surface === 'furniture' ? `ON ${furnitureSpot?.label?.toUpperCase() ?? 'FURNITURE'}`
           : cat.mode === 'returning-to-furniture' ? 'FINDING A PERCH' : cat.mode.toUpperCase();
   context.fillText(activity, 0, -13);
   drawCatSpeech(context, cat);

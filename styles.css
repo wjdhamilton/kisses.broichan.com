@@ -895,6 +895,8 @@ body { overflow: hidden; background: #101720; }
 }
 .mission-heading { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .mission-context { margin-top: 7px; padding-top: 7px; border-top: 1px solid #51616b; color: #b9d9e7; }
+.cat-challenge-strip { margin-top: 9px; padding-top: 8px; border-top: 1px solid #8c8473; color: #d8e9d0; }
+.cat-challenge-strip[data-complete="true"] { color: #b8e6b1; }
 .mission-heading strong { font-size: 0.75rem; }
 .mission-heading button {
   padding: 3px 8px;

@@ -48,7 +48,8 @@ function inputFixture() {
     'jamesToleranceSecondsInput', 'lornaEnabledInput', 'controlsToggle', 'controlsClose', 'infoToggle', 'missionHintButton']) {
     runtime[name] = element();
   }
-  for (const name of ['useDogAction', 'performCharacterAction', 'beginMovementPress', 'resetGame', 'dropCarriedItem',
+  for (const name of ['beginSpacePress', 'endSpacePress', 'cancelSpacePress',
+    'performCharacterAction', 'beginMovementPress', 'resetGame', 'dropCarriedItem',
     'toggleInfoPanels', 'endMovementPress', 'cancelCharacterAction', 'setCameraZoom', 'clearMovementKeys',
     'cancelTapSteps', 'toggleCharacterSound', 'toggleDebugTimer', 'saveTuning', 'updateHud',
     'setJamesToleranceSeconds', 'setLornaEnabled', 'requestMissionHint']) runtime[name] = record(name);
@@ -83,13 +84,17 @@ for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
   assert.equal(down.defaultPrevented, true, 'During play Space belongs to Broichan even with help-button focus.');
   assert.equal(runtime.heldKeys.has('space'), true);
   runtime.window.fire('keydown', { key: ' ', code: 'Space', repeat: true, target: { tagName: 'BUTTON' } });
-  assert.deepEqual(calls, [['useDogAction']], 'Held Space cannot repeatedly retrigger its initial action.');
+  assert.deepEqual(calls, [['beginSpacePress']], 'Held Space begins one press; repeat events cannot restart tap/hold timing.');
   const up = runtime.window.fire('keyup', { key: ' ', code: 'Space' });
   assert.equal(up.defaultPrevented, true); assert.equal(runtime.heldKeys.has('space'), false);
+  assert.deepEqual(calls, [['beginSpacePress'], ['endSpacePress']], 'Release belongs to the shared tap/hold Space handler.');
   runtime.controlsPanel.hidden = false;
   const paused = runtime.window.fire('keydown', { key: ' ', code: 'Space', target: { tagName: 'BUTTON' } });
   assert.equal(paused.defaultPrevented, false, 'Space can operate a focused native button in paused controls.');
-  assert.deepEqual(calls, [['useDogAction']]);
+  assert.deepEqual(calls, [['beginSpacePress'], ['endSpacePress']]);
+  const pausedUp = runtime.window.fire('keyup', { key: ' ', code: 'Space', target: { tagName: 'BUTTON' } });
+  assert.equal(pausedUp.defaultPrevented, false);
+  assert.deepEqual(calls.at(-1), ['cancelSpacePress'], 'A paused release cancels pending Space timing without a gameplay tap.');
 }
 
 {
@@ -140,9 +145,9 @@ for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
   runtime.controlsPanel.hidden = true; fixture.setEditing(true);
   runtime.window.fire('keydown', { key: 'w' }); runtime.window.fire('keyup', { key: 't' });
   runtime.window.fire('blur'); runtime.canvas.fire('wheel', { deltaY: 120 });
-  assert.deepEqual(calls, [], 'The live editor-mode getter suppresses gameplay bindings.');
-  fixture.setEditing(false); runtime.window.fire('blur');
-  assert.deepEqual(calls, [['clearMovementKeys'], ['cancelTapSteps'], ['cancelCharacterAction'], ['choir.stop'], ['broichanCall.stop']]);
+  assert.deepEqual(calls, [['cancelSpacePress']], 'Editor blur cancels pending Space timing while suppressing gameplay bindings.');
+  fixture.clear(); fixture.setEditing(false); runtime.window.fire('blur');
+  assert.deepEqual(calls, [['cancelSpacePress'], ['clearMovementKeys'], ['cancelTapSteps'], ['cancelCharacterAction'], ['choir.stop'], ['broichanCall.stop']]);
   assert.equal(oldState.player.action.held, true);
 }
 

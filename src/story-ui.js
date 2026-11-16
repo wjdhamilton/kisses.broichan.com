@@ -1,5 +1,5 @@
 import { STORY_ARTWORK } from './story-content.js?v=2-space-hold';
-import { currentStoryPanel } from './story-progress.js?v=2-gameplay-events';
+import { currentStoryPanel } from './story-progress.js?v=3-optional-task';
 import { createStoryPlanStore, validateStoryPlan, listPlanTasks, findPlanTask,
   GAME_TASK_REFERENCES, MAX_STORY_PLAN_BYTES, exportStoryPlanBrief } from './story-plan.js?v=1';
 

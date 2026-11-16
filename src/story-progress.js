@@ -51,6 +51,14 @@ export function syncStoryEvents(progress, events, content, { silent = false } = 
   progress.gameplayEventCount = events.length;
 }
 
+// An optional activity can show its own beats without replacing the current
+// major/subtask or inferring that either activity has completed.
+export function syncOptionalStoryTask(progress, taskId, content, { available = false, complete = false } = {}) {
+  const task = taskFor(content, taskId);
+  if (available) enqueue(progress, task, 'intro');
+  if (complete && progress.seen.includes(`${taskId}:intro`)) enqueue(progress, task, 'completion');
+}
+
 export function completeStoryTask(progress, content) {
   const task = taskFor(content, progress.currentTaskId);
   if (!task || !progress.seen.includes(`${task.id}:intro`)) return false;

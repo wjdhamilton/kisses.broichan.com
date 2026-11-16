@@ -1,6 +1,6 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
-import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=43-cuddle-chase';
-import { floorCats, blockingCats } from './cat-system.js?v=13-floor-return-flight';
+import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=51-optional-cats';
+import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=17-busy-bedroom';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=11-household-calls';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=6-chapter-events';
 import { bedroomMissionText } from './bedroom-stealth.js?v=8-exposed-rear';
@@ -46,6 +46,18 @@ export function createGameHud(runtime) {
       missionStrip.dataset.complete = String(state.bedroomStealth?.phase === 'delivered' || (!displayMission && mission?.complete));
       missionStrip.dataset.hintLevel = String(storyGuidance?.hintLevel ?? (displayMission ? state.householdSequence?.hintLevel ?? 0 : mission.hintLevel));
       missionStrip.dataset.storyTask = storyGuidance?.taskId ?? '';
+    }
+    if (runtime.catChallengeStrip) {
+      const guidance = runtime.catGuidance;
+      runtime.catChallengeStrip.hidden = !guidance;
+      if (guidance) {
+        runtime.catChallengeStrip.dataset.complete = String(guidance.complete);
+        runtime.catChallengeStrip.dataset.progress = JSON.stringify(state.catChallenge);
+        if (runtime.catChallengeTitle.textContent !== guidance.title) runtime.catChallengeTitle.textContent = guidance.title;
+        if (runtime.catChallengeHint.textContent !== guidance.hint) runtime.catChallengeHint.textContent = guidance.hint;
+        runtime.catChallengeHintButton.hidden = state.catChallenge.recruited || guidance.complete;
+        runtime.catChallengeHintButton.disabled = state.status !== 'playing' || runtime.storyPaused;
+      }
     }
     if (runtime.missionContext) {
       let context = '';
@@ -220,7 +232,7 @@ export function createGameHud(runtime) {
       ?? lucy?.carriedToRoomCatId ?? '';
     const targetCatLabel = system.cats.find(cat => cat.id === targetCatId)?.label ?? targetCatId;
     const houseCatHelper = state.girls?.config.id === 'house-cats';
-    const unsettledCats = system.cats.some(cat => cat.mode !== 'cuddling-in-room');
+    const unsettledCats = system.cats.some(cat => cat.mode !== 'cuddling-in-room' && !isCatBusyInBedroom(cat));
     const modes = Object.fromEntries(system.cats.map(cat => [cat.id, cat.mode]));
     const positions = Object.fromEntries(system.cats.map(cat => [cat.id, {
       x: Math.round(cat.x), y: Math.round(cat.y), waiting: cat.waitingForRoute,
@@ -240,7 +252,10 @@ export function createGameHud(runtime) {
         'collecting-cat': 'picking up the cat',
         'carrying-cat': 'carrying the cat to her room',
       })[lucy?.mode] ?? lucy?.mode;
-    const helperLine = houseCatHelper
+    const optionalGuidance = runtime.catGuidance;
+    const helperLine = houseCatHelper && optionalGuidance
+      ? `\nLucy: ${lucyActivity}${targetCatLabel ? ` · helping ${targetCatLabel}` : ''} · ${optionalGuidance.hint}`
+      : houseCatHelper
       ? `\nLucy: ${lucyActivity}${targetCatLabel ? ` · helping ${targetCatLabel}` : ''}${targetCatId ? '' : unsettledCats
         ? legoRemaining(state.girls) > 0
           ? ['packed', 'gathering'].includes(state.girls.legoStage)
@@ -250,7 +265,8 @@ export function createGameHud(runtime) {
         : ' · All three cats have been helped.'}`
       : targetCatId ? `\nLucy target: ${targetCatLabel}` : '';
     catsReadout.textContent = `CATS\n${system.cats.map(cat => `${cat.label}: ${cat.waitingForRoute
-      ? 'waiting for a clear route' : cat.mode === 'cuddling-in-room' ? 'cuddling with Lucy'
+      ? 'waiting for a clear route' : isCatBusyInBedroom(cat) ? 'busy in Lucy’s bedroom'
+        : cat.mode === 'cuddling-in-room' ? 'cuddling with Lucy'
         : cat.surface === 'furniture' ? `resting on ${cat.furnitureRestSpots?.[cat.activeFurnitureSpotIndex]?.label ?? 'furniture'}`
           : cat.mode === 'returning-to-furniture'
             ? `finding ${cat.furnitureRestSpots?.[cat.routeTarget?.furnitureSpotIndex]?.label ?? 'a perch'}`
@@ -262,6 +278,7 @@ export function createGameHud(runtime) {
     catsReadout.dataset.groundedCats = String(floorCats(system).length);
     catsReadout.dataset.perchedBlockers = String(blockingCats(system).length);
     catsReadout.dataset.settled = String(system.cats.filter(cat => cat.mode === 'cuddling-in-room').length);
+    catsReadout.dataset.busy = String(system.cats.filter(isCatBusyInBedroom).length);
   }
 
   function updateJamesHud() {
