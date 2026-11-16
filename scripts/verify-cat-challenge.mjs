@@ -277,13 +277,13 @@ for (const fps of [30, 60, 120]) {
     return true;
   })()`), true, 'The mandatory hidden-shoe sniff has a real clear approach.');
   assert.equal(game.run('lucyCallAvailability(state.girls,state.cats,state.player).status'), 'unavailable',
-    'A remote optional collection must not claim unrelated Space actions.');
+    'A remote optional collection must not claim unrelated C actions.');
   assert.equal(game.run('state.looseItems.find(item=>item.id==="loose-shoe").state'), 'hidden');
-  game.key(' '); game.advance(.25, fps); game.keyUp(' ');
+  game.key('c'); game.advance(.25, fps); game.keyUp('c');
   assert.equal(game.run('state.looseItems.find(item=>item.id==="loose-shoe").state'), 'revealed',
-    'Holding Space still sniffs out the mandatory shoe while Lucy collects elsewhere.');
+    'C still sniffs out the mandatory shoe while Lucy collects elsewhere.');
   assert.equal(game.run('state.looseItems.find(item=>item.id==="loose-shoe").ownerId'), null);
-  assert.equal(game.run('state.player.jump'), null, 'Releasing a sniff hold cannot start a jump.');
+  assert.equal(game.run('state.player.jump'), null, 'Releasing C cannot start a jump.');
   assert.equal(game.run('state.catChallenge.complete'), false);
 }
 

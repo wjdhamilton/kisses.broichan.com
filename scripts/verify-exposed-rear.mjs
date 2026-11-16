@@ -35,7 +35,7 @@ for (const fps of [30,60,120]) {
     Object.assign(state.player,{x:zone.entryPoint.x,y:zone.entryRegion.y+10,action:null,velocity:{x:0,y:0}});
     const item=state.looseItems.find(i=>i.id===state.bedroomStealth.config.item.id);item.position={x:state.player.x,y:state.player.y};maybePickUp();
   }`);
-  game.key(' ');game.advance(.2,fps);game.keyUp(' ');
+  game.key('c');game.advance(.2,fps);game.keyUp('c');
   assert.ok(game.run('bedroomSightPoints().length')>0);
   game.key('s');game.until("state.player.y>=furnitureById.get('lucy-daybed').rect.y+6",1,fps);game.keyUp('s');
   game.run(`{const lucy=state.girls.girls.find(g=>g.id==='lucy');Object.assign(lucy,{x:270,y:1390,facing:{x:1,y:0}});updateBedroomGirlCalls(0);Object.assign(lucy,{x:270,y:1316});}`);

@@ -60,8 +60,8 @@ for (const fps of [30, 60, 120]) {
     game.element('#controls-panel').hidden = false; game.advance(2, fps);
     assert.equal(game.run('state.james.bedroomWatch.report.warningRemaining'), remaining);
     game.element('#controls-panel').hidden = true;
-    game.key(' '); game.advance(.2, fps); game.keyUp(' ');
-    assert.equal(game.run('state.player.crawlSpaceId'), 'lucy-daybed-under', 'Space remains usable throughout the warning.');
+    game.key('c'); game.advance(.2, fps); game.keyUp('c');
+    assert.equal(game.run('state.player.crawlSpaceId'), 'lucy-daybed-under', 'C remains usable throughout the warning.');
     assert.ok(game.run('bedroomSightPoints().length') > 0, 'Entering leaves an exposed rear to tuck under the bed.');
     game.key('s'); game.until('bedroomSightPoints().length===0', 2, fps); game.keyUp('s');
     game.advance(2, fps);
@@ -149,4 +149,4 @@ for (const clears of [true, false]) {
   assert.ok(game.run('state.tolerance')<before.tolerance,'Existing pressure continues during the warning.');
   assert.ok(Math.abs(game.run('state.james.bedroomWatch.report.warningRemaining')-(before.warning-1))<1e-6);
 }
-console.log('Household calls PASS: all girls’ directional/occluded/perch sight, warning, pause, Space hiding, physical fixed-point response, avoidance, catch/drop/return, cooldown, restart, blocked recovery and full cast at 30/60/120 fps.');
+console.log('Household calls PASS: all girls’ directional/occluded/perch sight, warning, pause, C hiding, physical fixed-point response, avoidance, catch/drop/return, cooldown, restart, blocked recovery and full cast at 30/60/120 fps.');

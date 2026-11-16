@@ -1,9 +1,9 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
-import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=51-optional-cats';
-import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=17-busy-bedroom';
+import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=52-c-search';
+import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=18-c-search';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=11-household-calls';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=6-chapter-events';
-import { bedroomMissionText } from './bedroom-stealth.js?v=8-exposed-rear';
+import { bedroomMissionText } from './bedroom-stealth.js?v=10-c-search';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
 // Presentation reads the current game; it never owns simulation state.
@@ -261,7 +261,7 @@ export function createGameHud(runtime) {
           ? ['packed', 'gathering'].includes(state.girls.legoStage)
             ? ' · Lucy will help with cats after the library task.'
             : ' · Lucy is with the Lego; clear it before calling her to a cat.'
-          : ' · Hold Space near a cat to snort and whine for Lucy.'
+          : ' · Hold C near a cat to snort and whine for Lucy.'
         : ' · All three cats have been helped.'}`
       : targetCatId ? `\nLucy target: ${targetCatLabel}` : '';
     catsReadout.textContent = `CATS\n${system.cats.map(cat => `${cat.label}: ${cat.waitingForRoute
@@ -300,7 +300,7 @@ export function createGameHud(runtime) {
       distracted: "He’s stopped to look at his phone! Face him and flash B again.",
       'household-roaming': 'James has jobs in the reading/music room and back corridor. Slip past while he is occupied.',
       'household-task': 'James is occupied with a household job. His sight follows where he actually faces.',
-      'hearing-girl-call': 'A girl called James. Hide under highlighted furniture with Space, or get clear!',
+      'hearing-girl-call': 'A girl called James. Hide under highlighted furniture with C, or get clear!',
       'answering-girl-call': 'James is going to where the girl saw Broichan.',
       'checking-girl-report': 'James is checking the reported spot. Stay out of his sight.',
       'intervening-bedroom-wing': 'James is sending Broichan back through the permitted doorway.',

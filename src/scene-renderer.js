@@ -6,8 +6,8 @@ import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=31
 import { drawJames } from "./james-renderer.js?v=14-rebuke";
 import { isJamesWatchingBedrooms } from './james-recruitment.js?v=27-household-calls';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
-import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=32-optional-cats";
-import { drawCats } from "./cat-renderer.js?v=10-busy-bedroom";
+import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=33-c-search";
+import { drawCats } from "./cat-renderer.js?v=11-c-search";
 import { drawFamily } from "./family-renderer.js?v=5-rebuke";
 import { drawLornaHousehold } from "./lorna-household.js?v=2-rebuke";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=2-opening-sofa";
@@ -258,7 +258,7 @@ export function createSceneRenderer(runtime) {
         const centre = { x: (zone.entries[0].point.x + zone.entries[1].point.x) / 2,
           y: (zone.entries[0].point.y + zone.entries[1].point.y) / 2 };
         context.save(); context.fillStyle = '#c6ffe9'; context.font = '800 8px system-ui, sans-serif';
-        context.textAlign = 'center'; context.fillText('SPACE', centre.x, centre.y + 3); context.restore();
+        context.textAlign = 'center'; context.fillText('C', centre.x, centre.y + 3); context.restore();
         continue;
       }
       const r = furniture.rect, cx = r.x + r.width / 2, cy = r.y + r.height / 2;
@@ -290,7 +290,7 @@ export function createSceneRenderer(runtime) {
       context.textBaseline = "middle";
       const labelX = zone.entryRegion ? zone.entryRegion.x + zone.entryRegion.width / 2 : zone.entryPoint.x;
       const labelY = zone.entryRegion ? zone.entryRegion.y - 9 : zone.entryPoint.y + zone.entryRadius + 10;
-      context.fillText(isHideZone ? "HOLD SPACE • HIDE" : "HOLD SPACE • CRAWL", labelX, labelY);
+      context.fillText(isHideZone ? "C • HIDE" : "C • CRAWL", labelX, labelY);
     }
   }
 
@@ -541,7 +541,7 @@ export function createSceneRenderer(runtime) {
     context.beginPath(); context.roundRect(-92 * pixel, -17 * pixel, 184 * pixel, 38 * pixel, 6 * pixel);
     context.fill(); context.stroke(); context.textAlign = 'center'; context.fillStyle = '#c6ffe9';
     context.font = `800 ${13 * pixel}px system-ui, sans-serif`;
-    context.fillText(mission?.config.dialogue.hidePrompt ?? 'HOLD SPACE • HIDE HERE', 0, -2 * pixel);
+    context.fillText(mission?.config.dialogue.hidePrompt ?? 'C • HIDE HERE', 0, -2 * pixel);
     context.font = `600 ${10 * pixel}px system-ui, sans-serif`;
     context.fillText(zone.label, 0, 13 * pixel, 172 * pixel); context.restore();
   }

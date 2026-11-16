@@ -390,7 +390,7 @@ assert.ok(run('state.cats.cats.every(cat => cat.furnitureRestSpots.some(spot => 
   'Restart must retain the applied preference pool.');
 run('setFurnitureEditing(true)');
 const frozen = run('JSON.stringify(state)');
-for (const key of ['w', 'r', 'b', 'q', ' ']) engineEvents.get('keydown')({ key, code: key === ' ' ? 'Space' : '', preventDefault() {} });
+for (const key of ['w', 'r', 'b', 'c', 'q', ' ']) engineEvents.get('keydown')({ key, code: key === ' ' ? 'Space' : '', preventDefault() {} });
 run('update(1)'); assert.equal(run('JSON.stringify(state)'), frozen, 'Editing must pause actors, items, actions and clocks');
 run(`placementStore.replace(${JSON.stringify({ 'living-grey-sofa': sofaMove })});`);
 assert.equal(run('furnitureById.get("living-grey-sofa").rect.y'), base('living-grey-sofa').rect.y, 'Pending move must not enter the game');
@@ -408,7 +408,7 @@ assert.ok(circleTouchesSolid(sofaMove.x + 90, sofaMove.y + 33.75, 12, sofaSolid)
 assert.equal(circleTouchesSolid(base('living-grey-sofa').rect.x + 90, base('living-grey-sofa').rect.y + 33.75, 12, sofaSolid), false);
 run('for(let frame=0;frame<25*60&&state.status==="opening";frame++)update(1/60)');
 assert.equal(run('state.status'), 'playing', 'The opening should complete after an applied sofa move.');
-// A nearby cat can consume the first Space with Lucy's call. The next two
+// A nearby cat can consume the first C with Lucy's call. The next two
 // actions still reveal the shoe and enter the moved sofa as normal.
 run(`Object.assign(state.player, concealmentById.get('living-grey-sofa-under').entryPoint);
   for(let i=0;i<3&&!state.player.crawlSpaceId;i++)useDogAction();`);

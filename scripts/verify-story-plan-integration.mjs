@@ -42,7 +42,7 @@ for (const fps of [30, 60, 120]) {
   assert.deepEqual(game.json(world), before);
   game.run('skipStory();storyUI={paused:true,editing:true,render(){}}');
   const paused = game.json(world);
-  for (const key of ['w', 'b', 't', 'f', ' ', 'q', 'r', 'h']) {
+  for (const key of ['w', 'b', 't', 'f', 'c', ' ', 'q', 'r', 'h']) {
     let prevented = false;
     game.listeners.get('keydown')({ key, code: key === ' ' ? 'Space' : `Key${key.toUpperCase()}`,
       repeat: false, target: { tagName: 'TEXTAREA' }, preventDefault() { prevented = true; } });

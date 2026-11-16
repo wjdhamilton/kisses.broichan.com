@@ -34,7 +34,7 @@ export function bedroomStealthConfig(level) {
       label: 'Pa', shortLabel: 'PA', accepts: ['vacuum'], radius: 46 },
     introduction: { panSeconds: 0.65, holdSeconds: 2.2,
       title: 'THE DYSON • ELIZABETH’S BEDROOM',
-      instruction: 'Hold Space to hide Broichan under highlighted furniture. Use WASD to crawl in and out.',
+      instruction: 'Press C to hide Broichan under highlighted furniture. Use WASD to crawl in and out.',
     },
     regionId: region.id,
     forcedReturn: region.forcedReturn,
@@ -66,9 +66,9 @@ export function bedroomStealthConfig(level) {
       delivered: 'That’s the Dyson! Now I can finish the rug and hoover.',
       title: 'Fetch Pa’s Dyson',
       showLocation: 'Show Dyson',
-      hidePrompt: 'HOLD SPACE • HIDE HERE',
+      hidePrompt: 'C • HIDE HERE',
       inspectionCue: 'Catch Pa’s eye with B to begin the retrieval inspection. James has jobs in the reading room and back corridor. The girls may call him if they see Broichan.',
-      cue: 'The Dyson is in Elizabeth’s bedroom. Avoid James’s yellow sight cone. Hold Space at highlighted furniture to hide, then use WASD to crawl in and out.',
+      cue: 'The Dyson is in Elizabeth’s bedroom. Avoid James’s yellow sight cone. Press C at highlighted furniture to hide, then use WASD to crawl in and out.',
       carrying: 'Take the Dyson back to Pa. Keep out of James’s gaze; Q drops it on clear floor.',
       recover: 'Sneak back to where the Dyson was dropped, pick it up again and bring it to Pa. Avoid James’s yellow sight cone.',
       caughtWithItem: 'James spotted Broichan! He drops what was in his mouth and runs back through the doorway. Sneak back for it.',
@@ -128,7 +128,7 @@ export function bedroomMissionText(mission, player) {
   const dialogue = mission.config.dialogue;
   return { title: mission.phase === 'delivered' ? dialogue.completeTitle : dialogue.title,
     hint: player.forcedReturn?.returnData.watcherId === 'james' ? dialogue.returning
-      : mission.girlAlert?.warningRemaining > 0 ? `${mission.girlAlert.girlLabel} called James! Hide now · ${Math.ceil(mission.girlAlert.warningRemaining)}s · Space under highlighted furniture.`
+      : mission.girlAlert?.warningRemaining > 0 ? `${mission.girlAlert.girlLabel} called James! Hide now · ${Math.ceil(mission.girlAlert.warningRemaining)}s · C under highlighted furniture.`
       : mission.girlAlert ? 'James is coming to where Broichan was seen. Keep hidden or slip out of his sight.'
       : mission.phase === 'delivered' ? dialogue.complete
         : player.carryingId === mission.config.item.id ? dialogue.carrying

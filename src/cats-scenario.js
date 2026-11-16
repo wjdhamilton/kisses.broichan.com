@@ -338,7 +338,7 @@ export const CAT_SCENARIOS = Object.freeze({
   cats: Object.freeze({
     id: 'cats',
     label: 'Three-cat character prototype',
-    instruction: 'Meet Dusky, Columbo and Momo on their preferred furniture. Approach Columbo on the floor to see her find another perch; Broichan slows and watches perched cats as he passes. Hold Space nearby to call Lucy in this Lego-free inspection.',
+    instruction: 'Meet Dusky, Columbo and Momo on their preferred furniture. Approach Columbo on the floor to see her find another perch; Broichan slows and watches perched cats as he passes. Hold C nearby to call Lucy in this Lego-free inspection.',
     deterministic: true,
     seed: 0xc47c47,
     playerSpawn: p(420, 985),

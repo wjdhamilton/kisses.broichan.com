@@ -1,9 +1,9 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=1';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=19-optional-cats';
-import { createGameHud } from './game-hud.js?v=20-optional-cats';
-import { mountGameInput } from './game-input.js?v=3-space-jump';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=20-c-search';
+import { createGameHud } from './game-hud.js?v=21-c-search';
+import { mountGameInput } from './game-input.js?v=4-c-sniff-space-jump';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
 import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=114-exact-accepted-export";
@@ -24,26 +24,26 @@ import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=31-
 import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=33-jump-landing";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { GIRLS_PROTOTYPE, beginLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=51-optional-cats";
-import { girlsScenario } from "./girls-scenario.js?v=23-cuddle-countdown";
-import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, holdCatForLucyCall, releaseCatFromLucyCall, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=17-busy-bedroom";
-import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=8-nervous-passing";
+import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=52-c-search";
+import { girlsScenario } from "./girls-scenario.js?v=24-c-search";
+import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=18-c-search";
+import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=9-c-search";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=14-traffic";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=6-pa-pace";
-import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=9-space-hold';
+import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=10-c-search';
 import { isSightBlocked } from './visibility.js?v=1';
-import { createStoryStore } from './story-content.js?v=2-space-hold';
-import { createStoryPlanStore } from './story-plan.js?v=1';
+import { createStoryStore } from './story-content.js?v=3-c-search';
+import { createStoryPlanStore } from './story-plan.js?v=2-c-search';
 import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryTask, completeStoryTask, advanceStoryPanel,
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=3-optional-task';
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
-  catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=1';
+  catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=2-c-search';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=2-cuddle-chase';
-import { mountStoryUI } from './story-ui.js?v=9-optional-cats';
+import { mountStoryUI } from './story-ui.js?v=10-c-search';
 import { createLornaHousehold } from "./lorna-household.js?v=2-rebuke";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=6-chapter-events";
-import { seededCatRandom } from "./cat-system.js?v=17-busy-bedroom";
+import { seededCatRandom } from "./cat-system.js?v=18-c-search";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=5-short-yip";
 import { createCircusMusic } from './circus-music.js?v=8-entry-autoplay';
@@ -1048,7 +1048,6 @@ function newState() {
     jump: null,
     furnitureSurface: null,
     elevation: 0,
-    spacePress: null,
     impactRecovery: 0,
     impactBounceRemaining: 0,
     forcedReturn: null,
@@ -1212,40 +1211,11 @@ const movementPresses = new Map();
 function clearMovementKeys() {
   heldKeys.clear();
   movementPresses.clear();
-  cancelSpacePress();
+  cancelDogActionPress();
 }
 
-const SPACE_HOLD_SECONDS = 0.2;
-
-function cancelSpacePress() {
-  const id = state.player.spacePress?.attentionCatId;
-  if (id && state.girls?.lucyCall?.targetCatId !== id) releaseCatFromLucyCall(state.cats, id);
-  state.player.spacePress = null;
-}
-
-function beginSpacePress() {
-  if (state.status !== 'playing' || playerControlLocked()) return;
-  const availability = lucyCallAvailability(state.girls, state.cats, state.player);
-  const attentionCatId = availability.status === 'available' ? availability.cat.id : null;
-  if (attentionCatId) holdCatForLucyCall(state.cats, attentionCatId);
-  state.player.spacePress = { elapsed: 0, usedHold: false, attentionCatId };
-}
-
-function endSpacePress() {
-  const press = state.player.spacePress;
-  cancelSpacePress();
-  if (press && !press.usedHold) beginPlayerJump();
-}
-
-function updateSpacePress(dt) {
-  const press = state.player.spacePress;
-  if (!press || press.usedHold) return;
-  if (playerControlLocked() || !heldKeys.has('space')) { cancelSpacePress(); return; }
-  press.elapsed += dt;
-  if (press.elapsed + 1e-9 >= SPACE_HOLD_SECONDS) {
-    press.usedHold = true;
-    useDogAction();
-  }
+function cancelDogActionPress() {
+  if (cancelPendingLucyCall(state.girls, state.cats)) broichanCall.stop();
 }
 
 function canJumpTraverse(from, to) {
@@ -1836,7 +1806,7 @@ function updatePlayer(dt) {
           actors: humanActors(), solids });
         const label = furnitureById.get(activeJump.landingFurnitureId)?.label
           ?? fixturesById.get(activeJump.landingFurnitureId)?.label ?? 'furniture';
-        setMessage(`Broichan lands on ${label.toLowerCase()}.${witnesses.length ? ' Someone spotted him!' : ''} Tap Space to jump down.`);
+        setMessage(`Broichan lands on ${label.toLowerCase()}.${witnesses.length ? ' Someone spotted him!' : ''} Press Space to jump down.`);
       }
     }
     state.player.velocity = step.complete || dt <= 0 ? { x: 0, y: 0 }
@@ -2365,7 +2335,7 @@ function enterCrawlSpace(zone) {
 function useDogAction() {
   if (storyOverlayPaused()) return;
   if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden || playerControlLocked()) return;
-  if (state.player.furnitureSurface) { setMessage('Tap Space to jump down before sniffing or crawling.'); return; }
+  if (state.player.furnitureSurface) { setMessage('Press Space to jump down before sniffing or crawling.'); return; }
   cancelTapSteps();
   cancelCharacterAction();
   state.sniffPulse = 0.65;
@@ -2393,7 +2363,7 @@ function useDogAction() {
   const nearbyZones = layers.concealmentZones
     .map(zone => ({ zone, distance: distanceToEntry(state.player, zone) }))
     .sort((left, right) => left.distance - right.distance);
-  // The actual hiding entrance owns Space even if a cat is resting nearby.
+  // The actual hiding entrance owns C even if a cat is resting nearby.
   // Outside that small entrance area the usual Lucy call remains available.
   const hidingTarget = nearbyZones.find(({ zone, distance }) =>
     !zone.partialBedCrawl && zone.allowsHiding && distance <= zone.entryRadius);
@@ -2407,8 +2377,8 @@ function useDogAction() {
     startSniffAnimation();
     void broichanCall.unlock();
     setMessage(lucyAvailability.status === 'release'
-      ? `Hold Space — call Lucy again to let ${lucyAvailability.cat.label} go.`
-      : 'Hold Space — Broichan’s sniff is building into a loud snort and whine for Lucy.');
+      ? `Hold C — call Lucy again to let ${lucyAvailability.cat.label} go.`
+      : 'Hold C — Broichan’s sniff is building into a loud snort and whine for Lucy.');
     return;
   }
   if (lucyAvailability.status === 'busy') {
@@ -2424,7 +2394,7 @@ function useDogAction() {
     const revealedItems = concealedItemsIn(hiddenTarget.zone).filter((item) => item.state === "hidden");
     for (const item of revealedItems) item.state = "revealed";
     const itemLabel = revealedItems.length === 1 ? revealedItems[0].label.toLowerCase() : "some hidden items";
-    setMessage(`Broichan sniffed out the ${itemLabel} beneath the grey sofa. Move to the highlighted opening and hold Space.`);
+    setMessage(`Broichan sniffed out the ${itemLabel} beneath the grey sofa. Move to the highlighted opening and press C.`);
     return;
   }
 
@@ -2689,7 +2659,6 @@ function update(dt) {
   for (const actor of humanActors()) {
     if (actor.furnitureRebuke) actor.furnitureRebuke.remaining = Math.max(0, actor.furnitureRebuke.remaining - dt);
   }
-  updateSpacePress(dt);
   updateWatchers(dt);
   const animationStart = { x:state.player.x, y:state.player.y };
   const startedOnFoot = !state.player.jump && !state.player.furnitureSurface
@@ -2764,7 +2733,7 @@ function update(dt) {
       cuddleChaseAggressive: !scenario && !state.householdSequence.parentsReady,
       cats: state.cats,
       solids,
-      callHeld: heldKeys.has('space'),
+      callHeld: heldKeys.has('c'),
       playerBusy: Boolean(state.player.jump || state.player.furnitureSurface || state.player.forcedReturn || state.family?.attackRemaining > 0 || girlsShouldCallInWing()),
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       planRoute: requestGirlRoute,
@@ -2783,7 +2752,7 @@ function update(dt) {
         setMessage(`Lucy lets ${cat.label} go with a final cuddle.`);
       },
       onLucyRouteBlocked: () => setMessage('Lucy heard Broichan, but cannot find a clear route to the selected cat yet.'),
-      onLucyCallCancelled: () => setMessage('Broichan stops before Lucy hears him. Hold Space near the cat to call her.'),
+      onLucyCallCancelled: () => setMessage('Broichan stops before Lucy hears him. Hold C near the cat to call her.'),
       onGirlDropsMess: addGirlMess,
       onCuddleStarted: (girl, seconds) => {
         if (seconds !== null) setMessage(`${girl.label} caught Broichan for a three-second cuddle! Dodge the girls while tidying.`);
@@ -3238,7 +3207,7 @@ mountGameInput({
   window, document, canvas, controlsPanel, heldKeys, movementPresses, actionButtons,
   soundToggle, restartButton, dropButton, debugTimerToggle, woodFrictionInput, tuning,
   jamesToleranceSecondsInput, lornaEnabledInput, controlsToggle, controlsClose,
-  infoToggle, missionHintButton, useDogAction, beginSpacePress, endSpacePress, cancelSpacePress, performCharacterAction, normaliseKey,
+  infoToggle, missionHintButton, useDogAction, beginPlayerJump, cancelDogActionPress, performCharacterAction, normaliseKey,
   beginMovementPress, resetGame, dropCarriedItem, setControlsOpen, toggleInfoPanels,
   endMovementPress, cancelCharacterAction, setCameraZoom, clearMovementKeys,
   cancelTapSteps, choir, broichanCall, toggleCharacterSound, toggleDebugTimer,

@@ -87,7 +87,7 @@ for(const {id,label} of Object.values(CAT_CHARACTERS)) {
 }
 
 // A shifted cat routine can put a cat on Lucy's bed during stealth. At the
-// actual hiding entrance Space must hide the dog, rather than start the nearby
+// actual hiding entrance C must hide the dog, rather than start the nearby
 // cat-call interaction. Keep the cat present and retain the hiding assertion.
 {
   const game=await gameHarness('?scenario=stealth');
@@ -100,11 +100,11 @@ for(const {id,label} of Object.values(CAT_CHARACTERS)) {
     Object.assign(state.player,{x:hide.entryPoint.x,y:hide.entryRegion.y+10,action:null,velocity:{x:0,y:0}});
   }`);
   assert.equal(game.run("lucyCallAvailability(state.girls,state.cats,state.player).status"),'available',
-    'The fixture must reproduce competing Space actions.');
-  game.key(' ');game.advance(.2);game.keyUp(' ');
+    'The fixture must reproduce competing C actions.');
+  game.key('c');game.advance(.2);game.keyUp('c');
   assert.equal(game.run('state.player.crawlSpaceId'),'lucy-daybed-under',
     'A cat near the entrance must not prevent bedroom hiding.');
   assert.equal(game.run('state.cats.cats[0].reservedByLucy'),false);
 }
 
-console.log('Floor cat flight PASS: natural ordinary/Lego-stage returns accelerate on approach at 30/60/120 fps, reach raised perches, retain the cast and collision clearance, preserve Lucy reservations and avoid repeated flight resets; nearby cats cannot steal Space at a hiding entrance.');
+console.log('Floor cat flight PASS: natural ordinary/Lego-stage returns accelerate on approach at 30/60/120 fps, reach raised perches, retain the cast and collision clearance, preserve Lucy reservations and avoid repeated flight resets; nearby cats cannot steal C at a hiding entrance.');

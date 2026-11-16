@@ -756,17 +756,17 @@ const selectedCat = combined.run(`(() => {
   }return null;
 })()`);
 assert.equal(selectedCat, 'reading-room-cat');
-combined.key(' ');
+combined.key('c');
 advanceChecked(combined, 0.9);
-combined.keyUp(' ');
+combined.keyUp('c');
 assert.equal(combined.run('state.girls.lucyCall?.targetCatId'
   + '??state.girls.girls.find(girl=>girl.id==="lucy").catTask?.targetCatId'), selectedCat,
-  'The real held-Space call must retain its selected cat while the shared route search is pending.');
+  'The real held-C call must retain its selected cat while the shared route search is pending.');
 for (let batch = 0; batch < 150 && combined.run('state.girls.girls.find(girl=>girl.id==="lucy").catTask?.targetCatId') !== selectedCat; batch += 1) {
   advanceChecked(combined, 0.1);
 }
 assert.equal(combined.run('state.girls.girls.find(girl=>girl.id==="lucy").catTask?.targetCatId'), selectedCat,
-  'The real held-Space call must lock Dusky after Lego clears while family, James and bedroom work coexist.');
+  'The real held-C call must lock Dusky after Lego clears while family, James and bedroom work coexist.');
 combined.run('Object.assign(state.player,state.family.config.playerSpawn,{velocity:{x:0,y:0},action:null})');
 for (let batch = 0; batch < 25 && !combined.run('state.cats.cats.find(cat=>cat.id==="reading-room-cat").carriedBy'); batch += 1) {
   advanceChecked(combined, 1);
@@ -803,7 +803,7 @@ advanceChecked(combined, 0.1);
 assert.equal(combined.run('state.girls.cuddledBy'), 'elizabeth',
   'The exact same close approach must remain eligible once the attack lock ends.');
 
-console.log('Grandma/Pa combined-config PASS: real F, bedroom progress, T with physical Lego, held-Space Lucy pickup, James/Pa item work, live pressure and reciprocal cuddle/hoover locking in one shared update loop.');
+console.log('Grandma/Pa combined-config PASS: real F, bedroom progress, T with physical Lego, held-C Lucy pickup, James/Pa item work, live pressure and reciprocal cuddle/hoover locking in one shared update loop.');
 
 // Later roaming mess must grow the existing objective safely even when adding
 // one item would meet the old pressure threshold (28 loose/Lego/room tasks,

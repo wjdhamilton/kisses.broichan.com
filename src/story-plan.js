@@ -1,4 +1,4 @@
-import { DEFAULT_STORY_CONTENT, STORY_ARTWORK, validateStoryContent } from './story-content.js?v=2-space-hold';
+import { DEFAULT_STORY_CONTENT, STORY_ARTWORK, validateStoryContent } from './story-content.js?v=3-c-search';
 
 // This is an authoring brief, never a source of gameplay state or live copy.
 export const STORY_PLAN_STORAGE_KEY = 'kisses-story-plan-v1';

@@ -49,7 +49,7 @@ export const DEFAULT_STORY_CONTENT = freeze({ version: 1, tasks: [
   '[Placeholder: Pa asks Broichan to fetch his Dyson before he starts hoovering.]'),
   task('dyson', 'Fetch Pa’s Dyson', 'Fetch the Dyson from Elizabeth’s bedroom and bring it to Pa.', [
     'The Dyson is in Elizabeth’s room. James keeps dogs out of the bedrooms.',
-    'Avoid James’s yellow sight cone. Hold Space at a highlighted hiding entrance, then move fully under cover.',
+    'Avoid James’s yellow sight cone. Press C at a highlighted hiding entrance, then move fully under cover.',
     'Use Show Dyson to see its current location. Walk over it to pick it up, then carry it to Pa’s highlighted circle.',
   ], 'dyson', '[Placeholder: Pa requests the Dyson. Broichan must slip into the bedroom wing without being seen.]',
   '[Placeholder: Broichan has delivered the Dyson. Pa can hoover once the rug is clear.]'),
@@ -62,7 +62,7 @@ export const DEFAULT_STORY_CONTENT = freeze({ version: 1, tasks: [
   task('finish', 'Finish the house', 'Finish putting the house in order before the visitors arrive.', [
     'Check the remaining tidy count and put away anything still left out.',
     'Hidden items may need a sniff beneath furniture. Grandma can delay the visitors once.',
-    'Hold Space at highlighted furniture to sniff or crawl. Face Grandma in the kitchen and press B for her bounded delay. With pressure on, a tidy house still waits for the visitors.',
+    'Press C at highlighted furniture to sniff or crawl. Face Grandma in the kitchen and press B for her bounded delay. With pressure on, a tidy house still waits for the visitors.',
   ], 'house', '[Placeholder: finish the remaining household clutter before Granny and Grandpa arrive.]',
   '[Placeholder: the house is ready. Lorna and Broichan celebrate with kisses.]'),
 ] });

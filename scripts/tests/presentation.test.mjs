@@ -34,13 +34,14 @@ function element(dataset = {}) {
 }
 
 function inputFixture() {
-  let state = { player: { action: null }, cameraZoom: 1 }, editingFurniture = false;
+  let state = { player: { action: null }, cameraZoom: 1 }, editingFurniture = false, storyPaused = false;
   const calls = [];
   const record = name => (...args) => calls.push([name, ...args]);
   const runtime = { window: element(), canvas: element(), controlsPanel: element(),
     heldKeys: new Set(), movementPresses: new Map(), tuning: { woodFriction: 3.35 },
     actionButtons: ['bumtache', 'sweep', 'fart'].map(dogAction => element({ dogAction })),
     get state() { return state; }, get editingFurniture() { return editingFurniture; },
+    get storyPaused() { return storyPaused; },
     normaliseKey: key => ['w', 'a', 's', 'd'].includes(key.toLowerCase()) ? key.toLowerCase() : null,
     choir: { stop: record('choir.stop') }, broichanCall: { stop: record('broichanCall.stop') },
   };
@@ -48,7 +49,7 @@ function inputFixture() {
     'jamesToleranceSecondsInput', 'lornaEnabledInput', 'controlsToggle', 'controlsClose', 'infoToggle', 'missionHintButton']) {
     runtime[name] = element();
   }
-  for (const name of ['beginSpacePress', 'endSpacePress', 'cancelSpacePress',
+  for (const name of ['beginPlayerJump', 'useDogAction', 'cancelDogActionPress',
     'performCharacterAction', 'beginMovementPress', 'resetGame', 'dropCarriedItem',
     'toggleInfoPanels', 'endMovementPress', 'cancelCharacterAction', 'setCameraZoom', 'clearMovementKeys',
     'cancelTapSteps', 'toggleCharacterSound', 'toggleDebugTimer', 'saveTuning', 'updateHud',
@@ -60,13 +61,14 @@ function inputFixture() {
   } };
   mountGameInput(runtime);
   return { runtime, calls, moveButton, setState: next => { state = next; },
-    setEditing: next => { editingFurniture = next; }, clear: () => { calls.length = 0; } };
+    setEditing: next => { editingFurniture = next; }, setStoryPaused: next => { storyPaused = next; },
+    clear: () => { calls.length = 0; } };
 }
 
 for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
   const fixture = inputFixture(), { runtime, calls } = fixture;
   runtime.controlsPanel.hidden = false;
-  for (const key of ['w', 'f', 'r', 'q', ' ']) {
+  for (const key of ['w', 'f', 'r', 'q', 'c', ' ']) {
     const event = runtime.window.fire('keydown', { key, code: key === ' ' ? 'Space' : '', target: { tagName } });
     assert.equal(event.defaultPrevented, false, 'Settings form keys retain native behavior while paused.');
   }
@@ -84,17 +86,44 @@ for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
   assert.equal(down.defaultPrevented, true, 'During play Space belongs to Broichan even with help-button focus.');
   assert.equal(runtime.heldKeys.has('space'), true);
   runtime.window.fire('keydown', { key: ' ', code: 'Space', repeat: true, target: { tagName: 'BUTTON' } });
-  assert.deepEqual(calls, [['beginSpacePress']], 'Held Space begins one press; repeat events cannot restart tap/hold timing.');
+  runtime.window.fire('keydown', { key: ' ', code: 'Space', target: { tagName: 'BUTTON' } });
+  assert.deepEqual(calls, [['beginPlayerJump']], 'Space jumps on the first keydown; repeat and duplicate events cannot retrigger it.');
   const up = runtime.window.fire('keyup', { key: ' ', code: 'Space' });
   assert.equal(up.defaultPrevented, true); assert.equal(runtime.heldKeys.has('space'), false);
-  assert.deepEqual(calls, [['beginSpacePress'], ['endSpacePress']], 'Release belongs to the shared tap/hold Space handler.');
+  assert.deepEqual(calls, [['beginPlayerJump']], 'Space release cannot jump or sniff.');
   runtime.controlsPanel.hidden = false;
   const paused = runtime.window.fire('keydown', { key: ' ', code: 'Space', target: { tagName: 'BUTTON' } });
   assert.equal(paused.defaultPrevented, false, 'Space can operate a focused native button in paused controls.');
-  assert.deepEqual(calls, [['beginSpacePress'], ['endSpacePress']]);
+  assert.deepEqual(calls, [['beginPlayerJump']]);
   const pausedUp = runtime.window.fire('keyup', { key: ' ', code: 'Space', target: { tagName: 'BUTTON' } });
   assert.equal(pausedUp.defaultPrevented, false);
-  assert.deepEqual(calls.at(-1), ['cancelSpacePress'], 'A paused release cancels pending Space timing without a gameplay tap.');
+  assert.deepEqual(calls, [['beginPlayerJump']], 'A paused release has no gameplay callback.');
+}
+
+{
+  const fixture = inputFixture(), { runtime, calls } = fixture;
+  const down = runtime.window.fire('keydown', { key: 'c', code: 'KeyC', target: { tagName: 'BUTTON' } });
+  assert.equal(down.defaultPrevented, true, 'During play C belongs to Broichan even with help-button focus.');
+  assert.equal(runtime.heldKeys.has('c'), true);
+  runtime.window.fire('keydown', { key: 'C', code: 'KeyC', repeat: true });
+  runtime.window.fire('keydown', { key: 'c', code: 'KeyC' });
+  assert.deepEqual(calls, [['useDogAction']], 'C begins sniff/search immediately and only once per press.');
+  const up = runtime.window.fire('keyup', { key: 'c', code: 'KeyC' });
+  assert.equal(up.defaultPrevented, true); assert.equal(runtime.heldKeys.has('c'), false);
+  assert.deepEqual(calls, [['useDogAction'], ['cancelDogActionPress']],
+    'C release cancels an unfinished contextual call without another search or jump.');
+  fixture.clear(); fixture.setStoryPaused(true);
+  for (const [key, code] of [['c', 'KeyC'], [' ', 'Space']]) {
+    runtime.window.fire('keydown', { key, code });
+    runtime.heldKeys.add(key === 'c' ? 'c' : 'space');
+    runtime.window.fire('keyup', { key, code });
+  }
+  assert.deepEqual(calls, [['cancelDogActionPress']],
+    'Story panels suppress jump/search while still cancelling a released contextual call.');
+  assert.equal(runtime.heldKeys.has('c'), false); assert.equal(runtime.heldKeys.has('space'), false);
+  fixture.clear(); fixture.setStoryPaused(false); runtime.controlsPanel.hidden = false;
+  runtime.window.fire('keydown', { key: 'c', code: 'KeyC' });
+  assert.deepEqual(calls, [], 'C cannot search while controls pause gameplay.');
 }
 
 {
@@ -106,10 +135,13 @@ for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
   assert.equal(calls.length, 3);
   fixture.clear();
   for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
-    const event = runtime.window.fire('keydown', { key: 'w', [modifier]: true });
-    assert.equal(event.defaultPrevented, false);
+    for (const [key, code] of [['w', 'KeyW'], ['c', 'KeyC'], [' ', 'Space']]) {
+      const event = runtime.window.fire('keydown', { key, code, [modifier]: true });
+      assert.equal(event.defaultPrevented, false, 'Modified shortcuts retain their native action.');
+    }
   }
   assert.deepEqual(calls, []);
+  assert.equal(runtime.heldKeys.size, 0, 'Modified C/Space shortcuts cannot latch gameplay keys.');
   runtime.movementPresses.set('w', { eligible: true });
   runtime.window.fire('keydown', { key: 'Shift' });
   assert.equal(runtime.heldKeys.has('shift'), true); assert.equal(runtime.movementPresses.get('w').eligible, false);
@@ -144,10 +176,12 @@ for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
   assert.deepEqual(calls, [], 'Paused controls do not change camera zoom.');
   runtime.controlsPanel.hidden = true; fixture.setEditing(true);
   runtime.window.fire('keydown', { key: 'w' }); runtime.window.fire('keyup', { key: 't' });
+  runtime.heldKeys.add('c'); runtime.heldKeys.add('space');
   runtime.window.fire('blur'); runtime.canvas.fire('wheel', { deltaY: 120 });
-  assert.deepEqual(calls, [['cancelSpacePress']], 'Editor blur cancels pending Space timing while suppressing gameplay bindings.');
+  assert.deepEqual(calls, [['cancelDogActionPress']], 'Editor blur cancels unfinished calls while suppressing gameplay actions.');
+  assert.equal(runtime.heldKeys.has('c'), false); assert.equal(runtime.heldKeys.has('space'), false);
   fixture.clear(); fixture.setEditing(false); runtime.window.fire('blur');
-  assert.deepEqual(calls, [['cancelSpacePress'], ['clearMovementKeys'], ['cancelTapSteps'], ['cancelCharacterAction'], ['choir.stop'], ['broichanCall.stop']]);
+  assert.deepEqual(calls, [['cancelDogActionPress'], ['clearMovementKeys'], ['cancelTapSteps'], ['cancelCharacterAction'], ['choir.stop'], ['broichanCall.stop']]);
   assert.equal(oldState.player.action.held, true);
 }
 

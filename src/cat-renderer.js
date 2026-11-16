@@ -1,5 +1,5 @@
-import { activeCatFurnitureSpot, catRenderPoint, isCatBusyInBedroom } from './cat-system.js?v=17-busy-bedroom';
-import { catOccludingFurniture } from './cat-occlusion.js?v=6-busy-bedroom';
+import { activeCatFurnitureSpot, catRenderPoint, isCatBusyInBedroom } from './cat-system.js?v=18-c-search';
+import { catOccludingFurniture } from './cat-occlusion.js?v=7-c-search';
 
 export function catVisualSignature(cat) {
   return `${cat.coat}|${cat.secondaryCoat}|${cat.marking}|${cat.markingStyle}`;

@@ -733,7 +733,7 @@ for (const targetId of expectedIds) {
     'The encounter itself must leave movement under player control.');
   assertPointClose(player.catGlance, spot.perch,
     `${target.label} must draw Broichan’s gaze toward its visible body.`);
-  assert.match(message, new RegExp(`${target.label}.*slows.*nervous eye.*Hold Space.*Lucy`, 'i'));
+  assert.match(message, new RegExp(`${target.label}.*slows.*nervous eye.*Hold C.*Lucy`, 'i'));
   assert.equal(system.catIntrusions, 1);
   assert.equal(nearestCallableCat(system, player, { targetCatId: targetId })?.id, targetId);
   assert.equal(canCallLucy(createGirlsEncounter(GIRLS_SCENARIOS.cats), system, player, targetId), true);

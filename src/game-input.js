@@ -6,7 +6,7 @@ export function mountGameInput(runtime) {
     window, document, canvas, controlsPanel, heldKeys, movementPresses, actionButtons, soundToggle,
     restartButton, dropButton, debugTimerToggle, woodFrictionInput, tuning, jamesToleranceSecondsInput,
     lornaEnabledInput, controlsToggle, controlsClose, infoToggle, missionHintButton,
-    beginSpacePress, endSpacePress, cancelSpacePress,
+    beginPlayerJump, useDogAction, cancelDogActionPress,
     performCharacterAction, normaliseKey, beginMovementPress, resetGame, dropCarriedItem,
     setControlsOpen, toggleInfoPanels, endMovementPress, cancelCharacterAction, setCameraZoom,
     clearMovementKeys, cancelTapSteps, choir, broichanCall, toggleCharacterSound, toggleDebugTimer,
@@ -15,20 +15,27 @@ export function mountGameInput(runtime) {
 
   window.addEventListener("keydown", (event) => {
     if (runtime.editingFurniture || runtime.storyPaused) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     // During play, Space always belongs to Broichan, including when the help
     // button still has keyboard focus. Suppress the browser's button click.
     if (event.code === "Space" && controlsPanel.hidden) {
       event.preventDefault();
       const alreadyHeld = heldKeys.has('space');
       heldKeys.add('space');
-      if (!event.repeat && !alreadyHeld) beginSpacePress();
+      if (!event.repeat && !alreadyHeld) beginPlayerJump();
+      return;
+    }
+    if (event.key.toLowerCase() === 'c' && controlsPanel.hidden) {
+      event.preventDefault();
+      const alreadyHeld = heldKeys.has('c');
+      heldKeys.add('c');
+      if (!event.repeat && !alreadyHeld) useDogAction();
       return;
     }
     // Native form keys are appropriate only while the settings are visible.
     if (!controlsPanel.hidden && ((["INPUT", "SELECT", "TEXTAREA"].includes(event.target?.tagName) &&
          !["h", "escape"].includes(event.key.toLowerCase())) ||
         (event.code === "Space" && event.target?.tagName === "BUTTON"))) return;
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const actionKind = { b: "bumtache", t: "sweep", f: "fart" }[event.key.toLowerCase()];
     if (actionKind) {
       event.preventDefault();
@@ -65,14 +72,11 @@ export function mountGameInput(runtime) {
   });
 
   window.addEventListener("keyup", (event) => {
-    if (event.code === "Space") {
-      if (runtime.editingFurniture || runtime.storyPaused || !controlsPanel.hidden) {
-        cancelSpacePress?.();
-      } else {
-        event.preventDefault();
-        endSpacePress();
-      }
-      heldKeys.delete('space');
+    if (event.code === "Space" || event.key.toLowerCase() === 'c') {
+      if (!runtime.editingFurniture && !runtime.storyPaused && controlsPanel.hidden
+        && !event.altKey && !event.ctrlKey && !event.metaKey) event.preventDefault();
+      heldKeys.delete(event.code === 'Space' ? 'space' : 'c');
+      if (event.key.toLowerCase() === 'c') cancelDogActionPress();
       return;
     }
     if (runtime.editingFurniture || runtime.storyPaused) return;
@@ -94,8 +98,9 @@ export function mountGameInput(runtime) {
   }, { passive: false });
 
   window.addEventListener("blur", () => {
-    cancelSpacePress?.();
     heldKeys.delete('space');
+    heldKeys.delete('c');
+    cancelDogActionPress();
     if (runtime.editingFurniture) return;
     clearMovementKeys();
     cancelTapSteps();

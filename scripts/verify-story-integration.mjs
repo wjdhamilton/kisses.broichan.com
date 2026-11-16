@@ -231,7 +231,7 @@ assert.equal(reloaded.element('#mission-title').textContent, 'My rug objective',
 dismiss(reloaded);
 reloaded.run('storyUI={paused:true,editing:true,render(){}};globalThis.editorPlayer=state.player');
 const editingSnapshot = reloaded.json(simulation);
-for (const key of ['w', 'b', 't', 'f', ' ', 'q', 'r', 'h']) {
+for (const key of ['w', 'b', 't', 'f', 'c', ' ', 'q', 'r', 'h']) {
   let prevented = false;
   reloaded.listeners.get('keydown')({key,code:key===' '?'Space':`Key${key.toUpperCase()}`,repeat:false,
     target:{tagName:'TEXTAREA'},preventDefault(){prevented=true;}});

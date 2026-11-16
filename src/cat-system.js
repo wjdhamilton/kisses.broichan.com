@@ -537,7 +537,7 @@ export function reactPlayerToCats(system, player, { lucyCallStatus, onMessage } 
   system.catIntrusions += 1;
   const furnitureLabel = activeCatFurnitureSpot(cat)?.label ?? 'furniture';
   const callStatus = lucyCallStatus?.(cat) ?? 'available';
-  const instruction = callStatus === 'available' ? 'Hold Space nearby to call Lucy.'
+  const instruction = callStatus === 'available' ? 'Hold C nearby to call Lucy.'
     : callStatus === 'optional-available' ? CAT_PROTOTYPE.optionalRecruitHint
     : callStatus === 'lego-first' ? 'Lucy is still busy with the Lego.'
     : callStatus === 'lego-pending' ? 'Lucy will help with cats after the library task.'

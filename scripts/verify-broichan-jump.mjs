@@ -144,7 +144,7 @@ async function jumpGame(search = '?scenario=character') {
   const game = await gameHarness(search);
   game.run(`function setJumpStart(point, facing={x:1,y:0}) {
     clearMovementKeys();
-    Object.assign(state.player,point,{facing,velocity:{x:0,y:0},jump:null,spacePress:null,
+    Object.assign(state.player,point,{facing,velocity:{x:0,y:0},jump:null,
       furnitureSurface:null,elevation:0,action:null,crawlSpaceId:null,forcedReturn:null,
       impactRecovery:0,wasSprinting:false});
   }
@@ -170,10 +170,10 @@ for (const fps of [30, 60, 120]) {
     for (const key of keys) game.key(key);
     const from = playerPoint(game);
     game.key(' ');
-    assert.equal(game.run('state.player.jump'), null, 'Space press waits to distinguish a tap from a held sniff.');
-    game.keyUp(' ');
     const plan = game.json('state.player.jump');
-    assert.ok(plan, `A short Space tap starts a jump at ${fps} fps.`);
+    assert.ok(plan, `Space starts a jump immediately on keydown at ${fps} fps.`);
+    game.keyUp(' ');
+    assert.deepEqual(game.json('state.player.jump'), plan, 'Releasing Space does not change the jump.');
     close(plan.distance, 112.5, 'Real input maximum range');
     const headingLength = Math.hypot(direction.x, direction.y);
     close(plan.end.x - from.x, 112.5 * direction.x / headingLength, 'Real input horizontal heading');
@@ -190,40 +190,70 @@ for (const fps of [30, 60, 120]) {
   }
 }
 
+for (const fps of [30, 60, 120]) {
+  const game = await jumpGame();
+  game.run('setJumpStart(clearJumpStart({x:1,y:0}))');
+  game.key(' ');
+  const plan = game.json('state.player.jump');
+  assert.ok(plan, 'Space keydown launches without a tap/hold delay.');
+  game.advance(1, fps);
+  assert.deepEqual(playerPoint(game), plan.end, 'Holding Space beyond landing causes only one jump.');
+  assert.equal(game.run('state.player.action'), null, 'A long Space hold never becomes a sniff.');
+  game.listeners.get('keydown')({key:' ',code:'Space',repeat:true,target:{tagName:'CANVAS'},preventDefault(){}});
+  game.key(' ');
+  assert.equal(game.run('state.player.jump'), null, 'Auto-repeat and duplicate keydown cannot jump again while Space stays held.');
+  game.keyUp(' ');
+  assert.equal(game.run('state.player.jump'), null, 'Releasing a long Space hold does not jump.');
+  assert.equal(game.run('state.player.action'), null, 'Releasing a long Space hold does not sniff.');
+}
+
 {
   const game = await jumpGame();
   game.run('setJumpStart(clearJumpStart({x:1,y:0}))');
-  game.key(' '); game.advance(0.199);
-  assert.equal(game.run('state.player.action'), null, 'A short pending press does not sniff early.');
-  game.advance(0.001);
-  assert.equal(game.run('state.player.action.kind'), 'sniff', 'Holding Space retains the existing sniff action.');
+  game.key('c');
+  assert.equal(game.run('state.player.action.kind'), 'sniff', 'C starts the existing sniff/search immediately.');
   assert.equal(game.run('state.player.jump'), null);
-  game.keyUp(' ');
-  assert.equal(game.run('state.player.jump'), null, 'Releasing a held sniff cannot also launch a jump.');
+  game.advance(0.1);
+  const sniff = game.json('state.player.action');
+  game.listeners.get('keydown')({key:'c',code:'KeyC',repeat:true,target:{tagName:'CANVAS'},preventDefault(){}});
+  assert.deepEqual(game.json('state.player.action'), sniff, 'Auto-repeat cannot restart the sniff clock.');
+  game.keyUp('c');
+  assert.deepEqual(game.json('state.player.action'), sniff, 'A short C press retains the existing fixed-duration sniff.');
+  game.advance(2);
+  assert.equal(game.run('state.player.action'), null);
+  assert.equal(game.run('state.player.jump'), null, 'C release never launches a jump.');
 }
 
 for (const cancel of ['release', 'blur']) {
   const game = await jumpGame('?scenario=cats');
   assert.equal(game.run('lucyCallAvailability(state.girls,state.cats,state.player).status'), 'available');
-  game.key(' ');
-  const attentionId = game.run('state.player.spacePress.attentionCatId');
-  assert.ok(attentionId, 'A nearby callable cat can wait through Space interpretation.');
+  game.key('c');
+  const targetId = game.run('state.girls.lucyCall?.targetCatId');
+  assert.ok(targetId, 'C immediately starts building the nearby cat’s contextual Lucy call.');
   game.advance(0.1);
-  if (cancel === 'release') game.keyUp(' ');
+  if (cancel === 'release') game.keyUp('c');
   else game.listeners.get('blur')();
-  assert.equal(game.run('state.player.spacePress'), null);
-  assert.equal(game.run('state.girls.lucyCall'), null, 'A tap or blur cannot summon Lucy.');
+  assert.equal(game.run('state.girls.lucyCall'), null, 'A C release or blur before the call completes cannot summon Lucy.');
   assert.equal(game.run('state.cats.cats.some(cat=>cat.callAttention||cat.reservedByLucy)'), false,
-    'A tap or blur leaves no temporary cat attention or reservation.');
-  if (cancel === 'blur') assert.equal(game.run('state.player.jump'), null, 'Blur cancels the pending tap without jumping.');
+    'An interrupted C call leaves no temporary cat attention or reservation.');
+  assert.equal(game.run('state.player.jump'), null, 'An interrupted C call never jumps.');
 }
 {
   const game = await jumpGame('?scenario=cats');
-  game.key(' '); game.advance(0.21);
-  assert.ok(game.run('Boolean(state.girls.lucyCall)'), 'A true hold still starts the existing Lucy call.');
+  game.key('c');
+  assert.ok(game.run('Boolean(state.girls.lucyCall)'), 'C starts the existing Lucy call immediately.');
+  const targetId = game.run('state.girls.lucyCall.targetCatId');
+  game.advance(0.61);
+  assert.equal(game.run(`Boolean(state.girls.lucyCall?.committed
+    ||state.cats.cats.find(cat=>cat.id===${JSON.stringify(targetId)}).reservedByLucy)`), true,
+    'The existing sustained C call is heard after its real hold, including a pending route search.');
   assert.equal(game.run('state.player.jump'), null);
-  game.keyUp(' ');
-  assert.equal(game.run('state.player.jump'), null, 'Releasing a true Lucy hold does not jump.');
+  game.keyUp('c');
+  assert.equal(game.run('state.player.jump'), null, 'Releasing a true C/Lucy hold does not jump.');
+  game.until(`state.girls.girls.find(girl=>girl.id==='lucy').catTask?.targetCatId===${JSON.stringify(targetId)}`, 5);
+  assert.equal(game.run(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(targetId)}).reservedByLucy`), true);
+  assert.equal(game.run('state.girls.girls.find(girl=>girl.id===\'lucy\').catTask.targetCatId'), targetId,
+    'C release preserves the heard call and its real target while shared navigation finishes.');
 }
 
 // The actual dining table blocks walking and can be vaulted across its narrow
@@ -387,7 +417,7 @@ for (const fps of [30, 60, 120]) {
   tapSpace(game); game.advance(0.15);
   game.key('r'); game.keyUp('r');
   assert.equal(game.run('state.player.jump'), null, 'Restart clears airborne state.');
-  assert.equal(game.run('state.player.spacePress'), null, 'Restart clears pending Space interpretation.');
+  assert.equal(game.run("heldKeys.has('space')||heldKeys.has('c')"), false, 'Restart clears held jump/search keys.');
 }
 
 // The accepted grey sofa is 2.4m long: the complete 1.5m jump cannot clear it.
@@ -484,9 +514,9 @@ for (const fps of [30, 60, 120]) {
   game.key('q'); game.keyUp('q'); game.key('b'); game.keyUp('b');
   assert.equal(game.run('carriedBook.ownerId'), 'player');
   assert.equal(game.run('state.player.action'), null, 'Ground poses are blocked while perched.');
-  game.key(' '); game.advance(0.21); game.keyUp(' ');
-  assert.equal(game.run('state.player.action'), null, 'A held sniff cannot start while perched.');
-  assert.equal(game.run('state.player.jump'), null, 'Releasing that hold cannot become a jump.');
+  game.key('c'); game.advance(0.21); game.keyUp('c');
+  assert.equal(game.run('state.player.action'), null, 'A C sniff cannot start while perched.');
+  assert.equal(game.run('state.player.jump'), null, 'C cannot become a jump while perched.');
   game.key('r'); game.keyUp('r');
   assert.equal(game.run('state.player.furnitureSurface'), null);
   assert.equal(game.run('state.player.elevation'), 0, 'Restart clears the supporting surface and elevation.');

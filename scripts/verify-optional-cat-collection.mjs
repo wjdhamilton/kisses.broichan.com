@@ -99,9 +99,9 @@ for (const fps of [30, 60, 120]) {
   assert.equal(f.lucy.catTask, null);
   assert.equal(f.encounter.complete, false, 'Completing this optional job cannot sweep the packed Lego.');
   assert.equal(beginLucyCall(f.encounter, f.cats, f.context.player), false,
-    'A later Space call cannot release or steal an optional delivery.');
+    'A later C call cannot release or steal an optional delivery.');
   assert.equal(lucyCallAvailability(f.encounter, f.cats, f.context.player).status, 'unavailable',
-    'A remote optional job does not take Space away from ordinary sniffing.');
+    'A remote optional job does not take C away from ordinary sniffing.');
 
   const pending = fixture(fps);
   let returnPending = true;
@@ -143,7 +143,7 @@ for (const fps of [30, 60, 120]) {
   const nearbyPlayer = { id: 'player', x: carrying.lucy.x + 40, y: carrying.lucy.y, radius: 12 };
   assert.equal(lucyCallAvailability(carrying.encounter, carrying.cats, nearbyPlayer).status, 'busy');
   assert.equal(beginLucyCall(carrying.encounter, carrying.cats, nearbyPlayer), false,
-    'A nearby legacy Space call cannot release the optional job’s held cat.');
+    'A nearby legacy C call cannot release the optional job’s held cat.');
   assert.equal(carrying.cats.cats.find(cat => cat.id === carriedId).carriedBy, 'lucy');
   requestGirlsLego(carrying.encounter);
   carrying.until(() => carrying.encounter.legoStage === 'out');

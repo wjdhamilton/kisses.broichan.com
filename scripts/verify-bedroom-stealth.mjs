@@ -304,9 +304,9 @@ for (const fps of [30, 60, 120]) {
     Object.assign(state.player,{x:${dropped.x},y:${dropped.y},facing:{x:0,y:1}});maybePickUp();`);
   assert.equal(game.run('state.player.carryingId'), game.run(`${itemExpr}.id`));
 
-  // Real Space entry preserves the same mouth ownership while hiding.
+  // Real C entry preserves the same mouth ownership while hiding.
   game.run(`{const hide=concealmentById.get('lucy-daybed-under');Object.assign(state.player,{x:hide.entryPoint.x,y:hide.entryRegion.y+10,action:null,velocity:{x:0,y:0}})}`);
-  game.key(' '); game.advance(.2, fps); game.keyUp(' ');
+  game.key('c'); game.advance(.2, fps); game.keyUp('c');
   assert.equal(game.run('state.player.crawlSpaceId'), 'lucy-daybed-under');
   game.key('s'); game.until('bedroomSightPoints().length===0', 2, fps); game.keyUp('s');
   const detections = game.run('state.bedroomStealth.detections');
@@ -467,4 +467,4 @@ for (const fps of [30, 60, 120]) {
     assert.ok(frames>150,'The fixture must outlast the normal blocked retry interval.');
   } finally {globalThis.performance=originalPerformance;}
 }
-console.log('Bedroom stealth PASS: ordering, actual Pa B, physical James transition, reading/music and corridor household jobs and blocked recovery, actual gaze, bounded occluded sight, pickup/drop/ownership, Space hiding, blocked physical returns with clear-floor object drops and reacquisition, one-clock pressure and practice, Pa delivery/hoover gate, full cast and seeded restart at 30/60/120 fps.');
+console.log('Bedroom stealth PASS: ordering, actual Pa B, physical James transition, reading/music and corridor household jobs and blocked recovery, actual gaze, bounded occluded sight, pickup/drop/ownership, C hiding, blocked physical returns with clear-floor object drops and reacquisition, one-clock pressure and practice, Pa delivery/hoover gate, full cast and seeded restart at 30/60/120 fps.');

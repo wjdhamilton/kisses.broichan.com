@@ -76,9 +76,9 @@ for (const fps of [30, 60, 120]) for (const zoneData of zones) for (const side o
   }`);
   assert.equal(h.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
   const before = h.json('({x:state.player.x,y:state.player.y})');
-  h.key(' '); h.advance(.2, fps); h.keyUp(' ');
+  h.key('c'); h.advance(.2, fps); h.keyUp('c');
   assert.equal(h.run('state.player.crawlSpaceId'), zoneData.id);
-  assert.deepEqual(h.json('({x:state.player.x,y:state.player.y})'), before, 'Space must never teleport into the new crawlspace.');
+  assert.deepEqual(h.json('({x:state.player.x,y:state.player.y})'), before, 'C must never teleport into the new crawlspace.');
   assert.equal(h.run(`insideCrawlRect(state.player,concealmentById.get('${zoneData.id}').traversalRect,state.player.radius)`), false,
     'Crouching outside the entrance is not hiding.');
   const enterKey = side ? 'a' : 'd';
@@ -111,20 +111,20 @@ for (const fps of [30, 60, 120]) for (const zoneData of zones) for (const side o
   assert.equal(h.run('state.player.carryingId'), h.run('state.bedroomStealth.config.item.id'));
 }
 
-// The applied editor transform must work through real Space/WASD as well.
+// The applied editor transform must work through real C/WASD as well.
 for (const fps of [30,60,120]) {
   const h=await gameHarness('?scenario=stealth');
   h.run("applyFurnitureLayout({...placementStore.applied,'elizabeth-bunk':{x:220,y:750,rotationDegrees:37}})");
   h.run("Object.assign(state.player,concealmentById.get('elizabeth-bunk-under').entries[0].point,{velocity:{x:0,y:0}})");
   const p=h.json('({x:state.player.x,y:state.player.y})');
-  h.key(' ');h.advance(.2,fps);h.keyUp(' ');
+  h.key('c');h.advance(.2,fps);h.keyUp('c');
   assert.deepEqual(h.json('({x:state.player.x,y:state.player.y})'),p);
   h.key('d');h.key('s');h.advance(.75,fps);h.keyUp('d');h.keyUp('s');
   assert.equal(h.run("insideCrawlRect(state.player,concealmentById.get('elizabeth-bunk-under').traversalRect,state.player.radius)"),true);
   h.key('a');h.key('w');h.advance(1.25,fps);h.keyUp('a');h.keyUp('w');
   assert.equal(h.run('state.player.crawlSpaceId'),null);
   h.run("Object.assign(state.player,concealmentById.get('elizabeth-bunk-under').entries[0].point,{velocity:{x:0,y:0}})");
-  h.key(' ');h.advance(.2,fps);h.keyUp(' ');h.key('r');h.keyUp('r');
+  h.key('c');h.advance(.2,fps);h.keyUp('c');h.key('r');h.keyUp('r');
   assert.equal(h.run('state.player.crawlSpaceId'),null,'Restart clears the active crawlspace.');
   assert.equal(h.run('canStandAt(state.player.x,state.player.y,state.player.radius)'),true);
 }

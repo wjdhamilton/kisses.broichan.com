@@ -25,7 +25,7 @@ for(const search of ['?stage=stealth','?scenario=stealth']) for(const fps of [30
   assert.equal(item.label,'Dyson cordless hoover');
   assert.equal(item.type,'vacuum');
   game.run('updateHud()');
-  assert.match(game.element('#mission-hint').textContent,/Space.*hide.*WASD/);
+  assert.match(game.element('#mission-hint').textContent,/C.*hide.*WASD/);
   assert.equal(game.element('#mission-hint-button').disabled,true);
   const snapshot=()=>game.json(`({player:state.player,tolerance:state.tolerance,time:state.timeLeft,
     family:state.family,james:state.james,girls:state.girls,cats:state.cats})`);
@@ -74,8 +74,8 @@ game.run("concealmentById.get('lucy-daybed-under').entryBlocked=true");
 assert.equal(game.run('nearbyHidingZone()'),null,'Blocked entrances must not advertise hiding.');
 game.run("concealmentById.get('lucy-daybed-under').entryBlocked=false");
 game.run('draw()');
-assert.ok(text.includes('HOLD SPACE • HIDE HERE'),'A prominent nearby prompt must use the real hiding entrance.');
-game.key(' ');game.advance(.2);game.keyUp(' ');
+assert.ok(text.includes('C • HIDE HERE'),'A prominent nearby prompt must use the real hiding entrance.');
+game.key('c');game.advance(.2);game.keyUp('c');
 assert.equal(game.run('state.player.crawlSpaceId'),'lucy-daybed-under');
 assert.equal(game.run('nearbyHidingZone()'),null,'Already-hidden Broichan needs no entry prompt.');
 game.run(`state.player.crawlSpaceId=null;Object.assign(state.player,{x:125,y:1725});`);
@@ -91,4 +91,4 @@ assert.equal(arcs.length,2,'The mouth/Pa compact token must retain the same silh
 text.length=0;
 game.run("state.family.pa.arrived=true;state.family.hoover.mode='operating';draw()");
 assert.ok(text.includes('DYSON ON · KEEP CLEAR'),'Pa must visibly use the delivered Dyson silhouette.');
-console.log('Dyson guidance PASS: exact Pa request, actual-object camera pan/return, pressure/actor/pause safety, replay at dropped location, one-shot/restart, and real Space hiding prompt at 30/60/120 fps.');
+console.log('Dyson guidance PASS: exact Pa request, actual-object camera pan/return, pressure/actor/pause safety, replay at dropped location, one-shot/restart, and real C hiding prompt at 30/60/120 fps.');

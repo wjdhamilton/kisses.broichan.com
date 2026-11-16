@@ -139,7 +139,7 @@ for (const fps of [30, 60, 120]) {
   assert.ok(call.encounter.lucyCall); assert.equal(cat.reservedByLucy, true);
   assert.equal(call.encounter.lucyCall.committed, true);
   call.context.callHeld = false; call.player.x = 600; call.step(1 / fps);
-  assert.ok(call.encounter.lucyCall, 'A completed hold must stay accepted when Broichan releases Space and walks away.');
+  assert.ok(call.encounter.lucyCall, 'A completed hold must stay accepted when Broichan releases C and walks away.');
   assert.equal(cat.reservedByLucy, true);
   assert.equal(call.girl.catTask, undefined); assert.equal(call.girl.x, 0);
   assert.equal(blockedNotices, 0, 'Pending cat access is not an unreachable route or a failed call.');
@@ -171,7 +171,7 @@ for (const fps of [30, 60, 120]) {
   const cancelledRequests = cancelledCall.requests.length;
   cancelledCall.setReply((_actor, target) => ({ status: 'found', route: [{ ...target }] }));
   cancelledCall.advance(.2, fps);
-  assert.equal(cancelledCall.requests.length, cancelledRequests, 'Releasing Space must cancel pending cat access permanently.');
+  assert.equal(cancelledCall.requests.length, cancelledRequests, 'Releasing C must cancel pending cat access permanently.');
 
   const mandatory = fixture(); mandatory.player.x = 26;
   startRoute(mandatory.girl, 'going-to-room', [{ x: 200, y: 0 }]);

@@ -18,7 +18,7 @@ import {
   isCatBusyInBedroom,
   settleBusyCatInBedroom,
   syncCarriedCat,
-} from './cat-system.js?v=17-busy-bedroom';
+} from './cat-system.js?v=18-c-search';
 
 import {
   GIRLS_PROTOTYPE, GIRL_FUTURE_TRAITS, normalise, distance, girlById,
@@ -29,7 +29,7 @@ import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } fro
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
-} from './girls-roaming.js?v=8-busy-bedroom';
+} from './girls-roaming.js?v=9-c-search';
 import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=6-pursuit-line';
 
 // Keep the established encounter API for the game, renderer and verification
@@ -242,7 +242,7 @@ export function lucyCallAvailability(encounter, cats, player,
       && (distance(heldCat, player) <= CAT_PROTOTYPE.lucyCallRange
         || distance(lucy, player) <= CAT_PROTOTYPE.lucyCallRange);
     const cat = heldNearby ? heldCat : nearbyCat;
-    // The optional job owns its cats, not every use of Space in the house.
+    // The optional job owns its cats, not every use of C in the house.
     // Away from a relevant cat, ordinary sniffing/crawling keeps its turn.
     if (!cat) return { status: 'unavailable', cat: null, lucy };
     return { status: encounter.catChallenge.complete ? 'complete' : 'busy',
@@ -296,6 +296,20 @@ export function beginLucyCall(encounter, cats, player) {
   encounter.lucyCall = { elapsed: 0, targetCatId: cat.id,
     kind: availability.status, routeRetryRemaining: 0 };
   if (availability.status === 'available') holdCatForLucyCall(cats, cat.id);
+  return true;
+}
+
+// Input cancellation must release a half-finished call even while the world
+// is paused. A call Lucy has already heard keeps its physical job and owner.
+export function cancelPendingLucyCall(encounter, cats) {
+  const call = encounter?.lucyCall;
+  if (!call || call.committed) return false;
+  const lucy = girlById(encounter, 'lucy');
+  if (lucy) cancelGirlNavigation(lucy);
+  if (call.kind !== 'release' && !releaseCatFromLucyCall(cats, call.targetCatId)) {
+    releaseCatReservation(cats, call.targetCatId);
+  }
+  encounter.lucyCall = null;
   return true;
 }
 

@@ -1,6 +1,6 @@
 import { bumtacheLightHitsCircle } from './bumtache-light.js?v=1';
 import { isSightBlocked } from './visibility.js?v=1';
-import { isCatBusyInBedroom } from './cat-system.js?v=17-busy-bedroom';
+import { isCatBusyInBedroom } from './cat-system.js?v=18-c-search';
 
 // Approved optional activity from kisses-story-plan (5).json. The saved
 // authoring plan is independent of this code-owned brief and its real gates.

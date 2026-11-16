@@ -56,20 +56,22 @@ assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
 const sofa=LEVEL_DATA.layers.concealmentZones.find(zone=>zone.id==='living-grey-sofa-under');
 run('resetGame(); state.cats=null; finishOpening()');
 run(`Object.assign(state.player,${JSON.stringify(sofa.entryPoint)});`);
-const spaceEvent = () => ({key:' ', code:'Space', repeat:false, target:{tagName:'BUTTON'},
+const sniffEvent = () => ({key:'c', code:'KeyC', repeat:false, target:{tagName:'BUTTON'},
   defaultPrevented:false, preventDefault(){this.defaultPrevented=true;}});
 for (let press=0; press<2; press++) {
-  const down=spaceEvent();
+  const down=sniffEvent();
   windowListeners.get('keydown')(down);
+  if (press===0) assert.equal(run('state.player.action?.kind'),'sniff','C must begin sniffing on keydown without a hold delay.');
+  else assert.equal(run('state.player.crawlSpaceId'),sofa.id,'C must enter a revealed crawl opening on keydown.');
   run('for(let frame=0;frame<12;frame++) update(1/60)');
-  const up=spaceEvent();
+  const up=sniffEvent();
   windowListeners.get('keyup')(up);
-  assert.ok(down.defaultPrevented && up.defaultPrevented,'Space can activate the focused help button during play');
-  assert.equal(run('controlsPanel.hidden'),true,'Space opens settings instead of sniffing/crawling');
+  assert.ok(down.defaultPrevented && up.defaultPrevented,'C sniff/search must prevent a focused help button from stealing gameplay input');
+  assert.equal(run('controlsPanel.hidden'),true,'C must sniff/crawl without opening settings');
   if (press===0) assert.equal(run('state.player.action?.kind'),'sniff','Revealing a hidden item must animate the sniff.');
 }
 assert.equal(run('state.player.crawlSpaceId'),sofa.id);
-assert.equal(run('state.player.action'),null,'A second Space must enter the opening without waiting for sniffing to finish.');
+assert.equal(run('state.player.action'),null,'A second C must enter the opening without waiting for sniffing to finish.');
 run('for(let i=0;i<40;i++) tap("w")');
 assert.equal(run('state.player.crawlSpaceId'),null,'sofa far exit fails with normal taps');
 assert.equal(run('state.player.carryingId'),'loose-shoe');
@@ -105,7 +107,7 @@ for (const initialSpeed of [215,355]) for (const [key,x,y] of [['d',1,0],['a',-1
   run(`resetGame(); state.cats=null; finishOpening(); state.player.x=550; state.player.y=1720;
     state.player.velocity={x:${x}*${initialSpeed},y:${y}*${initialSpeed}}; state.player.wasSprinting=${initialSpeed>215};
     if (${initialSpeed}>215) heldKeys.add('shift'); beginMovementPress('${key}'); useDogAction();`);
-  assert.equal(run('Math.hypot(state.player.velocity.x,state.player.velocity.y)'),initialSpeed,'Space must not instantly remove momentum.');
+  assert.equal(run('Math.hypot(state.player.velocity.x,state.player.velocity.y)'),initialSpeed,'C must not instantly remove momentum.');
   let previousSpeed=initialSpeed, started=false, finished=false, reachedSniffSpeed=false;
   for(let frame=0;frame<240;frame++) {
     run('state.player.x=550; state.player.y=1720; update(1/120)');
@@ -162,11 +164,11 @@ assert.equal(run('tuning.woodFriction'),3,'restart loses slider setting');
 assert.deepEqual(JSON.parse(savedSettings.get('kisses-movement-tuning-v3')),{woodFriction:3,lornaEnabled:false,jamesToleranceSeconds:30,soundMuted:false});
 console.log('Practice controls PASS: live friction reaches movement, settings saved and retained on restart, Lorna patrol and clock toggle, debug resume returns to play, forced return cancelled without losing carried item.');
 run('setControlsOpen(true)');
-const switchSpace=spaceEvent();
+const switchSpace={...sniffEvent(),key:' ',code:'Space'};
 switchSpace.target.tagName='INPUT';
 windowListeners.get('keydown')(switchSpace);
 assert.equal(switchSpace.defaultPrevented,false,'Space cannot operate settings switches while the panel is open');
-console.log('Space key PASS: focused help button cannot steal sniff/crawl during play; native settings switch keys remain available.');
+console.log('C/Space keys PASS: focused help button cannot steal C sniff/crawl during play; native settings switch Space remains available.');
 
 // Exercise real key handlers and the complete movement update, including the
 // rendered heading. A velocity-only check missed the immediate body flip.
