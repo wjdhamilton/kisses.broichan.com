@@ -2633,7 +2633,7 @@ function toggleCharacterSound() {
 }
 
 function syncMusic() {
-  circusMusic.setPaused(editingFurniture || !controlsPanel.hidden || storyOverlayPaused() || Boolean(document.hidden));
+  circusMusic.setPaused(editingFurniture || Boolean(storyUI?.editing) || !controlsPanel.hidden || Boolean(document.hidden));
   musicToggle.dataset.playing = String(circusMusic.playing);
 }
 
