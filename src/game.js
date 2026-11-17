@@ -16,7 +16,7 @@ import { createNavigationPortals, createGapRefinementRegions } from './navigatio
 import { isRoutePending, routePoints } from './navigation-result.js?v=1';
 import { createTrafficCoordinator } from './traffic-coordinator.js?v=1';
 import { advanceLocomotion } from "./broichan-locomotion.js?v=9-jump";
-import { planJump, advanceJump } from './broichan-jump.js?v=2-surfaces';
+import { JUMP_CONFIG, planJump, advanceJump } from './broichan-jump.js?v=3-two-metres';
 import { furnitureLandingAt, furnitureOutsideDistance, rebukeFurnitureLanding } from './furniture-jump-rebuke.js?v=2-edge-distance';
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=13-surfaces";
@@ -2888,7 +2888,13 @@ function canvasMetrics() {
 
 function viewFor(metrics) {
   if (editingFurniture && editorUI) return editorUI.viewFor(metrics);
-  const baseScale = Math.max(metrics.height / CAMERA_WORLD_HEIGHT, metrics.width / CAMERA_WORLD_WIDTH);
+  // At normal zoom, narrow or shallow screens still need room for the full
+  // jump in front of the follow margin.
+  const minimumSpan = JUMP_CONFIG.maxDistance * 2.5;
+  const baseScale = Math.min(
+    Math.max(metrics.height / CAMERA_WORLD_HEIGHT, metrics.width / CAMERA_WORLD_WIDTH),
+    metrics.width / minimumSpan, metrics.height / minimumSpan,
+  );
   const zoom = clampCameraZoom(state.cameraZoom);
   const scale = baseScale * zoom;
   const visibleWidth = metrics.width / scale;

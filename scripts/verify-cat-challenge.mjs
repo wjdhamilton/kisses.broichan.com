@@ -238,7 +238,7 @@ for (const fps of [30, 60, 120]) {
     placeForNervousWalk();const landing={x:state.player.x,y:state.player.y};
     for(let index=0;index<16;index++) {
       const angle=index*Math.PI/8,direction={x:Math.cos(angle),y:Math.sin(angle)};
-      const start={x:landing.x-direction.x*112.5,y:landing.y-direction.y*112.5};
+      const start={x:landing.x-direction.x*150,y:landing.y-direction.y*150};
       if(!canStandAt(start.x,start.y,state.player.radius))continue;
       Object.assign(state.player,start,{facing:direction,jump:null,action:null});
       if(!beginPlayerJump())continue;

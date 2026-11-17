@@ -1,7 +1,7 @@
 // Jump planning is independent of input, rendering and the live collision world.
 // Callers decide which obstacles may be vaulted and what makes a safe landing.
 export const JUMP_CONFIG = Object.freeze({
-  maxDistance: 112.5, // 150 cm at the house's 0.75-world-unit centimetre scale.
+  maxDistance: 150, // 200 cm at the house's 0.75-world-unit centimetre scale.
   duration: 0.55,
   visualHeight: 30,
   minDistance: 18,

@@ -10,10 +10,10 @@ const close = (actual, expected, message) => assert.ok(Math.abs(actual - expecte
 
 // The bound applies to travel along the diagonal, not independently to each axis.
 const diagonal = planJump({ position: start, direction: { x: 3, y: 4 }, ...clear });
-assert.equal(diagonal.distance, 112.5);
-close(Math.hypot(diagonal.end.x - start.x, diagonal.end.y - start.y), 112.5, 'Diagonal range');
-close(diagonal.end.x, 267.5, 'Normalised horizontal direction');
-close(diagonal.end.y, 390, 'Normalised vertical direction');
+assert.equal(diagonal.distance, 150);
+close(Math.hypot(diagonal.end.x - start.x, diagonal.end.y - start.y), 150, 'Diagonal range');
+close(diagonal.end.x, 290, 'Normalised horizontal direction');
+close(diagonal.end.y, 420, 'Normalised vertical direction');
 assert.deepEqual(diagonal.start, start);
 assert.equal(diagonal.elapsed, 0);
 assert.equal(diagonal.height, 0);
@@ -76,7 +76,7 @@ for (const fps of [30, 60, 120]) {
   for (let frame = 0; active && frame < fps * 2; frame++) {
     last = advanceJump(active, 1 / fps);
     const travelled = Math.hypot(last.position.x - start.x, last.position.y - start.y);
-    assert.ok(travelled >= previousDistance - 1e-8 && travelled <= 112.5 + 1e-8);
+    assert.ok(travelled >= previousDistance - 1e-8 && travelled <= 150 + 1e-8);
     assert.ok(last.height >= 0 && last.height <= JUMP_CONFIG.visualHeight + 1e-8);
     previousDistance = travelled;
     active = last.jump;
@@ -102,7 +102,7 @@ const supported = planJump({ position: start, direction: { x: 1, y: 0 },
     return point.x - start.x >= 100 ? { id: 'sofa', height: 22 } : null;
   },
 });
-assert.equal(supported.distance, 112.5);
+assert.equal(supported.distance, 150);
 assert.equal(supported.landingFurnitureId, 'sofa');
 assert.equal(supported.landingHeight, 22);
 assert.equal(supported.startHeight, 0);
@@ -151,7 +151,7 @@ async function jumpGame(search = '?scenario=character') {
   function clearJumpStart(direction) {
     const length=Math.hypot(direction.x,direction.y);
     for(let y=1560;y<1840;y+=15)for(let x=480;x<770;x+=15){
-      const from={x,y},to={x:x+112.5*direction.x/length,y:y+112.5*direction.y/length};
+      const from={x,y},to={x:x+150*direction.x/length,y:y+150*direction.y/length};
       if(canStandAt(x,y,14)&&canStandAt(to.x,to.y,14)
         &&canPlayerTraverse(from,to,14)&&canJumpTraverse(from,to))return from;
     }
@@ -174,10 +174,10 @@ for (const fps of [30, 60, 120]) {
     assert.ok(plan, `Space starts a jump immediately on keydown at ${fps} fps.`);
     game.keyUp(' ');
     assert.deepEqual(game.json('state.player.jump'), plan, 'Releasing Space does not change the jump.');
-    close(plan.distance, 112.5, 'Real input maximum range');
+    close(plan.distance, 150, 'Real input maximum range');
     const headingLength = Math.hypot(direction.x, direction.y);
-    close(plan.end.x - from.x, 112.5 * direction.x / headingLength, 'Real input horizontal heading');
-    close(plan.end.y - from.y, 112.5 * direction.y / headingLength, 'Real input vertical heading');
+    close(plan.end.x - from.x, 150 * direction.x / headingLength, 'Real input horizontal heading');
+    close(plan.end.y - from.y, 150 * direction.y / headingLength, 'Real input vertical heading');
     for (const key of keys) game.keyUp(key);
     game.advance(0.15, fps);
     assert.ok(game.run('state.player.jump.height') > 0, 'The visible airborne arc is present in runtime state.');
@@ -263,7 +263,7 @@ for (const cancel of ['release', 'blur']) {
   game.run(`globalThis.table=furnitureById.get('dining-table').rect;
     setJumpStart({x:table.x-state.player.radius-3,y:table.y+table.height/2});`);
   const from = playerPoint(game);
-  assert.equal(game.run('canPlayerTraverse(state.player,{x:state.player.x+112.5,y:state.player.y},state.player.radius)'), false);
+  assert.equal(game.run('canPlayerTraverse(state.player,{x:state.player.x+150,y:state.player.y},state.player.radius)'), false);
   tapSpace(game);
   const plan = game.json('state.player.jump');
   assert.ok(plan && plan.end.x > game.run('table.x+table.width+state.player.radius'));
@@ -271,7 +271,7 @@ for (const cancel of ['release', 'blur']) {
   assert.equal(game.run('hitsSolid(state.player.x,state.player.y,state.player.radius)'), true,
     'The airborne dog actually crosses the solid table footprint.');
   game.until('!state.player.jump', 1);
-  close(Math.hypot(game.run('state.player.x') - from.x, game.run('state.player.y') - from.y), 112.5, 'Table vault distance');
+  close(Math.hypot(game.run('state.player.x') - from.x, game.run('state.player.y') - from.y), 150, 'Table vault distance');
   assert.equal(game.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
 }
 for (const id of ['elizabeth-bunk', 'julia-bunk']) {
@@ -282,7 +282,7 @@ for (const id of ['elizabeth-bunk', 'julia-bunk']) {
     globalThis.bed=furnitureById.get(${JSON.stringify(id)}).rect;
     setJumpStart({x:bed.x+bed.width/2,y:bed.y-state.player.radius-3},{x:0,y:1});`);
   assert.equal(game.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
-  assert.equal(game.run('canJumpTraverse(state.player,{x:state.player.x,y:state.player.y+112.5})'), false, `${id} blocks a jump path.`);
+  assert.equal(game.run('canJumpTraverse(state.player,{x:state.player.x,y:state.player.y+150})'), false, `${id} blocks a jump path.`);
   tapSpace(game);
   assert.equal(game.run('state.player.jump'), null, `${id} cannot be jumped over.`);
 }
@@ -292,7 +292,7 @@ for (const id of ['elizabeth-bunk', 'julia-bunk']) {
   game.run(`setJumpStart(clearJumpStart({x:1,y:0}));
     solids.push({id:'jump-thin-wall',type:'rect',x:state.player.x+40,y:state.player.y-80,width:0.5,height:160});`);
   const from = playerPoint(game);
-  assert.equal(game.run('canJumpTraverse(state.player,{x:state.player.x+112.5,y:state.player.y})'), false);
+  assert.equal(game.run('canJumpTraverse(state.player,{x:state.player.x+150,y:state.player.y})'), false);
   tapSpace(game);
   const plan = game.json('state.player.jump');
   assert.ok(plan && plan.end.x <= from.x + 40 - game.run('state.player.radius') - JUMP_CONFIG.landingMargin,
@@ -311,8 +311,8 @@ async function girlJumpGame(offset) {
   return game;
 }
 {
-  const game = await girlJumpGame(56.25);
-  assert.equal(game.run('canPlayerTraverse(state.player,{x:state.player.x+112.5,y:state.player.y},state.player.radius)'), false,
+  const game = await girlJumpGame(75);
+  assert.equal(game.run('canPlayerTraverse(state.player,{x:state.player.x+150,y:state.player.y},state.player.radius)'), false,
     'The actual girl blocks ordinary walking.');
   tapSpace(game);
   assert.ok(game.run('Boolean(state.player.jump)'));
@@ -329,10 +329,10 @@ async function girlJumpGame(offset) {
   assert.equal(game.run('state.girls.cuddledBy'), null);
 }
 {
-  const game = await girlJumpGame(112.5);
+  const game = await girlJumpGame(150);
   tapSpace(game);
   const plan = game.json('state.player.jump');
-  assert.ok(plan && plan.distance < 112.5, 'An occupied far landing shortens the jump.');
+  assert.ok(plan && plan.distance < 150, 'An occupied far landing shortens the jump.');
   assert.ok(game.run('Math.hypot(state.player.jump.end.x-state.girls.girls[0].x,state.player.jump.end.y-state.girls.girls[0].y)')
     >= game.run('state.player.radius+state.girls.girls[0].radius') + JUMP_CONFIG.landingMargin);
 }
@@ -340,6 +340,8 @@ async function girlJumpGame(offset) {
 // A route planned before takeoff must recheck the newly reserved landing.
 // In particular, James has his own live obstacle checks in addition to the
 // shared planner; an existing route cannot walk him under the arriving dog.
+// His start stays 57.5 units beyond the full landing, so the longer jump is
+// initially clear and his old route then brings him towards that reservation.
 for (const fps of [30, 60, 120]) {
   const game = await jumpGame('?scenario=james');
   game.run(`state.status='playing';state.girls=null;state.cats=null;state.lorna=null;
@@ -347,15 +349,15 @@ for (const fps of [30, 60, 120]) {
     globalThis.routeBook={id:'jump-route-book',label:'Book',type:'book',state:'loose',
       position:{x:530,y:1560},radius:8,ownerId:null,correctStorageId:'library-bookcase-storage',required:false};
     state.looseItems.push(routeBook);
-    Object.assign(state.james,{x:650,y:1560,mode:'seeking',recruited:true,lyingAmount:0,
+    Object.assign(state.james,{x:687.5,y:1560,mode:'seeking',recruited:true,lyingAmount:0,
       onSofaPhone:false,sofaRest:null,opening:null,carryingId:null,targetItemId:routeBook.id,
       route:[{x:530,y:1560}],routeTarget:{x:530,y:1560},routePending:false});
     state.james.config.speed=130;`);
   tapSpace(game);
-  assert.equal(game.run('state.player.jump.distance'), 112.5);
+  assert.equal(game.run('state.player.jump.distance'), 150);
   assert.equal(game.run('state.james.route.length'), 1, 'James already has a physical route before the landing is reserved.');
   game.until('!state.player.jump', 1, fps);
-  assert.ok(game.run('state.james.x') < 650, 'James follows his existing route toward the landing.');
+  assert.ok(game.run('state.james.x') < 687.5, 'James follows his existing route toward the landing.');
   assert.ok(game.run('Math.hypot(state.james.x-state.player.x,state.james.y-state.player.y)')
     >= game.run('state.james.radius+state.player.radius') - 1e-6,
   `James must wait outside the reserved landing at ${fps} fps.`);
@@ -370,7 +372,7 @@ for (const fps of [30, 60, 120]) {
   const game = await jumpGame();
   game.run(`setJumpStart(clearJumpStart({x:1,y:0}));
     globalThis.testItem=state.looseItems.find(item=>item.id==='loose-paperback');
-    Object.assign(testItem,{state:'loose',ownerId:null,position:{x:state.player.x+56.25,y:state.player.y}});`);
+    Object.assign(testItem,{state:'loose',ownerId:null,position:{x:state.player.x+75,y:state.player.y}});`);
   tapSpace(game);
   game.advance(JUMP_CONFIG.duration / 2);
   assert.equal(game.run('testItem.state'), 'loose');
@@ -420,7 +422,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run("heldKeys.has('space')||heldKeys.has('c')"), false, 'Restart clears held jump/search keys.');
 }
 
-// The accepted grey sofa is 2.4m long: the complete 1.5m jump cannot clear it.
+// The accepted grey sofa is 2.4m long: the complete 2m jump cannot clear it.
 // The actual placement and renderer surface are used without shrinking it.
 async function sofaLandingGame(witness = 'visible') {
   const game = await jumpGame('?scenario=girls');
@@ -430,7 +432,7 @@ async function sofaLandingGame(witness = 'visible') {
     state.girls.config.preLegoCuddleSeconds=3;state.girls.config.cuddleEnabled=true;
     globalThis.sofa=furnitureById.get('living-grey-sofa').rect;
     setJumpStart({x:sofa.x-state.player.radius-3,y:sofa.y+sofa.height/2});
-    Object.assign(state.girls.girls[0],{x:state.player.x+112.5,y:state.player.y-80,
+    Object.assign(state.girls.girls[0],{x:state.player.x+150,y:state.player.y-80,
       facing:{x:0,y:${witness === 'away' ? -1 : 1}},mode:'mischief',leftPlayArea:true,
       roamActivityRemaining:100,wanderPause:100,speech:'Original task speech',speechRemaining:100});
     ${witness === 'wall' ? `solids.push({id:'witness-screening-wall',type:'rect',
@@ -443,7 +445,7 @@ for (const fps of [30, 60, 120]) {
   const game = await sofaLandingGame();
   tapSpace(game);
   const plan = game.json('state.player.jump');
-  assert.equal(plan.distance, 112.5);
+  assert.equal(plan.distance, 150);
   assert.equal(plan.landingFurnitureId, 'living-grey-sofa', 'An uncleared sofa supplies a supported landing.');
   assert.ok(plan.landingHeight > 0);
   game.until('!state.player.jump', 1, fps);
@@ -534,13 +536,13 @@ for (const fps of [30, 60, 120]) {
 
 {
   const game = await sofaLandingGame();
-  game.run(`state.james=createJames({spawn:{x:state.player.x+112.5,y:state.player.y},startLying:true});
+  game.run(`state.james=createJames({spawn:{x:state.player.x+150,y:state.player.y},startLying:true});
     state.james.onSofaPhone=true;`);
   assert.equal(game.run("floorActors().some(actor=>actor.id==='james')"), false,
     'A reclining James is omitted from the floor collision bodies.');
   tapSpace(game);
   assert.equal(game.run('state.player.jump.landingFurnitureId'), 'living-grey-sofa');
-  assert.ok(game.run('state.player.jump.distance') < 112.5);
+  assert.ok(game.run('state.player.jump.distance') < 150);
   assert.ok(game.run('Math.hypot(state.player.jump.end.x-state.james.x,state.player.jump.end.y-state.james.y)')
     >= game.run('state.player.radius+state.james.radius') + JUMP_CONFIG.landingMargin - 1e-8,
   'A sofa landing remains clear of James even when he is reclining rather than standing.');
@@ -549,14 +551,14 @@ for (const fps of [30, 60, 120]) {
   const game = await jumpGame('?scenario=cats');
   game.run(`setJumpStart(clearJumpStart({x:1,y:0}));
     state.cats.cats=[state.cats.cats[0]];
-    Object.assign(state.cats.cats[0],{x:state.player.x+112.5,y:state.player.y,surface:'floor',mode:'resting'});`);
+    Object.assign(state.cats.cats[0],{x:state.player.x+150,y:state.player.y,surface:'floor',mode:'resting'});`);
   assert.equal(game.run('canStandAt(state.cats.cats[0].x,state.cats.cats[0].y,state.player.radius+2)'), true,
     'The floor-cat fixture is otherwise clear landing floor.');
   tapSpace(game);
-  assert.ok(game.run('state.player.jump.distance') < 112.5);
+  assert.ok(game.run('state.player.jump.distance') < 150);
   assert.ok(game.run('Math.hypot(state.player.jump.end.x-state.cats.cats[0].x,state.player.jump.end.y-state.cats.cats[0].y)')
     >= game.run('state.player.radius+state.cats.cats[0].radius') + JUMP_CONFIG.landingMargin - 1e-8,
   'A floor landing cannot occupy a floor cat’s body.');
 }
 
-console.log('Broichan jump PASS: 1.5m range, Space input, girls/table vaults, protected beds/walls/landings, furniture support/rebukes/descent, inventory gates, pause/restart and 30/60/120 fps.');
+console.log('Broichan jump PASS: 2m range, Space input, girls/table vaults, protected beds/walls/landings, furniture support/rebukes/descent, inventory gates, pause/restart and 30/60/120 fps.');
