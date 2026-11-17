@@ -112,9 +112,9 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
   const before = structuredClone(options), scent = drawingFixture();
   drawStiltonScent(scent.context, options);
   assert.deepEqual(options, before, 'Scent rendering cannot change the checked route or its animation clock.');
-  assert.ok(scent.calls.some(call => call[0] === 'set' && call[1] === 'strokeStyle' && call[2] === 'rgba(119,210,255,0.45)'),
-    'The route uses a blue, translucent waft rather than the green fart cloud.');
-  assert.ok(scent.gradients.some(gradient => gradient.stops[0][1] === 'rgba(135,218,255,0.45)'
+  assert.equal(scent.calls.some(call => call[0] === 'stroke'), false,
+    'The diffuse ribbon has no hard centreline or outlined puffs, including at bends.');
+  assert.ok(scent.gradients.some(gradient => gradient.stops[0][1] === 'rgba(135,218,255,0.10)'
     && gradient.stops.at(-1)[1] === 'rgba(65,149,255,0)'), 'Blue scent puffs fade to a transparent edge.');
   assert.ok(scent.calls.some(call => call[0] === 'rotate' && call[1] === 0)
     && scent.calls.some(call => call[0] === 'rotate' && call[1] === Math.PI / 2),
@@ -122,8 +122,8 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
   assert.equal(scent.calls[0][0], 'save'); assert.equal(scent.calls.at(-1)[0], 'restore');
   assert.equal(scent.calls.filter(call => call[0] === 'save').length, scent.calls.filter(call => call[0] === 'restore').length,
     'Scent drawing restores its own and every local puff transform.');
-  const firstPuff = scent.calls.findIndex(call => call[0] === 'arc');
-  assert.equal(scent.calls.slice(firstPuff).some(call => call[0] === 'stroke'), false, 'Soft scent puffs have no circle outline.');
+  assert.ok(scent.gradients.every(gradient => gradient.args[5] > 27),
+    'The scent is a broad soft ribbon, at least 54 world units across before feathering.');
   const paused = drawingFixture(); drawStiltonScent(paused.context, options);
   assert.equal(JSON.stringify(paused.calls), JSON.stringify(scent.calls), 'The same passed time yields identical scent drawing while paused.');
   const moving = drawingFixture(); drawStiltonScent(moving.context, { ...options, time: 1 });
@@ -158,6 +158,20 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
   assert.deepEqual(full.calls.filter(call => call[0] === 'translate' && call[2] > 629),
     cropped.calls.filter(call => call[0] === 'translate' && call[2] > 629),
     'Passing a waypoint cannot redistribute arrows on the remaining route.');
+  const straight = drawingFixture(), subdivided = drawingFixture();
+  drawStiltonScent(straight.context, { route: [{ x: 0, y: 100 }, { x: 400, y: 100 }], time: 1 });
+  drawStiltonScent(subdivided.context, { route: Array.from({length:41}, (_,index)=>({x:index*10,y:100})), time: 1 });
+  const ribbonSamples = fixture => fixture.gradients.map(({args,stops})=>({
+    coordinates:args.map(value=>Number(value.toFixed(7))),stops}));
+  assert.deepEqual(ribbonSamples(subdivided), ribbonSamples(straight),
+    'Short navigation segments cannot restart the waft and turn a straight ribbon into saw teeth.');
+  const corner = drawingFixture();
+  drawStiltonScent(corner.context, { route: [{ x: 0, y: 100 }, { x: 120, y: 100 }, { x: 120, y: 220 }], time: 0.5 });
+  const centres = corner.gradients.map(gradient => ({x:gradient.args[0],y:gradient.args[1]}));
+  for (let index=1;index<centres.length;index++) assert.ok(Math.hypot(centres[index].x-centres[index-1].x,
+    centres[index].y-centres[index-1].y)<16,'Overlapping ribbon samples stay continuous through a right-angle turn.');
+  assert.ok(corner.calls.some(call=>call[0]==='rotate'&&call[1]>0&&call[1]<Math.PI/2),
+    'Arrow direction blends through the corner instead of snapping between segment headings.');
 }
 
 {

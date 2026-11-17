@@ -1,4 +1,4 @@
-import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=7-waft-kaboom';
+import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=8-diffuse-ribbon';
 import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=7-guarded-return';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=1';
 import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';

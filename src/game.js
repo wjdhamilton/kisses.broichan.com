@@ -1,7 +1,7 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=35-waft-kaboom';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=36-diffuse-ribbon';
 import { createGameHud } from './game-hud.js?v=29-fast-lego';
 import { mountGameInput } from './game-input.js?v=6-scent-repeat';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';

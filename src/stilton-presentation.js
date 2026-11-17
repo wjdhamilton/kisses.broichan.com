@@ -1,7 +1,7 @@
 // Placeholder chapter artwork. The simulation owns all ages, progress and
 // positions, so drawing cannot advance a challenge or its automatic fart.
 const clamp = (value, maximum = 1) => Math.max(0, Math.min(maximum, Number(value) || 0));
-export const STILTON_SCENT_STYLE = Object.freeze({ speed: 32, spacing: 68, waftWidth: 12, puffRadius: 20 });
+export const STILTON_SCENT_STYLE = Object.freeze({ speed: 32, spacing: 68, waftWidth: 8, puffRadius: 32, ribbonStep: 12, bendSmoothing: 12 });
 
 function roundedBox(context, x, y, width, height, radius = 9) {
   context.beginPath();
@@ -96,41 +96,48 @@ export function drawStiltonScent(context, { route = [], time = 0 }) {
   if (!segments.length) return;
   const age = Number.isFinite(time) ? time : 0;
   const style = STILTON_SCENT_STYLE;
-  // Both the waves and arrow spacing are anchored to the hamper end. The
-  // player end shortens while running, so it cannot be the animation origin.
-  const curlAt = remaining => (Math.sin(remaining * 0.045 + age * 1.7)
-    + Math.sin(remaining * 0.083 - age * 1.1) * 0.45) * style.waftWidth;
-  context.save();
-  context.lineCap = 'round'; context.lineJoin = 'round';
-  context.beginPath(); context.moveTo(segments[0].from.x, segments[0].from.y);
-  for (const { from, to, length, start } of segments) {
-    const steps = Math.max(2, Math.ceil(length / 12));
-    for (let step = 1; step <= steps; step++) {
-      const along = step / steps;
-      const curl = curlAt(distance - start - length * along) * Math.sin(along * Math.PI);
-      context.lineTo(from.x + (to.x - from.x) * along - (to.y - from.y) / length * curl,
-        from.y + (to.y - from.y) * along + (to.x - from.x) / length * curl);
-    }
-  }
-  context.strokeStyle = 'rgba(67,155,255,0.12)'; context.lineWidth = 16; context.stroke();
-  context.strokeStyle = 'rgba(119,210,255,0.45)'; context.lineWidth = 2; context.stroke();
-  const phase = ((-age * style.speed % style.spacing) + style.spacing) % style.spacing;
-  for (let remaining = phase, count = 0; remaining < distance && count < 80; remaining += style.spacing, count++) {
-    const travel = distance - remaining;
+  // Sample by distance from the hamper, without restarting a wave at each
+  // navigation waypoint. The checked route itself remains unchanged.
+  const pointAt = travel => {
+    travel = clamp(travel, distance);
     const segment = segments.find(item => travel < item.start + item.length) ?? segments.at(-1);
     const along = (travel - segment.start) / segment.length;
-    context.save();
-    context.translate(segment.from.x + (segment.to.x - segment.from.x) * along,
-      segment.from.y + (segment.to.y - segment.from.y) * along);
-    context.rotate(Math.atan2(segment.to.y - segment.from.y, segment.to.x - segment.from.x));
-    const curl = curlAt(remaining);
-    const size = style.puffRadius * (1 + Math.sin(remaining * 0.06 + age * 1.2) * 0.2);
-    const waft = context.createRadialGradient(-5, curl, 0, -5, curl, size);
-    waft.addColorStop(0, 'rgba(135,218,255,0.45)'); waft.addColorStop(1, 'rgba(65,149,255,0)');
-    context.fillStyle = waft; context.beginPath(); context.arc(-5, curl, size, 0, Math.PI * 2); context.fill();
-    context.beginPath(); context.ellipse(-13, curl * 0.65, size * 0.9, size * 0.55,
-      Math.sin(age + remaining * 0.025) * 0.6, 0, Math.PI * 2); context.fill();
-    context.fillStyle = 'rgba(168,230,255,0.7)';
+    return { x: segment.from.x + (segment.to.x - segment.from.x) * along,
+      y: segment.from.y + (segment.to.y - segment.from.y) * along };
+  };
+  const frameAt = travel => {
+    const point = pointAt(travel), before = pointAt(travel - style.bendSmoothing),
+      after = pointAt(travel + style.bendSmoothing);
+    const dx = after.x - before.x, dy = after.y - before.y, length = Math.hypot(dx, dy) || 1;
+    return { point, before, after, dx: dx / length, dy: dy / length };
+  };
+  context.save();
+  // Overlapping transparent gradients form a feathered ribbon. There is no
+  // stroked centreline to expose the planner's short segments as saw teeth.
+  for (let remaining = 0, count = 0; remaining < distance && count < 512; remaining += style.ribbonStep, count++) {
+    const { point, before, after, dx, dy } = frameAt(distance - remaining);
+    const drift = (Math.sin(remaining * 0.022 + age * 0.85)
+      + Math.sin(remaining * 0.011 - age * 0.55) * 0.4) * style.waftWidth;
+    const x = (before.x + point.x * 2 + after.x) / 4 - dy * drift;
+    const y = (before.y + point.y * 2 + after.y) / 4 + dx * drift;
+    const size = style.puffRadius * (1 + Math.sin(remaining * 0.026 - age * 0.9) * 0.15);
+    const waft = context.createRadialGradient(x, y, 0, x, y, size);
+    waft.addColorStop(0, 'rgba(135,218,255,0.10)');
+    waft.addColorStop(0.5, 'rgba(102,197,255,0.065)');
+    waft.addColorStop(1, 'rgba(65,149,255,0)');
+    context.fillStyle = waft;
+    context.beginPath(); context.arc(x, y, size, 0, Math.PI * 2); context.fill();
+    context.beginPath(); context.ellipse(x - dy * size * 0.2, y + dx * size * 0.2,
+      size * 0.8, size * 0.5, Math.atan2(dy, dx), 0, Math.PI * 2); context.fill();
+  }
+  // Arrow phase and fixed spacing stay anchored to the hamper end, so running
+  // and shortening the visible path cannot accelerate or redistribute them.
+  const phase = ((-age * style.speed % style.spacing) + style.spacing) % style.spacing;
+  for (let remaining = phase, count = 0; remaining < distance && count < 80; remaining += style.spacing, count++) {
+    const { point, dx, dy } = frameAt(distance - remaining);
+    context.save(); context.translate(point.x, point.y);
+    context.rotate(Math.atan2(dy, dx));
+    context.fillStyle = 'rgba(168,230,255,0.55)';
     context.beginPath(); context.moveTo(6, 0); context.lineTo(-2, -3); context.lineTo(-2, 3); context.closePath(); context.fill();
     context.restore();
   }
