@@ -55,6 +55,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 - [x] Increase Broichan’s maximum horizontal jump to 2 metres (150 world units), retaining the existing flight timing, safe landing and collision rules — updated 17 November 2026.
 
+- [ ] Prevent Broichan from jumping onto F01, F02 or F03 — recorded 17 November 2026.
+
 - [x] Separate the controls: C immediately sniffs/searches or enters a contextual crawl/hiding opening; hold C for the existing Lucy call. Space immediately jumps once per press, with no tap/hold distinction — implemented 16 November 2026.
 
 - [ ] Replace the fixed 1.35-second sniff with sniffing that continues for as long as the C key is held down — recorded 5 September 2026.
