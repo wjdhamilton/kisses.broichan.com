@@ -94,9 +94,29 @@ synthesized fart; stomach gurgles remain synthesized.
   Natural pitch and timing are unchanged; no synthesized fart is mixed in.
 - Bundled WAV SHA-256: `a1068d577acb25de0254876d6afa545d0589474a4aa4ca3da50873326e6c5f89`.
 
-One emitted fart plays the local recording once at a provisional 92% gain.
+The timed Stilton mega-fart plays this recording once at a provisional 92% gain.
 The WAV peaks at 96%, so the output peaks below 89% without clipping, and is
 prominent beside the existing effects. Trusted input warms its decoded buffer;
 late loading never replays a fart that already happened. Pause, master mute,
 hidden tabs and Restart stop active playback. Final listening level remains
 provisional.
+
+
+## Later directed toot — real recording
+
+`broichan-toot.wav` comes from **“Short Fart_01” by DSISStudios**.
+
+- Source: [Short Fart_01 on Freesound](https://freesound.org/people/DSISStudios/sounds/241000/).
+- Licence: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), stated on the source page.
+- Retrieved 17 November 2026 from the public high-quality preview:
+  https://cdn.freesound.org/previews/241/241000_2628301-hq.mp3
+- Edits: decoded/downmixed to mono PCM16 at 48 kHz; retained 0.49–0.72 seconds
+  (the short natural burst), normalized to a 75% peak, with 3 ms fade-in and
+  10 ms fade-out. Natural pitch and timing are unchanged.
+- Bundled WAV SHA-256: `68230c960b90b5477c015e6ab677dcb0c4a2b840c2264108fde3253cb54b3b65`.
+
+Later F presses use this 0.23-second recording at 45% gain, peaking below 34%,
+with the original smaller directed plume. The first timed fart retains its
+louder recording and circular fog. Both samples warm on trusted input and
+share existing mute, pause, hidden-tab, stop and disposal handling; unavailable
+samples never queue a late sound or substitute synthesized farting.

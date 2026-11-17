@@ -61,7 +61,7 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
     drawStiltonMeter(countdown.context, options);
     assert.deepEqual(options, before, 'Drawing a paused countdown cannot advance its timer or chapter state.');
     const labels = countdown.textDraws.map(draw => draw.text);
-    assert.ok(labels.includes('AUTOMATIC FART') && labels.includes('SECONDS'), 'The large countdown names its automatic event and unit.');
+    assert.ok(labels.includes('Farting in…') && labels.includes('SECONDS'), 'The large countdown names its automatic event and unit.');
     const digit = countdown.textDraws.find(draw => draw.text === displayed);
     assert.ok(digit, `The ${remaining}-second countdown shows ${displayed}, rounding up until its real expiry.`);
     assert.ok(Number(digit.font.match(/([\d.]+)px/)[1]) >= 36, 'Countdown digits are prominent, at least 36px.');
@@ -148,12 +148,22 @@ for (let offset = 44; offset < fartBytes.length; offset += 2) {
 }
 assert.ok(peak > 30000 && peak < 32000, 'The actual recording has a prominent, unclipped normalized peak.');
 assert.ok(Math.sqrt(power / ((fartBytes.length - 44) / 2)) > 4000, 'The bundled WAV contains an audible recording.');
+const tootBytes = readFileSync(new URL('../assets/audio/broichan-toot.wav', import.meta.url));
+assert.equal(tootBytes.readUInt16LE(22), 1); assert.equal(tootBytes.readUInt32LE(24), 48000);
+assert.equal(tootBytes.readUInt32LE(40) / 2 / 48000, STILTON_SOUND.tootDuration);
+assert.equal(tootBytes.readInt16LE(44), 0); assert.equal(tootBytes.readInt16LE(tootBytes.length - 2), 0);
+assert.ok(STILTON_SOUND.tootDuration < STILTON_SOUND.fartDuration && STILTON_SOUND.tootVolume < STILTON_SOUND.fartVolume / 2);
+let tootPeak = 0;
+for (let offset=44;offset<tootBytes.length;offset+=2) tootPeak=Math.max(tootPeak,Math.abs(tootBytes.readInt16LE(offset)));
+assert.ok(tootPeak > 20000 && tootPeak < peak * .8, 'The short recording has a quieter unclipped peak.');
 const decodedRecording = { duration: STILTON_SOUND.fartDuration };
+const decodedToot = { duration: STILTON_SOUND.tootDuration };
 let fetches = 0, decodes = 0;
-const recordingResponse = () => ({ ok: true,
-  arrayBuffer: async () => fartBytes.buffer.slice(fartBytes.byteOffset, fartBytes.byteOffset + fartBytes.byteLength) });
+const recordingResponse = (bytes = fartBytes) => ({ ok: true,
+  arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
 const fetchAudio = async url => {
-  assert.match(url, /stilton-fart\.wav/); fetches++; return recordingResponse();
+  assert.match(url, /(?:stilton-fart|broichan-toot)\.wav/); fetches++;
+  return recordingResponse(url.includes('broichan-toot') ? tootBytes : fartBytes);
 };
 class AudioParamFixture {
   value = 0; events = [];
@@ -180,7 +190,9 @@ class AudioContextFixture {
   createBufferSource() { return new AudioNodeFixture('recording'); }
   createBiquadFilter() { return new AudioNodeFixture('filter'); }
   decodeAudioData(bytes) {
-    assert.deepEqual(Buffer.from(bytes), fartBytes); decodes++; return Promise.resolve(decodedRecording);
+    const toot=Buffer.from(bytes).equals(tootBytes);
+    assert.deepEqual(Buffer.from(bytes), toot ? tootBytes : fartBytes); decodes++;
+    return Promise.resolve(toot ? decodedToot : decodedRecording);
   }
 }
 
@@ -188,11 +200,11 @@ try {
   globalThis.AudioContext = AudioContextFixture;
   const audio = createStiltonAudio({ fetchAudio });
   assert.equal(contexts.length, 0, 'Constructing the game must not create an audio context.');
-  assert.equal(audio.fart(), false); assert.equal(audio.gurgle(), false);
+  assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.gurgle(), false);
   assert.equal(contexts.length, 0, 'Automatic sounds cannot queue before the first trusted gesture.');
   await Promise.all([audio.unlock(), audio.unlock()]);
-  assert.equal(contexts.length, 1); assert.equal(fetches, 1); assert.equal(decodes, 1,
-    'Concurrent trusted gestures share one fetched/decoded real recording.');
+  assert.equal(contexts.length, 1); assert.equal(fetches, 2); assert.equal(decodes, 2,
+    'Concurrent trusted gestures share each fetched/decoded recording.');
   assert.equal(nodes.length, 0, 'Unlocking never replays missed effects.');
   assert.equal(audio.fart(), true); assert.equal(audio.activeCount, 1);
   const fartSources = nodes.filter(node => node.starts.length);
@@ -212,14 +224,21 @@ try {
   assert.ok(gurgleSources.some(node => node.type === 'triangle'), 'Eating has its own gurgling voice.');
   for (const source of gurgleSources) source.onended();
   assert.equal(audio.activeCount, 0, 'Natural sound completion releases its nodes.');
+  const beforeToot=nodes.length;
+  assert.equal(audio.toot(), true);
+  const tootNodes=nodes.slice(beforeToot), tootSource=tootNodes.find(node=>node.kind==='recording');
+  assert.equal(tootSource.buffer, decodedToot, 'A later toot uses its own real recording.');
+  assert.equal(tootSource.stops[0][0], 10+STILTON_SOUND.tootDuration);
+  assert.equal(tootNodes.find(node=>node.kind==='gain').gain.value, STILTON_SOUND.tootVolume);
+  audio.stop(); assert.equal(audio.activeCount, 0);
   assert.equal(audio.fart(), true); audio.setMuted(true);
   assert.equal(audio.activeCount, 0); assert.equal(audio.muted, true);
-  assert.equal(audio.fart(), false); assert.equal(audio.gurgle(), false);
+  assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.gurgle(), false);
   audio.setMuted(false); contexts[0].state = 'suspended';
   const previousNodeCount = nodes.length;
-  assert.equal(audio.fart(), false); assert.equal(audio.gurgle(), false);
+  assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.gurgle(), false);
   await audio.unlock(); assert.equal(nodes.length, previousNodeCount, 'Resuming a browser context cannot replay an earlier automatic sound.');
-  assert.equal(fetches, 1, 'Pause and resume reuse the warmed recording.');
+  assert.equal(fetches, 2, 'Pause and resume reuse both warmed recordings.');
   assert.equal(audio.fart(), true); await audio.dispose();
   assert.equal(audio.activeCount, 0); assert.equal(contexts[0].state, 'closed');
   let attempts = 0;
@@ -232,11 +251,11 @@ try {
   assert.equal(nodes.length, beforeMissing, 'A failed sample load does not schedule any audio.');
   await retry.unlock(); assert.equal(retry.fart(), true, 'Later input can retry loading the real recording.');
   await retry.dispose();
-  let finishFetch;
-  const late = createStiltonAudio({ fetchAudio: () => new Promise(resolve => { finishFetch = resolve; }) });
+  const finishFetch=[];
+  const late = createStiltonAudio({ fetchAudio: url => new Promise(resolve => { finishFetch.push({url,resolve}); }) });
   const loading = late.unlock(); await Promise.resolve(); await late.dispose();
   const beforeLate = nodes.length;
-  finishFetch(recordingResponse());
+  for(const {url,resolve} of finishFetch) resolve(recordingResponse(url.includes('broichan-toot')?tootBytes:fartBytes));
   assert.equal(await loading, false, 'Disposal invalidates a pending decode/unlock.');
   assert.equal(late.fart(), false); assert.equal(nodes.length, beforeLate, 'Late loading cannot resurrect a disposed sound.');
 } finally { globalThis.AudioContext = previousAudioContext; }
@@ -270,9 +289,20 @@ try {
   assert.ok(fixture.gradients.some(gradient => gradient.kind === 'createRadialGradient'), 'The actual scene draws emitted smoke.');
   fixture.textDraws.length = 0;
   game.run("state.legoChapter.phase='return';state.legoChapter.progress=1;state.legoChapter.returnRemaining=10;draw()");
-  assert.ok(fixture.textDraws.some(draw => draw.text === 'AUTOMATIC FART'), 'The actual return scene names the automatic countdown.');
+  assert.ok(fixture.textDraws.some(draw => draw.text === 'Farting in…'), 'The actual return scene names the automatic countdown.');
   assert.ok(fixture.textDraws.some(draw => draw.text === '10' && Number(draw.font.match(/([\d.]+)px/)[1]) >= 36),
     'The actual scene displays the ten-second deadline prominently.');
+  fixture.calls.length=0;
+  game.run(`state.legoChapter.phase='complete';state.legoChapter.fog=[];state.girls.gasClouds=[];
+    state.girls.fartUnlocked=true;state.girls.legoStage='out';state.status='playing';clearMovementKeys();
+    Object.assign(state.player,activeLevel.qaSpawns.library,{action:null,velocity:{x:0,y:0}});
+    globalThis.stiltonToots=0;stiltonAudio.toot=()=>{stiltonToots++;return true};
+    performCharacterAction('fart');updatePlayer(.33);state.girls.gasClouds.at(-1).age=.3;draw()`);
+  assert.equal(game.run('stiltonToots'), 1); assert.equal(game.run('stiltonFarts'), 1,
+    'Later F uses the quieter toot, while the mega-fart sound remains separate.');
+  assert.equal(game.run('state.legoChapter.fog.length'), 0, 'Later F cannot create another circular mega cloud.');
+  assert.ok(fixture.calls.some(call=>call[0]==='set'&&call[1]==='fillStyle'&&String(call[2]).startsWith('rgba(109, 190, 78')),
+    'The main scene renders the original directed green plume after the mega-fart.');
   game.run('setSoundMuted(true)'); assert.equal(game.run('stiltonAudio.muted'), true);
   game.run('resetGame()'); assert.equal(game.run('stiltonAudio.muted'), true, 'Restart retains the master mute preference.');
   assert.equal(game.run('state.legoChapter.fog.length'), 0, 'Restart discards transient smoke.');

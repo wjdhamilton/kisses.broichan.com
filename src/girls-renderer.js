@@ -187,7 +187,7 @@ export function drawGirlsEncounter(context, { encounter, time = 0, solids = [], 
     context.strokeRect(piece.x - 6, piece.y - 4, 12, 8);
   }
   for (const cloud of encounter.gasClouds) {
-    if (circularFog) continue;
+    if (circularFog && cloud.radial) continue;
     const progress = cloud.age / cloud.duration;
     const length = Math.min(GIRLS_PROTOTYPE.fartRange, cloud.maxDistance ?? GIRLS_PROTOTYPE.fartRange)
       * Math.min(1, cloud.age / 0.45);

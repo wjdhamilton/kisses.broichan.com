@@ -1,26 +1,29 @@
-// A real CC0 fart recording, with provisional synthesized stomach gurgles.
+// Separate real CC0 mega-fart and toot recordings, with synthesized stomach gurgles.
 // No context is created before unlock(); loading never replays missed sounds.
 export const STILTON_SOUND = Object.freeze({ fartDuration: 0.5, fartVolume: 0.92,
   fartUrl: new URL('../assets/audio/stilton-fart.wav?v=1-real-recording', import.meta.url).href,
+  tootDuration: 0.23, tootVolume: 0.45,
+  tootUrl: new URL('../assets/audio/broichan-toot.wav?v=1-real-recording', import.meta.url).href,
   gurgleDuration: 0.52, gurgleVolume: 0.2 });
 
 export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) } = {}) {
   let context = null, muted = false;
-  let fartBuffer = null, fartLoading = null;
+  const recordings = { fart: { buffer: null, loading: null }, toot: { buffer: null, loading: null } };
   const active = new Set();
 
-  function loadFart(ctx) {
-    if (fartBuffer) return Promise.resolve(fartBuffer);
-    if (fartLoading?.context === ctx) return fartLoading.promise;
+  function loadRecording(kind, ctx) {
+    const recording = recordings[kind];
+    if (recording.buffer) return Promise.resolve(recording.buffer);
+    if (recording.loading?.context === ctx) return recording.loading.promise;
     const loading = { context: ctx, promise: null };
-    fartLoading = loading;
-    loading.promise = Promise.resolve().then(() => fetchAudio(STILTON_SOUND.fartUrl)).then(response => {
+    recording.loading = loading;
+    loading.promise = Promise.resolve().then(() => fetchAudio(STILTON_SOUND[`${kind}Url`])).then(response => {
       if (!response.ok) throw new Error('Fart recording unavailable');
       return response.arrayBuffer();
     }).then(bytes => ctx.decodeAudioData(bytes)).then(buffer => {
       if (context !== ctx) return null;
-      fartBuffer = buffer; return buffer;
-    }).catch(() => null).finally(() => { if (fartLoading === loading) fartLoading = null; });
+      recording.buffer = buffer; return buffer;
+    }).catch(() => null).finally(() => { if (recording.loading === loading) recording.loading = null; });
     return loading.promise;
   }
 
@@ -32,7 +35,8 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
       const ctx = context;
       // Resume immediately in the trusted gesture, before fetching/decoding.
       const resumed = ctx.state === 'running' ? Promise.resolve() : ctx.resume();
-      return Promise.all([resumed, loadFart(ctx)]).then(() => context === ctx && ctx.state === 'running', () => false);
+      return Promise.all([resumed, loadRecording('fart', ctx), loadRecording('toot', ctx)])
+        .then(() => context === ctx && ctx.state === 'running', () => false);
     } catch { return Promise.resolve(false); }
   }
 
@@ -69,16 +73,17 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
     return entry;
   }
 
-  function fart() {
+  function playRecording(kind) {
     if (muted || !context || context.state !== 'running') return false;
-    if (!fartBuffer) { void loadFart(context); return false; }
-    const duration = fartBuffer.duration;
-    const entry = sound(duration, STILTON_SOUND.fartVolume, { envelope: false });
+    const buffer = recordings[kind].buffer;
+    if (!buffer) { void loadRecording(kind, context); return false; }
+    const duration = buffer.duration;
+    const entry = sound(duration, STILTON_SOUND[`${kind}Volume`], { envelope: false });
     if (!entry) return false;
     try {
       const now = context.currentTime;
       const recording = entry.source(context.createBufferSource());
-      recording.buffer = fartBuffer;
+      recording.buffer = buffer;
       recording.connect(entry.output);
       recording.start(now); recording.stop(now + duration);
       return true;
@@ -112,12 +117,12 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
   function dispose() {
     stop();
     const previous = context; context = null;
-    fartBuffer = null; fartLoading = null;
+    for (const recording of Object.values(recordings)) { recording.buffer = null; recording.loading = null; }
     if (previous && previous.state !== 'closed') return previous.close();
     return Promise.resolve();
   }
 
-  return { unlock, fart, gurgle, stop, dispose,
+  return { unlock, fart: () => playRecording('fart'), toot: () => playRecording('toot'), gurgle, stop, dispose,
     setMuted(value) { muted = Boolean(value); if (muted) stop(); },
     get muted() { return muted; }, get activeCount() { return active.size; } };
 }

@@ -1,7 +1,7 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=31-interior-retry';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=32-directed-toot';
 import { createGameHud } from './game-hud.js?v=27-interior-retry';
 import { mountGameInput } from './game-input.js?v=6-scent-repeat';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -39,9 +39,9 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=4-any-target-angle';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
-import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=5-lobby-scent';
+import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=6-directed-toot';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=5-lobby-scent';
-import { createStiltonAudio } from './stilton-audio.js?v=2-real-recording';
+import { createStiltonAudio } from './stilton-audio.js?v=3-quiet-toot';
 import { mountStoryUI } from './story-ui.js?v=11-file-sync';
 import { createLornaHousehold } from "./lorna-household.js?v=2-rebuke";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
@@ -1884,16 +1884,14 @@ function updatePlayer(dt) {
     && previousAction.elapsed + (waitingToSniff ? 0 : dt) >= FART_EMIT_TIME;
   if (fartTriggered && girlsFartAvailable(state.girls)) {
     const anchors = broichanAnchors(state.player, actionPose(state.player.action), state.animationTime);
-    emitFart(state.girls, {
-      origin: clonePoint(state.player),
+    const fart = emitFart(state.girls, {
+      origin: anchors.bum,
       direction: anchors.bumDirection,
-      radial: true,
-      radius: LEGO_STILTON_CONFIG.fartRadius,
       solids,
       cats: state.cats,
       onMessage: setMessage,
     });
-    recordFartEffect(state.player);
+    if (fart.emitted) stiltonAudio.toot();
   }
   if (actionStep.reveal) {
     const sounded = choir.play(BUMTACHE_DISPLAY_DURATION);

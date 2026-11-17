@@ -177,7 +177,7 @@ export function drawStiltonMeter(context, { width, height, phase = 'eating', pro
     context.textAlign = 'center';
     context.fillStyle = remaining <= 5 ? '#ffd38c' : '#f2ffd9';
     context.font = '800 11px system-ui, sans-serif';
-    context.fillText('AUTOMATIC FART', tx + tw / 2, y + 37, tw);
+    context.fillText('Farting in…', tx + tw / 2, y + 37, tw);
     context.font = '900 52px system-ui, sans-serif';
     context.fillText(String(Math.ceil(Math.max(0, remaining))), tx + tw / 2, y + 85, tw);
     context.font = '800 10px system-ui, sans-serif';

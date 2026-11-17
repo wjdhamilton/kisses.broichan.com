@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { gameHarness } from './lib/game-harness.mjs';
+import { gasTouchesGirl } from '../src/girls-encounter.js';
 import { LEGO_STILTON_STORY_CONTENT } from '../src/lego-stilton-story.js';
 
 // Fixed expectations for the accepted revised writing. The mutable saved plan
@@ -242,7 +243,7 @@ for (const fps of [30, 60, 120]) {
   game.until("state.legoChapter.phase==='sweep'", 20, fps);
   readEveryPanel(game);
 
-  // Subsequent ordinary F must match its circular fog as well. Return the
+  // Subsequent ordinary F returns to the original smaller directed plume. Return the
   // original girls to their real clear Lego seats to inspect this later action;
   // the mandatory first fart and real departure above are already complete.
   const seats = game.json('state.girls.config.girls.map(girl=>({id:girl.id,position:girl.spawn}))');
@@ -254,9 +255,14 @@ for (const fps of [30, 60, 120]) {
   }`);
   clearReadingApproach(game);
   game.run('state.player.facing={x:1,y:0}');
+  const megaCloudsBefore=game.run('state.legoChapter.fog.length');
   press(game, 'f'); game.advance(.37, fps);
-  assert.equal(game.run('state.girls.girls.every(girl=>girl.mode==="reacting")'), true,
-    'Later F clears every girl in the circular fog regardless of facing.');
+  assert.equal(game.run('Boolean(state.girls.gasClouds.at(-1).radial)'), false);
+  const cloud=game.json('state.girls.gasClouds.at(-1)'), solids=game.json('solids');
+  const expectedTargets=game.json('state.girls.girls').filter(girl=>gasTouchesGirl(cloud.origin,cloud.direction,girl,solids)).map(girl=>girl.id).sort();
+  assert.ok(expectedTargets.length>0&&expectedTargets.length<3, 'A later directed toot reaches part of this group.');
+  assert.deepEqual(game.json('state.girls.girls.filter(girl=>girl.mode==="reacting").map(girl=>girl.id).sort()'),expectedTargets);
+  assert.ok(game.run('state.legoChapter.fog.length')<=megaCloudsBefore, 'Later F cannot add circular mega-fart fog.');
   assert.equal(game.run('state.legoChapter.automaticFarts'), 1, 'Manual F cannot create another first-fart event.');
   assert.equal(writing.get('kisses-story-plan-v1'), 'independent browser writing');
 
@@ -306,4 +312,4 @@ for (const fps of [30, 60, 120]) for (const nonLegoOnly of [false, true]) {
   assert.equal(game.run('legoRemaining(state.girls)'), 12);
 }
 
-console.log('Lego menu start PASS: revised authored panel/hint snapshot, real push/search panels, held-C body-clear lobby scent and arrival discovery, E eating, ten-second automatic radial first fart and story pause, locked F, partial-area targets and non-Lego bystanders, subsequent unaimed radial F, selected-stage restart and independent writing at 30/60/120 fps.');
+console.log('Lego menu start PASS: revised authored panel/hint snapshot, real push/search panels, held-C body-clear lobby scent and arrival discovery, E eating, ten-second automatic radial first fart and story pause, locked F, partial-area targets and non-Lego bystanders, subsequent smaller directed F, selected-stage restart and independent writing at 30/60/120 fps.');
