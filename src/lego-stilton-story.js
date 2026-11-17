@@ -1,5 +1,5 @@
 // Snapshot of the authored Lego brief read from story/plan.json on 17 November 2026.
-// Runtime copy corrects controls; the independent saved authoring plan is untouched.
+// Runtime copy corrects controls and the approved lobby scent search; the independent saved authoring plan is untouched.
 // Gameplay events own the gates. Panel playback never advances the chapter.
 export const LEGO_STILTON_STORY_CONTENT = {
   "tasks": [
@@ -10,7 +10,7 @@ export const LEGO_STILTON_STORY_CONTENT = {
       "hints": [
         "The girls are in the way. Broichan can persuade them to play elsewhere.",
         "A nasty smell clears the play circle. His tail can sweep the blocks into the tub.",
-        "Try T + WASD at the Lego first. After the girls push Broichan away, sniff the kitchen hamper with C. Eat the Stilton, return for the automatic fart, then sweep. F unlocks afterwards."
+        "Try T + WASD at the Lego first. After the girls push Broichan away, hold C and follow the blue scent to the boot-lobby hamper. Eat the Stilton, return for the automatic fart, then sweep. F unlocks afterwards."
       ],
       "intro": [],
       "completion": [
@@ -53,11 +53,11 @@ export const LEGO_STILTON_STORY_CONTENT = {
     {
       "id": "lego-find",
       "label": "Find something disgusting to eat",
-      "objective": "Broichan should go through to the kitchen and find Grandpa's Christmas hamper",
+      "objective": "Find Grandpa's Christmas hamper in the boot lobby. Hold C and follow the blue scent.",
       "hints": [
         "Perhaps your digestive tract could provide a solution?",
-        "Go and look in the kitchen for something not-so-delicious",
-        "Go to the kitchen and press C to sniff it out"
+        "Hold C to reveal the blue scent trail to Grandpa’s hamper in the boot lobby.",
+        "Keep holding C and follow the blue waft into the boot lobby. Reaching the hamper starts eating."
       ],
       "intro": [
         {

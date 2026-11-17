@@ -1,9 +1,9 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=29-wait-beside-girls';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=30-blue-scent';
 import { createGameHud } from './game-hud.js?v=26-area-fart';
-import { mountGameInput } from './game-input.js?v=5-stilton';
+import { mountGameInput } from './game-input.js?v=6-scent-repeat';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
 import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=114-exact-accepted-export";
@@ -39,8 +39,8 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=4-any-target-angle';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
-import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=4-wait-beside-girls';
-import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=4-revised-sniff-panel';
+import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=5-lobby-scent';
+import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=5-lobby-scent';
 import { createStiltonAudio } from './stilton-audio.js?v=2-real-recording';
 import { mountStoryUI } from './story-ui.js?v=11-file-sync';
 import { createLornaHousehold } from "./lorna-household.js?v=2-rebuke";
@@ -1170,10 +1170,10 @@ function newState() {
     chapterFlow: !scenario,
   }) : null;
   if (legoChapter) {
-    const kitchen = layers.architecture.floorZones.find(zone => zone.id === 'kitchen').rect;
-    const hamper = nearbyClearPoint(legoChapter.hamper, point => point.x >= kitchen.x + 25
-      && point.x <= kitchen.x + kitchen.width - 25 && point.y >= kitchen.y + 25
-      && point.y <= kitchen.y + kitchen.height - 25 && !hitsSolid(point.x, point.y, 25)
+    const lobby = layers.architecture.floorZones.find(zone => zone.id === 'boot-lobby').rect;
+    const hamper = nearbyClearPoint(legoChapter.hamper, point => point.x >= lobby.x + 25
+      && point.x <= lobby.x + lobby.width - 25 && point.y >= lobby.y + 25
+      && point.y <= lobby.y + lobby.height - 25 && !hitsSolid(point.x, point.y, 25)
       && [player, lorna, ...girls.girls].filter(Boolean).every(actor =>
         Math.hypot(point.x - actor.x, point.y - actor.y) >= 25 + actor.radius));
     // This prop has no ownership/collision body and never displaces a stored,
@@ -1237,6 +1237,7 @@ function clearMovementKeys() {
 
 function cancelDogActionPress() {
   if (cancelPendingLucyCall(state.girls, state.cats)) broichanCall.stop();
+  clearStiltonScent();
 }
 
 function canJumpTraverse(from, to) {
@@ -2380,6 +2381,11 @@ function useDogAction() {
   if (storyOverlayPaused()) return;
   if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden || playerControlLocked()) return;
   if (tryStiltonHamper()) return;
+  if (stiltonScentAvailable()) {
+    cancelTapSteps(); cancelCharacterAction(); startSniffAnimation();
+    setMessage('Hold C and follow the blue scent to Grandpa’s hamper in the boot lobby.');
+    return;
+  }
   if (state.player.furnitureSurface) { setMessage('Press Space to jump down before sniffing or crawling.'); return; }
   cancelTapSteps();
   cancelCharacterAction();
@@ -2565,6 +2571,62 @@ function recordFartEffect(origin) {
   stiltonAudio.fart();
 }
 
+function stiltonScentAvailable() {
+  const player = state.player;
+  return Boolean(state.legoChapter && ['find', 'retry'].includes(state.legoChapter.phase)
+    && !player.jump && !player.furnitureSurface && !player.crawlSpaceId && !player.forcedReturn
+    && !(player.impactRecovery > 0) && !state.girls?.cuddledBy && !girlsRestrainingPlayer(state.girls));
+}
+
+function clearStiltonScent() {
+  const chapter = state.legoChapter;
+  if (!chapter) return;
+  if (chapter.scentGuide) navigationQueue.cancel(chapter.scentGuide);
+  chapter.scentGuide = null; chapter.scentPath = []; chapter.scentTrail = []; chapter.scentRetry = 0;
+}
+
+function updateStiltonScent(dt) {
+  const chapter = state.legoChapter;
+  if (!heldKeys.has('c') || !stiltonScentAvailable()) { clearStiltonScent(); return; }
+  // Following a held sniff into range discovers the actual prop, without
+  // another key press or any panel acknowledgement earning progress.
+  if (tryStiltonHamper()) return;
+  const player = state.player;
+  if (chapter.scentPath.length) {
+    const index = chapter.scentPath.findLastIndex(point => canAutonomousTraverse(player, player, point));
+    if (index >= 0) {
+      chapter.scentPath = chapter.scentPath.slice(index);
+      chapter.scentTrail = [clonePoint(player), ...chapter.scentPath.map(clonePoint)];
+      return;
+    }
+    clearStiltonScent();
+  }
+  chapter.scentTrail = [];
+  chapter.scentRetry = Math.max(0, chapter.scentRetry - dt);
+  if (chapter.scentRetry > 0) return;
+  // A passive request owner shares the cooperative navigation budget without
+  // borrowing Broichan's forced-return route or moving any actor or item.
+  chapter.scentGuide ??= { ...clonePoint(player), id: 'stilton-scent', radius: player.radius, mode: 'scent' };
+  const guide = chapter.scentGuide;
+  const result = requestActorRoute(guide, chapter.hamper, {
+    ignoreActorIds: ['player'], trafficKey: 'stilton-scent', priority: 30,
+    isCurrent: () => state.legoChapter === chapter && chapter.scentGuide === guide
+      && heldKeys.has('c') && stiltonScentAvailable(),
+  });
+  if (isRoutePending(result)) return;
+  navigationQueue.cancel(guide);
+  chapter.scentGuide = null;
+  const route = routePoints(result);
+  if (route?.length) {
+    chapter.scentPath = route;
+    const index = route.findLastIndex(point => canAutonomousTraverse(player, player, point));
+    if (index >= 0) {
+      chapter.scentPath = route.slice(index);
+      chapter.scentTrail = [clonePoint(player), ...chapter.scentPath.map(clonePoint)];
+    } else chapter.scentPath = [];
+  } else chapter.scentRetry = 0.5;
+}
+
 function updateLegoGameplay(dt) {
   const chapter = state.legoChapter;
   if (!chapter) {
@@ -2572,6 +2634,7 @@ function updateLegoGameplay(dt) {
     state.fartFog = state.fartFog.filter(cloud => cloud.age < cloud.duration);
     return;
   }
+  updateStiltonScent(dt);
   const room = layers.architecture.floorZones.find(zone => zone.id === 'reading-room').rect;
   const inRoom = state.player.x >= room.x && state.player.x <= room.x + room.width
     && state.player.y >= room.y && state.player.y <= room.y + room.height;

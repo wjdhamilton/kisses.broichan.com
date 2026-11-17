@@ -35,6 +35,7 @@ export function mountGameInput(runtime) {
     if (event.key.toLowerCase() === 'c' && controlsPanel.hidden) {
       event.preventDefault();
       const alreadyHeld = heldKeys.has('c');
+      if (event.repeat && !alreadyHeld) return;
       heldKeys.add('c');
       if (!event.repeat && !alreadyHeld) useDogAction();
       return;

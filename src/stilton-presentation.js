@@ -81,6 +81,52 @@ export function drawStiltonFog(context, { x, y, age = 0, duration = 3.2, radius 
   context.restore();
 }
 
+export function drawStiltonScent(context, { route = [], time = 0 }) {
+  const points = route.filter(point => Number.isFinite(point?.x) && Number.isFinite(point?.y));
+  const segments = [];
+  let distance = 0;
+  for (let index = 1; index < points.length; index++) {
+    const from = points[index - 1], to = points[index];
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    if (length > 0 && Number.isFinite(length)) {
+      segments.push({ from, to, length, start: distance }); distance += length;
+    }
+  }
+  if (!segments.length) return;
+  const age = Number.isFinite(time) ? time : 0;
+  context.save();
+  context.lineCap = 'round'; context.lineJoin = 'round';
+  context.beginPath(); context.moveTo(segments[0].from.x, segments[0].from.y);
+  for (const { from, to, length, start } of segments) {
+    const steps = Math.max(2, Math.ceil(length / 12));
+    for (let step = 1; step <= steps; step++) {
+      const along = step / steps;
+      const curl = Math.sin((start + length * along) * 0.055 - age * 2) * Math.sin(along * Math.PI) * 4;
+      context.lineTo(from.x + (to.x - from.x) * along - (to.y - from.y) / length * curl,
+        from.y + (to.y - from.y) * along + (to.x - from.x) / length * curl);
+    }
+  }
+  context.strokeStyle = 'rgba(67,155,255,0.12)'; context.lineWidth = 10; context.stroke();
+  context.strokeStyle = 'rgba(119,210,255,0.45)'; context.lineWidth = 2; context.stroke();
+  const count = Math.min(60, Math.max(1, Math.ceil(distance / 68)));
+  for (let index = 0; index < count; index++) {
+    const travel = ((age * 32 + index * distance / count) % distance + distance) % distance;
+    const segment = segments.find(item => travel < item.start + item.length) ?? segments.at(-1);
+    const along = (travel - segment.start) / segment.length;
+    context.save();
+    context.translate(segment.from.x + (segment.to.x - segment.from.x) * along,
+      segment.from.y + (segment.to.y - segment.from.y) * along);
+    context.rotate(Math.atan2(segment.to.y - segment.from.y, segment.to.x - segment.from.x));
+    const waft = context.createRadialGradient(-5, 0, 0, -5, 0, 15);
+    waft.addColorStop(0, 'rgba(135,218,255,0.45)'); waft.addColorStop(1, 'rgba(65,149,255,0)');
+    context.fillStyle = waft; context.beginPath(); context.arc(-5, 0, 15, 0, Math.PI * 2); context.fill();
+    context.fillStyle = 'rgba(168,230,255,0.7)';
+    context.beginPath(); context.moveTo(6, 0); context.lineTo(-2, -3); context.lineTo(-2, 3); context.closePath(); context.fill();
+    context.restore();
+  }
+  context.restore();
+}
+
 function stomachPath(context, x, y) {
   context.beginPath(); context.moveTo(x + 25, y);
   context.lineTo(x + 36, y); context.lineTo(x + 36, y + 18);

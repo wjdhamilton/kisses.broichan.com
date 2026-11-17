@@ -136,8 +136,10 @@ function sweepEveryBlock(game, fps) {
 for (const fps of [30, 60, 120]) {
   const { game, storage } = await ordinaryGame(fps);
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
-  approachHamper(game); press(game, 'c');
-  assert.equal(game.run(`${chapter}.phase`), 'waiting', 'Early kitchen exploration cannot start the chapter.');
+  approachHamper(game); game.key('c'); game.advance(.2, fps); game.keyUp('c');
+  assert.equal(game.run(`${chapter}.phase`), 'waiting', 'Early lobby exploration cannot start the chapter.');
+  assert.deepEqual(game.json(`${chapter}.scentTrail`), [], 'Holding C early cannot expose the gated scent or start eating.');
+  assert.equal(game.run(`${chapter}.discovered`), false);
   const stored = game.json('state.looseItems.filter(item=>item.state==="stored").map(item=>item.id)');
   finishPreviousChapter(game);
   assert.equal(game.run('state.girls.legoStage'), 'gathering');
@@ -210,7 +212,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`${chapter}.automaticFarts`), 1, 'The missed automatic fart fires exactly when ten active seconds expire.');
   assert.equal(game.run(`${chapter}.phase`), 'retry', 'A late return has a local retry instead of a restart.');
   assert.equal(game.run(`${chapter}.lastResult`), 'missed-return');
-  assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'A kitchen fart does not unlock F.');
+  assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'A missed lobby fart does not unlock F.');
   assert.equal(game.run('state.girls.girls.every(girl=>!girl.leftPlayArea)'), true);
   const lateFog = game.json(`${chapter}.fog.at(-1)`);
   assert.deepEqual({ x: lateFog.x, y: lateFog.y }, lateOrigin, 'The missed automatic fart occurs at the player, never at a scripted location.');
@@ -335,7 +337,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`${chapter}.discovered`), false);
   assert.equal(game.run(`${chapter}.events.some(event=>event.taskId==='lego-try'&&event.type==='complete')`), false);
   // Explicitly empty panels remain legal. Only presentation is replaced;
-  // the real shared refusal and kitchen C still own their progression.
+  // the real shared refusal and lobby C still own their progression.
   game.run(`globalThis.originalContent=playableStoryContent;
     playableStoryContent=()=>{
       const content=JSON.parse(JSON.stringify(originalContent()));

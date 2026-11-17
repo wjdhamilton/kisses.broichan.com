@@ -1,5 +1,5 @@
-import { drawStiltonHamper, drawStiltonFog, drawStiltonMeter } from './stilton-presentation.js?v=4-countdown-baseline';
-import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=4-wait-beside-girls';
+import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonMeter } from './stilton-presentation.js?v=5-blue-scent';
+import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=5-lobby-scent';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=1';
 import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
@@ -727,6 +727,7 @@ export function createSceneRenderer(runtime) {
     drawRestrictedWing();
     drawJamesSight();
     drawLabels(view);
+    drawStiltonScent(context, { route: state.legoChapter?.scentTrail, time: state.animationTime });
     for (const destination of runtime.activeStorageDestinations?.() ?? layers.storageDestinations) drawStorageDestination(destination);
     for (const item of state.looseItems) drawLooseItem(item);
     if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime,

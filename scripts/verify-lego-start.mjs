@@ -18,8 +18,8 @@ const expectedIntros = {
 };
 const expectedFindHints = [
   'Perhaps your digestive tract could provide a solution?',
-  'Go and look in the kitchen for something not-so-delicious',
-  'Go to the kitchen and press C to sniff it out',
+  'Hold C to reveal the blue scent trail to Grandpa’s hamper in the boot lobby.',
+  'Keep holding C and follow the blue waft into the boot lobby. Reaching the hamper starts eating.',
 ];
 const runtimeTask = id => LEGO_STILTON_STORY_CONTENT.tasks.find(task => task.id === id);
 for (const [id, intro] of Object.entries(expectedIntros)) {
@@ -43,18 +43,47 @@ function readEveryPanel(game) {
   return panels;
 }
 
-function clearHamperApproach(game) {
-  game.run(`{
-    const hamper=state.legoChapter.hamper,candidates=[];
-    for(const radius of [32,40,24,48])for(let index=0;index<32;index++){
-      const angle=index*Math.PI/16;
-      candidates.push({x:hamper.x+Math.cos(angle)*radius,y:hamper.y+Math.sin(angle)*radius});
+function revealScent(game, fps) {
+  game.key('c');
+  game.until('state.legoChapter.scentTrail.length>1', 3, fps);
+}
+
+function followScent(game, fps) {
+  revealScent(game, fps);
+  const route = game.json('state.legoChapter.scentTrail');
+  assert.equal(game.run(`state.legoChapter.scentTrail.every((point,index,route)=>{
+    const from=index?route[index-1]:state.player,steps=Math.max(1,Math.ceil(Math.hypot(point.x-from.x,point.y-from.y)/8));
+    for(let step=0;step<=steps;step++){
+      const x=from.x+(point.x-from.x)*step/steps,y=from.y+(point.y-from.y)*step/steps;
+      if(solids.some(solid=>circleTouchesSolid(x,y,state.player.radius,solid)))return false;
     }
-    const point=candidates.find(p=>canStandAt(p.x,p.y,state.player.radius)
-      &&!isSightBlocked(p,hamper,solids));
-    if(!point)throw new Error('The real kitchen hamper needs an accessible sniffing point');
-    clearMovementKeys();Object.assign(state.player,point,{action:null,velocity:{x:0,y:0}});
-  }`);
+    return true;
+  })`), true, 'The visible scent follows a full-body-clear route around household geometry.');
+  const endpoint = route.at(-1), hamper = game.json('state.legoChapter.hamper');
+  assert.ok(Math.hypot(endpoint.x - hamper.x, endpoint.y - hamper.y) <= game.run('LEGO_STILTON_CONFIG.searchRadius'),
+    'The scent leads to the actual hamper search area.');
+  const held = new Set();
+  for (let frame = 0; frame < 30 * fps && game.run("state.legoChapter.phase==='find'"); frame++) {
+    const player = game.json('({x:state.player.x,y:state.player.y})');
+    const visible = game.json('state.legoChapter.scentTrail');
+    const target = visible[1] ?? player, dx = target.x - player.x, dy = target.y - player.y;
+    const desired = new Set([...(Math.abs(dx) > .05 ? [dx > 0 ? 'd' : 'a'] : []),
+      ...(Math.abs(dy) > .05 ? [dy > 0 ? 's' : 'w'] : [])]);
+    for (const key of held) if (!desired.has(key)) { game.keyUp(key); held.delete(key); }
+    for (const key of desired) if (!held.has(key)) { game.key(key); held.add(key); }
+    // End short movement pulses at route turns rather than cutting a tight
+    // furniture corner by the controller's former three-unit dead zone.
+    const axisSpeed = desired.size === 2 ? 215 / Math.SQRT2 : 215;
+    const seconds = Math.min(1 / fps, ...[Math.abs(dx),Math.abs(dy)].filter(distance => distance > .05).map(distance => distance / axisSpeed));
+    game.advance(seconds, fps);
+  }
+  const finalTrail = game.json('state.legoChapter.scentTrail.slice(0,4)');
+  for (const key of held) game.keyUp(key);
+  game.keyUp('c');
+  assert.equal(game.run('state.legoChapter.phase'), 'eat',
+    'Following the scent with C held starts eating on arrival without another sniff press: '
+      + JSON.stringify({player:game.json('state.player'),trail:finalTrail}));
+  assert.deepEqual(game.json('state.legoChapter.scentTrail'), [], 'Discovery removes the scent trail.');
 }
 
 function clearReadingApproach(game) {
@@ -113,22 +142,59 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.girls.lastPlayCircleRelease.contacted'), true);
   assert.ok(game.run('state.girls.lastPlayCircleRelease.moved') > 0);
   assert.equal(game.run('state.story.active.taskId'), 'lego-find',
-    'The same real push release immediately opens the kitchen-search panels.');
+    'The same real push release immediately opens the hamper-search panels.');
   const refusalState = game.json('state.legoChapter');
   game.advance(2, fps);
-  assert.deepEqual(game.json('state.legoChapter'), refusalState, 'Reading the kitchen panel pauses gameplay.');
-  const kitchenPanels = readEveryPanel(game);
-  assert.deepEqual(kitchenPanels, expectedIntros['lego-find'].map(panel => ({
+  assert.deepEqual(game.json('state.legoChapter'), refusalState, 'Reading the search panel pauses gameplay.');
+  const searchPanels = readEveryPanel(game);
+  assert.deepEqual(searchPanels, expectedIntros['lego-find'].map(panel => ({
     ...panel, taskId: 'lego-find', beat: 'intro',
-  })), 'The real refusal immediately plays the revised authored kitchen-search sequence.');
+  })), 'The real refusal immediately plays the revised authored hamper-search sequence.');
   assert.equal(game.run('state.legoChapter.phase'), 'find');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
-  assert.match(game.run('currentStoryGuidance().title'), /kitchen.*hamper/);
+  assert.equal(game.run('currentStoryGuidance().title'), "Find Grandpa's Christmas hamper in the boot lobby. Hold C and follow the blue scent.");
   game.run("state.story.hintLevels['lego-find']=2");
   assert.equal(game.run('currentStoryGuidance().hint'), expectedFindHints[2],
-    'The revised strongest search hint directs C in the kitchen.');
+    'The search hint directs held C to the actual lobby hamper.');
+  const carried = game.run(`(()=>{
+    const item=state.looseItems.find(item=>item.state==='loose'&&!item.ownerId);
+    if(!item||!claimItem(state.player,item,'player'))throw new Error('The scent needs a real carried-item fixture');
+    return item.id;
+  })()`);
 
-  clearHamperApproach(game); press(game, 'c');
+  revealScent(game, fps);
+  game.keyUp('c'); game.advance(1 / fps, fps);
+  assert.deepEqual(game.json('state.legoChapter.scentTrail'), [], 'Releasing C removes the scent.');
+  game.listeners.get('keydown')({key:'c',code:'KeyC',repeat:true,target:{tagName:'CANVAS'},preventDefault(){}});
+  game.advance(.1, fps);
+  assert.equal(game.run("heldKeys.has('c')"), false, 'An orphaned repeat cannot restore held sniff input.');
+  assert.equal(game.run('state.legoChapter.scentGuide'), null, 'An orphaned repeat cannot begin a route request.');
+  assert.deepEqual(game.json('state.legoChapter.scentTrail'), [], 'An OS repeat cannot begin sniffing without a fresh press.');
+  revealScent(game, fps);
+  game.run('state.player.jump={};updateStiltonScent(0);state.player.jump=null');
+  assert.deepEqual(game.json('state.legoChapter.scentTrail'), [], 'The scent is hidden while Broichan is airborne.');
+  revealScent(game, fps);
+  game.run('setControlsOpen(true)'); game.advance(.1, fps);
+  assert.deepEqual(game.json('state.legoChapter.scentTrail'), [], 'Controls clears the held scent.');
+  game.run('setControlsOpen(false)'); game.advance(.1, fps);
+  assert.deepEqual(game.json('state.legoChapter.scentTrail'), [], 'Closing Controls cannot resume a stale held sniff.');
+  revealScent(game, fps);
+  game.run('document.hidden=true;onGameVisibilityChange()'); game.advance(.1, fps);
+  assert.deepEqual(game.json('state.legoChapter.scentTrail'), [], 'Hidden-tab pause clears the scent.');
+  game.run('document.hidden=false;onGameVisibilityChange()');
+  revealScent(game, fps);
+  game.run("replayCurrentStory('lego-find')");
+  assert.deepEqual(game.json('state.legoChapter.scentTrail'), [], 'Story reading clears the scent.');
+  readEveryPanel(game);
+  assert.equal(game.run('state.legoChapter.discovered'), false, 'Replaying the scent instruction cannot find the hamper.');
+  revealScent(game, fps);
+  game.run('pauseForStory()');
+  assert.deepEqual(game.json('state.legoChapter.scentTrail'), [], 'The shared authoring/preview pause clears the scent.');
+  game.run('resumeFromStory()');
+  followScent(game, fps);
+  assert.equal(game.run('state.player.carryingId'), carried, 'Following the scent and discovering the hamper preserve the carried item.');
+  assert.equal(game.run(`state.looseItems.find(item=>item.id===${JSON.stringify(carried)}).ownerId`), 'player');
+  assert.equal(game.run('state.girls.lucyCall'), null, 'Held scent search does not recruit Lucy to move a cat.');
   assert.equal(game.run('state.legoChapter.phase'), 'eat');
   const hamperPanels = readEveryPanel(game);
   assert.ok(hamperPanels.some(panel => panel.taskId === 'lego-find' && panel.beat === 'completion'));
@@ -240,4 +306,4 @@ for (const fps of [30, 60, 120]) for (const nonLegoOnly of [false, true]) {
   assert.equal(game.run('legoRemaining(state.girls)'), 12);
 }
 
-console.log('Lego menu start PASS: revised authored panel/hint snapshot, real push/kitchen panels, C discovery, E eating, ten-second automatic radial first fart and story pause, locked F, partial-area targets and non-Lego bystanders, subsequent unaimed radial F, selected-stage restart and independent writing at 30/60/120 fps.');
+console.log('Lego menu start PASS: revised authored panel/hint snapshot, real push/search panels, held-C body-clear lobby scent and arrival discovery, E eating, ten-second automatic radial first fart and story pause, locked F, partial-area targets and non-Lego bystanders, subsequent unaimed radial F, selected-stage restart and independent writing at 30/60/120 fps.');

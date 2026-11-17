@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gameHarness } from './lib/game-harness.mjs';
-import { drawStiltonHamper, drawStiltonFog, drawStiltonMeter } from '../src/stilton-presentation.js';
+import { drawStiltonHamper, drawStiltonFog, drawStiltonScent, drawStiltonMeter } from '../src/stilton-presentation.js';
 import { createStiltonAudio, STILTON_SOUND } from '../src/stilton-audio.js';
 
 // Inspect native canvas commands rather than substituting another renderer.
@@ -104,6 +104,34 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
   for (const age of [-1, 3.2, 5]) {
     const fixture = drawingFixture(); drawStiltonFog(fixture.context, { x: 317, y: 629, age, duration: 3.2 });
     assert.equal(fixture.calls.length, 0, 'Expired/not-yet-emitted clouds draw nothing.');
+  }
+}
+
+{
+  const options = { route: [{ x: 317, y: 629 }, { x: 400, y: 629 }, { x: 400, y: 740 }], time: 0 };
+  const before = structuredClone(options), scent = drawingFixture();
+  drawStiltonScent(scent.context, options);
+  assert.deepEqual(options, before, 'Scent rendering cannot change the checked route or its animation clock.');
+  assert.ok(scent.calls.some(call => call[0] === 'set' && call[1] === 'strokeStyle' && call[2] === 'rgba(119,210,255,0.45)'),
+    'The route uses a blue, translucent waft rather than the green fart cloud.');
+  assert.ok(scent.gradients.some(gradient => gradient.stops[0][1] === 'rgba(135,218,255,0.45)'
+    && gradient.stops.at(-1)[1] === 'rgba(65,149,255,0)'), 'Blue scent puffs fade to a transparent edge.');
+  assert.ok(scent.calls.some(call => call[0] === 'rotate' && call[1] === 0)
+    && scent.calls.some(call => call[0] === 'rotate' && call[1] === Math.PI / 2),
+  'Forward waft cues follow both legs of the ordered route toward the hamper.');
+  assert.equal(scent.calls[0][0], 'save'); assert.equal(scent.calls.at(-1)[0], 'restore');
+  assert.equal(scent.calls.filter(call => call[0] === 'save').length, scent.calls.filter(call => call[0] === 'restore').length,
+    'Scent drawing restores its own and every local puff transform.');
+  const firstPuff = scent.calls.findIndex(call => call[0] === 'arc');
+  assert.equal(scent.calls.slice(firstPuff).some(call => call[0] === 'stroke'), false, 'Soft scent puffs have no circle outline.');
+  const paused = drawingFixture(); drawStiltonScent(paused.context, options);
+  assert.equal(JSON.stringify(paused.calls), JSON.stringify(scent.calls), 'The same passed time yields identical scent drawing while paused.');
+  const moving = drawingFixture(); drawStiltonScent(moving.context, { ...options, time: 1 });
+  assert.notDeepEqual(moving.calls.filter(call => call[0] === 'translate'), scent.calls.filter(call => call[0] === 'translate'),
+    'Advancing the passed time moves scent wafts along the route.');
+  for (const route of [[], [{ x: 317, y: 629 }], [{ x: 317, y: 629 }, { x: 317, y: 629 }]]) {
+    const empty = drawingFixture(); drawStiltonScent(empty.context, { route, time: 1 });
+    assert.equal(empty.calls.length, 0, 'An empty or zero-length scent route draws nothing.');
   }
 }
 
@@ -256,4 +284,4 @@ assert.match(visibilityHook, /if \(document\.hidden\)[\s\S]*stiltonAudio\.stop\(
 assert.match(visibilityHook, /addEventListener\?\.\('visibilitychange', onGameVisibilityChange\)/,
   'The browser visibility event must use the tested pause handler.');
 assert.match(gameSource, /onPause:\s*pauseForStory/, 'Story editor and preview pauses use the tested sound-stop callback.');
-console.log('Stilton presentation PASS: responsive green-blue stomach and controls, prominent ten-second automatic countdown with ceil/urgency and paused redraws, hamper retry cue, circular expanding/fading smoke at the real origin; real CC0 WAV decode/play, loading/retry, no synthetic fart, gurgle, completion, stop, mute/dispose; production panel/Controls/editor/blur/restart/hidden sound hooks.');
+console.log('Stilton presentation PASS: responsive green-blue stomach and controls, prominent ten-second automatic countdown with ceil/urgency and paused redraws, hamper retry cue, animated blue scent wafts along an immutable route, circular expanding/fading smoke at the real origin; real CC0 WAV decode/play, loading/retry, no synthetic fart, gurgle, completion, stop, mute/dispose; production panel/Controls/editor/blur/restart/hidden sound hooks.');
