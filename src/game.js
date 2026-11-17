@@ -33,13 +33,13 @@ import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prep
 import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=10-c-search';
 import { isSightBlocked } from './visibility.js?v=1';
 import { createStoryStore } from './story-content.js?v=3-c-search';
-import { createStoryPlanStore } from './story-plan.js?v=2-c-search';
+import { createStoryPlanStore } from './story-plan.js?v=3-file-sync';
 import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryTask, completeStoryTask, advanceStoryPanel,
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=3-optional-task';
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=4-any-target-angle';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=2-cuddle-chase';
-import { mountStoryUI } from './story-ui.js?v=10-c-search';
+import { mountStoryUI } from './story-ui.js?v=11-file-sync';
 import { createLornaHousehold } from "./lorna-household.js?v=2-rebuke";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=6-chapter-events";

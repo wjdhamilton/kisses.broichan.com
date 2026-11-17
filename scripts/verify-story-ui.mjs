@@ -477,4 +477,69 @@ $('story-json').value=JSON.stringify(sessionImport);click('story-import-text');a
 assert.equal(sessionStore.draft.title,'Imported for this session');
 input('story-plan-title','More session writing');assertSaveState('unsaved');
 sessionUI.closeEditor();unchangedLive();
+
+// Real editor callbacks with deterministic browser timers and the production
+// file-sync controller. Autosaving must not rebuild the form or move its caret.
+const timers = new Map(), windowEvents = new Map(), automaticMemory = new Map();
+let automaticStorageFailure = false;
+const automaticStorage = { getItem: key => automaticMemory.get(key), setItem: (key, value) => {
+  if (automaticStorageFailure) throw new Error('Browser quota'); automaticMemory.set(key, value);
+} };
+const automaticStore = createStoryPlanStore(automaticStorage);
+const fileWrites = [];
+let timerSerial = 0, filePlan = null, fileRevision = 'missing', offline = false;
+const browserWindow = {
+  setTimeout(callback, delay) { assert.equal(delay, 700); const id = ++timerSerial; timers.set(id, callback); return id; },
+  clearTimeout: id => timers.delete(id), localStorage: automaticStorage,
+  addEventListener: (type, callback) => windowEvents.set(type, callback),
+  async fetch(_url, options = {}) {
+    if (offline) throw new Error('Offline');
+    if (options.method === 'PUT') {
+      assert.equal(options.headers['If-Match'], `"${fileRevision}"`);
+      filePlan = JSON.parse(options.body); fileWrites.push(filePlan);
+      fileRevision = String(fileWrites.length % 10).repeat(64);
+    }
+    return { ok: true, status: 200, json: async () => ({ file: 'story/plan.json', revision: fileRevision, plan: filePlan }) };
+  },
+};
+const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const flushTimers = () => { for (const [id, callback] of [...timers]) { timers.delete(id); callback(); } };
+const automaticUI = mountStoryUI({ document, window: browserWindow, store, planStore: automaticStore,
+  getProgress: () => progress, getTaskId: () => progress.currentTaskId });
+assert.equal(fileWrites.length, 0, 'Closed editor never publishes an old browser plan.');
+automaticUI.openEditor(); await settle();
+assert.equal(fileWrites.length, 1, 'Opening seeds a missing project file from the browser.');
+input('story-plan-notes', 'Automatic writing');input('story-plan-notes', 'Automatic writing, latest');
+assert.equal(timers.size, 1, 'Typing coalesces into one delayed save.');
+assertSaveState('unsaved');
+$('story-plan-notes').focus();$('story-plan-notes').selectionStart=4;$('story-plan-notes').selectionEnd=7;
+$('story-editor-body').scrollTop=245;
+const outlineBeforeAutosave=$('story-outline').children, focusBeforeAutosave=focusWrites;
+flushTimers();await settle();assertSaveState('saved');
+assert.equal(automaticStore.draft.notes, 'Automatic writing, latest');
+assert.equal(filePlan.notes, 'Automatic writing, latest');
+assert.equal($('story-outline').children,outlineBeforeAutosave);
+assert.equal(focusWrites,focusBeforeAutosave);
+assert.equal(activeElement,$('story-plan-notes'));
+assert.equal($('story-plan-notes').selectionStart,4);assert.equal($('story-plan-notes').selectionEnd,7);
+assert.equal($('story-editor-body').scrollTop,245);
+assert.match($('story-file-status').textContent,/up to date/);
+offline=true;input('story-plan-notes','Offline browser backup');flushTimers();await settle();
+assert.equal(automaticStore.draft.notes,'Offline browser backup');assertSaveState('saved');
+assert.equal($('story-file-retry').hidden,false);
+offline=false;click('story-file-retry');await settle();
+assert.equal(filePlan.notes,'Offline browser backup');
+automaticStorageFailure=true;input('story-plan-notes','Disk copy despite browser quota');flushTimers();await settle();
+assertSaveState('error');assert.equal(filePlan.notes,'Disk copy despite browser quota');
+automaticStorageFailure=false;click('story-save');await settle();assertSaveState('saved');
+const lastValidTitle=filePlan.title;
+input('story-plan-title','');flushTimers();await settle();assertSaveState('error');
+assert.equal(filePlan.title,lastValidTitle,'An invalid interim edit must preserve the last valid file.');
+input('story-plan-title','Valid again');flushTimers();await settle();assertSaveState('saved');
+input('story-plan-notes','Immediate close save');automaticUI.closeEditor();await settle();
+assert.equal(timers.size,0);assert.equal(filePlan.notes,'Immediate close save');
+automaticUI.openEditor();await settle();
+input('story-plan-notes','Page exit backup');windowEvents.get('pagehide')();
+assert.equal(createStoryPlanStore(automaticStorage).draft.notes,'Page exit backup');
+await settle();automaticUI.closeEditor();unchangedLive();
 console.log('Story UI PASS: accurate persistent/session-only/error save feedback and dirty/reset/retry, idle editor/preview rendering without DOM or focus churn, accessible task tabs and hierarchy context, numbered intro/completion panel selection and previews, safe drag ordering within task/panel groups, preserved playback/focus/pause, promotion/reparenting/reorder, visible targeted deletion with isolated task content removal, independent save/reload/export/import, empty-plan recovery and keyboard isolation.');

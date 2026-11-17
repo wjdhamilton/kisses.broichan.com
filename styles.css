@@ -50,6 +50,10 @@
 .story-editor-header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px; border-bottom: 1px solid #4d6575; background: #1d2c37; }
 .story-editor-body { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 16px 24px 24px; }
 .story-editor-header #story-editor-close { font-size: 1.4rem; padding: 3px 12px; }
+.story-file-sync { flex: 0 0 auto; padding: 8px 24px; border-bottom: 1px solid #4d6575; background: #182832; }
+.story-file-sync p { margin: 0; color: #c6d8c4; font-size: 0.8rem; line-height: 1.5; }
+.story-file-sync [data-state="unavailable"], .story-file-sync [data-state="conflict"] { color: #f2ce9c; }
+.story-file-sync .story-button-row:has(button:not([hidden])) { margin-top: 8px; }
 .story-editor-card label { display: block; font-size: 0.82rem; font-weight: 650; color: #d8e2e8; margin: 14px 0 6px; }
 .story-editor-card input, .story-editor-card textarea, .story-editor-card select {
   width: 100%; border: 1px solid #647b8c; border-radius: 6px; background: #111e28; color: #f3f7fa;

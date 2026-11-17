@@ -1,0 +1,462 @@
+{
+  "kind": "kisses-story-plan",
+  "version": 1,
+  "title": "Kisses story and task plan",
+  "notes": "Kisses Backstory and Setup\n\n<<this is a draft narrative that will be read aloud at the start of the game, accompanied by comic-book style stills to create the atmosphere>>\n\nMany years ago, a Japanese Nogitsune demon came to Scotland for its holidays. It arrived one evening at Laigh Knoweglass Farm and tried to feed on the hens, but a might warrior of blue and silver who was very brave and very very handsome crept up and hit it over the head with a shovel, and then I went to hide the tractors keys before Johnny started rolling. And that was that. Or so I thought, for the demon didn't leave. He remained in spirit and waited for an opportunity to take his revenge...\n\nMany years later, the demon saw its chance to strike. It was Christmas time. Granny and Grandpa were due to arrive, and the house had been tidied and Dad had been sent out with the girls and Broichan so they couldn't make a mess. Mum was in the bath relaxing. The Nogitsune descended down the chimney as a black mist so it could do a poo on the rug. But the house was protected by three guardians of incredible power: Muscley Momo, Dusky the Light Dancer, and Her Imperial Fluffiness the Most Beautiful and Graceful Regent of the Lambing Shed, Mistress of the Night, Abuser of Cardboard Boxes, Queen Columbo the Perpetually Astonished! They waged war on the Nagitsune and their battle was _legendary_. \n\n<<Narration ends>>\n\nCue to the game where the Nagitsune and the cats fight in the Living Room. Dusky teleports around performing Kung Fu on the demon; Columbo fires laser beams from her eyes, then Momo holds his breath and inflates into a giant fluffy ball which runs the Nagitsune over. Then the Nagitsune flees, leaving a wrecked room behind it. The cats yawn and make themselves comfortable amongst the wreckage. Lorna comes through in her towel just as the rest of the family is returning. She sees the mess and screams (side joke - her towel falls off. You see this silhouetted from behind and my grin can be seen in the background). Then she prays \"Oh Lord Jesus, help me! Granny and Grandpa are coming right now and the house is a disaster!\" \n\nCut to the silhouette of a man looking up at a dark, cloudy sky riven with lightning. He says \"Father, Lorna calls for aid\" and a booming voice replies \"And Heaven shall answer. Send her my most able servant on Laigh Knoweglass Farm\".\n\nThen, the scene is outside the house. Broichan is sitting on the lawn when a radiant angel appears before him. The angel says \"I am the messenger of the Most High, the Alpha and the Omega, Creator of Heaven and Earth. I stand in the presence of God Almighty and have been sent to you \". Broichan looks confused. \n\"Are you the Delicious?\" he asks. \n\"Uh...yes, I'm the delicious\" says the angel\nBroichan's tail starts to wag\n\"Your mistress is in great distress. Go now to her aid. If anyone cannot understand, just show them your glorious bumtache and all will be well\"\n\nSwitch to the game starting. I walk in and say \"look at this mess\", turn over the sofa, and start to play on my phone. Next, Broichan enters, an exclamation mark over his head to denote shock, and the first hint is displayed. Game on.",
+  "tasks": [
+    {
+      "id": "living-room",
+      "label": "Tidy the living room",
+      "objective": "Put the living room in order: clear the rug, restore the furniture, and tidy everything up",
+      "when": "The opening shows the living-room mess and Master occupied with his phone.",
+      "doneWhen": "The rug clutter is put away and the furniture is restored.",
+      "notes": "Major/minor task structure is a proposed design brief. The running game is unchanged. Preserve the existing clear-rug prerequisite for recruiting Master.",
+      "gameTaskId": "",
+      "hints": [
+        "Get Master off his phone",
+        "Perhaps you should show him your glory?",
+        "Flash your tache at Master (press B)!"
+      ],
+      "intro": [
+        {
+          "id": "living-room-intro",
+          "title": "Tidy the living room",
+          "speaker": "",
+          "text": "The room needs tidied, but only Master can move the furniture. Get him moving, and clear up the clutter!",
+          "artwork": "furniture"
+        }
+      ],
+      "completion": [
+        {
+          "id": "living-room-complete",
+          "title": "Living room complete",
+          "speaker": "",
+          "text": "[Placeholder: the living room is ready. Introduce the next major task.]",
+          "artwork": "house"
+        }
+      ],
+      "subtasks": [
+        {
+          "id": "ask-master",
+          "label": "Ask Master for help",
+          "objective": "Try the bum-tache to catch Master\u2019s attention.",
+          "when": "Before the rug has been cleared.",
+          "doneWhen": "Master refuses because the rug is messy.",
+          "notes": "Intended opening beat: bum-tache \u2192 Master refuses because it is messy. This first attempt is not currently a mandatory game gate; implement it deliberately if the plan is adopted.",
+          "gameTaskId": "",
+          "hints": [
+            "",
+            "",
+            ""
+          ],
+          "intro": [],
+          "completion": []
+        },
+        {
+          "id": "rug",
+          "label": "Clear the rug",
+          "objective": "Put away the clutter on the living-room rug.",
+          "when": "After James tells Broichan to do it",
+          "doneWhen": "When all the clutter is removed from the rug",
+          "notes": "",
+          "gameTaskId": "rug",
+          "hints": [
+            "Pick up the loose things on the rug and take them home.",
+            "Walk over an object to carry it. Its matching storage circle lights up.",
+            "Carry books to BOOKS, shoes to SHOES and cups to MUGS. Touch the correct circle with the item."
+          ],
+          "intro": [],
+          "completion": []
+        },
+        {
+          "id": "recruit-master",
+          "label": "Get Master off his phone",
+          "objective": "Use the bum-tache again so Master begins the furniture.",
+          "when": "After Broichan has put away the rug clutter.",
+          "doneWhen": "Master puts his phone away and starts helping.",
+          "notes": "Keep the existing rule that Master will not work until the rug is clear. This is a subtask of tidying the living room.",
+          "gameTaskId": "",
+          "hints": [
+            "",
+            "",
+            ""
+          ],
+          "intro": [
+            {
+              "id": "intro-1",
+              "title": "Bumtache Master",
+              "speaker": "",
+              "text": "The rug's cleared! Now flash your 'tache at Master to get him off his bottom!",
+              "artwork": "rug"
+            }
+          ],
+          "completion": []
+        },
+        {
+          "id": "kitty-interference",
+          "label": "Keep the furniture work moving",
+          "objective": "Helo to tidy up and stop Master getting distracted",
+          "when": "While Master restores the furniture.",
+          "doneWhen": "When the South wing is tidy",
+          "notes": "Idea to settle: the kitties could interfere and Broichan could organise Lucy to collect each one, perhaps using different tricks to get her attention. These details are suggestions, not implemented requirements or a new game sequence.",
+          "gameTaskId": "",
+          "hints": [
+            "",
+            "",
+            ""
+          ],
+          "intro": [],
+          "completion": []
+        },
+        {
+          "id": "subtask-5",
+          "label": "Pesky kitties",
+          "objective": "An optional activity to bum-tache Lucy so that she moves the cats to her bedroom",
+          "when": "When Broichan has been slowed by the cats 3 times, but the option remains open throughout the rest of the game",
+          "doneWhen": "Once Lucy has moved all the cats to the bedroom. ",
+          "notes": "",
+          "gameTaskId": "",
+          "hints": [
+            "Perhaps someone else in the family could deal with the cats?",
+            "One of the girls could help, but how do you ask them?",
+            "Bumtache Lucy"
+          ],
+          "intro": [
+            {
+              "id": "intro-6",
+              "title": "Pesky kitties",
+              "speaker": "",
+              "text": "These cats are pests! You can't afford to creep past them when there's so much to do. See if someone will take care of them for you. ",
+              "artwork": "house"
+            }
+          ],
+          "completion": []
+        }
+      ]
+    },
+    {
+      "id": "lego",
+      "label": "Clear the Lego",
+      "objective": "Send the girls away, then sweep every Lego block into its tub.",
+      "when": "",
+      "doneWhen": "",
+      "notes": "",
+      "gameTaskId": "lego",
+      "hints": [
+        "The girls are in the way. Broichan can persuade them to play elsewhere.",
+        "A nasty smell clears the play circle. His tail can sweep the blocks into the tub.",
+        "Face the girls and press F. Then hold T with WASD to back up tail-first, touching each block with the wagging tail."
+      ],
+      "intro": [
+        {
+          "id": "lego-intro",
+          "title": "Clear the Lego",
+          "speaker": "",
+          "text": "Oh no!! The girls have tipped all their lego out in the Reading Room. Go and put it away!",
+          "artwork": "lego"
+        }
+      ],
+      "completion": [
+        {
+          "id": "lego-complete",
+          "title": "Clear the Lego \u00b7 complete",
+          "speaker": "",
+          "text": "[Placeholder: the Lego is packed away. Grandma and Pa arrive at the east lobby.]",
+          "artwork": "lego"
+        }
+      ],
+      "subtasks": [
+        {
+          "id": "subtask-1",
+          "label": "Try and remove the Lego",
+          "objective": "He should try and tidy up the Lego, but he cannot since the girls won't let him",
+          "when": "After Task 1",
+          "doneWhen": "Once the girls have pushed him out of the way",
+          "notes": "",
+          "gameTaskId": "",
+          "hints": [
+            "",
+            "",
+            ""
+          ],
+          "intro": [
+            {
+              "id": "intro-2",
+              "title": "Oh no! There's Lego everywhere!",
+              "speaker": "",
+              "text": "The girls have tipped all the Lego out in the Reading Room, that'll never do! Go through and tidy it up. ",
+              "artwork": "house"
+            },
+            {
+              "id": "intro-3",
+              "title": "Tail Sweep",
+              "speaker": "",
+              "text": "Press T to sweep with your tail",
+              "artwork": "house"
+            }
+          ],
+          "completion": []
+        },
+        {
+          "id": "subtask-2",
+          "label": "Find something disgusting to eat",
+          "objective": "Broichan should go through to the kitchen and find Grandpa's Christmas hamper",
+          "when": "After the girls have pushed him off the lego ",
+          "doneWhen": "Once he has found the hamper",
+          "notes": "",
+          "gameTaskId": "",
+          "hints": [
+            "Perhaps your digestive tract could provide a solution?",
+            "Go and look in the kitchen for something not-so-delicious",
+            "Go to the kitchen and eat the fancy hand-ladled stilton"
+          ],
+          "intro": [
+            {
+              "id": "intro-3",
+              "title": "Need to move the girls",
+              "speaker": "",
+              "text": "Well, that was rude! You'll need to find another way to move the girls. ",
+              "artwork": "house"
+            },
+            {
+              "id": "intro-4",
+              "title": "Find the stinky cheese",
+              "speaker": "",
+              "text": "Didn't Mistress say there is something disgusting in the hamper? Press Space to sniff it out!",
+              "artwork": "house"
+            }
+          ],
+          "completion": [
+            {
+              "id": "completion-5",
+              "title": "Hamper found!",
+              "speaker": "",
+              "text": "There's something dreadful in there. Is it moving about?",
+              "artwork": "house"
+            }
+          ]
+        },
+        {
+          "id": "subtask-4",
+          "label": "Catch the hand-ladled Stinky Stilton",
+          "objective": "Broichan should run through to the kitchen and use his sniff ",
+          "when": "When Broichan finds the hamper",
+          "doneWhen": "When Broichan has finished the Stinky Stilton minigame",
+          "notes": "This starts a mini-game where Broichan has to complete a challenge that involves eating the disgusting stilton Grandpa sends every year. Last year he had to eat two, and he managed to look sad even while he ate it. It's so bad even Broichan doesn't want it. The game could either rip off an old arcade game of some description, or one where Broichan has to balance eating the stilton with keeping it down. \n\nThe progress bar will be a small stomach image in the top right which fills up with green-blue liquid as Broichan consumes more stilton. It will make appropriate gurgling sounds. Once he has reached \"critical mass\", he has to get back to the Reading Room quickly enough to fart there and no somewhere else. ",
+          "gameTaskId": "",
+          "hints": [
+            "",
+            "",
+            ""
+          ],
+          "intro": [
+            {
+              "id": "intro-8",
+              "title": "Stinky Stilton",
+              "speaker": "",
+              "text": "That's the stuff! Oh, it smells awful. Can you keep it down long enough to generate an apocalyptic trump? Run up to the hamper to find out. ",
+              "artwork": "house"
+            }
+          ],
+          "completion": []
+        },
+        {
+          "id": "subtask-6",
+          "label": "Move the girls",
+          "objective": "Go back to the girls before you achieve critical mass and fart. They will run away and leave you with the lego",
+          "when": "After B has completed the Stinky Stilton mini-game",
+          "doneWhen": "Once the girls have run away",
+          "notes": "If Broichan arrives at the girls before the timer runs out, he should stand there wagging his tail",
+          "gameTaskId": "",
+          "hints": [
+            "",
+            "",
+            ""
+          ],
+          "intro": [
+            {
+              "id": "intro-7",
+              "title": "Let it go",
+              "speaker": "",
+              "text": "Oh, heavens that's bad! Get to the Reading Room before your cork pops!",
+              "artwork": "house"
+            }
+          ],
+          "completion": [
+            {
+              "id": "completion-9",
+              "title": "That worked",
+              "speaker": "",
+              "text": "What's more, you might have a few left in you. Press F to fart at will!",
+              "artwork": "house"
+            }
+          ]
+        },
+        {
+          "id": "subtask-7",
+          "label": "Sweep the lego away",
+          "objective": "",
+          "when": "Once the girls have run away from the lego",
+          "doneWhen": "Once all the lego is swept away",
+          "notes": "",
+          "gameTaskId": "",
+          "hints": [
+            "",
+            "",
+            ""
+          ],
+          "intro": [
+            {
+              "id": "intro-8",
+              "title": "Sweeping",
+              "speaker": "",
+              "text": "Press T to sweep with your tail!",
+              "artwork": "house"
+            }
+          ],
+          "completion": []
+        }
+      ]
+    },
+    {
+      "id": "family",
+      "label": "Hoover the rug",
+      "objective": "Meet Grandma and Pa at the east lobby and recruit Pa.",
+      "when": "",
+      "doneWhen": "",
+      "notes": "",
+      "gameTaskId": "family",
+      "hints": [
+        "Grandma will help Lorna. Pa needs Broichan to catch his eye.",
+        "Find Pa in the east lobby and show him Broichan\u2019s glorious side.",
+        "Face Pa in clear view and press B. Stay still until he sees the bum-tache."
+      ],
+      "intro": [
+        {
+          "id": "family-intro",
+          "title": "Meet Grandma and Pa",
+          "speaker": "",
+          "text": "[Placeholder: Grandma and Pa have arrived. Pa can help with the rug.]",
+          "artwork": "family"
+        }
+      ],
+      "completion": [
+        {
+          "id": "family-complete",
+          "title": "Meet Grandma and Pa \u00b7 complete",
+          "speaker": "",
+          "text": "[Placeholder: Pa asks Broichan to fetch his Dyson before he starts hoovering.]",
+          "artwork": "family"
+        }
+      ],
+      "subtasks": [
+        {
+          "id": "subtask-9",
+          "label": "Meet Grandma and Pa",
+          "objective": "",
+          "when": "",
+          "doneWhen": "",
+          "notes": "",
+          "gameTaskId": "",
+          "hints": [
+            "",
+            "",
+            ""
+          ],
+          "intro": [],
+          "completion": []
+        },
+        {
+          "id": "subtask-10",
+          "label": "Fetch the Dyson",
+          "objective": "",
+          "when": "",
+          "doneWhen": "",
+          "notes": "",
+          "gameTaskId": "",
+          "hints": [
+            "",
+            "",
+            ""
+          ],
+          "intro": [],
+          "completion": []
+        },
+        {
+          "id": "subtask-11",
+          "label": "Bark at the hoover to make sure it stays on task",
+          "objective": "",
+          "when": "",
+          "doneWhen": "",
+          "notes": "",
+          "gameTaskId": "",
+          "hints": [
+            "",
+            "",
+            ""
+          ],
+          "intro": [],
+          "completion": []
+        }
+      ]
+    },
+    {
+      "id": "finish",
+      "label": "Finish the house",
+      "objective": "Finish putting the house in order before the visitors arrive.",
+      "when": "",
+      "doneWhen": "",
+      "notes": "",
+      "gameTaskId": "finish",
+      "hints": [
+        "Check the remaining tidy count and put away anything still left out.",
+        "Hidden items may need a sniff beneath furniture. Grandma can delay the visitors once.",
+        "Press Space at highlighted furniture to sniff or crawl. Face Grandma in the kitchen and press B for her bounded delay. With pressure on, a tidy house still waits for the visitors."
+      ],
+      "intro": [
+        {
+          "id": "finish-intro",
+          "title": "Finish the house",
+          "speaker": "",
+          "text": "Finish the remaining tidying before Granny and Grandpa arrive",
+          "artwork": "house"
+        }
+      ],
+      "completion": [
+        {
+          "id": "finish-complete",
+          "title": "Finish the house \u00b7 complete",
+          "speaker": "",
+          "text": "[Placeholder: the house is ready. Lorna and Broichan celebrate with kisses.]",
+          "artwork": "house"
+        }
+      ],
+      "subtasks": [
+        {
+          "id": "subtask-3",
+          "label": "Deploy Grandma",
+          "objective": "The player should send Grandma out to delay Granny & Grandpa by chatting to them",
+          "when": "Conditional upon < 30 seconds of game remaining. ",
+          "doneWhen": "When the house is tidy or the timer runs out",
+          "notes": "",
+          "gameTaskId": "",
+          "hints": [
+            "",
+            "",
+            ""
+          ],
+          "intro": [
+            {
+              "id": "intro-4",
+              "title": "Tempus Fugit",
+              "speaker": "",
+              "text": "They're nearly here! Quick, deploy your secret weapon to slow them down (press G)",
+              "artwork": "house"
+            }
+          ],
+          "completion": []
+        }
+      ]
+    }
+  ]
+}

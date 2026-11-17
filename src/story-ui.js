@@ -1,7 +1,8 @@
 import { STORY_ARTWORK } from './story-content.js?v=3-c-search';
 import { currentStoryPanel } from './story-progress.js?v=3-optional-task';
 import { createStoryPlanStore, validateStoryPlan, listPlanTasks, findPlanTask,
-  GAME_TASK_REFERENCES, MAX_STORY_PLAN_BYTES, exportStoryPlanBrief } from './story-plan.js?v=2-c-search';
+  DEFAULT_STORY_PLAN, GAME_TASK_REFERENCES, MAX_STORY_PLAN_BYTES, exportStoryPlanBrief } from './story-plan.js?v=3-file-sync';
+import { createStoryPlanFileSync, STORY_AUTOSAVE_MS } from './story-plan-file-sync.js?v=1';
 
 // The editor authors a design brief. Its plan store is separate from playable
 // story content, and it never writes game rules, live text or mission state.
@@ -14,7 +15,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   let working = planStore.draft, taskId = working.tasks[0]?.id ?? '', beat = 'intro', selected = 0;
   let editorOpen = false, preview = null, paused = false, focusBefore = null, topDialog = null;
   let edited = false, openedBefore = false, serial = 0, artworkKey = null, replayChoicesKey = null;
-  let saveState = 'unsaved';
+  let saveState = planStore.hasSavedPlan ? 'saved' : 'unsaved';
   const sections = ['brief', 'panels', 'hints', 'notes'];
   let activeSection = 'brief', previewFocusBefore = null;
   const outlineButtons = new Map(), panelButtons = [];
@@ -32,6 +33,46 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   const status = (message, error = false) => {
     setText($('story-editor-status'), message); $('story-editor-status').dataset.error = String(error);
   };
+  let autosaveTimer;
+  const automatic = typeof window.setTimeout === 'function';
+  const fileSync = typeof window.fetch === 'function' ? createStoryPlanFileSync({
+    fetch: window.fetch.bind(window),
+    onState({ phase, hasProject }) {
+      const messages = {
+        loading: 'Checking project file…', pending: 'Changes will save automatically.',
+        saving: 'Saving project file…', synced: 'Project file up to date · story/plan.json',
+        unavailable: 'Project file unavailable. Browser saving continues; retry with the local game server running.',
+        conflict: hasProject ? 'The project file and this browser have different plans. Choose which version to keep.'
+          : 'The project file was removed. Keep this browser’s plan to recreate it.',
+      };
+      setText($('story-file-status'), messages[phase]);
+      setProperty($('story-file-status').dataset, 'state', phase);
+      setProperty($('story-file-retry'), 'hidden', phase !== 'unavailable');
+      setProperty($('story-file-browser'), 'hidden', phase !== 'conflict');
+      setProperty($('story-file-project'), 'hidden', phase !== 'conflict' || !hasProject);
+    },
+    onLoad(plan) {
+      working = plan; edited = false; selected = 0;
+      const result = planStore.save(working);
+      showSaveState(!result.ok ? 'error' : result.error ? 'session-only' : 'saved');
+      if (!findPlanTask(working, taskId)) taskId = working.tasks[0]?.id ?? '';
+      renderFields(); status(result.error || 'Loaded the project plan. Changes save automatically; the current game is unchanged.', !result.ok);
+    },
+  }) : null;
+  function saveWorking() {
+    if (autosaveTimer !== undefined) window.clearTimeout(autosaveTimer);
+    autosaveTimer = undefined;
+    // A storage quota failure must not prevent a valid plan reaching the file.
+    try { validateStoryPlan(working); } catch (error) { showSaveState('error'); status(error.message, true); return false; }
+    const result = planStore.save(working);
+    if (!result.ok) { showSaveState('error'); status(result.error, true); }
+    else {
+      edited = false; showSaveState(result.error ? 'session-only' : 'saved');
+      status(result.error || '✓ Plan saved in this browser. Changes also sync to the project file; the current game is unchanged.');
+    }
+    fileSync?.save(working);
+    return true;
+  }
   function showSaveState(next = saveState) {
     saveState = next;
     const label = { unsaved: 'Save plan', saved: '✓ Saved', 'session-only': 'Session only', error: 'Retry save' }[next];
@@ -45,7 +86,12 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
   }
   const changed = () => {
     edited = true; showSaveState('unsaved');
-    status('Unsaved plan changes. Save or export the plan; the current game is unchanged.');
+    status(automatic ? 'Changes save automatically after a short pause.' : 'Unsaved plan changes. Save or export the plan; the current game is unchanged.');
+    fileSync?.dirty();
+    if (automatic) {
+      if (autosaveTimer !== undefined) window.clearTimeout(autosaveTimer);
+      autosaveTimer = window.setTimeout(saveWorking, STORY_AUTOSAVE_MS);
+    }
   };
   const option = (value, label) => {
     const node = document.createElement('option'); node.value = value; node.textContent = label; return node;
@@ -356,12 +402,15 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     }
     selected = 0; editorOpen = true;
     showSaveState();
-    status(edited ? 'Unsaved plan changes from this visit are still here.' : planStore.error || (saveState === 'saved'
+    status(edited ? 'Unsaved plan changes from this visit are still here.' : planStore.error || (automatic
+      ? 'Changes save automatically in this browser and the project file. The current game is unchanged.' : saveState === 'saved'
       ? 'Plan saved in this browser. Export a backup or an implementation brief when ready.' :
       'Plan loaded. Save and export it as a brief for implementation. The current game is unchanged.'));
     renderFields(); render();
+    fileSync?.open(working, edited || planStore.hasSavedPlan || Boolean(planStore.error)
+      || JSON.stringify(working) !== JSON.stringify(DEFAULT_STORY_PLAN));
   }
-  function closeEditor() { clearDrag(); preview = null; editorOpen = false; render(); }
+  function closeEditor() { if (automatic && edited) saveWorking(); clearDrag(); preview = null; editorOpen = false; render(); }
   function advance(direction = 1) {
     if (preview) {
       const next = preview.index + direction;
@@ -377,6 +426,8 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     showSaveState(result.error ? 'session-only' : 'saved');
     if (!findPlanTask(working, taskId)) taskId = working.tasks[0]?.id ?? '';
     renderFields(); status(`Plan imported and saved. The current game is unchanged.${planStore.error ? ` ${planStore.error}` : ''}`);
+    if (autosaveTimer !== undefined) window.clearTimeout(autosaveTimer);
+    autosaveTimer = undefined; fileSync?.save(working);
   }
   function download(text, filename, type) {
     if (!window.Blob || !window.URL?.createObjectURL) return;
@@ -476,13 +527,20 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     const next=selected+direction;if(next<0||next>=panels().length)return;
     [panels()[selected],panels()[next]]=[panels()[next],panels()[selected]];selected=next;changed();renderFields();
   });
-  $('story-save').addEventListener('click',()=>{
-    const result=planStore.save(working);
-    if(!result.ok){showSaveState('error');status(result.error,true);return;}
-    edited=false;showSaveState(result.error?'session-only':'saved');
-    status(result.error || '✓ Plan saved in this browser. Export it for implementation; the current game is unchanged.');
-  });
+  $('story-save').addEventListener('click',saveWorking);
   $('story-save-top').addEventListener('click',()=> $('story-save').click());
+  $('story-file-retry').addEventListener('click',()=> { if (saveWorking()) fileSync?.retry(); });
+  $('story-file-browser').addEventListener('click',()=> { if (saveWorking()) fileSync?.keepBrowser(working); });
+  $('story-file-project').addEventListener('click',()=> {
+    // Keep an explicit recovery copy before the user's conflict-resolution choice.
+    if (autosaveTimer !== undefined) window.clearTimeout(autosaveTimer);
+    autosaveTimer = undefined;
+    try { window.localStorage?.setItem('kisses-story-plan-before-project-load', JSON.stringify(working)); }
+    catch { status('Could not keep a browser backup. Export this version before loading the project plan.', true); return; }
+    fileSync?.loadProject();
+  });
+  window.addEventListener?.('pagehide',()=> { if (edited) saveWorking(); });
+  window.addEventListener?.('online',()=> { if (editorOpen) fileSync?.retry(); });
   $('story-preview').addEventListener('click',()=>makePreview());
   $('story-preview-plan').addEventListener('click',()=>makePreview(true));
   $('story-export').addEventListener('click',()=>{

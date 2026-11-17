@@ -19,6 +19,7 @@ import time
 from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, build_opener
+from story_plan_api import StoryPlanRequestMixin
 
 
 SCRIPT = Path(__file__).resolve()
@@ -169,7 +170,7 @@ def start(port: int) -> None:
         raise
 
 
-class GameHandler(SimpleHTTPRequestHandler):
+class GameHandler(StoryPlanRequestMixin, SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         if urlsplit(self.path).path != HEALTH_PATH:
             return super().do_GET()

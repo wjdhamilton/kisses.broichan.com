@@ -153,18 +153,18 @@ export function exportStoryPlanBrief(plan) {
 }
 
 export function createStoryPlanStore(storage, { legacyContent = DEFAULT_STORY_CONTENT } = {}) {
-  let draft = createStoryPlanFromContent(legacyContent), error = '';
+  let draft = createStoryPlanFromContent(legacyContent), error = '', hasSavedPlan = false;
   const persistent = Boolean(storage && typeof storage.getItem === 'function' && typeof storage.setItem === 'function');
   if (persistent) {
     try {
       const saved = storage.getItem(STORY_PLAN_STORAGE_KEY);
-      if (saved) draft = validateStoryPlan(JSON.parse(saved));
+      if (saved) { draft = validateStoryPlan(JSON.parse(saved)); hasSavedPlan = true; }
     } catch (reason) { error = `Saved plan could not be loaded: ${reason.message}`; }
   } else error = 'Browser storage is unavailable. Plan edits last for this session only; export a backup.';
   const save = plan => {
     try {
       const next = validateStoryPlan(plan);
-      if (persistent) storage.setItem(STORY_PLAN_STORAGE_KEY, JSON.stringify(next));
+      if (persistent) { storage.setItem(STORY_PLAN_STORAGE_KEY, JSON.stringify(next)); hasSavedPlan = true; }
       draft = next;
       error = persistent ? '' : 'Plan saved for this session only. Export a backup before closing the page.';
       return { ok: true, error };
@@ -174,7 +174,8 @@ export function createStoryPlanStore(storage, { legacyContent = DEFAULT_STORY_CO
     }
   };
   return {
-    get draft() { return clone(draft); }, get error() { return error; }, save,
+    get draft() { return clone(draft); }, get error() { return error; },
+    get hasSavedPlan() { return hasSavedPlan; }, save,
     exportPlan() { return JSON.stringify(draft, null, 2); },
     exportBrief() { return exportStoryPlanBrief(draft); },
     importPlan(json) {
