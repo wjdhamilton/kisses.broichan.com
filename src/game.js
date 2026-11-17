@@ -122,6 +122,7 @@ const navigationQueue = createNavigationQueue({ budgetMs: 2, maxSteps: 256, now:
 const navigationPortalFactories = new Map();
 const navigationGapRegions = new Map();
 let navigationOriginRevisions = new WeakMap();
+const stiltonScentGeometry = new WeakMap();
 let navigationFallbackRetries = new WeakMap();
 const traffic = createTrafficCoordinator({ getId: actorId });
 const trafficPaths = new Map();
@@ -1247,7 +1248,6 @@ function clearMovementKeys() {
   heldKeys.clear();
   movementPresses.clear();
   cancelDogActionPress();
-  clearStiltonScent();
 }
 
 function cancelDogActionPress() {
@@ -2574,6 +2574,7 @@ function tryStiltonHamper() {
     { clear: !isSightBlocked(state.player, chapter.hamper, solids) })) return false;
   const used = searchStiltonHamper(chapter, state.player, { onMessage: setMessage });
   if (used) {
+    if (chapter.phase === 'eat') clearStiltonScent();
     clearMovementKeys(); cancelTapSteps(); state.player.action = null;
     state.player.velocity = { x: 0, y: 0 }; state.sniffPulse = 0.65;
     syncStoryGuidance();
@@ -2598,50 +2599,45 @@ function clearStiltonScent() {
   const chapter = state.legoChapter;
   if (!chapter) return;
   if (chapter.scentGuide) navigationQueue.cancel(chapter.scentGuide);
+  stiltonScentGeometry.delete(chapter);
   chapter.scentGuide = null; chapter.scentPath = []; chapter.scentTrail = []; chapter.scentRetry = 0;
 }
 
 function updateStiltonScent(dt) {
   const chapter = state.legoChapter;
-  if (!stiltonScentAvailable()) { clearStiltonScent(); return; }
+  if (!chapter || !['find', 'retry'].includes(chapter.phase)) { clearStiltonScent(); return; }
   // The ribbon is automatic; a real C sniff still discovers the hamper.
   // Holding C on arrival retains the existing search interaction.
-  if (heldKeys.has('c') && tryStiltonHamper()) return;
+  if (heldKeys.has('c') && stiltonScentAvailable() && tryStiltonHamper()) return;
   const player = state.player;
-  if (chapter.scentPath.length) {
-    const index = chapter.scentPath.findLastIndex(point => canAutonomousTraverse(player, player, point));
-    if (index >= 0) {
-      chapter.scentPath = chapter.scentPath.slice(index);
-      chapter.scentTrail = [clonePoint(player), ...chapter.scentPath.map(clonePoint)];
-      return;
-    }
-    clearStiltonScent();
-  }
-  chapter.scentTrail = [];
+  if (chapter.scentPath.length && stiltonScentGeometry.get(chapter) !== solids) clearStiltonScent();
+  // This is a world marker, not a tether to Broichan. Keep the whole route
+  // fixed as he walks, jumps, is pushed again, or other people cross it.
+  if (chapter.scentTrail.length > 1) return;
   chapter.scentRetry = Math.max(0, chapter.scentRetry - dt);
   if (chapter.scentRetry > 0) return;
   // A passive request owner shares the cooperative navigation budget without
   // borrowing Broichan's forced-return route or moving any actor or item.
   chapter.scentGuide ??= { ...clonePoint(player), id: 'stilton-scent', radius: player.radius, mode: 'scent' };
   const guide = chapter.scentGuide;
+  guide.ignoreActorIds ??= floorActors().map(actor => actor.id);
   const result = requestActorRoute(guide, chapter.hamper, {
-    ignoreActorIds: ['player'], trafficKey: 'stilton-scent', priority: 30,
+    // Smell passes around the house, not around momentary moving bodies.
+    // The real actors retain their usual live collision and traffic checks.
+    ignoreActorIds: guide.ignoreActorIds, trafficKey: 'stilton-scent', priority: 30,
     isAllowed: point => !state.girls.playCircle || Math.hypot(point.x - state.girls.playCircle.centre.x,
       point.y - state.girls.playCircle.centre.y) + 1e-8 >= state.girls.playCircle.radius + player.radius,
     isCurrent: () => state.legoChapter === chapter && chapter.scentGuide === guide
-      && stiltonScentAvailable(),
+      && ['find', 'retry'].includes(chapter.phase),
   });
   if (isRoutePending(result)) return;
   navigationQueue.cancel(guide);
   chapter.scentGuide = null;
   const route = routePoints(result);
   if (route?.length) {
-    chapter.scentPath = route;
-    const index = route.findLastIndex(point => canAutonomousTraverse(player, player, point));
-    if (index >= 0) {
-      chapter.scentPath = route.slice(index);
-      chapter.scentTrail = [clonePoint(player), ...chapter.scentPath.map(clonePoint)];
-    } else chapter.scentPath = [];
+    chapter.scentPath = [clonePoint(guide), ...route];
+    chapter.scentTrail = chapter.scentPath.map(clonePoint);
+    stiltonScentGeometry.set(chapter, solids);
   } else chapter.scentRetry = 0.5;
 }
 
