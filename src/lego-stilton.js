@@ -54,7 +54,7 @@ export function addStiltonFog(chapter, origin) {
 
 export function updateLegoChapter(chapter, dt, {
   girls, player, ready = false, eating = false, inReadingRoom = false,
-  allGirlsReachable = false, besideGirls = false, remainingLego = 0, blockers = 0,
+  allGirlsReachable = false, besideGirls = false, outsideLego = true, remainingLego = 0, blockers = 0,
   onAutomaticFart = () => false, onGurgle = () => {}, onMessage = () => {},
 } = {}) {
   if (!chapter || !Number.isFinite(dt) || dt < 0) return;
@@ -95,7 +95,7 @@ export function updateLegoChapter(chapter, dt, {
   }
   if (chapter.phase === 'return') {
     chapter.returnRemaining = Math.max(0, chapter.returnRemaining - dt);
-    chapter.waiting = Boolean(inReadingRoom && besideGirls && allGirlsReachable && !player.jump && !player.furnitureSurface
+    chapter.waiting = Boolean(inReadingRoom && outsideLego && besideGirls && allGirlsReachable && !player.jump && !player.furnitureSurface
       && !player.crawlSpaceId && !player.forcedReturn && !(player.impactRecovery > 0)
       && !girls?.playCirclePush && !girls?.cuddledBy);
     if (chapter.returnRemaining <= 1e-8) {

@@ -12,7 +12,7 @@ const PLAY_CIRCLE_PROTESTS = Object.freeze({
 function* clearPushTargets(centre, radius, player, canStand) {
   const delta = { x: player.x - centre.x, y: player.y - centre.y };
   const playerDistance = Math.hypot(delta.x, delta.y);
-  if (playerDistance >= radius) return;
+  if (playerDistance + 1e-8 >= radius + (player.radius ?? 14)) return;
 
   const directAngle = playerDistance > 0.001 ? Math.atan2(delta.y, delta.x) : 0;
   const angularOffsets = [0, Math.PI / 8, -Math.PI / 8, Math.PI / 4, -Math.PI / 4,
@@ -66,21 +66,20 @@ function chooseDirectPushApproach(encounter, player, girl, push, contactDistance
 }
 
 /**
- * Before the opening fart, the nearest girl claims an intruding Broichan and
+ * Before the opening fart, an available girl claims an intruding Broichan and
  * approaches him. Actual paired motion is advanced by updatePlayCirclePush().
  */
 export function beginPlayCirclePush(encounter, player, { canStand, onMessage, movementHeld = false } = {}) {
   if (player?.jump || player?.furnitureSurface) return { started: false };
   const circle = encounter?.playCircle;
   if (circle && player && encounter.playCircleMustExit) {
-    const outside = distance(player, circle.centre) >= circle.radius + (player.radius ?? 14);
-    const releasedAt = encounter.lastPlayCircleRelease?.position;
-    // A failed handhold protects an escaping or stationary dog from repeated
-    // grabs. Moving a body width to a new spot and stopping inside is also a
-    // fresh attempt; the centre must not stay immune until he crosses an edge.
-    const repositioned = releasedAt && distance(player, releasedAt) >= (player.radius ?? 14) * 2
-      && !movementHeld && Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0) < 1;
-    if (!outside && !(repositioned && encounter.playCircleReleaseRemaining <= 0)) return { started: false };
+    const outside = distance(player, circle.centre) + 1e-8 >= circle.radius + (player.radius ?? 14);
+    // Release briefly so a blocked approach never locks the controls forever.
+    // Keep allowing an outward escape, then retry anyone still inside without
+    // requiring movement, stopping, or another boundary crossing.
+    const outward = (player.x - circle.centre.x) * (player.velocity?.x ?? 0)
+      + (player.y - circle.centre.y) * (player.velocity?.y ?? 0);
+    if (!outside && (encounter.playCircleReleaseRemaining > 0 || (movementHeld && outward > 0))) return { started: false };
     encounter.playCircleMustExit = false;
     if (outside) return { started: false };
   }
@@ -88,7 +87,9 @@ export function beginPlayCirclePush(encounter, player, { canStand, onMessage, mo
   if (!circle || !player || encounter.playCirclePush || encounter.playCircleReleaseRemaining > 0
     || playingGirls.length === 0) return { started: false };
 
-  const girl = [...playingGirls].sort((left, right) => distance(left, player) - distance(right, player))[0];
+  const failedGirl = encounter.lastPlayCircleRelease?.aborted ? encounter.lastPlayCircleRelease.girlId : null;
+  const girl = [...playingGirls].sort((left, right) =>
+    Number(left.id === failedGirl) - Number(right.id === failedGirl) || distance(left, player) - distance(right, player))[0];
   const target = clearPushTargets(circle.centre, circle.radius, player,
     (point, radius) => !canStand || canStand(point, radius, girl.id)).next().value;
   if (!target) return { started: false };
@@ -159,7 +160,7 @@ function abortBlockedPlayCirclePush(encounter, player, girl, push, context) {
   girl.speech = 'The way is blocked — go!';
   girl.speechRemaining = 1.8;
   startRoute(girl, 'returning-from-push', [push.returnPosition]);
-  context.onMessage?.(`${girl.label} lets go because the way out is blocked. Move to a clear spot in the Lego and stop to try again.`);
+  context.onMessage?.(`${girl.label} lets go because the way out is blocked. The girls will try again if Broichan stays in the Lego.`);
   return recordPlayCircleRelease(encounter, player, girl, push, false, context);
 }
 

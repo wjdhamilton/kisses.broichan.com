@@ -17,9 +17,9 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [ ] Playtest and tune the prologue length, first mission's furniture positions, James work duration, six-piece scope and hint timing; verify that an ordinary turn remains satisfying within roughly three minutes. Ordinary Task 1 now uses authored progressive hints and the configurable two-reminder schedule above. The focused QA's forced first-work pause, 14-second attention cue, 30-second stronger clue and seven-second completion display remain inspection tuning.
 - [x] Sequence ordinary play through stored rug clutter, James's furniture work, a bounded library camera cue, the existing girls/F/T Lego task, then Grandma/Pa's event-driven lobby arrival. An early James call explains the rug prerequisite; the existing slipper is now a visible rug prop. The girls initially roam and create one required prop each; Lego stays packed until the living room is complete, then the girls physically return and tip it out for the library herald — completed 12 October 2026.
 - [ ] Make the transition into the Lego task faster — recorded 10 November 2026.
-- [x] Keep the girls guarding the Lego during hamper search and local retries; repeated entries trigger real pushes without repeating story beats, while the timed return retains early waiting/wagging — corrected 17 November 2026.
+- [x] Keep the girls guarding until the mega-fart sends them away, including search, retries, the timed return and repeat visits; preserve story beats and the actual fart deadline, with early waiting/wagging beside the girls outside the Lego — corrected 17 November 2026.
 - [x] Label the countdown “Farting in…” and restore the smaller directed plume after the timed mega-fart, with a separate quiet 0.23-second CC0 toot recording — updated 17 November 2026.
-- [x] Re-arm a blocked Lego push after Broichan moves one body width and stops inside the circle; keep centre detection, release grace and held-movement escape protection — corrected 17 November 2026.
+- [x] Automatically retry a blocked Lego push after the release grace, even if Broichan stays still inside; prefer another available girl and preserve full-body collision, outward escape and ownership — corrected 17 November 2026.
 - [x] Move Grandpa’s hamper to the boot lobby and reveal a blue waft only while holding C during search/retry, using shared checked navigation; entering sniff range starts eating without a fresh press, and release/pauses hide it — implemented 17 November 2026.
 - [x] Wait beside an actual Lego girl (48-unit centre distance) rather than freezing at the edge of the 240-unit fart range; retain the automatic deadline and full radial effect — corrected 17 November 2026.
 - [x] Integrate the revised Lego panels (empty major/eating intros, one refusal panel directing C sniffing and C lobby scent-search hint) and the living-room “Help” correction and display the requested 10-second automatic fart countdown prominently in large digits, pausing with the challenge — updated 17 November 2026.
@@ -39,6 +39,9 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [ ] List the categories of things that can be left lying around, and separately list the things that could be misplaced in the bedroom wing — recorded 5 September 2026.
 
 - [ ] Develop Lorna’s responses as her window of tolerance narrows beyond the implemented mess-driven drain, Pa’s rug work and Grandma’s one-use conversation reprieve — recorded 5 September 2026.
+
+- [ ] Make the blue hamper scent waft more naturally, and keep its arrows moving at a steady world-space speed independent of Broichan’s movement — requested 17 November 2026.
+- [ ] When Broichan farts without a girl cuddling him, have him get a fright and chase his tail, reflecting his real behaviour — requested 17 November 2026. Exact animation, duration and interaction with the timed mega-fart remain to settle.
 
 ## Controls and display
 

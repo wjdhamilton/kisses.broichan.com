@@ -79,14 +79,16 @@ function eatSuccessfully(game, fps) {
   dismiss(game);
 }
 
-function returnToGirls(game) {
+function returnToGirls(game, { outside = false } = {}) {
   game.run(`{
     const circle=state.girls.playCircle,candidates=[];
-    for(const radius of [0,30,45,60,75,90])for(let index=0;index<32;index++){
+    for(const radius of [0,30,45,60,75,90,105,120])for(let index=0;index<32;index++){
       const angle=index*Math.PI/16;
       candidates.push({x:circle.centre.x+Math.cos(angle)*radius,y:circle.centre.y+Math.sin(angle)*radius});
     }
     const point=candidates.find(p=>canStandAt(p.x,p.y,state.player.radius)
+      &&(!${outside}||(Math.hypot(p.x-circle.centre.x,p.y-circle.centre.y)>=circle.radius+state.player.radius
+        &&state.girls.girls.some(g=>!g.leftPlayArea&&Math.hypot(p.x-g.x,p.y-g.y)<=LEGO_STILTON_CONFIG.waitDistance)))
       &&state.girls.girls.every(g=>g.leftPlayArea||!isSightBlocked(p,g,solids)));
     if(!point)throw new Error('The ordinary Reading Room must have a reachable fart position');
     clearMovementKeys();Object.assign(state.player,point,{action:null,velocity:{x:0,y:0}});
@@ -100,9 +102,18 @@ function sweepEveryBlock(game, fps) {
     game.run(`{
       const block=state.girls.lego.find(block=>block.id==='${id}'),tub=state.girls.tub.position;
       const d=Math.hypot(tub.x-block.x,tub.y-block.y),direction={x:(tub.x-block.x)/d,y:(tub.y-block.y)/d};
-      clearMovementKeys();Object.assign(state.player,{x:block.x-direction.x*26,y:block.y-direction.y*26,
-        facing:direction,velocity:{x:0,y:0},action:null});
+      globalThis.tailApproach={x:block.x-direction.x*26,y:block.y-direction.y*26,facing:direction};
     }`);
+    // Returning girls can cross the next contact point. Wait for the actual
+    // body to clear (using the normal F cuddle escape if needed) before placing
+    // this fixture's player; never create an overlap by teleporting onto her.
+    for(let frame=0;frame<fps*8&&!game.run('canStandAt(tailApproach.x,tailApproach.y,state.player.radius)');frame++){
+      if(game.run('Boolean(state.girls.cuddledBy)'))press(game,'f');
+      game.advance(1/fps,fps);
+    }
+    assert.equal(game.run('canStandAt(tailApproach.x,tailApproach.y,state.player.radius)'),true,
+      `${id} must have a body-clear tail contact point before positioning.`);
+    game.run('clearMovementKeys();Object.assign(state.player,tailApproach,{velocity:{x:0,y:0},action:null})');
     assert.equal(game.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true,
       `${id} needs a real tail approach: ` + game.run('JSON.stringify({player:state.player,girls:state.girls.girls.map(g=>({id:g.id,x:g.x,y:g.y,mode:g.mode})),solids:solids.filter(s=>circleTouchesSolid(state.player.x,state.player.y,state.player.radius,s))})'));
     game.key('t');
@@ -254,7 +265,7 @@ for (const fps of [30, 60, 120]) {
   approachGame.advance(.1, fps); approachGame.keyUp('a');
   assert.deepEqual(approachGame.json('({x:state.player.x,y:state.player.y})'), besideGirls,
     'Once beside the girls Broichan stays and wags even if movement remains held.');
-  returnToGirls(game); game.advance(.1, fps);
+  returnToGirls(game,{outside:true}); game.advance(.1, fps);
   assert.equal(game.run(`${chapter}.waiting`), true, 'Early arrival waits for the same automatic deadline: '
     + game.run('JSON.stringify({player:state.player,girls:state.girls.girls,chapter:state.legoChapter,reachable:girlsInFartRange(state.girls,{origin:state.player,radius:LEGO_STILTON_CONFIG.fartRadius,solids}).map(g=>g.id),blockers:girlsBlockingLegoSweep(state.girls)})'));
   const origin = game.json('({x:state.player.x,y:state.player.y})');

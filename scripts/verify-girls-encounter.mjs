@@ -461,11 +461,9 @@ assert.equal(beginPlayCirclePush(blockedCircle, blockedPushPlayer, { canStand: (
   'The blocked-release grace must leave a real window in which Broichan can walk clear.');
 updateGirls(blockedCircle, 3, { ...pushContext(blockedCircle, blockedPushPlayer) });
 assert.equal(blockedCircle.playCircleReleaseRemaining, 0);
-assert.equal(beginPlayCirclePush(blockedCircle, blockedPushPlayer, { canStand: () => true }).started, false,
-  'After an aborted push no girl can repeatedly reclaim Broichan while he is still inside.');
-blockedPushPlayer.x = 100; blockedPushPlayer.y = -100;
-beginPlayCirclePush(blockedCircle, blockedPushPlayer, { canStand: () => true });
-assert.equal(blockedCircle.playCircleMustExit, false, 'Leaving the circle naturally rearms a future intrusion.');
+assert.equal(beginPlayCirclePush(blockedCircle, blockedPushPlayer, { canStand: () => true }).started, true,
+  'After the full release grace, a dog still inside must receive another checked push.');
+assert.equal(blockedCircle.playCircleMustExit, false, 'The release grace must not grant permanent immunity inside.');
 
 const outsidePlayer = { x: 100, y: 0, radius: 14, velocity: { x: 0, y: 0 } };
 assert.equal(beginPlayCirclePush(guardedCircle, outsidePlayer, { canStand: () => true }).started, false,

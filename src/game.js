@@ -1,8 +1,8 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=32-directed-toot';
-import { createGameHud } from './game-hud.js?v=27-interior-retry';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=33-continuous-guard';
+import { createGameHud } from './game-hud.js?v=28-continuous-guard';
 import { mountGameInput } from './game-input.js?v=6-scent-repeat';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
@@ -24,7 +24,7 @@ import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=34-
 import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=35-any-target-angle";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=57-interior-retry";
+import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=58-continuous-guard";
 import { girlsScenario } from "./girls-scenario.js?v=25-black-cats";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=18-c-search";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=10-black-cats";
@@ -39,7 +39,7 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=4-any-target-angle';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
-import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=6-directed-toot';
+import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=7-guarded-return';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=5-lobby-scent';
 import { createStiltonAudio } from './stilton-audio.js?v=3-quiet-toot';
 import { mountStoryUI } from './story-ui.js?v=11-file-sync';
@@ -2608,6 +2608,8 @@ function updateStiltonScent(dt) {
   const guide = chapter.scentGuide;
   const result = requestActorRoute(guide, chapter.hamper, {
     ignoreActorIds: ['player'], trafficKey: 'stilton-scent', priority: 30,
+    isAllowed: point => !state.girls.playCircle || Math.hypot(point.x - state.girls.playCircle.centre.x,
+      point.y - state.girls.playCircle.centre.y) + 1e-8 >= state.girls.playCircle.radius + player.radius,
     isCurrent: () => state.legoChapter === chapter && chapter.scentGuide === guide
       && heldKeys.has('c') && stiltonScentAvailable(),
   });
@@ -2645,6 +2647,8 @@ function updateLegoGameplay(dt) {
     girls: state.girls, player: state.player, ready: Boolean(state.livingRoomMission?.complete),
     eating: heldKeys.has(LEGO_STILTON_CONFIG.eatKey), inReadingRoom: inRoom,
     allGirlsReachable: blockers > 0 && [...blockerIds].every(id => reachable.some(girl => girl.id === id)),
+    outsideLego: !state.girls.playCircle || Math.hypot(state.player.x - state.girls.playCircle.centre.x,
+      state.player.y - state.girls.playCircle.centre.y) + 1e-8 >= state.girls.playCircle.radius + state.player.radius,
     besideGirls: reachable.some(girl => blockerIds.has(girl.id)
       && Math.hypot(girl.x - state.player.x, girl.y - state.player.y) <= LEGO_STILTON_CONFIG.waitDistance),
     remainingLego: legoRemaining(state.girls), blockers,
@@ -2657,7 +2661,7 @@ function updateLegoGameplay(dt) {
         direction: { x: 1, y: 0 }, radius: LEGO_STILTON_CONFIG.fartRadius, solids, cats: state.cats });
       // Every girl reached by the blast reacts, including a partial group.
       // An actual hit on a Lego girl earns subsequent F; any remaining girls
-      // can then be cleared with the same unaimed area effect.
+      // can then be cleared with subsequent smaller directed F presses.
       return result.affected.some(girl => blockerIds.has(girl.id));
     },
   });
@@ -2833,7 +2837,7 @@ function update(dt) {
   updatePlayer(dt);
   updateFurnitureSupport();
   let protest = { started: false };
-  if (state.girls && (!state.legoChapter || ['waiting', 'try', 'find', 'retry'].includes(state.legoChapter.phase))
+  if (state.girls && (!state.legoChapter || ['waiting', 'try', 'find', 'retry', 'return', 'departing'].includes(state.legoChapter.phase))
     && !state.player.furnitureSurface && !(state.family?.attackRemaining > 0)) {
     protest = beginPlayCirclePush(state.girls, state.player, {
       canStand: (point, radius, ignoredGirlId) => canStandAt(point.x, point.y, radius, { ignoredGirlId }),

@@ -90,11 +90,13 @@ function followScent(game, fps) {
 function clearReadingApproach(game) {
   game.run(`{
     const circle=state.girls.playCircle,candidates=[];
-    for(const radius of [0,30,45,60,75,90])for(let index=0;index<32;index++){
+    for(const radius of [75,90,105,120])for(let index=0;index<32;index++){
       const angle=index*Math.PI/16;
       candidates.push({x:circle.centre.x+Math.cos(angle)*radius,y:circle.centre.y+Math.sin(angle)*radius});
     }
     const point=candidates.find(p=>canStandAt(p.x,p.y,state.player.radius)
+      &&Math.hypot(p.x-circle.centre.x,p.y-circle.centre.y)>=circle.radius+state.player.radius
+      &&state.girls.girls.some(g=>!g.leftPlayArea&&Math.hypot(p.x-g.x,p.y-g.y)<=LEGO_STILTON_CONFIG.waitDistance)
       &&state.girls.girls.every(g=>g.leftPlayArea||!isSightBlocked(p,g,solids)));
     if(!point)throw new Error('The real Reading Room needs an accessible fart waiting point');
     clearMovementKeys();Object.assign(state.player,point,{action:null,velocity:{x:0,y:0},facing:{x:1,y:0}});

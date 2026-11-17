@@ -65,18 +65,33 @@ for (const fps of [30,60,120]) {
   retry.advance(1/fps,fps);
   retry.until('!state.girls.playCirclePush', GIRLS_PROTOTYPE.playCircleApproachWaitLimit+.1, fps);
   assert.equal(retry.run('state.girls.lastPlayCircleRelease.finished'), false);
+  const failedGirl = retry.run('state.girls.lastPlayCircleRelease.girlId');
   retry.run('navigationQueue.request=actualRouteRequest');
-  retry.advance(1, fps);
+  const releaseGrace = retry.run('state.girls.playCircleReleaseRemaining');
+  retry.advance(Math.max(0,releaseGrace-1/fps), fps);
   assert.equal(retry.run('state.girls.playCircleIntrusions'), 1,
-    'A blocked approach cannot repeatedly reclaim Broichan while he stands still.');
-  retry.key('s'); retry.advance(.12, fps); retry.keyUp('s');
+    'A blocked approach must release control throughout the configured grace.');
+  assert.equal(retry.run('playerControlLocked()'),false);
   assert.ok(retry.run(`Math.hypot(state.player.x-state.girls.playCircle.centre.x,
     state.player.y-state.girls.playCircle.centre.y)<state.girls.playCircle.radius`),
-    'The retry moves within the Lego, without crossing its edge.');
-  retry.until("state.legoChapter.phase==='find'", 4, fps);
+    'The failed approach leaves the stationary test dog inside the Lego.');
+  retry.until("state.legoChapter.phase==='find'", 8, fps);
   assert.equal(retry.run('state.girls.playCircleIntrusions'), 2,
-    'Moving to a new interior spot and stopping rearms the physical push.');
+    'An idle dog inside is retried automatically without moving or crossing an edge.');
   assert.equal(retry.run('state.girls.lastPlayCircleRelease.finished'), true);
+  assert.notEqual(retry.run('state.girls.lastPlayCircleRelease.girlId'),failedGirl,
+    'Another available girl gets the next checked approach after a failed handhold.');
+
+  const returning = await libraryGame({x:188,y:1798});
+  returning.run("state.legoChapter.phase='return';state.legoChapter.returnRemaining=.1");
+  returning.advance(1/fps,fps);
+  assert.ok(returning.run('state.girls.playCirclePush'), 'The girls keep guarding during the countdown.');
+  assert.equal(returning.run('state.legoChapter.waiting'),false, 'Trespassing cannot become a safe waiting pose.');
+  returning.until('state.legoChapter.automaticFarts===1',.2,fps);
+  assert.equal(returning.run('state.girls.playCirclePush'),null,
+    'The mega-fart interrupts a real active push when it sends that girl away.');
+  assert.equal(returning.run('girlsFartAvailable(state.girls)'),true);
+  assert.equal(returning.run('state.girls.girls.every(girl=>girl.mode==="reacting")'),true);
 
   // The old axis-only goal join searched roughly 180,000 work units and left
   // Elizabeth waiting for over twelve seconds before aborting this real spot.
@@ -120,6 +135,12 @@ for (const fps of [30,60,120]) {
     state.player.x-state.girls.playCircle.centre.x,state.player.y-state.girls.playCircle.centre.y)
     >=state.girls.playCircle.radius+state.player.radius`),
   'A completed push exits the circle; an unavailable approach grants protected release.');
+  for(let frame=0;frame<fps*10&&!narrow.run('state.girls.playCirclePushFinishedCount');frame++){
+    narrow.advance(1/fps,fps); narrowPoint=checkBodies(narrow,narrowPoint,fps);
+  }
+  assert.ok(narrow.run('state.girls.playCirclePushFinishedCount')>0,
+    'A real narrow approach must recover automatically and eject a stationary dog, not abandon him inside.');
+  assert.equal(narrow.run('state.legoChapter.phase'),'find');
 
   // A duplicate/current-position waypoint is not physical progress. Replans
   // that keep returning it before a blocked leg must not renew the lock.
