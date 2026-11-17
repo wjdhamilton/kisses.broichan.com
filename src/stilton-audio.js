@@ -1,0 +1,123 @@
+// A real CC0 fart recording, with provisional synthesized stomach gurgles.
+// No context is created before unlock(); loading never replays missed sounds.
+export const STILTON_SOUND = Object.freeze({ fartDuration: 0.5, fartVolume: 0.92,
+  fartUrl: new URL('../assets/audio/stilton-fart.wav?v=1-real-recording', import.meta.url).href,
+  gurgleDuration: 0.52, gurgleVolume: 0.2 });
+
+export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) } = {}) {
+  let context = null, muted = false;
+  let fartBuffer = null, fartLoading = null;
+  const active = new Set();
+
+  function loadFart(ctx) {
+    if (fartBuffer) return Promise.resolve(fartBuffer);
+    if (fartLoading?.context === ctx) return fartLoading.promise;
+    const loading = { context: ctx, promise: null };
+    fartLoading = loading;
+    loading.promise = Promise.resolve().then(() => fetchAudio(STILTON_SOUND.fartUrl)).then(response => {
+      if (!response.ok) throw new Error('Fart recording unavailable');
+      return response.arrayBuffer();
+    }).then(bytes => ctx.decodeAudioData(bytes)).then(buffer => {
+      if (context !== ctx) return null;
+      fartBuffer = buffer; return buffer;
+    }).catch(() => null).finally(() => { if (fartLoading === loading) fartLoading = null; });
+    return loading.promise;
+  }
+
+  function unlock() {
+    try {
+      const AudioContextClass = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+      if (!AudioContextClass || muted) return Promise.resolve(false);
+      if (!context || context.state === 'closed') context = new AudioContextClass();
+      const ctx = context;
+      // Resume immediately in the trusted gesture, before fetching/decoding.
+      const resumed = ctx.state === 'running' ? Promise.resolve() : ctx.resume();
+      return Promise.all([resumed, loadFart(ctx)]).then(() => context === ctx && ctx.state === 'running', () => false);
+    } catch { return Promise.resolve(false); }
+  }
+
+  function release(sound) {
+    if (!active.delete(sound)) return;
+    for (const source of sound.sources) {
+      source.onended = null;
+      try { source.stop(); } catch { /* Already ended. */ }
+    }
+    for (const node of sound.nodes) node.disconnect();
+  }
+
+  function stop() { for (const sound of [...active]) release(sound); }
+
+  function sound(duration, volume, { envelope = true } = {}) {
+    if (muted || !context || context.state !== 'running') return null;
+    const entry = { sources: [], nodes: [], output: null, ended: 0 };
+    entry.keep = node => { entry.nodes.push(node); return node; };
+    entry.source = node => {
+      entry.sources.push(node); entry.keep(node);
+      node.onended = () => { if (++entry.ended === entry.sources.length) release(entry); };
+      return node;
+    };
+    entry.output = entry.keep(context.createGain());
+    const now = context.currentTime;
+    if (envelope) {
+      entry.output.gain.setValueAtTime(0.0001, now);
+      entry.output.gain.exponentialRampToValueAtTime(volume, now + 0.025);
+      entry.output.gain.setValueAtTime(volume * 0.8, now + duration * 0.65);
+      entry.output.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    } else entry.output.gain.value = volume;
+    entry.output.connect(context.destination);
+    active.add(entry);
+    return entry;
+  }
+
+  function fart() {
+    if (muted || !context || context.state !== 'running') return false;
+    if (!fartBuffer) { void loadFart(context); return false; }
+    const duration = fartBuffer.duration;
+    const entry = sound(duration, STILTON_SOUND.fartVolume, { envelope: false });
+    if (!entry) return false;
+    try {
+      const now = context.currentTime;
+      const recording = entry.source(context.createBufferSource());
+      recording.buffer = fartBuffer;
+      recording.connect(entry.output);
+      recording.start(now); recording.stop(now + duration);
+      return true;
+    } catch { release(entry); return false; }
+  }
+
+  function gurgle(strength = 0.5) {
+    const amount = Math.max(0, Math.min(1, Number(strength) || 0));
+    const duration = STILTON_SOUND.gurgleDuration;
+    const entry = sound(duration, STILTON_SOUND.gurgleVolume * (0.5 + amount * 0.5));
+    if (!entry) return false;
+    try {
+      const now = context.currentTime;
+      const belly = entry.source(context.createOscillator());
+      const filter = entry.keep(context.createBiquadFilter());
+      belly.type = 'triangle';
+      belly.frequency.setValueAtTime(95, now);
+      belly.frequency.exponentialRampToValueAtTime(215 + amount * 70, now + 0.14);
+      belly.frequency.exponentialRampToValueAtTime(58, now + duration);
+      filter.type = 'lowpass'; filter.frequency.value = 500; filter.Q.value = 3;
+      belly.connect(filter).connect(entry.output);
+      const bubble = entry.source(context.createOscillator());
+      const bubbleGain = entry.keep(context.createGain());
+      bubble.frequency.value = 19 + amount * 9; bubbleGain.gain.value = 40;
+      bubble.connect(bubbleGain).connect(belly.frequency);
+      for (const source of entry.sources) { source.start(now); source.stop(now + duration); }
+      return true;
+    } catch { release(entry); return false; }
+  }
+
+  function dispose() {
+    stop();
+    const previous = context; context = null;
+    fartBuffer = null; fartLoading = null;
+    if (previous && previous.state !== 'closed') return previous.close();
+    return Promise.resolve();
+  }
+
+  return { unlock, fart, gurgle, stop, dispose,
+    setMuted(value) { muted = Boolean(value); if (muted) stop(); },
+    get muted() { return muted; }, get activeCount() { return active.size; } };
+}

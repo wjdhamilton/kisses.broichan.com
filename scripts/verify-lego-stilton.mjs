@@ -1,0 +1,355 @@
+import assert from 'node:assert/strict';
+import { gameHarness } from './lib/game-harness.mjs';
+
+const chapter = 'state.legoChapter';
+const snapshot = `({chapter:state.legoChapter,player:state.player,girls:state.girls,
+  items:state.looseItems,time:state.timeLeft,tolerance:state.tolerance,family:state.family})`;
+const press = (game, key) => { game.key(key); game.keyUp(key); };
+const dismiss = game => game.run('skipStory()');
+
+async function ordinaryGame(fps, { panels = false, drawing } = {}) {
+  const storage = new Map([
+    ['kisses-story-plan-v1', '{"writing":"independent authored plan"}'],
+    ['kisses-story-v1', '{"writing":"independent story copy"}'],
+  ]);
+  const game = await gameHarness('', { storyPanels: panels, storage, drawing });
+  game.until("state.status==='playing'", 30, fps);
+  dismiss(game);
+  game.run('setLornaEnabled(false)');
+  return { game, storage };
+}
+
+// The living-room suite verifies carrying, recruitment and physical repairs.
+// Complete its explicit prerequisites here, retaining the ordinary chapter,
+// shared cast, house, pressure rules and real girls' walk to the Reading Room.
+function finishPreviousChapter(game) {
+  game.run(`Object.assign(state.player,activeLevel.qaSpawns.kitchen,
+      {action:null,velocity:{x:0,y:0}});
+    for(const id of state.livingRoomMission.itemIds){
+      const item=state.looseItems.find(item=>item.id===id);
+      if(item.ownerId)throw new Error('Previous-work fixture cannot steal ownership');
+      item.state='stored';item.ownerId=null;
+    }
+    for(const job of state.furnitureRestoration.jobs)job.restored=true;
+    updateMission(0);`);
+  dismiss(game);
+}
+
+function waitForLego(game, fps) {
+  for (let frame = 0; frame < 120 * fps; frame++) {
+    if (game.run('state.story.active')) dismiss(game);
+    if (game.run("state.status==='playing' && state.girls.legoStage==='out' && state.legoChapter.phase==='try'")) return;
+    game.advance(1 / fps, fps);
+  }
+  assert.fail('The ordinary cast must physically gather and tip the Lego.');
+}
+
+function approachHamper(game) {
+  game.run(`{
+    const hamper=state.legoChapter.hamper;
+    const candidates=[];
+    for(const radius of [32,40,24,48])for(let index=0;index<32;index++){
+      const angle=index*Math.PI/16;
+      candidates.push({x:hamper.x+Math.cos(angle)*radius,y:hamper.y+Math.sin(angle)*radius});
+    }
+    const point=candidates.find(p=>canStandAt(p.x,p.y,state.player.radius)
+      &&!isSightBlocked(p,hamper,solids));
+    if(!point)throw new Error('The hamper must have an actual clear sniffing approach');
+    clearMovementKeys();Object.assign(state.player,point,{action:null,velocity:{x:0,y:0}});
+  }`);
+}
+
+function startEating(game) {
+  approachHamper(game); press(game, 'c'); dismiss(game);
+}
+
+function eatSuccessfully(game, fps) {
+  assert.equal(game.run(`${chapter}.phase`), 'eat');
+  let eating = false;
+  for (let frame = 0; frame < 40 * fps && game.run(`${chapter}.phase==='eat'`); frame++) {
+    const strain = game.run(`${chapter}.strain`);
+    if (!eating && strain < .28) { game.key('e'); eating = true; }
+    if (eating && strain > .6) { game.keyUp('e'); eating = false; }
+    game.advance(1 / fps, fps);
+  }
+  game.keyUp('e');
+  assert.equal(game.run(`${chapter}.phase`), 'return', 'Balanced real eat/release input must finish the cheese.');
+  dismiss(game);
+}
+
+function returnToGirls(game) {
+  game.run(`{
+    const circle=state.girls.playCircle,candidates=[];
+    for(const radius of [0,30,45,60,75,90])for(let index=0;index<32;index++){
+      const angle=index*Math.PI/16;
+      candidates.push({x:circle.centre.x+Math.cos(angle)*radius,y:circle.centre.y+Math.sin(angle)*radius});
+    }
+    const point=candidates.find(p=>canStandAt(p.x,p.y,state.player.radius)
+      &&state.girls.girls.every(g=>g.leftPlayArea||!isSightBlocked(p,g,solids)));
+    if(!point)throw new Error('The ordinary Reading Room must have a reachable fart position');
+    clearMovementKeys();Object.assign(state.player,point,{action:null,velocity:{x:0,y:0}});
+  }`);
+}
+
+function sweepEveryBlock(game, fps) {
+  const ids = game.json('state.girls.lego.map(block=>block.id)');
+  for (const id of ids) {
+    if (game.run(`state.girls.lego.find(block=>block.id==='${id}').tidy`)) continue;
+    game.run(`{
+      const block=state.girls.lego.find(block=>block.id==='${id}'),tub=state.girls.tub.position;
+      const d=Math.hypot(tub.x-block.x,tub.y-block.y),direction={x:(tub.x-block.x)/d,y:(tub.y-block.y)/d};
+      clearMovementKeys();Object.assign(state.player,{x:block.x-direction.x*26,y:block.y-direction.y*26,
+        facing:direction,velocity:{x:0,y:0},action:null});
+    }`);
+    assert.equal(game.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true,
+      `${id} needs a real tail approach: ` + game.run('JSON.stringify({player:state.player,girls:state.girls.girls.map(g=>({id:g.id,x:g.x,y:g.y,mode:g.mode})),solids:solids.filter(s=>circleTouchesSolid(state.player.x,state.player.y,state.player.radius,s))})'));
+    game.key('t');
+    for (let frame = 0; frame < 20 * fps && !game.run(`state.girls.lego.find(block=>block.id==='${id}').tidy`); frame++) {
+      if (game.run('Boolean(state.girls.cuddledBy)')) {
+        game.keyUp('t'); press(game, 'f');
+        game.until('!state.girls.cuddledBy', 4, fps); game.key('t');
+      }
+      if (game.run('state.player.action?.kind!=="sweep"')) game.key('t');
+      game.run(`{
+        const block=state.girls.lego.find(block=>block.id==='${id}'),tub=state.girls.tub.position;
+        const length=Math.hypot(tub.x-block.x,tub.y-block.y);
+        const target={x:block.x-(tub.x-block.x)/length*26,y:block.y-(tub.y-block.y)/length*26};
+        const dx=target.x-state.player.x,dy=target.y-state.player.y,d=Math.hypot(dx,dy);
+        const amount=Math.min(d,WALK_SPEED/${fps});
+        if(d>0)movePlayer(dx/d*amount,dy/d*amount);
+        state.player.velocity={x:0,y:0};
+      }`);
+      game.advance(1 / fps, fps);
+      assert.equal(game.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
+      assert.equal(game.run('state.girls.lego.every(block=>block.tidy||!solids.some(s=>circleTouchesSolid(block.x,block.y,block.radius,s)))'), true);
+    }
+    game.keyUp('t');
+    assert.equal(game.run(`state.girls.lego.find(block=>block.id==='${id}').tidy`), true,
+      `${id} requires actual drawn-tail contact and clear movement into its tub: `
+      +game.run(`JSON.stringify({player:state.player,block:state.girls.lego.find(block=>block.id==='${id}'),tub:state.girls.tub,girls:state.girls.girls.map(g=>({id:g.id,x:g.x,y:g.y,mode:g.mode})),phase:state.legoChapter.phase})`));
+  }
+  assert.deepEqual(game.json('state.girls.lego.map(block=>block.id)'), ids);
+}
+
+for (const fps of [30, 60, 120]) {
+  const { game, storage } = await ordinaryGame(fps);
+  assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
+  approachHamper(game); press(game, 'c');
+  assert.equal(game.run(`${chapter}.phase`), 'waiting', 'Early kitchen exploration cannot start the chapter.');
+  const stored = game.json('state.looseItems.filter(item=>item.state==="stored").map(item=>item.id)');
+  finishPreviousChapter(game);
+  assert.equal(game.run('state.girls.legoStage'), 'gathering');
+  waitForLego(game, fps);
+  assert.equal(game.run(`${chapter}.phase`), 'try');
+  assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'Tipping Lego cannot unlock F.');
+  assert.equal(game.run('state.family.pa.arrived'), false);
+  game.run(`{
+    const towel=state.looseItems.find(item=>item.id==='loose-hand-towel');
+    if(!claimItem(state.player,towel,'player'))throw new Error('A real household carried prop is required');
+  }`);
+  returnToGirls(game);
+  game.key('t');
+  game.until('Boolean(state.girls.playCirclePush)', 3, fps);
+  game.keyUp('t');
+  game.until(`${chapter}.phase==='find'`, 10, fps);
+  assert.ok(game.run('state.girls.playCirclePushFinishedCount') > 0);
+  assert.equal(game.run('state.girls.lastPlayCircleRelease.finished'), true,
+    'Actual paired push and release introduce the search.');
+  assert.equal(game.run('state.player.carryingId'), 'loose-hand-towel');
+  assert.equal(game.run("state.looseItems.find(item=>item.id==='loose-hand-towel').ownerId"), 'player');
+  assert.equal(game.run('legoRemaining(state.girls)'), 12);
+  const household = game.json('state.livingRoomMission.itemIds.map(id=>[id,state.looseItems.find(item=>item.id===id).state])');
+  startEating(game);
+  assert.equal(game.run(`${chapter}.phase`), 'eat');
+  const eatingPosition = game.json('({x:state.player.x,y:state.player.y})');
+  for (const key of ['q', ' ', 'b', 't', 'f']) press(game, key);
+  game.key('w'); game.advance(.1, fps); game.keyUp('w');
+  assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'), eatingPosition);
+  assert.equal(game.run('state.player.carryingId'), 'loose-hand-towel', 'Starting/eating cheese never discards an existing mouth item.');
+  game.key('e'); game.advance(.4, fps);
+  game.run('setControlsOpen(true)');
+  const controlsPause = game.json(snapshot); game.advance(3, fps);
+  assert.deepEqual(game.json(snapshot), controlsPause, 'Controls pauses nausea, eating, gurgles and the whole household.');
+  game.run('setControlsOpen(false)');
+  assert.equal(game.run("heldKeys.has('e')"), false);
+  const bite = game.run(`${chapter}.progress`); game.advance(.2, fps);
+  assert.equal(game.run(`${chapter}.progress`), bite, 'Closing Controls cannot resume a stale held bite.');
+  game.run('document.hidden=true');
+  const hiddenPause = game.json(snapshot); press(game, 'e'); game.advance(3, fps);
+  assert.deepEqual(game.json(snapshot), hiddenPause, 'Hidden tabs freeze all chapter timers and reject challenge input.');
+  game.run('document.hidden=false;storyUI={paused:true,editing:true,render(){}}');
+  const writingPause = game.json(snapshot); press(game, 'e'); game.advance(3, fps);
+  assert.deepEqual(game.json(snapshot), writingPause, 'Writing pauses the challenge and preserves editor-owned input.');
+  game.run('storyUI=null;resumeFromStory()');
+  game.listeners.get('keydown')({key:'e',code:'KeyE',repeat:true,target:{tagName:'CANVAS'},preventDefault(){}});
+  game.advance(.2, fps);
+  assert.equal(game.run(`${chapter}.progress`), bite, 'An OS repeat cannot start eating without a fresh press.');
+  game.key('e');
+  game.until(`${chapter}.phase!=='eat'`, 6, fps); game.keyUp('e');
+  assert.notEqual(game.run(`${chapter}.phase`), 'return', 'Eating without settling must have a real failure.');
+  assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
+  assert.equal(game.run("state.looseItems.find(item=>item.id==='loose-hand-towel').ownerId"), 'player');
+  assert.deepEqual(game.json('state.livingRoomMission.itemIds.map(id=>[id,state.looseItems.find(item=>item.id===id).state])'), household);
+  startEating(game);
+  game.until(`${chapter}.phase==='retry'`, 36, fps);
+  assert.equal(game.run(`${chapter}.lastResult`), 'eating-timeout', 'An abandoned eating attempt has the same local retry route.');
+  assert.equal(game.run(`${chapter}.progress`), 0);
+  assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'An eating timeout cannot award F.');
+  assert.equal(game.run('state.player.carryingId'), 'loose-hand-towel');
+  assert.equal(game.run("state.looseItems.find(item=>item.id==='loose-hand-towel').ownerId"), 'player');
+  startEating(game); eatSuccessfully(game, fps);
+  const lateOrigin = game.json('({x:state.player.x,y:state.player.y})');
+  game.until(`${chapter}.automaticFarts===1`, 24, fps);
+  assert.equal(game.run(`${chapter}.phase`), 'retry', 'A late return has a local retry instead of a restart.');
+  assert.equal(game.run(`${chapter}.lastResult`), 'missed-return');
+  assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'A kitchen fart does not unlock F.');
+  assert.equal(game.run('state.girls.girls.every(girl=>!girl.leftPlayArea)'), true);
+  const lateFog = game.json(`${chapter}.fog.at(-1)`);
+  assert.deepEqual({ x: lateFog.x, y: lateFog.y }, lateOrigin, 'The missed automatic fart occurs at the player, never at a scripted location.');
+  assert.deepEqual(game.json('state.livingRoomMission.itemIds.map(id=>[id,state.looseItems.find(item=>item.id===id).state])'), household);
+  startEating(game); eatSuccessfully(game, fps);
+  const firstTimer = game.run(`${chapter}.returnRemaining`);
+  press(game, 'f'); game.advance(.2, fps);
+  assert.equal(game.run(`${chapter}.automaticFarts`), 1, 'F must not bypass the first successful timed fart, including retries.');
+  assert.ok(game.run(`${chapter}.returnRemaining`) < firstTimer);
+  assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
+  returnToGirls(game); game.advance(.1, fps);
+  assert.equal(game.run(`${chapter}.waiting`), true, 'Early arrival waits for the same automatic deadline: '
+    + game.run('JSON.stringify({player:state.player,girls:state.girls.girls,chapter:state.legoChapter,reachable:girlsInFartRange(state.girls,{origin:state.player,radius:LEGO_STILTON_CONFIG.fartRadius,solids}).map(g=>g.id),blockers:girlsBlockingLegoSweep(state.girls)})'));
+  const origin = game.json('({x:state.player.x,y:state.player.y})');
+  const timer = game.run(`${chapter}.returnRemaining`);
+  game.run('setControlsOpen(true)');
+  const returnPause = game.json(snapshot); game.advance(5, fps);
+  assert.deepEqual(game.json(snapshot), returnPause, 'The return countdown and early waiting pose pause with Controls.');
+  game.run('setControlsOpen(false)');
+  game.advance(Math.max(0, timer - .2), fps);
+  assert.equal(game.run(`${chapter}.automaticFarts`), 1);
+  game.until(`${chapter}.automaticFarts===2`, 1, fps);
+  assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'), origin);
+  assert.equal(game.run('girlsFartAvailable(state.girls)'), true);
+  assert.ok(game.run(`${chapter}.fog.length`) > 0, 'The automatic blast creates a visible radial fog.');
+  assert.equal(game.run('state.family.pa.arrived'), false, 'Dispersing the girls does not finish the Lego.');
+  game.until(`${chapter}.phase==='sweep'`, 20, fps); dismiss(game);
+  game.until('girlsBlockingLegoSweep(state.girls)===0', 20, fps);
+  game.until('state.girls.girls.every(girl=>Math.hypot(girl.x-state.girls.playCircle.centre.x,girl.y-state.girls.playCircle.centre.y)>160)', 30, fps);
+  assert.equal(game.run('legoRemaining(state.girls)'), 12);
+  sweepEveryBlock(game, fps);
+  game.until(`${chapter}.phase==='complete'`, 1, fps);
+  assert.equal(game.run(`${chapter}.phase`), 'complete');
+  assert.equal(game.run('state.householdSequence.parentsReady'), true);
+  assert.equal(game.run('state.player.carryingId'), 'loose-hand-towel');
+  assert.equal(game.run("state.looseItems.find(item=>item.id==='loose-hand-towel').ownerId"), 'player');
+  game.until('state.family.pa.arrived && state.family.grandma.arrived', 20, fps);
+  assert.deepEqual(game.json('state.looseItems.filter(item=>item.state==="stored").map(item=>item.id).filter(id=>'+JSON.stringify(stored)+'.includes(id))'), stored);
+  assert.equal(storage.get('kisses-story-plan-v1'), '{"writing":"independent authored plan"}');
+  assert.equal(storage.get('kisses-story-v1'), '{"writing":"independent story copy"}');
+  press(game, 'r');
+  assert.equal(game.run(`${chapter}.phase`), 'waiting');
+  assert.equal(game.run(`${chapter}.automaticFarts`), 0);
+  assert.equal(game.run(`${chapter}.fog.length`), 0);
+  assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
+}
+
+// Story is an observer of the same ordinary path. Its multi-page sequences
+// and replays cannot substitute for physical refusal, sniffing or eating.
+{
+  const { game } = await ordinaryGame(60, { panels: true });
+  finishPreviousChapter(game);
+  for (let level = 0; level < 3; level++) {
+    const guidance = game.run('currentStoryGuidance().hint');
+    assert.match(guidance, /gather.*tip the Lego out/);
+    assert.match(guidance, /F is still locked/);
+    assert.doesNotMatch(guidance, /press F/i, 'Gathering hints must never send the player to the locked manual fart.');
+    game.run('requestMissionHint()');
+  }
+  assert.equal(game.run('state.story.hintLevels.lego'), 2, 'Check the strongest requested hint as well as the first clue.');
+  for (let frame = 0; frame < 120 * 60 && game.run(`${chapter}.phase==='waiting'`); frame++) {
+    if (game.run('state.story.active')) dismiss(game);
+    game.advance(1 / 60, 60);
+  }
+  assert.equal(game.run(`${chapter}.phase`), 'try');
+  assert.equal(game.run('state.story.active.taskId'), 'lego');
+  const beforePanels = game.json(snapshot);
+  game.advance(2, 60);
+  assert.deepEqual(game.json(snapshot), beforePanels);
+  game.run('advanceStory()');
+  assert.equal(game.run('state.story.active.taskId'), 'lego-try');
+  assert.equal(game.run('state.story.active.index'), 0);
+  game.run('advanceStory()');
+  assert.equal(game.run('state.story.active.index'), 1);
+  game.run('advanceStory(-1)');
+  assert.equal(game.run('state.story.active.index'), 0);
+  dismiss(game);
+  game.run("replayCurrentStory('lego-try')");
+  const replayed = game.json(snapshot); press(game, 'e'); press(game, 'f'); game.advance(3, 60);
+  assert.deepEqual(game.json(snapshot), replayed);
+  dismiss(game);
+  assert.equal(game.run(`${chapter}.phase`), 'try');
+  assert.equal(game.run(`${chapter}.discovered`), false);
+  assert.equal(game.run(`${chapter}.events.some(event=>event.taskId==='lego-try'&&event.type==='complete')`), false);
+  // Explicitly empty panels remain legal. Only presentation is replaced;
+  // the real shared refusal and kitchen C still own their progression.
+  game.run(`globalThis.originalContent=playableStoryContent;
+    playableStoryContent=()=>{
+      const content=JSON.parse(JSON.stringify(originalContent()));
+      for(const task of content.tasks.filter(task=>task.id.startsWith('lego'))){task.intro=[];task.completion=[];}
+      return content;
+    };`);
+  returnToGirls(game); game.key('t');
+  game.until(`${chapter}.phase==='find'`, 10, 60); game.keyUp('t');
+  assert.equal(game.run('state.story.active'), null, 'Empty authored sequences cannot block actual work.');
+  startEating(game);
+  assert.equal(game.run(`${chapter}.phase`), 'eat');
+  assert.equal(game.run('state.story.active'), null);
+  assert.equal(game.run(`${chapter}.progress`), 0, 'Acknowledging an empty eating panel earns no cheese.');
+  press(game, 'r');
+  assert.equal(game.run(`${chapter}.phase`), 'waiting');
+  assert.equal(game.run(`${chapter}.progress`), 0);
+  assert.equal(game.run(`${chapter}.strain`), 0);
+}
+
+// A shared pending approach must release Broichan without crediting a
+// refusal. Walking clear restores a real second attempt in the same game.
+{
+  const { game } = await ordinaryGame(60);
+  finishPreviousChapter(game); waitForLego(game, 60); returnToGirls(game);
+  game.run('globalThis.originalQueueRequest=navigationQueue.request;navigationQueue.request=()=>({status:"pending"})');
+  game.key('t'); game.until('Boolean(state.girls.playCirclePush)', 3, 60); game.keyUp('t');
+  game.until('!state.girls.playCirclePush', 8, 60);
+  assert.equal(game.run('state.girls.lastPlayCircleRelease.aborted'), true);
+  assert.equal(game.run(`${chapter}.phase`), 'try', 'A pending-route timeout does not invent the real refusal.');
+  assert.equal(game.run('playerControlLocked()'), false);
+  game.run(`navigationQueue.request=originalQueueRequest;
+    Object.assign(state.player,activeLevel.qaSpawns.kitchen,{action:null,velocity:{x:0,y:0}});`);
+  game.advance(5, 60);
+  returnToGirls(game); game.key('t');
+  game.until(`${chapter}.phase==='find'`, 12, 60); game.keyUp('t');
+  assert.equal(game.run('state.girls.lastPlayCircleRelease.finished'), true);
+}
+
+// Browsers can issue throttled animation frames while a tab is hidden. Those
+// frames must not turn the first visible frame into an early automatic fart.
+{
+  const drawing = new Proxy({
+    measureText: value => ({ width: String(value).length * 6 }),
+    createRadialGradient: () => ({ addColorStop() {} }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  const { game } = await ordinaryGame(60, { drawing });
+  game.run(`Object.assign(state.player,activeLevel.qaSpawns.kitchen,{action:null,velocity:{x:0,y:0}});
+    Object.assign(state.legoChapter,{phase:'return',returnRemaining:0.02});
+    document.hidden=true;onGameVisibilityChange();frame(1000);frame(2000);`);
+  assert.equal(game.run(`${chapter}.returnRemaining`), .02);
+  assert.equal(game.run(`${chapter}.automaticFarts`), 0);
+  game.run('document.hidden=false;onGameVisibilityChange();frame(3000)');
+  assert.equal(game.run(`${chapter}.returnRemaining`), .02,
+    'The actual visibility handler excludes hidden wall time even after a background RAF.');
+  assert.equal(game.run(`${chapter}.automaticFarts`), 0,
+    'Returning to the tab cannot immediately spend the last 20ms of the countdown.');
+  game.run('frame(3010)');
+  assert.ok(Math.abs(game.run(`${chapter}.returnRemaining`) - .01) < 1e-8);
+  game.run('frame(3025)');
+  assert.equal(game.run(`${chapter}.automaticFarts`), 1, 'The same deadline resumes on subsequent visible frames.');
+}
+
+console.log('Lego/Stilton chapter PASS: ordinary physical gathering/refusal, early search/F gates, real eat/settle retry, late and early timed automatic farts at actual locations, pause/repeat/release/restart, actual tail collection, family handoff and independent saved writing at 30/60/120 fps.');

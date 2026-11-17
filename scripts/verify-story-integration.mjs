@@ -71,10 +71,19 @@ for (const fps of [30, 60, 120]) {
   assert.match(game.element('#mission-context').textContent, /gathering.*tip the Lego out/,
     'Authored hints must retain the live explanation while Lego is not ready.');
   dismiss(game);
-  game.run("state.girls.legoStage='out';updateMission(0);syncStoryGuidance();");
-  assert.equal(game.run('currentStoryTaskId()'), 'lego');
+  game.run('Object.assign(state.player,activeLevel.qaSpawns.kitchen,{action:null,velocity:{x:0,y:0}})');
+  game.until("state.legoChapter.phase==='try'", 120, fps);
+  assert.equal(game.run('state.story.active.taskId'), 'lego', 'The major Lego introduction follows the actual tip.');
+  dismiss(game);
+  game.run('syncStoryGuidance()');
+  assert.equal(game.run('currentStoryTaskId()'), 'lego-try');
   assert.equal(game.run('storyOverlayPaused()'), false, 'The camera cue is not a second Lego story transition.');
   game.run("state.status='playing';state.cameraCue=null;for(const block of state.girls.lego)block.tidy=true;updateMission(0);syncStoryGuidance();");
+  assert.equal(game.run('state.householdSequence.parentsReady'), false,
+    'Lego flags alone cannot bypass the ordinary Stilton chapter.');
+  // This existing presentation fixture now enters its post-chapter state
+  // explicitly. Real challenge/tail progression is in verify-lego-stilton.
+  game.run("state.legoChapter.phase='complete';state.legoChapter.fartUnlocked=true;state.girls.fartUnlocked=true;updateMission(0);syncStoryGuidance();");
   assert.equal(game.run('currentStoryTaskId()'), 'family');
   assert.equal(game.run('state.bedroomStealth.phase'), 'waiting-for-pa');
   assert.equal(game.run('state.family.pa.recruited'), false);

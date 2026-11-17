@@ -100,6 +100,8 @@ export function beginPlayCirclePush(encounter, player, { canStand, onMessage } =
     approachReplanRemaining: 0,
     approachSelected: false,
     approachIdleFor: 0,
+    contacted: false,
+    moved: 0,
   };
   cancelGirlNavigation(girl);
   girl.mode = 'restraining';
@@ -114,17 +116,33 @@ export function girlsRestrainingPlayer(encounter) {
   return Boolean(encounter?.playCirclePush);
 }
 
-function finishPlayCirclePush(encounter, player, girl, push, onMessage) {
+function recordPlayCircleRelease(encounter, player, girl, push, finished, context) {
+  const released = {
+    girlId: girl.id,
+    finished,
+    aborted: !finished,
+    contacted: push.contacted,
+    moved: push.moved,
+    position: { x: player.x, y: player.y },
+  };
+  encounter.lastPlayCircleRelease = released;
+  if (finished) encounter.playCirclePushFinishedCount = (encounter.playCirclePushFinishedCount ?? 0) + 1;
+  context.onPlayCircleReleased?.(released, girl);
+  return released;
+}
+
+function finishPlayCirclePush(encounter, player, girl, push, context) {
   encounter.playCirclePush = null;
   player.velocity = { x: 0, y: 0 };
   girl.playReturnFacing = push.returnFacing;
   girl.speech = 'Stay out of our game!';
   girl.speechRemaining = 1.8;
   startRoute(girl, 'returning-from-push', [push.returnPosition]);
-  onMessage?.(`${girl.label} releases Broichan outside the play circle.`);
+  context.onMessage?.(`${girl.label} releases Broichan outside the play circle.`);
+  return recordPlayCircleRelease(encounter, player, girl, push, true, context);
 }
 
-function abortBlockedPlayCirclePush(encounter, player, girl, push, onMessage) {
+function abortBlockedPlayCirclePush(encounter, player, girl, push, context) {
   encounter.playCirclePush = null;
   encounter.playCircleReleaseRemaining = GIRLS_PROTOTYPE.playCircleReleaseGrace;
   encounter.playCircleMustExit = true;
@@ -133,16 +151,17 @@ function abortBlockedPlayCirclePush(encounter, player, girl, push, onMessage) {
   girl.speech = 'The way is blocked — go!';
   girl.speechRemaining = 1.8;
   startRoute(girl, 'returning-from-push', [push.returnPosition]);
-  onMessage?.(`${girl.label} lets go because the way out is blocked.`);
+  context.onMessage?.(`${girl.label} lets go because the way out is blocked.`);
+  return recordPlayCircleRelease(encounter, player, girl, push, false, context);
 }
 
-function waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, onMessage) {
+function waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context) {
   push.blockedFor = (push.blockedFor ?? 0) + dt;
   if (push.blockedFor < GIRLS_PROTOTYPE.playCircleBlockedAbortDelay) {
     return { active: true, moved: 0, waiting: true };
   }
-  abortBlockedPlayCirclePush(encounter, player, girl, push, onMessage);
-  return { active: false, moved: 0, waiting: false, aborted: true };
+  const released = abortBlockedPlayCirclePush(encounter, player, girl, push, context);
+  return { active: false, moved: 0, waiting: false, aborted: true, released };
 }
 
 /** Move the restraining girl into contact, then move both actors together. */
@@ -162,8 +181,8 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
     }
     push.approachIdleFor = (push.approachIdleFor ?? 0) + dt;
     if (push.approachIdleFor + 1e-9 >= GIRLS_PROTOTYPE.playCircleApproachWaitLimit) {
-      abortBlockedPlayCirclePush(encounter, player, girl, push, context.onMessage);
-      return { active: false, moved: 0, waiting: false, aborted: true };
+      const released = abortBlockedPlayCirclePush(encounter, player, girl, push, context);
+      return { active: false, moved: 0, waiting: false, aborted: true, released };
     }
     let contactPoint = contactPointFor(player, push.direction, contactDistance);
     if (push.approachPendingPoint) {
@@ -191,11 +210,12 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
     }
     if (push.approachRoute?.length === 0 && distance(girl, contactPoint) <= 0.001) {
       push.phase = 'pushing';
+      push.contacted = true;
       girl.facing = { ...push.direction };
       return { active: true, moved: 0 };
     }
     const waypoint = push.approachRoute?.[push.approachIndex];
-    if (!waypoint) return waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context.onMessage);
+    if (!waypoint) return waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context);
     const delta = { x: waypoint.x - girl.x, y: waypoint.y - girl.y };
     const remaining = Math.hypot(delta.x, delta.y);
     const direction = normalise(delta);
@@ -211,20 +231,21 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
       if (remaining <= step + 0.001) push.approachIndex += 1;
       if (distance(girl, contactPoint) <= 0.001) {
         push.phase = 'pushing';
+        push.contacted = true;
         girl.facing = { ...push.direction };
         context.onMessage?.(`${girl.label} has hold of Broichan and is pushing him out.`);
       }
       return { active: true, moved: 0 };
     }
     push.approachRoute = null;
-    return waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context.onMessage);
+    return waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context);
   }
 
   const delta = { x: push.target.x - player.x, y: push.target.y - player.y };
   const remaining = Math.hypot(delta.x, delta.y);
   if (remaining <= 0.001) {
-    finishPlayCirclePush(encounter, player, girl, push, context.onMessage);
-    return { active: false, moved: 0, finished: true };
+    const released = finishPlayCirclePush(encounter, player, girl, push, context);
+    return { active: false, moved: 0, finished: true, released };
   }
   const direction = normalise(delta);
   const step = Math.min(remaining, GIRLS_PROTOTYPE.playCirclePushSpeed * dt);
@@ -241,10 +262,12 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
   }).every(Boolean);
   const girlClear = canGirlTraverse(girl, girl, nextGirl, encounter, { ...context, ignorePlayerForGirlId: girl.id });
   if (!playerClear || !girlClear) {
-    return waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context.onMessage);
+    return waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context);
   }
 
   push.blockedFor = 0;
+  push.contacted = true;
+  push.moved = (push.moved ?? 0) + step;
   player.x = nextPlayer.x;
   player.y = nextPlayer.y;
   player.facing = { ...direction };
@@ -254,8 +277,8 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
   girl.y = nextGirl.y;
   girl.facing = { ...direction };
   if (remaining <= step + 0.001) {
-    finishPlayCirclePush(encounter, player, girl, push, context.onMessage);
-    return { active: false, moved: step, finished: true };
+    const released = finishPlayCirclePush(encounter, player, girl, push, context);
+    return { active: false, moved: step, finished: true, released };
   }
   return { active: true, moved: step };
 }

@@ -77,3 +77,26 @@ the previous longer unfa recording, which James found too much like a squeal.
 One stun plays the local recording once at a provisional 55% gain. Loading or
 unlocking audio never replays an old impact. Master mute and existing effects
 stop controls apply. Other temporary synthesized character effects are unchanged.
+
+## Stinky Stilton fart — real recording
+
+`stilton-fart.wav` comes from **“Fart 2” by Sadiquecat**. The author describes
+recording their own fart with a Zoom H2N. This replaces the chapter's temporary
+synthesized fart; stomach gurgles remain synthesized.
+
+- Source: [Fart 2 on Freesound](https://freesound.org/people/Sadiquecat/sounds/790551/).
+- Licence: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), explicitly stated on the source page.
+- Retrieved 17 November 2026 from the public high-quality preview:
+  https://cdn.freesound.org/previews/790/790551_5287430-hq.mp3
+- Edits: decoded/downmixed to mono PCM16 at 48 kHz; kept the first 0.5 seconds
+  containing the natural low burst and sputtering tail, removing trailing room
+  tone. Normalized the peak to 96%, with 3 ms fade-in and 8 ms fade-out.
+  Natural pitch and timing are unchanged; no synthesized fart is mixed in.
+- Bundled WAV SHA-256: `a1068d577acb25de0254876d6afa545d0589474a4aa4ca3da50873326e6c5f89`.
+
+One emitted fart plays the local recording once at a provisional 92% gain.
+The WAV peaks at 96%, so the output peaks below 89% without clipping, and is
+prominent beside the existing effects. Trusted input warms its decoded buffer;
+late loading never replays a fart that already happened. Pause, master mute,
+hidden tabs and Restart stop active playback. Final listening level remains
+provisional.

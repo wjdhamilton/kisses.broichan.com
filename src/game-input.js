@@ -14,8 +14,15 @@ export function mountGameInput(runtime) {
   } = runtime;
 
   window.addEventListener("keydown", (event) => {
-    if (runtime.editingFurniture || runtime.storyPaused) return;
+    if (runtime.editingFurniture || runtime.storyPaused || document.hidden) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key.toLowerCase() === runtime.stiltonEatKey && controlsPanel.hidden) {
+      if (runtime.state.legoChapter?.phase === 'eat') {
+        event.preventDefault();
+        if (!event.repeat) heldKeys.add(runtime.stiltonEatKey);
+      }
+      return;
+    }
     // During play, Space always belongs to Broichan, including when the help
     // button still has keyboard focus. Suppress the browser's button click.
     if (event.code === "Space" && controlsPanel.hidden) {
@@ -72,6 +79,7 @@ export function mountGameInput(runtime) {
   });
 
   window.addEventListener("keyup", (event) => {
+    if (event.key.toLowerCase() === runtime.stiltonEatKey) heldKeys.delete(runtime.stiltonEatKey);
     if (event.code === "Space" || event.key.toLowerCase() === 'c') {
       if (!runtime.editingFurniture && !runtime.storyPaused && controlsPanel.hidden
         && !event.altKey && !event.ctrlKey && !event.metaKey) event.preventDefault();
@@ -107,6 +115,7 @@ export function mountGameInput(runtime) {
     cancelCharacterAction();
     choir.stop();
     broichanCall.stop();
+    runtime.stiltonAudio?.stop();
   });
   for (const button of actionButtons) {
     button.addEventListener("click", () => {

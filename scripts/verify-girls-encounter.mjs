@@ -1343,6 +1343,10 @@ const columboFartGame = await gameHarness('');
 finishOrdinaryOpening(columboFartGame);
 columboFartGame.run('requestGirlsLego(state.girls); for(let frame=0;frame<60*60&&state.girls.legoStage!=="out";frame++)update(1/60)');
 assert.equal(columboFartGame.run('state.girls.legoStage'), 'out', 'The real F regression requires the Lego activity to have started.');
+// This cat-transport regression uses later F after the automatic Stilton gate;
+// retain active girls and Columbo to test that subsequent shared reaction.
+columboFartGame.run(`Object.assign(state.legoChapter,{
+  phase:'sweep',currentSubtaskId:'lego-sweep',fartUnlocked:true});state.girls.fartUnlocked=true`);
 const columboFartState = columboFartGame.run('state');
 const columboAtLego = columboFartState.cats.cats.find(cat => cat.id === 'ginger-cat');
 columboAtLego.mode = 'carried';

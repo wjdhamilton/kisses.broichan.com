@@ -425,7 +425,11 @@ for (const fps of [30, 120]) {
   assert.deepEqual(game.json('state.catChallenge.deliveredIds'), delivered, 'Lucy does not abandon the mandatory Lego play to collect another cat.');
   assert.equal(game.run('state.cats.cats.some(cat=>cat.carriedBy==="lucy")'), false);
   game.run(`Object.assign(state.player,state.girls.config.playerSpawn,{
-    facing:{...state.girls.config.playerFacing},action:null,velocity:{x:0,y:0}})`);
+    facing:{...state.girls.config.playerFacing},action:null,velocity:{x:0,y:0}});
+    // The optional-job fixture resumes after Stilton's automatic gate. Keep
+    // its active girls to exercise subsequent real F and Lucy cat transport.
+    Object.assign(state.legoChapter,{phase:'sweep',currentSubtaskId:'lego-sweep',fartUnlocked:true});
+    state.girls.fartUnlocked=true`);
   game.key('f'); game.advance(FART_EMIT_TIME + .04, fps); game.keyUp('f');
   game.until('state.girls.girls.find(girl=>girl.id==="lucy").leftPlayArea', 20, fps);
   game.run('leaveCatEncounter()');

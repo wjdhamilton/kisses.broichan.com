@@ -1,0 +1,226 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gameHarness } from './lib/game-harness.mjs';
+import { drawStiltonHamper, drawStiltonFog, drawStiltonMeter } from '../src/stilton-presentation.js';
+import { createStiltonAudio, STILTON_SOUND } from '../src/stilton-audio.js';
+
+// Inspect native canvas commands rather than substituting another renderer.
+function drawingFixture() {
+  const calls = [], gradients = [];
+  const context = new Proxy({}, {
+    get: (target, name) => target[name] ?? ((...args) => {
+      calls.push([name, ...args]);
+      for (const value of args) if (typeof value === 'number') assert.ok(Number.isFinite(value), `${name} has finite coordinates.`);
+      if (name === 'createLinearGradient' || name === 'createRadialGradient') {
+        const gradient = { kind: name, args, stops: [], addColorStop(at, colour) { this.stops.push([at, colour]); } };
+        gradients.push(gradient); return gradient;
+      }
+      if (name === 'measureText') return { width: String(args[0]).length * 6 };
+    }),
+    set(target, name, value) { target[name] = value; calls.push(['set', name, value]); return true; },
+  });
+  return { context, calls, gradients };
+}
+
+{
+  const { context, calls } = drawingFixture();
+  const hamper = { x: 1260, y: 1553.3333333333, active: true, discovered: true, time: 1 };
+  const before = structuredClone(hamper);
+  drawStiltonHamper(context, hamper);
+  assert.deepEqual(hamper, before, 'Drawing cannot discover the hamper or change challenge state.');
+  assert.ok(calls.some(call => call[0] === 'translate' && call[1] === hamper.x && call[2] === hamper.y));
+  const labels = calls.filter(call => call[0] === 'fillText').map(call => call[1]);
+  assert.ok(labels.includes("GRANDPA'S HAMPER"));
+  assert.ok(labels.some(label => label.includes('C') && label.includes('TRY AGAIN')), 'The local retry remains visible at the real hamper.');
+}
+
+for (const [width, height] of [[1000, 800], [360, 640]]) {
+  const { context, calls, gradients } = drawingFixture();
+  const options = { width, height, phase: 'eat', progress: 0.6, strain: 0.2,
+    time: 1, controls: 'Hold E · eat / release · settle stomach' };
+  const before = structuredClone(options);
+  drawStiltonMeter(context, options);
+  assert.deepEqual(options, before);
+  assert.ok(calls.some(call => call[0] === 'clip'), 'The liquid is contained by the stomach silhouette.');
+  assert.deepEqual(gradients.find(gradient => gradient.kind === 'createLinearGradient').stops,
+    [[0, '#90dc70'], [1, '#278e9b']], 'The stomach fills with green-blue liquid.');
+  const labels = calls.filter(call => call[0] === 'fillText').map(call => call[1]);
+  assert.ok(labels.includes('Stomach 60%')); assert.ok(labels.includes('Queasiness'));
+  assert.ok(labels.includes(options.controls), 'The playable eating control appears beside its meters.');
+  const labelPositions = calls.filter(call => call[0] === 'fillText');
+  assert.ok(labelPositions.every(call => call[2] >= 0 && call[2] < width && call[3] > 0 && call[3] < height),
+    'Desktop and portrait meters stay inside the viewport.');
+  calls.length = 0;
+  drawStiltonMeter(context, { width, height, phase: 'return', progress: 1, remaining: 2.25,
+    message: 'Waiting and wagging…', controls: 'The first fart is automatic · F locked' });
+  assert.ok(calls.some(call => call[0] === 'fillText' && call[1] === 'Automatic fart: 2.3s'));
+  assert.ok(calls.some(call => call[0] === 'fillText' && call[1] === 'Waiting and wagging…'));
+  calls.length = 0; drawStiltonMeter(context, { width, height, visible: false });
+  assert.equal(calls.length, 0, 'An inactive stomach meter draws nothing.');
+}
+
+{
+  const states = [0.05, 0.65, 1.4, 2.9].map(age => {
+    const fixture = drawingFixture();
+    drawStiltonFog(fixture.context, { x: 317, y: 629, age, radius: 240, duration: 3.2 });
+    const gradient = fixture.gradients.find(item => item.kind === 'createRadialGradient');
+    assert.deepEqual(fixture.calls.find(call => call[0] === 'translate'), ['translate', 317, 629],
+      'The cloud remains centred on the emitted fart, with no directional movement.');
+    assert.ok(fixture.calls.some(call => call[0] === 'arc' && call[1] === 0 && call[2] === 0 && call[4] === 0 && call[5] === Math.PI * 2),
+      'The smoke-bomb footprint is a complete circle.');
+    return { radius: gradient.args[5], alpha: Number(gradient.stops[0][1].match(/,([0-9.]+)\)/)[1]) };
+  });
+  assert.ok(states[0].radius < states[1].radius && states[1].radius < states[2].radius, 'Green fog visibly expands.');
+  assert.equal(states[2].radius, 240); assert.equal(states[3].radius, 240);
+  assert.ok(states[3].alpha < states[2].alpha, 'The expanded cloud fades away.');
+  for (const age of [-1, 3.2, 5]) {
+    const fixture = drawingFixture(); drawStiltonFog(fixture.context, { x: 317, y: 629, age, duration: 3.2 });
+    assert.equal(fixture.calls.length, 0, 'Expired/not-yet-emitted clouds draw nothing.');
+  }
+}
+
+const previousAudioContext = globalThis.AudioContext, contexts = [], nodes = [];
+const fartBytes = readFileSync(new URL('../assets/audio/stilton-fart.wav', import.meta.url));
+assert.equal(fartBytes.toString('ascii', 0, 4), 'RIFF'); assert.equal(fartBytes.toString('ascii', 8, 12), 'WAVE');
+assert.equal(fartBytes.readUInt16LE(20), 1); assert.equal(fartBytes.readUInt16LE(22), 1);
+assert.equal(fartBytes.readUInt32LE(24), 48000); assert.equal(fartBytes.readUInt16LE(34), 16);
+assert.equal(fartBytes.readUInt32LE(40) / 2 / 48000, STILTON_SOUND.fartDuration);
+assert.equal(fartBytes.readInt16LE(44), 0); assert.equal(fartBytes.readInt16LE(fartBytes.length - 2), 0);
+let peak = 0, power = 0;
+for (let offset = 44; offset < fartBytes.length; offset += 2) {
+  const value = fartBytes.readInt16LE(offset); peak = Math.max(peak, Math.abs(value)); power += value * value;
+}
+assert.ok(peak > 30000 && peak < 32000, 'The actual recording has a prominent, unclipped normalized peak.');
+assert.ok(Math.sqrt(power / ((fartBytes.length - 44) / 2)) > 4000, 'The bundled WAV contains an audible recording.');
+const decodedRecording = { duration: STILTON_SOUND.fartDuration };
+let fetches = 0, decodes = 0;
+const recordingResponse = () => ({ ok: true,
+  arrayBuffer: async () => fartBytes.buffer.slice(fartBytes.byteOffset, fartBytes.byteOffset + fartBytes.byteLength) });
+const fetchAudio = async url => {
+  assert.match(url, /stilton-fart\.wav/); fetches++; return recordingResponse();
+};
+class AudioParamFixture {
+  value = 0; events = [];
+  setValueAtTime(...args) { this.events.push(['set', ...args]); }
+  exponentialRampToValueAtTime(...args) { this.events.push(['exponential', ...args]); }
+  linearRampToValueAtTime(...args) { this.events.push(['linear', ...args]); }
+}
+class AudioNodeFixture {
+  gain = new AudioParamFixture(); frequency = new AudioParamFixture(); Q = new AudioParamFixture();
+  starts = []; stops = []; connections = [];
+  constructor(kind) { this.kind = kind; nodes.push(this); }
+  connect(other) { this.connections.push(other); return other; }
+  disconnect() { this.disconnected = true; }
+  start(...args) { this.starts.push(args); }
+  stop(...args) { this.stops.push(args); }
+}
+class AudioContextFixture {
+  currentTime = 10; sampleRate = 200; state = 'suspended'; destination = {};
+  constructor() { contexts.push(this); }
+  resume() { this.state = 'running'; return Promise.resolve(); }
+  close() { this.state = 'closed'; return Promise.resolve(); }
+  createGain() { return new AudioNodeFixture('gain'); }
+  createOscillator() { return new AudioNodeFixture('oscillator'); }
+  createBufferSource() { return new AudioNodeFixture('recording'); }
+  createBiquadFilter() { return new AudioNodeFixture('filter'); }
+  decodeAudioData(bytes) {
+    assert.deepEqual(Buffer.from(bytes), fartBytes); decodes++; return Promise.resolve(decodedRecording);
+  }
+}
+
+try {
+  globalThis.AudioContext = AudioContextFixture;
+  const audio = createStiltonAudio({ fetchAudio });
+  assert.equal(contexts.length, 0, 'Constructing the game must not create an audio context.');
+  assert.equal(audio.fart(), false); assert.equal(audio.gurgle(), false);
+  assert.equal(contexts.length, 0, 'Automatic sounds cannot queue before the first trusted gesture.');
+  await Promise.all([audio.unlock(), audio.unlock()]);
+  assert.equal(contexts.length, 1); assert.equal(fetches, 1); assert.equal(decodes, 1,
+    'Concurrent trusted gestures share one fetched/decoded real recording.');
+  assert.equal(nodes.length, 0, 'Unlocking never replays missed effects.');
+  assert.equal(audio.fart(), true); assert.equal(audio.activeCount, 1);
+  const fartSources = nodes.filter(node => node.starts.length);
+  assert.equal(fartSources.length, 1, 'A fart plays exactly one real recording.');
+  assert.equal(fartSources[0].buffer, decodedRecording);
+  assert.equal(fartSources[0].kind, 'recording');
+  assert.equal(nodes.some(node => node.kind === 'oscillator'), false, 'No oscillator may substitute for the real fart.');
+  assert.equal(fartSources[0].loop ?? false, false, 'The recording plays once, without artificial looping.');
+  assert.ok(fartSources.every(node => node.starts[0][0] === 10 && node.stops[0][0] === 10 + STILTON_SOUND.fartDuration));
+  const fartGain = nodes.find(node => node.kind === 'gain');
+  assert.equal(fartGain.gain.value, STILTON_SOUND.fartVolume, 'The recording retains its natural envelope at the configured loud gain.');
+  audio.stop(); assert.equal(audio.activeCount, 0);
+  assert.ok(nodes.every(node => node.disconnected), 'Stopping releases every audio connection.');
+  assert.ok(fartSources.every(node => node.stops.at(-1).length === 0), 'Pause stops sound immediately rather than leaving scheduled audio.');
+  assert.equal(audio.gurgle(0.7), true); assert.equal(audio.activeCount, 1);
+  const gurgleSources = nodes.filter(node => node.starts.length && !node.disconnected);
+  assert.ok(gurgleSources.some(node => node.type === 'triangle'), 'Eating has its own gurgling voice.');
+  for (const source of gurgleSources) source.onended();
+  assert.equal(audio.activeCount, 0, 'Natural sound completion releases its nodes.');
+  assert.equal(audio.fart(), true); audio.setMuted(true);
+  assert.equal(audio.activeCount, 0); assert.equal(audio.muted, true);
+  assert.equal(audio.fart(), false); assert.equal(audio.gurgle(), false);
+  audio.setMuted(false); contexts[0].state = 'suspended';
+  const previousNodeCount = nodes.length;
+  assert.equal(audio.fart(), false); assert.equal(audio.gurgle(), false);
+  await audio.unlock(); assert.equal(nodes.length, previousNodeCount, 'Resuming a browser context cannot replay an earlier automatic sound.');
+  assert.equal(fetches, 1, 'Pause and resume reuse the warmed recording.');
+  assert.equal(audio.fart(), true); await audio.dispose();
+  assert.equal(audio.activeCount, 0); assert.equal(contexts[0].state, 'closed');
+  let attempts = 0;
+  const retry = createStiltonAudio({ fetchAudio: async url => {
+    if (++attempts === 1) throw new Error('temporary network failure'); return fetchAudio(url);
+  } });
+  await retry.unlock();
+  const beforeMissing = nodes.length;
+  assert.equal(retry.fart(), false, 'A missing sample cannot substitute a synthesized fart or block play.');
+  assert.equal(nodes.length, beforeMissing, 'A failed sample load does not schedule any audio.');
+  await retry.unlock(); assert.equal(retry.fart(), true, 'Later input can retry loading the real recording.');
+  await retry.dispose();
+  let finishFetch;
+  const late = createStiltonAudio({ fetchAudio: () => new Promise(resolve => { finishFetch = resolve; }) });
+  const loading = late.unlock(); await Promise.resolve(); await late.dispose();
+  const beforeLate = nodes.length;
+  finishFetch(recordingResponse());
+  assert.equal(await loading, false, 'Disposal invalidates a pending decode/unlock.');
+  assert.equal(late.fart(), false); assert.equal(nodes.length, beforeLate, 'Late loading cannot resurrect a disposed sound.');
+} finally { globalThis.AudioContext = previousAudioContext; }
+
+// Exercise the production callbacks used by panels, Controls, editing, blur
+// and Restart. The harness replaces browser scheduling, not game pause logic.
+{
+  const fixture = drawingFixture();
+  const game = await gameHarness('?stage=rug', { drawing: fixture.context });
+  game.run(`globalThis.stiltonStops=0;globalThis.stiltonFarts=0;
+    stiltonAudio.stop=()=>{stiltonStops++};stiltonAudio.fart=()=>{stiltonFarts++;return true};`);
+  for (const callback of ['pauseForStory()', 'setControlsOpen(true)', 'setFurnitureEditing(true)', 'resetGame()']) {
+    const before = game.run('stiltonStops'); game.run(callback);
+    assert.ok(game.run('stiltonStops') > before, `${callback} stops chapter effects.`);
+  }
+  game.run('setFurnitureEditing(false)');
+  const beforeBlur = game.run('stiltonStops'); game.listeners.get('blur')();
+  assert.ok(game.run('stiltonStops') > beforeBlur, 'Losing focus stops chapter effects.');
+  const beforeHidden = game.run('stiltonStops');
+  game.run('document.hidden=true;onGameVisibilityChange()');
+  assert.ok(game.run('stiltonStops') > beforeHidden, 'The real hidden-tab handler stops chapter effects.');
+  game.run('document.hidden=false;onGameVisibilityChange()');
+  game.run('setFurnitureEditing(false);setControlsOpen(false);skipStory();recordFartEffect({x:317,y:629})');
+  assert.equal(game.run('stiltonFarts'), 1, 'An emitted fart starts exactly one sound.');
+  assert.deepEqual(game.json('state.legoChapter.fog.at(-1)'), { x: 317, y: 629, age: 0, duration: 3.2, radius: 240 },
+    'The effect records its actual emission position, separately from later player movement.');
+  game.run("state.legoChapter.phase='eat';state.legoChapter.progress=.6;state.legoChapter.strain=.2;draw()");
+  const sceneLabels = fixture.calls.filter(call => call[0] === 'fillText').map(call => call[1]);
+  assert.ok(sceneLabels.includes("GRANDPA'S HAMPER"), 'The actual scene draws the chapter hamper.');
+  assert.ok(sceneLabels.includes('Stomach 60%'), 'The actual scene draws the active stomach meter.');
+  assert.ok(fixture.gradients.some(gradient => gradient.kind === 'createRadialGradient'), 'The actual scene draws emitted smoke.');
+  game.run('setSoundMuted(true)'); assert.equal(game.run('stiltonAudio.muted'), true);
+  game.run('resetGame()'); assert.equal(game.run('stiltonAudio.muted'), true, 'Restart retains the master mute preference.');
+  assert.equal(game.run('state.legoChapter.fog.length'), 0, 'Restart discards transient smoke.');
+}
+const gameSource = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+const visibilityHook = gameSource.slice(gameSource.indexOf('function onGameVisibilityChange()'), gameSource.indexOf("window.addEventListener('pagehide'"));
+assert.match(visibilityHook, /if \(document\.hidden\)[\s\S]*stiltonAudio\.stop\(\)/,
+  'Hidden-tab handling must stop sounds as well as pause chapter simulation.');
+assert.match(visibilityHook, /addEventListener\?\.\('visibilitychange', onGameVisibilityChange\)/,
+  'The browser visibility event must use the tested pause handler.');
+assert.match(gameSource, /onPause:\s*pauseForStory/, 'Story editor and preview pauses use the tested sound-stop callback.');
+console.log('Stilton presentation PASS: responsive green-blue stomach and controls, hamper retry cue, circular expanding/fading smoke at the real origin; real CC0 WAV decode/play, loading/retry, no synthetic fart, gurgle, completion, stop, mute/dispose; production panel/Controls/editor/blur/restart/hidden sound hooks.');

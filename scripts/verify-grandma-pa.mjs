@@ -573,7 +573,11 @@ normal.run(`for(const id of state.livingRoomMission.itemIds)state.looseItems.fin
   updateMission(0)`);
 normal.until('state.status==="mission-cue"', 60);
 normal.until('state.status==="playing"', 4);
-normal.run('state.girls.lego.forEach(piece=>{piece.tidy=true});updateMission(0)');
+// Seed completed prior Stilton work for this family-arrival fixture. This
+// does not read/skip panels or grant the Pa recruitment exercised below.
+normal.run(`state.girls.lego.forEach(piece=>{piece.tidy=true});
+  Object.assign(state.legoChapter,{phase:'complete',currentSubtaskId:null,fartUnlocked:true});
+  state.girls.fartUnlocked=true;updateMission(0)`);
 advanceChecked(normal, 1);
 assert.equal(normal.run('state.family.pa.arrived&&state.family.grandma.arrived'), true,
   'Both parents physically appear when living-room and library work is complete.');

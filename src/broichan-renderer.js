@@ -344,7 +344,7 @@ function tailShape(r, pose) {
   const lift = pose.kind === "bumtache" || pose.kind === "fart" ? r.amount : 0;
   const sweeping = pose.kind === "sweep" ? r.amount : 0;
   const sweep = clamp(pose.sweep ?? 0, -1, 1);
-  const wag = r.motion.moving ? Math.sin(r.motion.phase * TAU) * mix(3, 1, r.motion.run) : 0;
+  const wag = pose.wag ?? (r.motion.moving ? Math.sin(r.motion.phase * TAU) * mix(3, 1, r.motion.run) : 0);
   const root = bendBodyPoint(r.rear - 4, 0, lift);
   const rootX = root.x;
   const rootY = root.y;

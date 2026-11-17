@@ -143,6 +143,9 @@ for (const fps of [30, 60, 120]) for (const early of [false, true]) {
   const completed = game.json(world); game.advance(2, fps);
   assert.deepEqual(game.json(world), completed);
   game.run('advanceStory()');
+  assert.equal(game.run('state.story.active'), null,
+    'The Lego introduction waits for the girls to physically gather and tip it out.');
+  game.until("state.legoChapter.phase==='try'", 120, fps);
   assert.equal(game.run('state.story.active.taskId'), 'lego');
   game.run('skipStory();syncStoryGuidance()');
   assert.equal(game.run('state.story.active'), null);

@@ -913,6 +913,7 @@ body { overflow: hidden; background: #101720; }
 }
 .mission-strip p { margin: 5px 0 0; line-height: 1.35; }
 .mission-strip[data-complete="true"] { border-color: #a5d6a2; }
+.mission-strip:is([data-lego-phase="eat"], [data-lego-phase="return"], [data-lego-phase="retry"], [data-lego-phase="departing"]) { top: 210px; }
 .editing-furniture .mission-strip { display: none; }
 
 .level-picker { margin: 0 0 16px; padding: 12px; border: 1px solid #536d83; border-radius: 9px; }

@@ -91,7 +91,11 @@ const snapshot = game => game.json(`({mission:state.bedroomStealth, james:{x:sta
   game.run("state.girls.legoStage='out';updateMission(0)");
   assert.equal(game.run('state.householdSequence.phase'), 'library');
   assert.equal(game.run('state.status'), 'mission-cue');
-  game.run("state.status='playing';for(const block of state.girls.lego) block.tidy=true;updateMission(0)");
+  // This downstream order fixture represents a completed Stilton chapter as
+  // well as swept blocks. Its real automatic gate is tested by Lego/Stilton.
+  game.run(`state.status='playing';for(const block of state.girls.lego) block.tidy=true;
+    Object.assign(state.legoChapter,{phase:'complete',currentSubtaskId:null,fartUnlocked:true});
+    state.girls.fartUnlocked=true;updateMission(0)`);
   assert.equal(game.run('state.householdSequence.parentsReady'), true);
   assert.equal(game.run('state.bedroomStealth.phase'), 'waiting-for-pa');
   assert.equal(game.run('state.james.bedroomWatch'), null);

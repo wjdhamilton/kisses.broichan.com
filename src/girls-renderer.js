@@ -1,4 +1,4 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=53-push-approach';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=54-stilton';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { addFurniturePath } from './cat-renderer.js?v=12-feline';
@@ -159,7 +159,7 @@ export function drawGirl(context, { girl, time = 0 } = {}) {
   context.restore();
 }
 
-export function drawGirlsEncounter(context, { encounter, time = 0, solids = [], furnitureItems = [] } = {}) {
+export function drawGirlsEncounter(context, { encounter, time = 0, solids = [], furnitureItems = [], circularFog = false } = {}) {
   if (!encounter) return;
   const tub = encounter.tub;
   context.save();
@@ -187,6 +187,7 @@ export function drawGirlsEncounter(context, { encounter, time = 0, solids = [], 
     context.strokeRect(piece.x - 6, piece.y - 4, 12, 8);
   }
   for (const cloud of encounter.gasClouds) {
+    if (circularFog) continue;
     const progress = cloud.age / cloud.duration;
     const length = Math.min(GIRLS_PROTOTYPE.fartRange, cloud.maxDistance ?? GIRLS_PROTOTYPE.fartRange)
       * Math.min(1, cloud.age / 0.45);

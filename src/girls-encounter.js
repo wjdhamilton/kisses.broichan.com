@@ -25,7 +25,7 @@ import {
   canGirlStand, canGirlTraverse, startRoute, plannedRoute, isRoutePending,
   waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation, ROUTE_PENDING,
 } from './girls-behaviour-core.js?v=6-push-approach';
-import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=7-push-approach';
+import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=8-stilton';
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
@@ -112,10 +112,15 @@ export function createGirlsEncounter(config) {
       radius: config.playCircle.radius,
     } : null,
     playCircleIntrusions: 0,
+    playCirclePushFinishedCount: 0,
+    lastPlayCircleRelease: null,
     playCirclePush: null,
     playCircleReleaseRemaining: 0,
     playCircleMustExit: false,
     fartSupply: config.unlimitedFarts ? Infinity : (config.fartSupply ?? GIRLS_PROTOTYPE.fartSupply),
+    // Ordinary chapters supply a gate; focused/later inspection setups retain
+    // their existing Lego-based availability until they opt in.
+    fartUnlocked: null,
     gasClouds: [],
     cuddledBy: null,
     cuddleRemaining: null,
@@ -162,6 +167,7 @@ export function requestGirlsLego(encounter) {
 
 export function girlsFartAvailable(encounter) {
   return Boolean(encounter && encounter.config.fartEnabled !== false
+    && encounter.fartUnlocked !== false
     && (!encounter.config.legoInitiallyPacked || encounter.legoStage === 'out'));
 }
 
@@ -516,25 +522,40 @@ function beginReaction(encounter, girl, message) {
   }
 }
 
-export function emitFart(encounter, { origin, direction, solids = [], cats = null, onMessage } = {}) {
-  if (!girlsFartAvailable(encounter)) {
-    onMessage?.('Farting becomes available when the girls get the Lego out.');
+export function girlsInFartRange(encounter, { origin, radius = 240, solids = [] } = {}) {
+  if (!origin) return [];
+  return encounter?.girls.filter(girl => !girl.leftPlayArea
+    && !['reacting', 'going-to-room'].includes(girl.mode)
+    && distance(origin, girl) <= radius + girl.radius
+    && !isSightBlocked(origin, girl, solids)) ?? [];
+}
+
+export function emitFart(encounter, {
+  origin, direction, solids = [], cats = null, onMessage,
+  automatic = false, radius = 240,
+} = {}) {
+  if (!encounter) return { emitted: false, affected: [] };
+  if (!automatic && !girlsFartAvailable(encounter)) {
+    onMessage?.(encounter.fartUnlocked === false
+      ? 'Broichan needs the Stinky Stilton before his first automatic fart.'
+      : 'Farting becomes available when the girls get the Lego out.');
     return { emitted: false, affected: [] };
   }
-  if (!encounter || encounter.fartSupply <= 0) {
+  if (!automatic && encounter.fartSupply <= 0) {
     onMessage?.('Broichan has no farts left. Press R to retry the prototype.');
     return { emitted: false, affected: [] };
   }
   const facing = normalise(direction ?? { x: -1, y: 0 });
-  encounter.fartSupply -= 1;
+  if (!automatic) encounter.fartSupply -= 1;
   encounter.gasClouds.push({
     origin: { ...origin },
     direction: facing,
     age: 0,
     duration: GIRLS_PROTOTYPE.fartDuration,
     maxDistance: gasVisibleDistance(origin, facing, solids),
+    ...(automatic ? { radial: true, radius } : {}),
   });
-  const affected = encounter.girls.filter(girl =>
+  const affected = automatic ? girlsInFartRange(encounter, { origin, radius, solids }) : encounter.girls.filter(girl =>
     girl.id === encounter.cuddledBy || (!girl.leftPlayArea
       && !['reacting', 'going-to-room'].includes(girl.mode)
       && gasTouchesGirl(origin, facing, girl, solids)));

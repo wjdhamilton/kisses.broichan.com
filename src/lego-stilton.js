@@ -1,0 +1,146 @@
+// Ordinary-play chapter. Presentation only observes these gameplay events.
+export const LEGO_STILTON_CONFIG = Object.freeze({
+  hamper: Object.freeze({ x: 1260, y: 1553.3333333333 }),
+  searchRadius: 68, eatKey: 'e', eatRate: 0.14, strainRate: 0.36,
+  settleRate: 0.5, eatSeconds: 35, returnSeconds: 22,
+  gurgleSeconds: 1.25, fartRadius: 240, fogSeconds: 3.2,
+});
+
+export function createLegoChapter({ hamper = LEGO_STILTON_CONFIG.hamper } = {}) {
+  return { phase: 'waiting', currentSubtaskId: null, events: [], hamper: { ...hamper },
+    discovered: false, progress: 0, strain: 0, eatingElapsed: 0, returnRemaining: 0,
+    waiting: false, attempts: 0, automaticFarts: 0, fartUnlocked: false,
+    pushCountAtStart: 0, hintLevel: 0, gurgleRemaining: 0, fog: [], lastResult: null };
+}
+
+function event(chapter, taskId, type) {
+  if (!chapter.events.some(entry => entry.taskId === taskId && entry.type === type)) chapter.events.push({ taskId, type });
+}
+function phase(chapter, next, taskId) {
+  chapter.phase = next; chapter.currentSubtaskId = taskId; chapter.hintLevel = 0;
+  if (taskId) event(chapter, taskId, 'start');
+}
+
+export function canSearchHamper(chapter, player, { clear = true } = {}) {
+  return Boolean(chapter && clear && !player.jump && !player.furnitureSurface && !player.crawlSpaceId
+    && !player.forcedReturn && !(player.impactRecovery > 0)
+    && Math.hypot(player.x - chapter.hamper.x, player.y - chapter.hamper.y) <= LEGO_STILTON_CONFIG.searchRadius);
+}
+
+export function searchStiltonHamper(chapter, player, context = {}) {
+  if (!canSearchHamper(chapter, player, context)) return false;
+  if (chapter.phase === 'waiting' || chapter.phase === 'try') {
+    context.onMessage?.('Grandpa’s Christmas hamper. Broichan has household work to do before investigating the cheese.');
+    return true;
+  }
+  if (!['find', 'retry'].includes(chapter.phase)) return false;
+  if (!chapter.discovered) {
+    chapter.discovered = true;
+    event(chapter, 'lego-find', 'complete');
+  }
+  chapter.progress = 0; chapter.strain = 0; chapter.eatingElapsed = 0;
+  chapter.returnRemaining = 0; chapter.waiting = false; chapter.attempts += 1;
+  chapter.gurgleRemaining = 0;
+  phase(chapter, 'eat', 'lego-eat');
+  context.onMessage?.(`Hold ${LEGO_STILTON_CONFIG.eatKey.toUpperCase()} to eat; release it to keep the Stilton down. Let the nausea fall before taking another mouthful.`);
+  return true;
+}
+
+export function addStiltonFog(chapter, origin) {
+  if (chapter) chapter.fog.push({ x: origin.x, y: origin.y, age: 0,
+    duration: LEGO_STILTON_CONFIG.fogSeconds, radius: LEGO_STILTON_CONFIG.fartRadius });
+}
+
+export function updateLegoChapter(chapter, dt, {
+  girls, player, ready = false, eating = false, inReadingRoom = false,
+  allGirlsReachable = false, remainingLego = 0, blockers = 0,
+  onAutomaticFart = () => false, onGurgle = () => {}, onMessage = () => {},
+} = {}) {
+  if (!chapter || !Number.isFinite(dt) || dt < 0) return;
+  const config = LEGO_STILTON_CONFIG;
+  for (const cloud of chapter.fog) cloud.age += dt;
+  chapter.fog = chapter.fog.filter(cloud => cloud.age < cloud.duration);
+  if (chapter.phase === 'waiting' && ready && girls?.legoStage === 'out') {
+    chapter.pushCountAtStart = girls.playCirclePushFinishedCount ?? 0;
+    event(chapter, 'lego', 'start'); phase(chapter, 'try', 'lego-try');
+  }
+  if (chapter.phase === 'try' && (girls?.playCirclePushFinishedCount ?? 0) > chapter.pushCountAtStart
+    && girls.lastPlayCircleRelease?.finished && girls.lastPlayCircleRelease.contacted
+    && girls.lastPlayCircleRelease.moved > 0) {
+    event(chapter, 'lego-try', 'complete'); phase(chapter, 'find', 'lego-find');
+    onMessage('Pushed away! Sniff out Grandpa’s Christmas hamper in the kitchen with C.');
+  }
+  if (chapter.phase === 'eat') {
+    chapter.eatingElapsed += dt;
+    // The player's held input is cleared by every pause/blur/restart. There
+    // are no wall-clock callbacks and no automatic bites after a pause.
+    chapter.progress = Math.min(1, chapter.progress + (eating ? config.eatRate * dt : 0));
+    chapter.strain = Math.max(0, Math.min(1, chapter.strain + (eating ? config.strainRate : -config.settleRate) * dt));
+    chapter.gurgleRemaining -= dt;
+    if (chapter.gurgleRemaining <= 0 && dt > 0) {
+      chapter.gurgleRemaining = config.gurgleSeconds;
+      onGurgle(Math.max(chapter.progress, chapter.strain));
+    }
+    if (chapter.strain >= 1 - 1e-8 || chapter.eatingElapsed >= config.eatSeconds - 1e-8) {
+      chapter.lastResult = chapter.strain >= 1 - 1e-8 ? 'eating-nausea' : 'eating-timeout';
+      chapter.waiting = false; phase(chapter, 'retry', 'lego-eat');
+      onMessage('Too disgusting! Take a breath, then press C beside the hamper to try the cheese again. Your tidying is safe.');
+    } else if (chapter.progress >= 1 - 1e-8) {
+      chapter.progress = 1; chapter.returnRemaining = config.returnSeconds;
+      event(chapter, 'lego-eat', 'complete'); phase(chapter, 'return', 'lego-move');
+      onMessage(`Critical mass! Get beside the girls in the Reading Room within ${config.returnSeconds} seconds. The fart happens automatically; F cannot hurry it.`);
+    }
+    return;
+  }
+  if (chapter.phase === 'return') {
+    chapter.returnRemaining = Math.max(0, chapter.returnRemaining - dt);
+    chapter.waiting = Boolean(inReadingRoom && allGirlsReachable && !player.jump && !player.furnitureSurface
+      && !player.crawlSpaceId && !player.forcedReturn && !(player.impactRecovery > 0)
+      && !girls?.playCirclePush && !girls?.cuddledBy);
+    if (chapter.returnRemaining <= 1e-8) {
+      chapter.returnRemaining = 0; chapter.automaticFarts += 1;
+      const success = onAutomaticFart(chapter.waiting);
+      chapter.waiting = false;
+      if (success) {
+        chapter.fartUnlocked = true; girls.fartUnlocked = true;
+        chapter.lastResult = 'girls-cleared';
+        // Reactions and checked routes must actually carry the girls away
+        // before the move subtask completes and tail sweeping becomes usable.
+        phase(chapter, 'departing', 'lego-move');
+        onMessage('An apocalyptic trump! Wait for the girls to leave, then hold T + WASD to sweep. F is now available.');
+      } else {
+        chapter.lastResult = 'missed-return'; phase(chapter, 'retry', 'lego-move');
+        onMessage('It escaped here! Return to the kitchen hamper and press C for another helping. F stays locked until the girls are sent away.');
+      }
+    }
+  }
+  if (chapter.phase === 'departing' && blockers === 0) {
+    event(chapter, 'lego-move', 'complete'); phase(chapter, 'sweep', 'lego-sweep');
+  }
+  if (chapter.phase === 'sweep' && remainingLego === 0) {
+    event(chapter, 'lego-sweep', 'complete'); event(chapter, 'lego', 'complete');
+    phase(chapter, 'complete', null);
+  }
+}
+
+export function legoChapterGuidance(chapter, progress, content) {
+  if (!chapter || ['waiting', 'complete'].includes(chapter.phase)) return null;
+  const task = content.tasks.find(entry => entry.id === chapter.currentSubtaskId);
+  const hintLevel = Math.max(0, Math.min(2, progress?.hintLevels?.[task?.id] ?? chapter.hintLevel));
+  const fallback = {
+    try: 'Go into the Lego circle and hold T + WASD to try tidying. The girls may have something to say.',
+    find: 'Find Grandpa’s Christmas hamper in the kitchen. Press C nearby to sniff it out.',
+    eat: `Hold ${LEGO_STILTON_CONFIG.eatKey.toUpperCase()} to eat; release to settle your stomach. Fill the green-blue stomach without filling the nausea bar.`,
+    retry: chapter.lastResult === 'missed-return'
+      ? 'The first fart missed the girls. Go back to the kitchen hamper and press C to retry. F is still locked.'
+      : 'Press C beside the kitchen hamper to retry. Eat in short bursts and release to keep it down.',
+    return: chapter.waiting ? 'Broichan is waiting and wagging. His fart will happen automatically when the countdown ends.'
+      : `Get beside the girls in the Reading Room: ${Math.ceil(chapter.returnRemaining)}s. The first fart is automatic; F stays locked.`,
+    departing: 'The girls are leaving. Give them room; F is available for subsequent farting.',
+    sweep: 'Hold T + WASD and move tail-first so the visible wagging tail touches every remaining block.',
+  }[chapter.phase];
+  const authored = task?.hints?.[hintLevel]?.trim();
+  return { title: task?.objective?.trim() || task?.label || 'Clear the Lego',
+    hint: ['retry', 'return', 'departing'].includes(chapter.phase) ? fallback : authored || fallback,
+    hintLevel, taskId: chapter.currentSubtaskId };
+}

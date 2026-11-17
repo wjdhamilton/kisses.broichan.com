@@ -1,8 +1,8 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
-import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=53-push-approach';
+import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=54-stilton';
 import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=18-c-search';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=16-any-target-angle';
-import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=6-chapter-events';
+import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=7-stilton';
 import { bedroomMissionText } from './bedroom-stealth.js?v=10-c-search';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
@@ -63,7 +63,9 @@ export function createGameHud(runtime) {
       let context = '';
       if (storyGuidance) {
         const task = storyGuidance.taskId;
-        if (state.householdSequence?.phase === 'library-gathering') context = 'The girls are gathering in the library. Fart becomes available when they tip the Lego out.';
+        if (state.householdSequence?.phase === 'library-gathering') context = state.legoChapter
+          ? 'The girls are gathering in the Reading Room to tip the Lego out. F unlocks after the automatic Stilton fart.'
+          : 'The girls are gathering in the library. Fart is available in this later-stage inspection.';
         else if (task === 'rug') context = `${mission?.remainingItems ?? 0} things remain on the rug.`;
         else if (task === 'ask-master') context = 'Master is on his phone. Catch his eye in clear view.';
         else if (task === 'recruit-master') context = state.james?.recruited
@@ -91,7 +93,9 @@ export function createGameHud(runtime) {
         detections: state.bedroomStealth.detections, returns: state.bedroomStealth.returns,
         item: state.looseItems.find(item => item.id === state.bedroomStealth.config.item.id) });
     }
-    const actionBlocked = runtime.storyPaused || editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
+    if (state.legoChapter) missionStrip.dataset.legoChapter = JSON.stringify(state.legoChapter);
+    missionStrip.dataset.legoPhase = state.legoChapter?.phase ?? '';
+    const actionBlocked = state.legoChapter?.phase === 'eat' || runtime.storyPaused || editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
     const fartEnabled = girlsFartAvailable(state.girls);
     for (const button of actionButtons) {
       const fartUnavailable = button.dataset.dogAction === "fart" && (!fartEnabled || state.girls.fartSupply <= 0);

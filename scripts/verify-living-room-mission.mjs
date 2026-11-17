@@ -406,7 +406,7 @@ for (const fps of [30, 60, 120]) {
   const supply = game.run('state.girls.fartSupply');
   const facing = game.json('state.player.facing');
   game.key('f');
-  assert.match(game.run('state.message'), /Lego out/);
+  assert.match(game.run('state.message'), /automatic Stilton fart/);
   game.advance(1, fps); game.keyUp('f');
   assert.equal(game.run('state.player.action'), null, 'Early F must not even start a fart pose.');
   assert.equal(game.run('state.girls.gasClouds.length'), 0);
@@ -473,7 +473,8 @@ for (const fps of [30, 60, 120]) {
 console.log('Opening input PASS: F locked without pose/gas/supply/facing changes, real roaming cuddle, movement/action lock, Controls pause and three-second escape at 30/60/120 fps.');
 
 // Ordinary play advances from real stored props and autonomous furniture work
-// to the shared F/T library interaction, then the physical lobby arrivals.
+// to the library, then inspect the shared post-Stilton F/T interaction and
+// physical lobby arrivals. verify-lego-stilton covers the intervening chapter.
 {
   const game = await gameHarness('');
   game.until('state.status === "playing"', 20);
@@ -522,7 +523,9 @@ console.log('Opening input PASS: F locked without pose/gas/supply/facing changes
   assert.ok(game.run('state.girls.legoStage === "tipping" || state.girls.legoStage === "out"'));
   assert.equal(game.run('state.family.pa.arrived||state.family.grandma.arrived'), false);
   game.run('updateHud()');
-  assert.match(game.element('#mission-hint').textContent, /Get the girls out.*sweep/);
+  assert.match(game.element('#mission-hint').textContent, /gather.*tip the Lego out/);
+  assert.match(game.element('#mission-hint').textContent, /F is still locked/,
+    'The library camera cue must not advertise manual F before the automatic chapter fart.');
   const beforeCue = game.json('({player:{x:state.player.x,y:state.player.y},tolerance:state.tolerance,familyElapsed:state.family.elapsed,girls:state.girls.girls})');
   game.advance(1);
   const view = game.json('viewFor({width:1000,height:800,ratio:1})');
@@ -539,6 +542,11 @@ console.log('Opening input PASS: F locked without pose/gas/supply/facing changes
   assert.equal(game.run('state.cameraCue'), null);
   game.advance(1 / 60);
   assert.ok(game.run('state.tolerance') < beforeCue.tolerance, 'The same pressure meter resumes after the cue.');
+  assert.equal(game.run('girlsFartAvailable(state.girls)'), false,
+    'The ordinary Lego tip now retains the first automatic Stilton gate.');
+  // Preserve this test's original manual-F/tail/parent contract from an
+  // explicit post-Stilton inspection state, without bypassing ordinary input.
+  game.run("state.legoChapter.phase='sweep';state.legoChapter.currentSubtaskId='lego-sweep';state.legoChapter.fartUnlocked=true;state.girls.fartUnlocked=true;");
   game.run('Object.assign(state.player,state.girls.config.playerSpawn,{facing:{...state.girls.config.playerFacing},velocity:{x:0,y:0},action:null})');
   game.key('f'); game.advance(FART_EMIT_TIME + 0.04); game.keyUp('f');
   assert.equal(game.run('state.girls.girls.every(girl=>girl.mode==="reacting")'), true);

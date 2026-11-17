@@ -1,12 +1,14 @@
+import { drawStiltonHamper, drawStiltonFog, drawStiltonMeter } from './stilton-presentation.js?v=1';
+import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=1';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=1';
 import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
-import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=33-any-target-angle";
+import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=34-stilton";
 import { drawJames } from "./james-renderer.js?v=14-rebuke";
 import { isJamesWatchingBedrooms } from './james-recruitment.js?v=35-any-target-angle';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
-import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=35-push-approach";
+import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=36-stilton";
 import { drawCats } from "./cat-renderer.js?v=12-feline";
 import { drawFamily } from "./family-renderer.js?v=5-rebuke";
 import { drawLornaHousehold } from "./lorna-household.js?v=2-rebuke";
@@ -717,6 +719,9 @@ export function createSceneRenderer(runtime) {
       return;
     }
     drawStaticEntities();
+    if (state.legoChapter) drawStiltonHamper(context, { ...state.legoChapter.hamper,
+      discovered: state.legoChapter.discovered,
+      active: ['find', 'retry'].includes(state.legoChapter.phase), time: state.animationTime });
     if (state.furnitureRestoration) drawLivingRoomFurniture(context, { set: state.furnitureRestoration, time: state.animationTime });
     drawConcealmentZones();
     drawRestrictedWing();
@@ -725,7 +730,7 @@ export function createSceneRenderer(runtime) {
     for (const destination of runtime.activeStorageDestinations?.() ?? layers.storageDestinations) drawStorageDestination(destination);
     for (const item of state.looseItems) drawLooseItem(item);
     if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime,
-      solids, furnitureItems: [...furniture, ...fixedFixtures] });
+      solids, furnitureItems: [...furniture, ...fixedFixtures], circularFog: true });
     if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
     if (state.cats) drawCats(context, { system: state.cats, time: state.animationTime,
@@ -734,10 +739,22 @@ export function createSceneRenderer(runtime) {
     if (state.family) drawFamily(context, { family: state.family, time: state.animationTime, items: state.looseItems,
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
     drawBroichan();
+    for (const cloud of state.legoChapter?.fog ?? state.fartFog ?? []) drawStiltonFog(context, cloud);
     drawRetrievalGuidance(view);
     drawSniffPulse();
     drawCuddleCountdown(context, { encounter: state.girls, player: state.player, scale: view.scale });
     drawOverlay(metrics);
+    if (state.legoChapter && ['eat', 'return', 'retry', 'departing'].includes(state.legoChapter.phase)) {
+      const chapter = state.legoChapter;
+      context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
+      drawStiltonMeter(context, { ...metrics, phase: chapter.phase, progress: chapter.progress,
+        strain: chapter.strain, time: state.animationTime,
+        remaining: chapter.phase === 'return' ? chapter.returnRemaining : null,
+        message: chapter.phase === 'eat' ? 'Eat slowly. Keep it down!' : chapter.phase === 'retry'
+          ? 'C at the hamper · try again' : chapter.waiting ? 'Waiting and wagging…' : 'Back to the girls!',
+        controls: chapter.phase === 'eat' ? `Hold ${LEGO_STILTON_CONFIG.eatKey.toUpperCase()} · eat / release · settle stomach`
+          : chapter.fartUnlocked ? 'F unlocked · T + WASD to sweep' : 'The first fart is automatic · F locked' });
+    }
   }
 
   return {

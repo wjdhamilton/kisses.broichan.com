@@ -162,10 +162,10 @@ export function createHouseholdSequence() {
   return { phase: 'living-room', parentsReady: false, libraryCueShown: false, hintLevel: 0 };
 }
 
-export function updateHouseholdSequence(sequence, { livingRoom, legoRemaining, libraryReady = true }) {
+export function updateHouseholdSequence(sequence, { livingRoom, legoRemaining, libraryReady = true, chapterComplete = true }) {
   if (!sequence || !livingRoom?.complete) return null;
   if (!libraryReady) { sequence.phase = 'library-gathering'; return null; }
-  if (legoRemaining === 0) {
+  if (legoRemaining === 0 && chapterComplete) {
     sequence.phase = 'family';
     sequence.parentsReady = true;
     return null;
