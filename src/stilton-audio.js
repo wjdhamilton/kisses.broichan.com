@@ -1,14 +1,16 @@
-// Separate real CC0 mega-fart and toot recordings, with synthesized stomach gurgles.
+// Real CC0 mega-fart, toot and startled-cat recordings, with synthesized gurgles.
 // No context is created before unlock(); loading never replays missed sounds.
 export const STILTON_SOUND = Object.freeze({ fartDuration: 0.5, fartVolume: 0.92,
   fartUrl: new URL('../assets/audio/stilton-fart.wav?v=1-real-recording', import.meta.url).href,
   tootDuration: 0.23, tootVolume: 0.45,
   tootUrl: new URL('../assets/audio/broichan-toot.wav?v=1-real-recording', import.meta.url).href,
+  meowDuration: 1.325, meowVolume: 0.82,
+  meowUrl: new URL('../assets/audio/cat-fart-meow.wav?v=1-real-recording', import.meta.url).href,
   gurgleDuration: 0.52, gurgleVolume: 0.2 });
 
 export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) } = {}) {
   let context = null, muted = false;
-  const recordings = { fart: { buffer: null, loading: null }, toot: { buffer: null, loading: null } };
+  const recordings = Object.fromEntries(['fart', 'toot', 'meow'].map(kind => [kind, { buffer: null, loading: null }]));
   const active = new Set();
 
   function loadRecording(kind, ctx) {
@@ -35,7 +37,7 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
       const ctx = context;
       // Resume immediately in the trusted gesture, before fetching/decoding.
       const resumed = ctx.state === 'running' ? Promise.resolve() : ctx.resume();
-      return Promise.all([resumed, loadRecording('fart', ctx), loadRecording('toot', ctx)])
+      return Promise.all([resumed, ...Object.keys(recordings).map(kind => loadRecording(kind, ctx))])
         .then(() => context === ctx && ctx.state === 'running', () => false);
     } catch { return Promise.resolve(false); }
   }
@@ -73,19 +75,19 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
     return entry;
   }
 
-  function playRecording(kind) {
+  function playRecording(kind, volumeScale = 1, delay = 0) {
     if (muted || !context || context.state !== 'running') return false;
     const buffer = recordings[kind].buffer;
     if (!buffer) { void loadRecording(kind, context); return false; }
     const duration = buffer.duration;
-    const entry = sound(duration, STILTON_SOUND[`${kind}Volume`], { envelope: false });
+    const entry = sound(duration + delay, STILTON_SOUND[`${kind}Volume`] * volumeScale, { envelope: false });
     if (!entry) return false;
     try {
       const now = context.currentTime;
       const recording = entry.source(context.createBufferSource());
       recording.buffer = buffer;
       recording.connect(entry.output);
-      recording.start(now); recording.stop(now + duration);
+      recording.start(now + delay); recording.stop(now + delay + duration);
       return true;
     } catch { release(entry); return false; }
   }
@@ -122,7 +124,14 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
     return Promise.resolve();
   }
 
-  return { unlock, fart: () => playRecording('fart'), toot: () => playRecording('toot'), gurgle, stop, dispose,
+  function meow(count = 1) {
+    const voices = Math.max(1, Math.min(3, Math.floor(count) || 1));
+    let played = false;
+    for (let index = 0; index < voices; index++) played = playRecording('meow', 1 / voices, index * 0.07) || played;
+    return played;
+  }
+
+  return { unlock, fart: () => playRecording('fart'), toot: () => playRecording('toot'), meow, gurgle, stop, dispose,
     setMuted(value) { muted = Boolean(value); if (muted) stop(); },
     get muted() { return muted; }, get activeCount() { return active.size; } };
 }

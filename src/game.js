@@ -1,8 +1,8 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=36-diffuse-ribbon';
-import { createGameHud } from './game-hud.js?v=29-fast-lego';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=37-cat-fart';
+import { createGameHud } from './game-hud.js?v=30-cat-fart';
 import { mountGameInput } from './game-input.js?v=6-scent-repeat';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
@@ -24,9 +24,9 @@ import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=34-
 import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=35-any-target-angle";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=59-fast-lego";
-import { girlsScenario } from "./girls-scenario.js?v=25-black-cats";
-import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=18-c-search";
+import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=60-cat-fart";
+import { girlsScenario } from "./girls-scenario.js?v=26-cat-fart";
+import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=19-fart-flight";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=10-black-cats";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=16-any-target-angle";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=6-pa-pace";
@@ -37,16 +37,16 @@ import { createStoryPlanStore } from './story-plan.js?v=3-file-sync';
 import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryTask, completeStoryTask, advanceStoryPanel,
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=3-optional-task';
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
-  catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=4-any-target-angle';
+  catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=5-cat-fart';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
 import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=7-guarded-return';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=5-lobby-scent';
-import { createStiltonAudio } from './stilton-audio.js?v=3-quiet-toot';
+import { createStiltonAudio } from './stilton-audio.js?v=4-cat-meow';
 import { mountStoryUI } from './story-ui.js?v=11-file-sync';
 import { createLornaHousehold } from "./lorna-household.js?v=2-rebuke";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=7-stilton";
-import { seededCatRandom } from "./cat-system.js?v=18-c-search";
+import { seededCatRandom } from "./cat-system.js?v=19-fart-flight";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=5-short-yip";
 import { createCircusMusic } from './circus-music.js?v=8-entry-autoplay';
@@ -283,7 +283,7 @@ function buildGirlsConfig(position) {
 
 function buildCatsConfig(restoration = null) {
   const base = hasFamily ? catsScenario('normal')
-    : scenario === 'girls' && girlsPosition === 'reading' ? catsScenario('girls')
+    : scenario === 'girls' && ['reading', 'cat-fart'].includes(girlsPosition) ? catsScenario('girls')
       : scenario === 'cats' ? catsScenario('cats') : null;
   const catFurnitureById = new Map([...furniture, ...fixedFixtures].map(item => [item.id, item]));
   const overturned = restoration?.jobs.filter(job => !job.restored) ?? [];
@@ -1169,6 +1169,20 @@ function newState() {
     rug: familyConfig.rug,
     chapterFlow: !scenario,
   }) : null;
+  if (scenario === 'girls' && girlsPosition === 'cat-fart') {
+    const cat = cats?.cats.find(cat => activeCatFurnitureSpot(cat));
+    const spot = activeCatFurnitureSpot(cat);
+    const point = spot && Array.from({ length: 24 }, (_, index) => ({
+      x: spot.perch.x + Math.cos(index * Math.PI / 12) * 100,
+      y: spot.perch.y + Math.sin(index * Math.PI / 12) * 100,
+    })).find(point => hasFloorAt(point.x, point.y, player.radius) && !hitsSolid(point.x, point.y, player.radius)
+      && girls.girls.every(girl => Math.hypot(point.x - girl.x, point.y - girl.y) >= player.radius + girl.radius)
+      && !isSightBlocked(point, spot.perch, solids.filter(solid => solid.id !== spot.furnitureId)));
+    if (point) {
+      Object.assign(player, point, { facing: { x: (spot.perch.x - point.x) / 100, y: (spot.perch.y - point.y) / 100 } });
+      cat.activityTimer = 99;
+    }
+  }
   if (legoChapter) {
     const lobby = layers.architecture.floorZones.find(zone => zone.id === 'boot-lobby').rect;
     const hamper = nearbyClearPoint(legoChapter.hamper, point => point.x >= lobby.x + 25
@@ -1893,6 +1907,7 @@ function updatePlayer(dt) {
       solids,
       cats: state.cats,
       onMessage: setMessage,
+      onCatMeow: cats => stiltonAudio.meow(cats.length),
     });
     if (fart.emitted) stiltonAudio.toot();
   }
@@ -2661,7 +2676,8 @@ function updateLegoGameplay(dt) {
       // No teleport, F press, item drop or panel can trigger this first fart.
       recordFartEffect(state.player);
       const result = emitFart(state.girls, { automatic: true, origin: clonePoint(state.player),
-        direction: { x: 1, y: 0 }, radius: LEGO_STILTON_CONFIG.fartRadius, solids, cats: state.cats });
+        direction: { x: 1, y: 0 }, radius: LEGO_STILTON_CONFIG.fartRadius, solids, cats: state.cats,
+        onCatMeow: cats => stiltonAudio.meow(cats.length) });
       // Every girl reached by the blast reacts, including a partial group.
       // An actual hit on a Lego girl earns subsequent F; any remaining girls
       // can then be cleared with subsequent smaller directed F presses.

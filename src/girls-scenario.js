@@ -142,6 +142,10 @@ const houseGirls = Object.freeze({
 });
 
 export function girlsScenario(position = 'reading') {
+  if (position === 'cat-fart') return {
+    ...GIRLS_SCENARIOS.reading, id: 'cat-fart', label: 'Fart at a perched cat',
+    instruction: 'Press F to make the perched cat meow and flee to another piece of furniture. This inspection starts after the ordinary fart unlock.',
+  };
   if (position === 'cuddle-timer') {
     const base = GIRLS_SCENARIOS.cuddle;
     const lucy = base.girls.find(girl => girl.id === 'lucy').spawn;

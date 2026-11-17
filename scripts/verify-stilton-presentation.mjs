@@ -219,12 +219,18 @@ for (let offset=44;offset<tootBytes.length;offset+=2) tootPeak=Math.max(tootPeak
 assert.ok(tootPeak > 20000 && tootPeak < peak * .8, 'The short recording has a quieter unclipped peak.');
 const decodedRecording = { duration: STILTON_SOUND.fartDuration };
 const decodedToot = { duration: STILTON_SOUND.tootDuration };
+const meowBytes = readFileSync(new URL('../assets/audio/cat-fart-meow.wav', import.meta.url));
+assert.equal(meowBytes.readUInt16LE(22),1); assert.equal(meowBytes.readUInt32LE(24),48000);
+assert.equal(meowBytes.readUInt32LE(40)/2/48000,STILTON_SOUND.meowDuration);
+assert.equal(meowBytes.readInt16LE(44),0); assert.equal(meowBytes.readInt16LE(meowBytes.length-2),0);
+const decodedMeow = { duration: STILTON_SOUND.meowDuration };
+const bytesFor = url => url.includes('cat-fart-meow') ? meowBytes : url.includes('broichan-toot') ? tootBytes : fartBytes;
 let fetches = 0, decodes = 0;
 const recordingResponse = (bytes = fartBytes) => ({ ok: true,
   arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
 const fetchAudio = async url => {
-  assert.match(url, /(?:stilton-fart|broichan-toot)\.wav/); fetches++;
-  return recordingResponse(url.includes('broichan-toot') ? tootBytes : fartBytes);
+  assert.match(url, /(?:stilton-fart|broichan-toot|cat-fart-meow)\.wav/); fetches++;
+  return recordingResponse(bytesFor(url));
 };
 class AudioParamFixture {
   value = 0; events = [];
@@ -251,9 +257,9 @@ class AudioContextFixture {
   createBufferSource() { return new AudioNodeFixture('recording'); }
   createBiquadFilter() { return new AudioNodeFixture('filter'); }
   decodeAudioData(bytes) {
-    const toot=Buffer.from(bytes).equals(tootBytes);
-    assert.deepEqual(Buffer.from(bytes), toot ? tootBytes : fartBytes); decodes++;
-    return Promise.resolve(toot ? decodedToot : decodedRecording);
+    const toot=Buffer.from(bytes).equals(tootBytes),meow=Buffer.from(bytes).equals(meowBytes);
+    assert.deepEqual(Buffer.from(bytes), meow ? meowBytes : toot ? tootBytes : fartBytes); decodes++;
+    return Promise.resolve(meow ? decodedMeow : toot ? decodedToot : decodedRecording);
   }
 }
 
@@ -261,10 +267,10 @@ try {
   globalThis.AudioContext = AudioContextFixture;
   const audio = createStiltonAudio({ fetchAudio });
   assert.equal(contexts.length, 0, 'Constructing the game must not create an audio context.');
-  assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.gurgle(), false);
+  assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.meow(), false); assert.equal(audio.gurgle(), false);
   assert.equal(contexts.length, 0, 'Automatic sounds cannot queue before the first trusted gesture.');
   await Promise.all([audio.unlock(), audio.unlock()]);
-  assert.equal(contexts.length, 1); assert.equal(fetches, 2); assert.equal(decodes, 2,
+  assert.equal(contexts.length, 1); assert.equal(fetches, 3); assert.equal(decodes, 3,
     'Concurrent trusted gestures share each fetched/decoded recording.');
   assert.equal(nodes.length, 0, 'Unlocking never replays missed effects.');
   assert.equal(audio.fart(), true); assert.equal(audio.activeCount, 1);
@@ -292,14 +298,23 @@ try {
   assert.equal(tootSource.stops[0][0], 10+STILTON_SOUND.tootDuration);
   assert.equal(tootNodes.find(node=>node.kind==='gain').gain.value, STILTON_SOUND.tootVolume);
   audio.stop(); assert.equal(audio.activeCount, 0);
+  const beforeMeows=nodes.length;
+  assert.equal(audio.meow(3),true);
+  const meowNodes=nodes.slice(beforeMeows),meowSources=meowNodes.filter(node=>node.kind==='recording');
+  assert.equal(meowSources.length,3,'Each affected cat gets one recorded voice.');
+  assert.ok(meowSources.every(node=>node.buffer===decodedMeow));
+  assert.deepEqual(meowSources.map(node=>node.starts[0][0]),[10,10.07,10.14]);
+  const summedGain=meowNodes.filter(node=>node.kind==='gain').reduce((sum,node)=>sum+node.gain.value,0);
+  assert.ok(Math.abs(summedGain-STILTON_SOUND.meowVolume)<1e-9,'Multiple meows share headroom instead of clipping.');
+  audio.stop();assert.equal(audio.activeCount,0,'Pause also stops pending and playing meows.');
   assert.equal(audio.fart(), true); audio.setMuted(true);
   assert.equal(audio.activeCount, 0); assert.equal(audio.muted, true);
-  assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.gurgle(), false);
+  assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.meow(), false); assert.equal(audio.gurgle(), false);
   audio.setMuted(false); contexts[0].state = 'suspended';
   const previousNodeCount = nodes.length;
-  assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.gurgle(), false);
+  assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.meow(), false); assert.equal(audio.gurgle(), false);
   await audio.unlock(); assert.equal(nodes.length, previousNodeCount, 'Resuming a browser context cannot replay an earlier automatic sound.');
-  assert.equal(fetches, 2, 'Pause and resume reuse both warmed recordings.');
+  assert.equal(fetches, 3, 'Pause and resume reuse all warmed recordings.');
   assert.equal(audio.fart(), true); await audio.dispose();
   assert.equal(audio.activeCount, 0); assert.equal(contexts[0].state, 'closed');
   let attempts = 0;
@@ -316,7 +331,7 @@ try {
   const late = createStiltonAudio({ fetchAudio: url => new Promise(resolve => { finishFetch.push({url,resolve}); }) });
   const loading = late.unlock(); await Promise.resolve(); await late.dispose();
   const beforeLate = nodes.length;
-  for(const {url,resolve} of finishFetch) resolve(recordingResponse(url.includes('broichan-toot')?tootBytes:fartBytes));
+  for(const {url,resolve} of finishFetch) resolve(recordingResponse(bytesFor(url)));
   assert.equal(await loading, false, 'Disposal invalidates a pending decode/unlock.');
   assert.equal(late.fart(), false); assert.equal(nodes.length, beforeLate, 'Late loading cannot resurrect a disposed sound.');
 } finally { globalThis.AudioContext = previousAudioContext; }

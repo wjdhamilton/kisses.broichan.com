@@ -120,3 +120,23 @@ with the original smaller directed plume. The first timed fart retains its
 louder recording and circular fog. Both samples warm on trusted input and
 share existing mute, pause, hidden-tab, stop and disposal handling; unavailable
 samples never queue a late sound or substitute synthesized farting.
+
+## Cats fleeing a fart — real meow
+
+`cat-fart-meow.wav` uses **“CatMeow_Small.wav” by ZJ-Davis**, a recording of
+the author’s adult cat in a sound booth.
+
+- Source: [CatMeow_Small.wav on Freesound](https://freesound.org/people/ZJ-Davis/sounds/618900/).
+- Licence: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), stated on the source page.
+- Retrieved 17 November 2026 from its public high-quality preview:
+  https://cdn.freesound.org/previews/618/618900_10988110-hq.mp3
+- Edits: decoded with macOS `afconvert` to mono PCM16 at 48 kHz, retained
+  1.325 seconds, normalized to a 94% peak, with 3 ms fade-in and 8 ms fade-out.
+  Natural pitch and timing are unchanged.
+- Bundled WAV SHA-256: `94b489334d4cbe1c998bf1f2ea2ca55a15573d57356839981e665b6743cb0718`.
+
+Each affected cat plays a voice at a provisional 82% gain. When a single fart
+hits several cats, the voices start 70 ms apart and share that total gain.
+Trusted input warms the sample; missing/late loads never replay an old reaction.
+Master mute, story/Controls/editing/hidden pauses, restart and disposal use the
+existing effects lifecycle. Music can remain off while the meow is audible.

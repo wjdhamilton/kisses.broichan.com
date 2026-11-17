@@ -17,6 +17,7 @@ export const CAT_PROTOTYPE = Object.freeze({
   reactionRange: 82,
   reactionCooldown: 3.2,
   fleeSpeed: 360,
+  fartAvoidSeconds: 6,
   optionalRecruitHint: 'Face Lucy in clear view and press B to ask her to take the cats to her room.',
 });
 
@@ -139,6 +140,9 @@ function createCat(config, index) {
     reactionRemaining: 0,
     reactionCooldownRemaining: index * 0.4,
     fleeingFromPlayer: false,
+    pendingFartEscape: false,
+    fartAvoid: null,
+    fartReactionCount: 0,
     speech: '',
     speechRemaining: 0,
     spawnAdjusted: false,
@@ -643,8 +647,12 @@ function furnitureReturnCandidates(cat, system, { perchesOnly = false } = {}) {
         || left.accessIndex - right.accessIndex),
     }))
     .filter(group => (!perchesOnly || !group.spot.groundLevel) && group.targets.length
+      && !(cat.fartAvoid?.remaining > 0 && group.spot.furnitureId === cat.fartAvoid.furnitureId)
       && !furnitureClaimedByAnotherCat(cat, system, group.spot.furnitureId))
-    .sort((left, right) => distance(cat, left.targets[0]) - distance(cat, right.targets[0])
+    .sort((left, right) => (cat.fartAvoid?.remaining > 0
+      ? Number(distance(right.spot.perch, cat.fartAvoid.origin) > distance(cat, cat.fartAvoid.origin) + 60)
+        - Number(distance(left.spot.perch, cat.fartAvoid.origin) > distance(cat, cat.fartAvoid.origin) + 60) : 0)
+      || distance(cat, left.targets[0]) - distance(cat, right.targets[0])
       || left.spot.id.localeCompare(right.spot.id))
     .flatMap(group => group.targets);
 }
@@ -990,6 +998,43 @@ export function shooCatsFromFurniture(system, furnitureId, context = {}) {
   return true;
 }
 
+// A fart is a real one-shot event, not a proximity effect or a Lucy collection.
+// Get-down and routing wait for the next ordinary cat update's checked context.
+export function reactCatsToFart(system, { origin, touches = () => false } = {}) {
+  const affected = [];
+  for (const cat of system?.cats ?? []) {
+    if (isCatBusyInBedroom(cat) || cat.reservedByLucy || cat.callAttention
+      || ['being-collected', 'carried', 'cuddling-in-room', 'waiting-lucy'].includes(cat.mode)) continue;
+    const spot = activeCatFurnitureSpot(cat);
+    if (!touches({ ...catRenderPoint(cat), radius: cat.radius }, spot?.furnitureId)) continue;
+    cat.fartAvoid = { origin: { ...origin }, furnitureId: spot?.furnitureId ?? null,
+      remaining: CAT_PROTOTYPE.fartAvoidSeconds };
+    cat.pendingFartEscape = true;
+    cat.fleeingFromPlayer = true;
+    cat.fartReactionCount++;
+    cat.speech = 'MIAOW!'; cat.speechRemaining = 1.5;
+    affected.push(cat);
+  }
+  return affected;
+}
+
+function beginFartEscape(cat, system, context) {
+  if (cat.surface === 'furniture') {
+    const spot = activeCatFurnitureSpot(cat);
+    const landing = [{ x: cat.x, y: cat.y }, ...(spot?.accessPoints ?? [])].find(point =>
+      catPathStatus(cat, point, point, context).clear && !isSightBlocked(cat, point,
+        (context.solids ?? []).filter(solid => solid.id !== spot?.furnitureId)));
+    // An occupied landing keeps the cat on its real perch until it clears.
+    if (!landing) return false;
+    cat.x = landing.x; cat.y = landing.y;
+    cat.lastClearPoint = { ...landing };
+    cat.surface = 'floor'; cat.furnitureContext = null;
+  }
+  cat.pendingFartEscape = false;
+  beginFurnitureReturn(cat, system, context);
+  return true;
+}
+
 export function updateCats(system, dt, context = {}) {
   if (!system) return;
   for (const cat of [...system.cats].sort((left, right) => left.id.localeCompare(right.id))) {
@@ -1000,8 +1045,13 @@ export function updateCats(system, dt, context = {}) {
     cat.reactionCooldownRemaining = Math.max(0, cat.reactionCooldownRemaining - dt);
     cat.speechRemaining = Math.max(0, cat.speechRemaining - dt);
     cat.replanRemaining = Math.max(0, cat.replanRemaining - dt);
+    if (cat.fartAvoid && !cat.pendingFartEscape) {
+      cat.fartAvoid.remaining = Math.max(0, cat.fartAvoid.remaining - dt);
+      if (!cat.fartAvoid.remaining) cat.fartAvoid = null;
+    }
     if (['being-collected', 'carried', 'cuddling-in-room', 'waiting-lucy'].includes(cat.mode)
-      || cat.callAttention) continue;
+      || cat.callAttention || cat.reservedByLucy) { cat.pendingFartEscape = false; continue; }
+    if (cat.pendingFartEscape && !beginFartEscape(cat, system, context)) continue;
     if (reactToPlayer(cat, system, context, dt)) continue;
     if (cat.mode === 'resting' || (cat.mode === 'socialising' && !cat.routeTarget)) {
       cat.activityTimer = Math.max(0, cat.activityTimer - dt);

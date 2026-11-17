@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createGirlsEncounter, updateGirls, requestGirlsLego, emitFart,
-  lucyCallAvailability, beginLucyCall } from '../src/girls-encounter.js';
+  lucyCallAvailability, beginLucyCall, GIRLS_PROTOTYPE } from '../src/girls-encounter.js';
 import { isCatBusyInBedroom, reserveCatForLucy, beginCatCollection, carryCat,
   settleCatWithLucy } from '../src/cat-system.js';
 import { ROUTE_PENDING } from '../src/navigation-result.js';
@@ -43,11 +43,11 @@ function fixture(fps, { recruited = true, initiallyPacked = true } = {}) {
     for (const girl of encounter.girls) {
       girl.wanderPause = Infinity; girl.roamActivityRemaining = Infinity;
     }
-    const before = { x: lucy.x, y: lucy.y, seat: Boolean(lucy.seat) };
+    const before = { x: lucy.x, y: lucy.y, seat: Boolean(lucy.seat), gathering: encounter.legoStage==='gathering' };
     const priorCats = new Map(cats.cats.map(cat => [cat.id, { mode: cat.mode, x: cat.x, y: cat.y }]));
     updateGirls(encounter, 1 / fps, context);
-    assert.ok(before.seat || Math.hypot(lucy.x - before.x, lucy.y - before.y) <= 88 / fps + 0.00001,
-      'Cat work must move Lucy physically at the shared walking pace.');
+    assert.ok(before.seat || Math.hypot(lucy.x - before.x, lucy.y - before.y) <= (before.gathering ? GIRLS_PROTOTYPE.legoGatherSpeed : GIRLS_PROTOTYPE.girlSpeed) / fps + 0.00001,
+      'Cat work stays within shared walking speed, or the full sprint during the mandatory Lego gathering.');
     assert.ok(cats.cats.filter(cat => cat.carriedBy === 'lucy').length <= 1, 'Lucy holds only one cat.');
     for (const cat of cats.cats) {
       const prior = priorCats.get(cat.id);

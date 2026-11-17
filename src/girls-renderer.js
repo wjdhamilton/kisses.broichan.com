@@ -1,8 +1,8 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=59-fast-lego';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=60-cat-fart';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
-import { addFurniturePath } from './cat-renderer.js?v=12-feline';
-import { furnitureVisualLayer } from './cat-occlusion.js?v=7-c-search';
+import { addFurniturePath } from './cat-renderer.js?v=13-cat-fart';
+import { furnitureVisualLayer } from './cat-occlusion.js?v=8-cat-fart';
 import { furnitureBounds } from './furniture-placements.js?v=114-bedroom-desks';
 
 export const GIRL_PALETTES = Object.freeze({

@@ -2,6 +2,7 @@ import { circleTouchesSolid, sweptCircleTouchesSolid } from './collision-geometr
 import { isSightBlocked } from './visibility.js?v=1';
 import {
   CAT_PROTOTYPE,
+  reactCatsToFart,
   beginCatCollection,
   carryCat,
   catWithLucy,
@@ -18,7 +19,7 @@ import {
   isCatBusyInBedroom,
   settleBusyCatInBedroom,
   syncCarriedCat,
-} from './cat-system.js?v=18-c-search';
+} from './cat-system.js?v=19-fart-flight';
 
 import {
   GIRLS_PROTOTYPE, GIRL_FUTURE_TRAITS, normalise, distance, girlById,
@@ -29,7 +30,7 @@ import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } fro
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
-} from './girls-roaming.js?v=11-fast-lego';
+} from './girls-roaming.js?v=12-cat-fart';
 import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=8-fast-lego';
 
 // Keep the established encounter API for the game, renderer and verification
@@ -583,7 +584,7 @@ function updatePendingFartReaction(girl, encounter, context) {
 }
 
 export function emitFart(encounter, {
-  origin, direction, solids = [], cats = null, onMessage,
+  origin, direction, solids = [], cats = null, onMessage, onCatMeow,
   automatic = false, radial = automatic, radius = 240,
 } = {}) {
   if (!encounter) return { emitted: false, affected: [] };
@@ -598,6 +599,12 @@ export function emitFart(encounter, {
     return { emitted: false, affected: [] };
   }
   const facing = normalise(direction ?? { x: -1, y: 0 });
+  const affectedCats = reactCatsToFart(cats, { origin, touches: (cat, host) => {
+    const occluders = host ? solids.filter(solid => solid.id !== host) : solids;
+    return radial ? distance(origin, cat) <= radius + cat.radius && !isSightBlocked(origin, cat, occluders)
+      : gasTouchesGirl(origin, facing, cat, occluders);
+  } });
+  if (affectedCats.length) onCatMeow?.(affectedCats);
   if (!automatic) encounter.fartSupply -= 1;
   encounter.gasClouds.push({
     origin: { ...origin },
@@ -623,7 +630,8 @@ export function emitFart(encounter, {
   }
   onMessage?.(affected.length
     ? `${affected.map(girl => girl.label).join(', ')} ${affected.length === 1 ? 'is' : 'are'} going to tidy ${affected.length === 1 ? 'her room' : 'their rooms'}.`
-    : 'A green cloud drifts out, but it does not reach any of the girls.');
+    : affectedCats.length ? `${affectedCats.map(cat => cat.label).join(', ')} ${affectedCats.length === 1 ? 'meows and runs' : 'meow and run'} away from the smell!`
+      : 'A green cloud drifts out, but it does not reach any of the girls.');
   return { emitted: true, affected };
 }
 

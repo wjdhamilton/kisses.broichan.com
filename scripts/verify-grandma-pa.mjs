@@ -571,8 +571,9 @@ assert.equal(normal.run('state.family.pa.arrived||state.family.grandma.arrived')
 normal.run(`for(const id of state.livingRoomMission.itemIds)state.looseItems.find(item=>item.id===id).state='stored';
   for(const job of state.furnitureRestoration.jobs)if(!restoreMissionFurniture(job,state.james))throw new Error('Blocked family-arrival fixture');
   updateMission(0)`);
-normal.until('state.status==="mission-cue"', 60);
-normal.until('state.status==="playing"', 4);
+normal.until('state.girls.legoStage==="out"', 60);
+assert.equal(normal.run('state.status'), 'playing', 'The physical Lego handoff continues without a camera pause.');
+assert.equal(normal.run('state.cameraCue'), null);
 // Seed completed prior Stilton work for this family-arrival fixture. This
 // does not read/skip panels or grant the Pa recruitment exercised below.
 normal.run(`state.girls.lego.forEach(piece=>{piece.tidy=true});
