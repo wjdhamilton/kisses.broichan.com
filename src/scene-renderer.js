@@ -1,4 +1,4 @@
-import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonMeter } from './stilton-presentation.js?v=6-farting-in';
+import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=7-waft-kaboom';
 import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=7-guarded-return';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=1';
 import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
@@ -740,7 +740,10 @@ export function createSceneRenderer(runtime) {
     if (state.family) drawFamily(context, { family: state.family, time: state.animationTime, items: state.looseItems,
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
     drawBroichan();
-    for (const cloud of state.legoChapter?.fog ?? state.fartFog ?? []) drawStiltonFog(context, cloud);
+    for (const cloud of state.legoChapter?.fog ?? state.fartFog ?? []) {
+      drawStiltonFog(context, cloud);
+      drawStiltonKaboom(context, cloud);
+    }
     drawRetrievalGuidance(view);
     drawSniffPulse();
     drawCuddleCountdown(context, { encounter: state.girls, player: state.player, scale: view.scale });

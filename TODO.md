@@ -40,7 +40,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 - [ ] Develop Lorna’s responses as her window of tolerance narrows beyond the implemented mess-driven drain, Pa’s rug work and Grandma’s one-use conversation reprieve — recorded 5 September 2026.
 
-- [ ] Make the blue hamper scent waft more naturally, and keep its arrows moving at a steady world-space speed independent of Broichan’s movement — requested 17 November 2026.
+- [x] Make the blue hamper scent waft more naturally with larger drifting, curling wisps. Anchor arrows to the hamper at fixed 68-unit spacing and 32 units/second, so running and route shortening cannot accelerate or redistribute them — implemented 17 November 2026; visual tuning remains provisional.
+- [x] Expand a large comic “KABOOM” starburst above Broichan’s actual mega-fart position, growing over 0.45 seconds and fading by 1.2 seconds with the fog’s paused simulation age. Later small toots retain their directed plume without the comic burst — implemented 17 November 2026.
 - [ ] When Broichan farts without a girl cuddling him, have him get a fright and chase his tail, reflecting his real behaviour — requested 17 November 2026. Exact animation, duration and interaction with the timed mega-fart remain to settle.
 
 ## Controls and display

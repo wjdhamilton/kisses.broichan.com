@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gameHarness } from './lib/game-harness.mjs';
-import { drawStiltonHamper, drawStiltonFog, drawStiltonScent, drawStiltonMeter } from '../src/stilton-presentation.js';
+import { drawStiltonHamper, drawStiltonFog, drawStiltonScent, drawStiltonKaboom, drawStiltonMeter } from '../src/stilton-presentation.js';
 import { createStiltonAudio, STILTON_SOUND } from '../src/stilton-audio.js';
 
 // Inspect native canvas commands rather than substituting another renderer.
@@ -132,6 +132,53 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
   for (const route of [[], [{ x: 317, y: 629 }], [{ x: 317, y: 629 }, { x: 317, y: 629 }]]) {
     const empty = drawingFixture(); drawStiltonScent(empty.context, { route, time: 1 });
     assert.equal(empty.calls.length, 0, 'An empty or zero-length scent route draws nothing.');
+  }
+  assert.ok(scent.calls.some(call => call[0] === 'arc' && Math.abs(call[2]) > 4 && call[3] > 15),
+    'Larger soft puffs waft visibly across the route rather than staying on the arrow centreline.');
+  assert.ok(scent.calls.some(call => call[0] === 'ellipse'), 'Layered wisps give the scent a drifting shape.');
+
+  for (const fps of [30, 60, 120]) for (const playerSpeed of [0, 190, 355]) {
+    let previousX = 1728;
+    for (let frame = 0; frame <= fps * 2; frame++) {
+      const time = frame / fps, expectedX = 1728 + time * 32;
+      const fixture = drawingFixture();
+      drawStiltonScent(fixture.context, { route: [{ x: playerSpeed * time, y: 629 }, { x: 2000, y: 629 }], time });
+      const arrow = fixture.calls.filter(call => call[0] === 'translate')
+        .find(call => Math.abs(call[1] - expectedX) < 1e-7);
+      assert.ok(arrow, `An arrow keeps its world position at ${fps} fps while Broichan moves at ${playerSpeed}.`);
+      if (frame) assert.ok(Math.abs((arrow[1] - previousX) * fps - 32) < 1e-7,
+        'Running and a shortening route must not add to the arrows’ 32-unit/second speed.');
+      previousX = arrow[1];
+    }
+  }
+  const suffix = [{ x: 400, y: 629 }, { x: 400, y: 1000 }];
+  const full = drawingFixture(), cropped = drawingFixture();
+  drawStiltonScent(full.context, { route: [{ x: 0, y: 629 }, ...suffix], time: 2 });
+  drawStiltonScent(cropped.context, { route: suffix, time: 2 });
+  assert.deepEqual(full.calls.filter(call => call[0] === 'translate' && call[2] > 629),
+    cropped.calls.filter(call => call[0] === 'translate' && call[2] > 629),
+    'Passing a waypoint cannot redistribute arrows on the remaining route.');
+}
+
+{
+  const scales = [0, 0.2, 0.5, 1.1].map(age => {
+    const fixture = drawingFixture(), options = { x: 317, y: 629, age, duration: 3.2 };
+    const before = structuredClone(options);
+    drawStiltonKaboom(fixture.context, options);
+    assert.deepEqual(options, before);
+    assert.equal(fixture.textDraws.filter(draw => draw.text === 'KABOOM').length, 1);
+    const origin = fixture.calls.find(call => call[0] === 'translate');
+    assert.equal(origin[1], 317); assert.ok(origin[2] < 629, 'The comic burst appears above the actual emission position.');
+    assert.equal(fixture.calls[0][0], 'save'); assert.equal(fixture.calls.at(-1)[0], 'restore');
+    const paused = drawingFixture(); drawStiltonKaboom(paused.context, options);
+    assert.deepEqual(paused.calls, fixture.calls, 'Paused cloud age also freezes the comic burst.');
+    return fixture.calls.find(call => call[0] === 'scale')[1];
+  });
+  assert.ok(scales[0] < scales[1] && scales[1] < scales[2] && scales[2] === scales[3],
+    'KABOOM expands rapidly to its full comic size before fading.');
+  for (const age of [-1, 1.2, 3.2]) {
+    const fixture = drawingFixture(); drawStiltonKaboom(fixture.context, { x: 317, y: 629, age });
+    assert.equal(fixture.calls.length, 0, 'The comic burst expires before the lingering green fog.');
   }
 }
 
@@ -286,6 +333,7 @@ try {
   const sceneLabels = fixture.calls.filter(call => call[0] === 'fillText').map(call => call[1]);
   assert.ok(sceneLabels.includes("GRANDPA'S HAMPER"), 'The actual scene draws the chapter hamper.');
   assert.ok(sceneLabels.includes('Stomach 60%'), 'The actual scene draws the active stomach meter.');
+  assert.ok(sceneLabels.includes('KABOOM'), 'The actual mega-fart scene renders its comic burst.');
   assert.ok(fixture.gradients.some(gradient => gradient.kind === 'createRadialGradient'), 'The actual scene draws emitted smoke.');
   fixture.textDraws.length = 0;
   game.run("state.legoChapter.phase='return';state.legoChapter.progress=1;state.legoChapter.returnRemaining=10;draw()");
@@ -301,6 +349,8 @@ try {
   assert.equal(game.run('stiltonToots'), 1); assert.equal(game.run('stiltonFarts'), 1,
     'Later F uses the quieter toot, while the mega-fart sound remains separate.');
   assert.equal(game.run('state.legoChapter.fog.length'), 0, 'Later F cannot create another circular mega cloud.');
+  assert.equal(fixture.calls.some(call=>call[0]==='fillText'&&call[1]==='KABOOM'),false,
+    'A later small toot cannot trigger the mega-fart comic burst.');
   assert.ok(fixture.calls.some(call=>call[0]==='set'&&call[1]==='fillStyle'&&String(call[2]).startsWith('rgba(109, 190, 78')),
     'The main scene renders the original directed green plume after the mega-fart.');
   game.run('setSoundMuted(true)'); assert.equal(game.run('stiltonAudio.muted'), true);

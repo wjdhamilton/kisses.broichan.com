@@ -1,6 +1,7 @@
 // Placeholder chapter artwork. The simulation owns all ages, progress and
 // positions, so drawing cannot advance a challenge or its automatic fart.
 const clamp = (value, maximum = 1) => Math.max(0, Math.min(maximum, Number(value) || 0));
+export const STILTON_SCENT_STYLE = Object.freeze({ speed: 32, spacing: 68, waftWidth: 12, puffRadius: 20 });
 
 function roundedBox(context, x, y, width, height, radius = 9) {
   context.beginPath();
@@ -94,6 +95,11 @@ export function drawStiltonScent(context, { route = [], time = 0 }) {
   }
   if (!segments.length) return;
   const age = Number.isFinite(time) ? time : 0;
+  const style = STILTON_SCENT_STYLE;
+  // Both the waves and arrow spacing are anchored to the hamper end. The
+  // player end shortens while running, so it cannot be the animation origin.
+  const curlAt = remaining => (Math.sin(remaining * 0.045 + age * 1.7)
+    + Math.sin(remaining * 0.083 - age * 1.1) * 0.45) * style.waftWidth;
   context.save();
   context.lineCap = 'round'; context.lineJoin = 'round';
   context.beginPath(); context.moveTo(segments[0].from.x, segments[0].from.y);
@@ -101,29 +107,58 @@ export function drawStiltonScent(context, { route = [], time = 0 }) {
     const steps = Math.max(2, Math.ceil(length / 12));
     for (let step = 1; step <= steps; step++) {
       const along = step / steps;
-      const curl = Math.sin((start + length * along) * 0.055 - age * 2) * Math.sin(along * Math.PI) * 4;
+      const curl = curlAt(distance - start - length * along) * Math.sin(along * Math.PI);
       context.lineTo(from.x + (to.x - from.x) * along - (to.y - from.y) / length * curl,
         from.y + (to.y - from.y) * along + (to.x - from.x) / length * curl);
     }
   }
-  context.strokeStyle = 'rgba(67,155,255,0.12)'; context.lineWidth = 10; context.stroke();
+  context.strokeStyle = 'rgba(67,155,255,0.12)'; context.lineWidth = 16; context.stroke();
   context.strokeStyle = 'rgba(119,210,255,0.45)'; context.lineWidth = 2; context.stroke();
-  const count = Math.min(60, Math.max(1, Math.ceil(distance / 68)));
-  for (let index = 0; index < count; index++) {
-    const travel = ((age * 32 + index * distance / count) % distance + distance) % distance;
+  const phase = ((-age * style.speed % style.spacing) + style.spacing) % style.spacing;
+  for (let remaining = phase, count = 0; remaining < distance && count < 80; remaining += style.spacing, count++) {
+    const travel = distance - remaining;
     const segment = segments.find(item => travel < item.start + item.length) ?? segments.at(-1);
     const along = (travel - segment.start) / segment.length;
     context.save();
     context.translate(segment.from.x + (segment.to.x - segment.from.x) * along,
       segment.from.y + (segment.to.y - segment.from.y) * along);
     context.rotate(Math.atan2(segment.to.y - segment.from.y, segment.to.x - segment.from.x));
-    const waft = context.createRadialGradient(-5, 0, 0, -5, 0, 15);
+    const curl = curlAt(remaining);
+    const size = style.puffRadius * (1 + Math.sin(remaining * 0.06 + age * 1.2) * 0.2);
+    const waft = context.createRadialGradient(-5, curl, 0, -5, curl, size);
     waft.addColorStop(0, 'rgba(135,218,255,0.45)'); waft.addColorStop(1, 'rgba(65,149,255,0)');
-    context.fillStyle = waft; context.beginPath(); context.arc(-5, 0, 15, 0, Math.PI * 2); context.fill();
+    context.fillStyle = waft; context.beginPath(); context.arc(-5, curl, size, 0, Math.PI * 2); context.fill();
+    context.beginPath(); context.ellipse(-13, curl * 0.65, size * 0.9, size * 0.55,
+      Math.sin(age + remaining * 0.025) * 0.6, 0, Math.PI * 2); context.fill();
     context.fillStyle = 'rgba(168,230,255,0.7)';
     context.beginPath(); context.moveTo(6, 0); context.lineTo(-2, -3); context.lineTo(-2, 3); context.closePath(); context.fill();
     context.restore();
   }
+  context.restore();
+}
+
+export function drawStiltonKaboom(context, { x, y, age = 0, duration = 3.2 }) {
+  const seconds = Math.min(1.2, duration);
+  if (age < 0 || age >= seconds || seconds <= 0) return;
+  const growth = 1 - (1 - clamp(age / 0.45)) ** 3;
+  const scale = 0.25 + growth * 1.05;
+  context.save();
+  context.translate(x, y - 48 - growth * 12);
+  context.rotate(-0.1); context.scale(scale, scale);
+  context.globalAlpha = clamp((seconds - age) / 0.35);
+  context.beginPath();
+  for (let index = 0; index < 24; index++) {
+    const angle = index * Math.PI / 12, reach = index % 2 ? 0.73 : 1;
+    const px = Math.cos(angle) * 142 * reach, py = Math.sin(angle) * 58 * reach;
+    if (index === 0) context.moveTo(px, py); else context.lineTo(px, py);
+  }
+  context.closePath(); context.fillStyle = '#ffcb35'; context.fill();
+  context.strokeStyle = '#e26b21'; context.lineWidth = 5; context.stroke();
+  context.textAlign = 'center'; context.textBaseline = 'middle';
+  context.font = 'italic 900 42px system-ui, sans-serif';
+  context.strokeStyle = '#282334'; context.lineWidth = 7; context.lineJoin = 'round';
+  context.strokeText('KABOOM', 0, 1, 244);
+  context.fillStyle = '#fff8df'; context.fillText('KABOOM', 0, 1, 244);
   context.restore();
 }
 
