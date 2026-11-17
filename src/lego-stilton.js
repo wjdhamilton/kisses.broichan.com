@@ -3,7 +3,7 @@ export const LEGO_STILTON_CONFIG = Object.freeze({
   hamper: Object.freeze({ x: 1260, y: 1553.3333333333 }),
   searchRadius: 68, eatKey: 'e', eatRate: 0.14, strainRate: 0.36,
   settleRate: 0.5, eatSeconds: 35, returnSeconds: 10,
-  gurgleSeconds: 1.25, fartRadius: 240, fogSeconds: 3.2,
+  gurgleSeconds: 1.25, waitDistance: 48, fartRadius: 240, fogSeconds: 3.2,
 });
 
 export function createLegoChapter({ hamper = LEGO_STILTON_CONFIG.hamper } = {}) {
@@ -53,7 +53,7 @@ export function addStiltonFog(chapter, origin) {
 
 export function updateLegoChapter(chapter, dt, {
   girls, player, ready = false, eating = false, inReadingRoom = false,
-  allGirlsReachable = false, remainingLego = 0, blockers = 0,
+  allGirlsReachable = false, besideGirls = false, remainingLego = 0, blockers = 0,
   onAutomaticFart = () => false, onGurgle = () => {}, onMessage = () => {},
 } = {}) {
   if (!chapter || !Number.isFinite(dt) || dt < 0) return;
@@ -94,7 +94,7 @@ export function updateLegoChapter(chapter, dt, {
   }
   if (chapter.phase === 'return') {
     chapter.returnRemaining = Math.max(0, chapter.returnRemaining - dt);
-    chapter.waiting = Boolean(inReadingRoom && allGirlsReachable && !player.jump && !player.furnitureSurface
+    chapter.waiting = Boolean(inReadingRoom && besideGirls && allGirlsReachable && !player.jump && !player.furnitureSurface
       && !player.crawlSpaceId && !player.forcedReturn && !(player.impactRecovery > 0)
       && !girls?.playCirclePush && !girls?.cuddledBy);
     if (chapter.returnRemaining <= 1e-8) {

@@ -222,6 +222,36 @@ for (const fps of [30, 60, 120]) {
   assert.ok(Math.abs(game.run(`${chapter}.returnRemaining`) - (firstTimer - .2)) < 1e-8,
     'F leaves the ten-second countdown running at its normal rate.');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
+  // Being inside the blast radius is not being beside the girls. Keep the
+  // return playable across the clear floor, then stop only at their bodies.
+  const approachGame = await gameHarness('?stage=lego');
+  approachGame.run("skipStory();state.legoChapter.phase='return';state.legoChapter.returnRemaining=10");
+  approachGame.run(`{
+    const candidates=[1770,1780,1790].flatMap(y=>[380,370,360,350].map(x=>({x,y})));
+    const point=candidates.find(p=>canStandAt(p.x,p.y,state.player.radius)
+      &&state.girls.girls.every(g=>g.leftPlayArea||(
+        Math.hypot(p.x-g.x,p.y-g.y)<LEGO_STILTON_CONFIG.fartRadius
+        &&!isSightBlocked(p,g,solids)))
+      &&state.girls.girls.every(g=>g.leftPlayArea||Math.hypot(p.x-g.x,p.y-g.y)>100));
+    if(!point)throw new Error('The Reading Room needs a clear far-but-in-range return approach');
+    clearMovementKeys();Object.assign(state.player,point,{action:null,velocity:{x:0,y:0}});
+  }`);
+  approachGame.advance(1 / fps, fps);
+  assert.equal(approachGame.run(`${chapter}.waiting`), false,
+    'Entering the Reading Room within the whole group blast radius must not stop Broichan at its far end.');
+  const farReturn = approachGame.json('({x:state.player.x,y:state.player.y})');
+  const approachTimer = approachGame.run(`${chapter}.returnRemaining`);
+  approachGame.key('a');
+  approachGame.until(`${chapter}.waiting`, 3, fps);
+  assert.ok(approachGame.run('state.player.x') < farReturn.x - 20,
+    'Real movement remains available until Broichan reaches the girls.');
+  assert.ok(approachGame.run('Math.min(...state.girls.girls.filter(g=>!g.leftPlayArea).map(g=>Math.hypot(state.player.x-g.x,state.player.y-g.y)))')
+    <= approachGame.run('LEGO_STILTON_CONFIG.waitDistance'), 'Waiting starts beside a remaining girl, not merely within fart range.');
+  assert.ok(approachGame.run(`${chapter}.returnRemaining`) < approachTimer, 'The approach spends the same ten-second deadline.');
+  const besideGirls = approachGame.json('({x:state.player.x,y:state.player.y})');
+  approachGame.advance(.1, fps); approachGame.keyUp('a');
+  assert.deepEqual(approachGame.json('({x:state.player.x,y:state.player.y})'), besideGirls,
+    'Once beside the girls Broichan stays and wags even if movement remains held.');
   returnToGirls(game); game.advance(.1, fps);
   assert.equal(game.run(`${chapter}.waiting`), true, 'Early arrival waits for the same automatic deadline: '
     + game.run('JSON.stringify({player:state.player,girls:state.girls.girls,chapter:state.legoChapter,reachable:girlsInFartRange(state.girls,{origin:state.player,radius:LEGO_STILTON_CONFIG.fartRadius,solids}).map(g=>g.id),blockers:girlsBlockingLegoSweep(state.girls)})'));

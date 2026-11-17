@@ -1,7 +1,7 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=28-countdown-baseline';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=29-wait-beside-girls';
 import { createGameHud } from './game-hud.js?v=26-area-fart';
 import { mountGameInput } from './game-input.js?v=5-stilton';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -39,7 +39,7 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=4-any-target-angle';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=2-cuddle-chase';
-import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=3-ten-seconds';
+import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=4-wait-beside-girls';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=3-revised-panels';
 import { createStiltonAudio } from './stilton-audio.js?v=2-real-recording';
 import { mountStoryUI } from './story-ui.js?v=11-file-sync';
@@ -2584,6 +2584,8 @@ function updateLegoGameplay(dt) {
     girls: state.girls, player: state.player, ready: Boolean(state.livingRoomMission?.complete),
     eating: heldKeys.has(LEGO_STILTON_CONFIG.eatKey), inReadingRoom: inRoom,
     allGirlsReachable: blockers > 0 && [...blockerIds].every(id => reachable.some(girl => girl.id === id)),
+    besideGirls: reachable.some(girl => blockerIds.has(girl.id)
+      && Math.hypot(girl.x - state.player.x, girl.y - state.player.y) <= LEGO_STILTON_CONFIG.waitDistance),
     remainingLego: legoRemaining(state.girls), blockers,
     onGurgle: strength => stiltonAudio.gurgle(strength), onMessage: setMessage,
     onAutomaticFart: () => {
