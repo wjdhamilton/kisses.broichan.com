@@ -38,9 +38,9 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=3-optional-task';
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=4-any-target-angle';
-import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=2-cuddle-chase';
+import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
 import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=4-wait-beside-girls';
-import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=3-revised-panels';
+import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=4-revised-sniff-panel';
 import { createStiltonAudio } from './stilton-audio.js?v=2-real-recording';
 import { mountStoryUI } from './story-ui.js?v=11-file-sync';
 import { createLornaHousehold } from "./lorna-household.js?v=2-rebuke";

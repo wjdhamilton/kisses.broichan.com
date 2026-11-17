@@ -78,7 +78,7 @@ export const LIVING_ROOM_STORY_CONTENT = freeze({
     {
       "id": "kitty-interference",
       "label": "Keep the furniture work moving",
-      "objective": "Helo to tidy up and stop Master getting distracted",
+      "objective": "Help to tidy up and stop Master getting distracted",
       "hints": [
         "",
         "",

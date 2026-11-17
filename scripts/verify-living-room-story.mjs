@@ -158,5 +158,5 @@ for (const fps of [30, 60, 120]) for (const early of [false, true]) {
   assert.equal(game.run('state.james.workDistractionCount'), 0);
 }
 assert.match(livingRoomStoryGuidance({ hintLevels: { 'ask-master': 2 } }, 'ask-master').hint, /press B/);
-assert.equal(LIVING_ROOM_STORY_CONTENT.tasks[4].objective, 'Helo to tidy up and stop Master getting distracted');
+assert.equal(LIVING_ROOM_STORY_CONTENT.tasks[4].objective, 'Help to tidy up and stop Master getting distracted');
 console.log('Living-room story PASS: authored copy, event-only major/subtask beats, empty/multiple panels, normal/early B and actual delivery, post-prologue timing, carry ownership, phone hints, real completion, pause/replay/skip/restart at 30/60/120 fps.');

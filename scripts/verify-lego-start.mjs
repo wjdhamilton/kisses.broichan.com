@@ -13,7 +13,8 @@ const expectedIntros = {
     housePanel('intro-3', 'Tail Sweep', 'Hold T + WASD to sweep tail-first'),
   ],
   'lego-find': [housePanel('intro-3', 'Need to move the girls',
-    "Well, that was rude! You'll need to find another way to move the girls. ")],
+    "Well, that was rude! You'll need to find another way to move the girls. Perhaps your digestive tract could assist? Press C to sniff")],
+  'lego-eat': [],
 };
 const expectedFindHints = [
   'Perhaps your digestive tract could provide a solution?',
@@ -131,7 +132,10 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.legoChapter.phase'), 'eat');
   const hamperPanels = readEveryPanel(game);
   assert.ok(hamperPanels.some(panel => panel.taskId === 'lego-find' && panel.beat === 'completion'));
-  assert.ok(hamperPanels.some(panel => panel.taskId === 'lego-eat' && panel.beat === 'intro'));
+  assert.equal(hamperPanels.some(panel => panel.taskId === 'lego-eat' && panel.beat === 'intro'), false,
+    'The authored empty eating introduction adds no panel after real hamper discovery.');
+  assert.equal(game.run('state.story.seen.includes("lego-eat:intro")'), true);
+  assert.equal(game.run('state.legoChapter.phase'), 'eat', 'Acknowledging the empty introduction cannot eat the cheese.');
   assert.equal(game.run('state.legoChapter.progress'), 0, 'The challenge requires real eating input.');
   let eating = false;
   for (let frame = 0; frame < 40 * fps && game.run("state.legoChapter.phase==='eat'"); frame++) {

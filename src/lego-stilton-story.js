@@ -64,7 +64,7 @@ export const LEGO_STILTON_STORY_CONTENT = {
           "id": "intro-3",
           "title": "Need to move the girls",
           "speaker": "",
-          "text": "Well, that was rude! You'll need to find another way to move the girls. ",
+          "text": "Well, that was rude! You'll need to find another way to move the girls. Perhaps your digestive tract could assist? Press C to sniff",
           "artwork": "house"
         }
       ],
@@ -87,15 +87,7 @@ export const LEGO_STILTON_STORY_CONTENT = {
         "",
         ""
       ],
-      "intro": [
-        {
-          "id": "intro-8",
-          "title": "Stinky Stilton",
-          "speaker": "",
-          "text": "That's the stuff! Oh, it smells awful. Can you keep it down long enough to generate an apocalyptic trump? Run up to the hamper to find out. ",
-          "artwork": "house"
-        }
-      ],
+      "intro": [],
       "completion": []
     },
     {
