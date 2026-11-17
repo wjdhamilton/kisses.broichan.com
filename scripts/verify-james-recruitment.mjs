@@ -141,8 +141,8 @@ function fixture(overrides = {}) {
   return { james, items, destinations, player, messages, context, step, until, flash };
 }
 
-// James's drawn head must intersect the actual light cone, he must be looking
-// towards its source, and solids use their true shape.
+// James's drawn head must intersect the actual light cone from any approach
+// angle, and solids use their true shape.
 {
   const { james } = fixture();
   const visible = (overrides = {}) => recruitment.canJamesSeeReveal(james, {
@@ -155,11 +155,11 @@ function fixture(overrides = {}) {
   assert.equal(visible({ origin: point(82, 130), direction: point(0, -1) }), true,
     'A close target visibly intersecting the cone should not fail only because its centre is outside it.');
   james.facing = point(1, 0);
-  assert.equal(visible(), false, 'Standing James cannot see a flash behind his back.');
+  assert.equal(visible(), true, 'An aimed flash behind standing James works without requiring him to turn first.');
   james.mode = 'lounging';
   james.lyingAmount = 1;
   assert.equal(visible(), true,
-    'On the sofa James looks west towards his feet, so a light cone from the west must activate him.');
+    'Aimed light reaches James on the sofa regardless of his face direction.');
   james.mode = 'obstruct';
   james.lyingAmount = 0;
   james.facing = point(-1, 0);
@@ -180,10 +180,10 @@ function fixture(overrides = {}) {
     { type: 'rotated-rect', x: 70, y: 70, width: 40, height: 4, rotationDegrees: 45 },
   ] }), true, 'The empty corner of a rotated furniture bounding box must not block sight.');
 }
-console.log('James visibility PASS: rendered head cone, standing/sofa gaze, thin walls, circles and true rotated furniture.');
+console.log('James visibility PASS: rendered head cone from any target-facing angle, standing/sofa poses, thin walls, circles and true rotated furniture.');
 
 // Phone use must not turn James's rendered body as Broichan circles him.
-for (const seated of [false, true]) {
+for (const seated of [false, true]) for (const sourceX of [50, 150]) {
   const { james, player, context, step } = fixture();
   Object.assign(james, { mode: 'distracted', onSofaPhone: seated,
     lyingAmount: seated ? 1 : 0, opening: seated ? { sofaId: 'phone-sofa' } : null });
@@ -195,16 +195,17 @@ for (const seated of [false, true]) {
     assert.deepEqual(james.facing, phoneFacing, `${seated ? 'Seated' : 'Standing'} phone use tracks Broichan.`);
     assert.equal(james.mode, 'distracted');
   }
-  assert.equal(recruitment.reactJamesToReveal(james, { ...context,
-    origin: point(150, 100), direction: point(-1, 0) }), null,
-    'Walking behind James cannot turn him to see an otherwise invisible reveal.');
-  assert.ok(recruitment.reactJamesToReveal(james, { ...context,
-    origin: point(50, 100), direction: point(1, 0) }),
-    'A genuine visible reveal must still interrupt his phone.');
+  const reveal = { ...context, origin: point(sourceX, 100),
+    direction: point(sourceX < james.x ? 1 : -1, 0) };
+  assert.ok(recruitment.reactJamesToReveal(james, reveal),
+    `An aimed ${sourceX < james.x ? 'front' : 'rear'} reveal must interrupt his phone without a preliminary gaze turn.`);
   assert.equal(james.mode, 'reaction');
   assert.equal(james.recoveryCount, 1);
+  assert.equal(recruitment.reactJamesToReveal(james, reveal), null,
+    'The same reveal cannot restart a reaction or count recovery twice.');
+  assert.equal(james.recoveryCount, 1);
 }
-console.log('James phone gaze PASS: stable seated/standing pose while Broichan circles, rear reveal rejected, visible reveal interrupts.');
+console.log('James phone attention PASS: stable seated/standing pose while Broichan circles, front/rear aimed reveals interrupt once.');
 
 {
   const { james, player, context, step, until } = fixture({

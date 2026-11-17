@@ -1,5 +1,5 @@
 import { circleTouchesSolid, localPoint } from "./collision-geometry.js?v=2-prepared-colliders";
-import { BUMTACHE_LIGHT, bumtacheLightHitsCircle, canTargetSeeBumtacheSource } from "./bumtache-light.js?v=2-target-view";
+import { BUMTACHE_LIGHT, bumtacheLightHitsCircle } from "./bumtache-light.js?v=3-any-target-angle";
 import { isSightBlocked } from "./visibility.js?v=1";
 import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=4-target-contact";
 import { isRoutePending, routePoints } from "./navigation-result.js?v=1";
@@ -412,11 +412,6 @@ export function canJamesSeeReveal(james, { origin, direction, player, solids = [
   if (!james || !origin || !direction || player?.crawlSpaceId) return false;
   const head = jamesHeadPosition(james);
   if (!bumtacheLightHitsCircle(origin, direction, head, 8)) return false;
-  const bodyFacing = normalise(james.facing);
-  const gaze = james.mode === "lounging"
-    ? { x: -bodyFacing.x, y: -bodyFacing.y }
-    : bodyFacing;
-  if (!canTargetSeeBumtacheSource(head, gaze, origin)) return false;
   const sofaId = james.onSofaPhone ? sofaPose(james)?.sofaId
     : james.mode === "lounging" ? james.config.lyingOnSolidId : null;
   const visibleSolids = sofaId
@@ -514,9 +509,9 @@ export function reactJamesToReveal(james, context) {
     say(james, context.recruitmentBlocked, context, 4);
     return context.recruitmentBlocked;
   }
-  // The lounging pose keeps a fixed head-east/feet-west body orientation and
-  // models his gaze back towards his feet separately. Turning the whole body
-  // towards the source here would visibly swap his head and feet on the sofa.
+  // The lounging pose keeps a fixed head-east/feet-west body orientation.
+  // Turning the whole body towards the source here would visibly swap his
+  // head and feet on the sofa.
   if (james.mode !== "lounging") {
     james.facing = normalise({ x: context.origin.x - james.x, y: context.origin.y - james.y });
   }

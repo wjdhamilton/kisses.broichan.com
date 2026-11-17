@@ -1,10 +1,10 @@
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=1';
-import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=2-target-view';
+import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
-import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=32-target-view";
+import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=33-any-target-angle";
 import { drawJames } from "./james-renderer.js?v=14-rebuke";
-import { isJamesWatchingBedrooms } from './james-recruitment.js?v=34-target-view';
+import { isJamesWatchingBedrooms } from './james-recruitment.js?v=35-any-target-angle';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=35-push-approach";
 import { drawCats } from "./cat-renderer.js?v=12-feline";

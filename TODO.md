@@ -150,7 +150,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Broichan's bum-tache animation
 
-- [x] Share an inclusive ±π/2 target-view check for bum-tache reactions, measured around the target's forward sightline. Accept either exact side-on boundary without widening Broichan's beam or bypassing aim, range, visibility and real reveal timing — corrected 16 November 2026.
+- [x] Let the bum-tache get James, Lucy, Pa and Grandma’s attention from any side, regardless of target facing. Retain Broichan’s aim, finite beam, obstruction and real reveal timing; supersedes the target-relative ±π/2 restriction — updated 17 November 2026.
 
 - [ ] The bum-tache should point down — recorded 4 September 2026.
 - [ ] Broichan should pout while flashing his bum-tache — recorded 4 September 2026.

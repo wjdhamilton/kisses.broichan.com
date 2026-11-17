@@ -52,13 +52,18 @@ for (const fps of [30, 60, 120]) {
   for (const invalid of [
     { origin: { x: -200, y: 80 } },
     { direction: { x: -1, y: 0 } },
-    { origin: { x: 120, y: 80 }, direction: { x: -1, y: 0 } },
     { solids: [{ type: 'rect', x: 40, y: 60, width: 8, height: 40 }] },
     { player: { crawlSpaceId: 'under-sofa' } },
     { player: { jump: {} } },
     { player: { furnitureSurface: {} } },
   ]) assert.equal(reactLucyToCatChallengeReveal(challenge, encounter, { ...context, ...invalid }), null);
   assert.deepEqual(challenge, before, 'Rejected reveals preserve optional progress.');
+  const rearChallenge = copy(challenge);
+  assert.match(reactLucyToCatChallengeReveal(rearChallenge, encounter, {
+    ...context, origin: { x: 120, y: 80 }, direction: { x: -1, y: 0 },
+  }), /cats.*room/, 'Lucy can agree to an aimed reveal from behind without turning first.');
+  assert.equal(rearChallenge.recruitmentCount, 1);
+  assert.equal(rearChallenge.complete, false);
   assert.match(reactLucyToCatChallengeReveal(challenge, encounter, context), /cats.*room/);
   assert.equal(challenge.recruited, true);
   assert.equal(challenge.recruitmentCount, 1);
