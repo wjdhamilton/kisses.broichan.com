@@ -24,13 +24,13 @@ import {
   GIRLS_PROTOTYPE, GIRL_FUTURE_TRAITS, normalise, distance, girlById,
   canGirlStand, canGirlTraverse, startRoute, plannedRoute, isRoutePending,
   waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation, ROUTE_PENDING,
-} from './girls-behaviour-core.js?v=6-push-approach';
-import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=11-continuous-guard';
+} from './girls-behaviour-core.js?v=7-fast-lego';
+import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=12-fast-lego';
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
-} from './girls-roaming.js?v=10-push-approach';
-import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=7-push-approach';
+} from './girls-roaming.js?v=11-fast-lego';
+import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=8-fast-lego';
 
 // Keep the established encounter API for the game, renderer and verification
 // scripts. Behaviour modules share helpers without importing this facade.
@@ -158,6 +158,9 @@ export function requestGirlsLego(encounter) {
   if (!encounter || encounter.legoStage !== 'packed') return false;
   for (const girl of encounter.girls) {
     stopGirlCuddleChase(girl, encounter);
+    girl.routeReplanRemaining = 0;
+    if (girl.seat) girl.seat.remaining = 0;
+    if (girl.mode === 'couch-sitting' && girl.acrobatics) girl.acrobatics.elapsed = GIRLS_PROTOTYPE.couchSitDuration;
     // A cat already in her hands, or being lifted, must reach a safe delivery
     // before Lucy joins the mandatory gathering. Preserve its pending route.
     if (!['collecting-cat', 'carrying-cat'].includes(girl.mode)) cancelGirlNavigation(girl);
@@ -204,8 +207,8 @@ function gatherForLego(girl, encounter, context) {
 
 export function advanceLegoTip(encounter, dt) {
   if (encounter?.legoStage !== 'tipping') return;
-  encounter.legoTipElapsed = Math.min(1, encounter.legoTipElapsed + dt);
-  const t = encounter.legoTipElapsed;
+  encounter.legoTipElapsed = Math.min(GIRLS_PROTOTYPE.legoTipSeconds, encounter.legoTipElapsed + dt);
+  const t = encounter.legoTipElapsed / GIRLS_PROTOTYPE.legoTipSeconds;
   const progress = t * t * (3 - 2 * t);
   for (const piece of encounter.lego) {
     piece.x = encounter.tub.position.x + (piece.position.x - encounter.tub.position.x) * progress;
@@ -831,7 +834,7 @@ function canGirlFollowSegment(girl, from, to, encounter, context) {
 }
 
 function advanceGirlRoute(girl, encounter, dt, context) {
-  const speed = girl.mode === 'chasing-cuddle'
+  const speed = encounter.legoStage === 'gathering' ? GIRLS_PROTOTYPE.legoGatherSpeed : girl.mode === 'chasing-cuddle'
     ? girl.cuddleChase?.speed ?? GIRLS_CUDDLE_CHASE.speed : GIRLS_PROTOTYPE.girlSpeed;
   let trafficTarget = girl.routeTarget ?? girl.pendingLegoReturn;
   for (let index = girl.routeIndex; index < (girl.route?.length ?? 0); index++) {

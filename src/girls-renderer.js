@@ -1,4 +1,4 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=58-continuous-guard';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=59-fast-lego';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { addFurniturePath } from './cat-renderer.js?v=12-feline';

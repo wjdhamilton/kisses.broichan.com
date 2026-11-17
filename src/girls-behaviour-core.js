@@ -2,11 +2,14 @@
 // the live encounter/context; this module owns no mutable runtime state.
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isRoutePending, routePoints, ROUTE_PENDING } from './navigation-result.js?v=1';
+import { SPRINT_SPEED } from './movement-physics.js?v=92-running-turns';
 export { isRoutePending, ROUTE_PENDING } from './navigation-result.js?v=1';
 
 export const GIRLS_PROTOTYPE = Object.freeze({
   girlRadius: 14,
   girlSpeed: 88,
+  legoGatherSpeed: SPRINT_SPEED,
+  legoTipSeconds: 0.25,
   fartSupply: 9,
   fartRange: 145,
   fartNearRadius: 34,

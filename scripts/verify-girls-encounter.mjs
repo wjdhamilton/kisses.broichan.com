@@ -243,16 +243,24 @@ for (const fps of [30, 60, 120]) {
   assert.equal(staged.legoStage, 'gathering', 'A blocked girl must delay assembly instead of appearing in the library.');
   assert.equal(lucy.x, lucy.spawn.x+100, 'Rejected routes must wait without wandering away.');
   blocked=false;
-  for(let frame=0;frame<8*fps&&staged.legoStage==='gathering';frame++) {
+  let gatherFrames=0, sawSprint=false;
+  for(;gatherFrames<fps&&staged.legoStage==='gathering';gatherFrames++) {
     const from=staged.girls.map(girl=>({x:girl.x,y:girl.y}));
     updateGirls(staged,1/fps,context);
-    for(const [index,girl] of staged.girls.entries())assert.ok(Math.hypot(girl.x-from[index].x,girl.y-from[index].y)
-      <=GIRLS_PROTOTYPE.girlSpeed/fps+1e-7, 'Library return must move at physical walking speed.');
+    for(const [index,girl] of staged.girls.entries()){
+      const travel=Math.hypot(girl.x-from[index].x,girl.y-from[index].y);
+      assert.ok(travel<=GIRLS_PROTOTYPE.legoGatherSpeed/fps+1e-7, 'Library return stays within checked sprint speed.');
+      sawSprint ||= travel>GIRLS_PROTOTYPE.girlSpeed/fps+1e-7;
+    }
   }
+  assert.equal(GIRLS_PROTOTYPE.legoGatherSpeed,SPRINT_SPEED);
+  assert.equal(sawSprint,true,'The girls actually sprint, rather than just increasing the speed limit.');
+  assert.ok(gatherFrames/fps<.6,'A clear 100-unit return cannot leave the player waiting at walking pace.');
   assert.equal(staged.legoStage, 'tipping', 'Releasing the blocked route must let all girls assemble.');
   assert.equal(staged.girls.every(girl=>girl.mode==='playing'), true);
   assert.equal(staged.lego.every(piece=>!piece.tidy), true);
-  advanceLegoTip(staged,1);
+  assert.equal(GIRLS_PROTOTYPE.legoTipSeconds,.25);
+  advanceLegoTip(staged,GIRLS_PROTOTYPE.legoTipSeconds);
   assert.equal(staged.legoStage, 'out');
   assert.equal(staged.lego.every(piece=>piece.x===piece.position.x&&piece.y===piece.position.y), true);
   drawGirlsEncounter(drawing,{encounter:staged});
@@ -1569,9 +1577,8 @@ normalCompletionGame.run('checkCompletion()');
 assert.equal(normalCompletionGame.run('state.status'), 'playing',
   'A tidy house must wait for the taxi before the ending plays.');
 normalCompletionGame.run('updateMission(0)');
-normalCompletionGame.run('for(let frame=0;frame<60*60&&state.status!=="mission-cue";frame++)update(1/60)');
-assert.equal(normalCompletionGame.run('state.status'), 'mission-cue');
-normalCompletionGame.run('for(let frame=0;frame<4*60&&state.status==="mission-cue";frame++)update(1/60)');
+normalCompletionGame.run('for(let frame=0;frame<60*60&&state.girls.legoStage!=="out";frame++)update(1/60)');
+assert.equal(normalCompletionGame.run('state.cameraCue'),null,'Ordinary Lego transition has no camera pause.');
 assert.equal(normalCompletionGame.run('state.status'), 'playing');
 normalCompletionGame.run("state.looseItems.filter(item=>item.required).forEach(item=>{item.state='stored'});state.girls.lego.forEach(piece=>{piece.tidy=true})");
 normalCompletionGame.run("setLornaEnabled(true); state.family.config.granny.arrivalSeconds=0; state.family.config.grandpa.arrivalSeconds=0; update(1/60)");

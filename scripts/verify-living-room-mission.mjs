@@ -513,7 +513,7 @@ console.log('Opening input PASS: F locked without pose/gas/supply/facing changes
       'A real visible B must recover each mid-work phone pause.');
     game.run('parkForMission(true)');
   }
-  game.until('state.status === "mission-cue"', 140);
+  game.until('state.girls.legoStage === "tipping"', 140);
   assert.equal(game.run('furnitureRemaining()'), 0);
   assert.equal(game.run('state.james.workDistractionCount'), 2,
     'The two configured reminders are bounded; James then finishes independently.');
@@ -525,23 +525,16 @@ console.log('Opening input PASS: F locked without pose/gas/supply/facing changes
   game.run('updateHud()');
   assert.match(game.element('#mission-hint').textContent, /gather.*tip the Lego out/);
   assert.match(game.element('#mission-hint').textContent, /F is still locked/,
-    'The library camera cue must not advertise manual F before the automatic chapter fart.');
-  const beforeCue = game.json('({player:{x:state.player.x,y:state.player.y},tolerance:state.tolerance,familyElapsed:state.family.elapsed,girls:state.girls.girls})');
-  game.advance(1);
-  const view = game.json('viewFor({width:1000,height:800,ratio:1})');
-  const focus = game.json('state.girls.config.playCircle.centre');
-  near(focus.x * view.scale + view.offsetX, 500, 'Camera pan centres the library horizontally');
-  near(focus.y * view.scale + view.offsetY, 400, 'Camera pan centres the library vertically');
-  game.key('w'); game.advance(0.5); game.keyUp('w');
-  assert.deepEqual(game.json('({player:{x:state.player.x,y:state.player.y},tolerance:state.tolerance,familyElapsed:state.family.elapsed,girls:state.girls.girls})'), beforeCue,
-    'The bounded camera cue pauses world motion and pressure without teleporting Broichan.');
-  game.until('state.status === "playing"', 3);
-  assert.equal(game.run('state.girls.legoStage'), 'out');
+    'The quick library handoff must not advertise manual F before the automatic chapter fart.');
+  assert.equal(game.run('state.status'),'playing','Lego handoff must not stop for a camera pan.');
+  assert.equal(game.run('state.cameraCue'),null);
+  const beforeTip=game.json('({tolerance:state.tolerance,time:state.animationTime})');
+  game.advance(.1);
+  assert.ok(game.run('state.animationTime')>beforeTip.time,'The household keeps moving while the Lego is tipped.');
+  assert.ok(game.run('state.tolerance')<beforeTip.tolerance,'The ordinary pressure rules continue through the immediate handoff.');
+  game.until('state.girls.legoStage === "out"',1);
   assert.equal(game.run('state.girls.lego.every(piece=>piece.x===piece.position.x&&piece.y===piece.position.y&&!piece.tidy)'), true,
-    'The tip animation must finish at the original loose Lego positions.');
-  assert.equal(game.run('state.cameraCue'), null);
-  game.advance(1 / 60);
-  assert.ok(game.run('state.tolerance') < beforeCue.tolerance, 'The same pressure meter resumes after the cue.');
+    'The quick tip still finishes at the original loose Lego positions.');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false,
     'The ordinary Lego tip now retains the first automatic Stilton gate.');
   // Preserve this test's original manual-F/tail/parent contract from an
@@ -592,7 +585,7 @@ console.log('Opening input PASS: F locked without pose/gas/supply/facing changes
   assert.equal(game.run('state.livingRoomMission.phase'), 'ask-master');
   assert.equal(game.run('state.girls.legoStage'), 'packed');
 }
-console.log('Household sequence PASS: stored rug prerequisite, real B/furniture/F/T progression, bounded library pan, resumed pressure, one-shot collision-safe parent arrivals and reset.');
+console.log('Household sequence PASS: stored rug prerequisite, real B/furniture/F/T progression, sprinting library handoff, uninterrupted pressure, one-shot collision-safe parent arrivals and reset.');
 
 {
   const early = await gameHarness('');
@@ -605,8 +598,9 @@ console.log('Household sequence PASS: stored rug prerequisite, real B/furniture/
   assert.equal(early.run('state.householdSequence.parentsReady'), false);
   assert.equal(early.run('state.girls.legoStage'), 'gathering');
   assert.equal(early.run('state.cameraCue'), null, 'The herald must wait for a physical return to the library.');
-  early.until('state.status==="mission-cue"', 60);
-  early.until('state.status==="playing"', 4);
+  early.until('state.girls.legoStage==="out"', 60);
+  assert.equal(early.run('state.status'),'playing');
+  assert.equal(early.run('state.cameraCue'),null,'The early-work handoff cannot add a camera pause.');
   assert.equal(early.run('legoRemaining(state.girls)'), 12,
     'Packed blocks cannot be pre-cleared before the girls tip them out.');
 }

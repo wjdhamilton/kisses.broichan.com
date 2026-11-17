@@ -1,7 +1,7 @@
 // Physical play-circle restraint: approach, paired movement and release.
 import { GIRLS_PROTOTYPE, distance, normalise, girlById, startRoute, plannedRoute, canGirlTraverse,
   isRoutePending, waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation }
-  from './girls-behaviour-core.js?v=6-push-approach';
+  from './girls-behaviour-core.js?v=7-fast-lego';
 
 const PLAY_CIRCLE_PROTESTS = Object.freeze({
   elizabeth: 'Go away, Broichan!',
