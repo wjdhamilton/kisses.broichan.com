@@ -72,7 +72,7 @@ export const LEGO_STILTON_STORY_CONTENT = {
           "id": "intro-3",
           "title": "Need to move the girls",
           "speaker": "",
-          "text": "Well, that was rude! You'll need to find another way to move the girls. ",
+          "text": "Well, that was rude! You'll need to find another way to move the girls. Go to the kitchen and sniff out Grandpa’s Christmas hamper with C.",
           "artwork": "house"
         },
         {

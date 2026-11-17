@@ -107,7 +107,7 @@ export function updateLegoChapter(chapter, dt, {
         // Reactions and checked routes must actually carry the girls away
         // before the move subtask completes and tail sweeping becomes usable.
         phase(chapter, 'departing', 'lego-move');
-        onMessage('An apocalyptic trump! Wait for the girls to leave, then hold T + WASD to sweep. F is now available.');
+        onMessage('An apocalyptic trump! F is now available around Broichan, without aiming. Clear any girls still playing, then hold T + WASD to sweep.');
       } else {
         chapter.lastResult = 'missed-return'; phase(chapter, 'retry', 'lego-move');
         onMessage('It escaped here! Return to the kitchen hamper and press C for another helping. F stays locked until the girls are sent away.');
@@ -136,7 +136,7 @@ export function legoChapterGuidance(chapter, progress, content) {
       : 'Press C beside the kitchen hamper to retry. Eat in short bursts and release to keep it down.',
     return: chapter.waiting ? 'Broichan is waiting and wagging. His fart will happen automatically when the countdown ends.'
       : `Get beside the girls in the Reading Room: ${Math.ceil(chapter.returnRemaining)}s. The first fart is automatic; F stays locked.`,
-    departing: 'The girls are leaving. Give them room; F is available for subsequent farting.',
+    departing: 'Give the girls room to leave. If anyone is still playing, move near her and press F; no aiming needed. Then sweep.',
     sweep: 'Hold T + WASD and move tail-first so the visible wagging tail touches every remaining block.',
   }[chapter.phase];
   const authored = task?.hints?.[hintLevel]?.trim();

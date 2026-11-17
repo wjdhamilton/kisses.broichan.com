@@ -144,13 +144,14 @@ for (const fps of [30, 60, 120]) {
 
 // Level starts show only their current task, and restart preserves applied
 // writing while rebuilding one-run acknowledgement and simulation state.
-for (const [stage, task] of [['rug','rug'],['furniture','recruit-master'],['lego','lego'],['stealth','family'],['hoover','hoover']]) {
+for (const [stage, task] of [['rug','rug'],['furniture','recruit-master'],['lego','lego-try'],['stealth','family'],['hoover','hoover']]) {
   const game = await gameHarness(`?stage=${stage}`, { storyPanels: true });
   arrangement(game, 'full', 'A level shortcut begins with the full arrangement.');
   assert.equal(game.run('currentStoryTaskId()'), task);
   assert.equal(game.run('state.story.currentTaskId'), task);
   if (['lego', 'stealth', 'hoover'].includes(stage)) {
-    assert.equal(game.run('state.story.active.taskId'), task, 'Later stage starts show their own introduction without fictional chapter completion.');
+    assert.equal(game.run('state.story.active.taskId'), stage === 'lego' ? 'lego' : task,
+      'The Lego major introduction precedes its current subtask; later starts show their own introduction without fictional completion.');
   }
   const before = game.json('({items:state.looseItems,jobs:state.furnitureRestoration.jobs,phase:state.householdSequence.phase})');
   game.run('advanceStory();skipStory();replayCurrentStory();skipStory();');

@@ -1,5 +1,5 @@
-import { drawStiltonHamper, drawStiltonFog, drawStiltonMeter } from './stilton-presentation.js?v=1';
-import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=1';
+import { drawStiltonHamper, drawStiltonFog, drawStiltonMeter } from './stilton-presentation.js?v=2-soft-fog';
+import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=2-area-fart';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=1';
 import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
@@ -8,7 +8,7 @@ import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=34
 import { drawJames } from "./james-renderer.js?v=14-rebuke";
 import { isJamesWatchingBedrooms } from './james-recruitment.js?v=35-any-target-angle';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
-import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=36-stilton";
+import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=38-area-fart";
 import { drawCats } from "./cat-renderer.js?v=12-feline";
 import { drawFamily } from "./family-renderer.js?v=5-rebuke";
 import { drawLornaHousehold } from "./lorna-household.js?v=2-rebuke";

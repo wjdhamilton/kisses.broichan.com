@@ -68,6 +68,12 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
       'The cloud remains centred on the emitted fart, with no directional movement.');
     assert.ok(fixture.calls.some(call => call[0] === 'arc' && call[1] === 0 && call[2] === 0 && call[4] === 0 && call[5] === Math.PI * 2),
       'The smoke-bomb footprint is a complete circle.');
+    assert.equal(fixture.calls.some(call => call[0] === 'stroke' || call[0] === 'strokeRect'), false,
+      'The soft fog has no visible boundary ring or other stroked outline.');
+    assert.equal(gradient.stops.at(-1)[1], 'rgba(73,146,53,0)',
+      'The circular cloud fades to a transparent edge rather than a hard border.');
+    assert.ok(fixture.calls.filter(call => call[0] === 'fill').length > 1,
+      'Filled smoke puffs remain around the expanding radial fog.');
     return { radius: gradient.args[5], alpha: Number(gradient.stops[0][1].match(/,([0-9.]+)\)/)[1]) };
   });
   assert.ok(states[0].radius < states[1].radius && states[1].radius < states[2].radius, 'Green fog visibly expands.');

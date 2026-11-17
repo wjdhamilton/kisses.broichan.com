@@ -433,6 +433,16 @@ for (const fps of [30, 60, 120]) for (const stage of ['rug', 'furniture', 'lego'
   else assert.deepEqual({ complete: before.complete, chapter: before.chapter, lego: before.lego },
     { complete: true, chapter: false, lego: 'out' });
   game.until('state.girls.girls.some(girl=>girl.mode==="chasing-cuddle")', 3, fps);
+  if (stage === 'lego') {
+    // This entry now begins before Stilton. A catch requiring locked F would
+    // strand the player, so the real first-fart gate prevents that hold.
+    game.advance(5, fps);
+    assert.equal(game.run('state.girls.cuddledBy'), null);
+    assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
+    game.key('f'); game.advance(.4, fps); game.keyUp('f');
+    assert.notEqual(game.run('state.player.action?.kind'), 'fart');
+    continue;
+  }
   game.until('Boolean(state.girls.cuddledBy)', 5, fps);
   assert.equal(game.run('state.girls.cuddledBy'), 'lucy', `${stage} at ${fps} fps must use the visible pursuing girl.`);
   assert.equal(game.run('canAutonomousStand(state.girls.girls.find(girl=>girl.id==="lucy"),state.girls.girls.find(girl=>girl.id==="lucy"))'), true,
@@ -458,6 +468,9 @@ for (const fps of [30, 60, 120]) for (const stage of ['rug', 'furniture', 'lego'
 // furniture chapter has already finished here, but early pursuit persists.
 for (const fps of [30, 60, 120]) {
   const game = await gameHarness('?stage=lego');
+  // Inspect the existing post-Stilton pursuit profile here. The actual visible
+  // Lego start and its locked first fart are exercised by verify-lego-start.
+  game.run("Object.assign(state.legoChapter,{phase:'sweep',currentSubtaskId:'lego-sweep',fartUnlocked:true});state.girls.fartUnlocked=true");
   placeRuntimeAudience(game, [300], true);
   game.run('state.girls.lego.forEach((piece,index)=>piece.tidy=index<state.girls.lego.length-1);updateMission(0)');
   assert.equal(game.run('state.livingRoomMission.complete'), true);
@@ -470,7 +483,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(early.mode, 'chasing-cuddle', 'Early acquisition must continue until the final Lego block is put away.');
   assert.ok(Math.abs(distance(early, beforeEarly) - 190 / fps) < 1e-6);
 
-  game.run('state.girls.lego.at(-1).tidy=true;updateMission(0)');
+  game.run('state.girls.lego.at(-1).tidy=true;updateLegoGameplay(0);updateMission(0)');
   assert.equal(game.run('legoRemaining(state.girls)'), 0);
   assert.equal(game.run('state.householdSequence.parentsReady'), true);
   game.advance(1 / fps, fps);

@@ -164,6 +164,15 @@ function waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context
   return { active: false, moved: 0, waiting: false, aborted: true, released };
 }
 
+function pushedClearOfPlayCircle(encounter, player, push) {
+  const circle = encounter.playCircle;
+  // The padded route target only chooses a safe exit direction. Actual
+  // contact and displacement completely beyond the circle finish the shove,
+  // even if another body would block the last few units of that target.
+  return Boolean(circle && push.contacted && push.moved > 0
+    && distance(player, circle.centre) + 1e-8 >= circle.radius + (player.radius ?? 14));
+}
+
 /** Move the restraining girl into contact, then move both actors together. */
 export function updatePlayCirclePush(encounter, dt, context = {}) {
   const push = encounter?.playCirclePush;
@@ -243,7 +252,7 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
 
   const delta = { x: push.target.x - player.x, y: push.target.y - player.y };
   const remaining = Math.hypot(delta.x, delta.y);
-  if (remaining <= 0.001) {
+  if (pushedClearOfPlayCircle(encounter, player, push) || remaining <= 0.001) {
     const released = finishPlayCirclePush(encounter, player, girl, push, context);
     return { active: false, moved: 0, finished: true, released };
   }
@@ -276,7 +285,7 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
   girl.x = nextGirl.x;
   girl.y = nextGirl.y;
   girl.facing = { ...direction };
-  if (remaining <= step + 0.001) {
+  if (pushedClearOfPlayCircle(encounter, player, push) || remaining <= step + 0.001) {
     const released = finishPlayCirclePush(encounter, player, girl, push, context);
     return { active: false, moved: step, finished: true, released };
   }

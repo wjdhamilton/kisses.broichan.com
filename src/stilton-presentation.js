@@ -78,9 +78,6 @@ export function drawStiltonFog(context, { x, y, age = 0, duration = 3.2, radius 
     context.beginPath(); context.arc(Math.cos(angle) * size * 0.7, Math.sin(angle) * size * 0.7,
       puffSize, 0, Math.PI * 2); context.fill();
   }
-  context.strokeStyle = `rgba(184,230,98,${0.4 * fade * (1 - expansion * 0.65)})`;
-  context.lineWidth = 3;
-  context.beginPath(); context.arc(0, 0, size * 0.92, 0, Math.PI * 2); context.stroke();
   context.restore();
 }
 

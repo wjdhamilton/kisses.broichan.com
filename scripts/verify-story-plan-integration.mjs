@@ -72,7 +72,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(reloaded.run('state.girls.legoStage'), 'packed');
 }
 
-for (const [stage, task] of [['rug','rug'], ['furniture','recruit-master'], ['lego','lego'], ['stealth','family'], ['hoover','hoover']]) {
+for (const [stage, task] of [['rug','rug'], ['furniture','recruit-master'], ['lego','lego-try'], ['stealth','family'], ['hoover','hoover']]) {
   const game = await gameHarness(`?stage=${stage}`, { storyPanels: true });
   game.run('plan=storyPlanStore.draft;plan.tasks.reverse();storyPlanStore.save(plan);resetGame()');
   assert.equal(game.run('currentStoryTaskId()'), task, 'Existing stage starts ignore authoring-plan order.');

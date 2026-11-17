@@ -20,7 +20,10 @@ for (const fps of [30, 60, 120]) {
     assert.equal(h.run('state.lorna.mode'), 'cooking');
     assert.equal(h.run('furnitureRemaining()'), index >= 2 ? 0 : 6);
     assert.equal(h.run('legoRemaining(state.girls)'), index >= 3 ? 0 : 12);
-    assert.equal(h.run('girlsFartAvailable(state.girls)'), index >= 2);
+    assert.equal(h.run('girlsFartAvailable(state.girls)'), index >= 3,
+      'The player-facing Lego start must keep F locked until its automatic Stilton fart.');
+    assert.equal(h.run('Boolean(state.legoChapter)'), index <= 2,
+      'Rug, furniture and Lego starts all retain the mandatory Stilton chapter.');
     assert.equal(h.run('state.family.pa.arrived'), index >= 3);
     assert.equal(h.run('state.bedroomStealth.phase'), index === 4 ? 'delivered' : 'waiting-for-pa');
     if (index >= 1) assert.equal(h.run("state.livingRoomMission.itemIds.every(id=>state.looseItems.find(item=>item.id===id).state==='stored')"), true);
@@ -33,9 +36,20 @@ for (const fps of [30, 60, 120]) {
     h.key('r'); h.keyUp('r');
     assert.deepEqual(h.json('({phase:state.livingRoomMission.phase,seq:state.householdSequence.phase,items:state.looseItems.map(i=>[i.id,i.state]),player:{x:state.player.x,y:state.player.y}})'), initial, 'Restart must keep the selected starting level.');
     if (stage === 'lego') {
+      const supply = h.run('state.girls.fartSupply');
+      h.key('f'); h.advance(2, fps); h.keyUp('f');
+      assert.equal(h.run('state.player.action'), null, 'The Lego menu start cannot start an immediate F pose.');
+      assert.equal(h.run('state.girls.gasClouds.length'), 0, 'The menu start cannot bypass the first automatic fart.');
+      assert.equal(h.run('state.girls.fartSupply'), supply);
+      assert.equal(h.run('girlsBlockingLegoSweep(state.girls)'), 3);
+      // Retain the existing downstream manual-F/family assertions from an
+      // explicit post-Stilton fixture. verify-lego-start exercises the real
+      // menu-start push, kitchen panels, eating and automatic unlock first.
+      h.run("Object.assign(state.legoChapter,{phase:'sweep',currentSubtaskId:'lego-sweep',fartUnlocked:true});state.girls.fartUnlocked=true");
       h.key('f'); h.advance(2, fps); h.keyUp('f');
       assert.equal(h.run('girlsBlockingLegoSweep(state.girls)'), 0, 'The Lego start must retain real fart/play-circle behaviour.');
       h.run('for(const block of state.girls.lego)block.tidy=true;updateMission(0)');
+      h.advance(1 / fps, fps); h.run('updateMission(0)');
       assert.equal(h.run('state.householdSequence.parentsReady'), true, 'A skipped start must continue into the ordinary later missions.');
     }
     if (stage === 'stealth') {

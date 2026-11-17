@@ -25,7 +25,7 @@ import {
   canGirlStand, canGirlTraverse, startRoute, plannedRoute, isRoutePending,
   waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation, ROUTE_PENDING,
 } from './girls-behaviour-core.js?v=6-push-approach';
-import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=8-stilton';
+import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=9-push-exit';
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
@@ -70,6 +70,7 @@ export function createGirlsEncounter(config) {
       speech: 'Playing with Lego…',
       speechRemaining: 0,
       reactionRemaining: 0,
+      pendingFartReaction: null,
       routeIndex: 0,
       routeTarget: null,
       routeReplanRemaining: 0,
@@ -524,15 +525,63 @@ function beginReaction(encounter, girl, message) {
 
 export function girlsInFartRange(encounter, { origin, radius = 240, solids = [] } = {}) {
   if (!origin) return [];
-  return encounter?.girls.filter(girl => !girl.leftPlayArea
-    && !['reacting', 'going-to-room'].includes(girl.mode)
-    && distance(origin, girl) <= radius + girl.radius
-    && !isSightBlocked(origin, girl, solids)) ?? [];
+  return encounter?.girls.filter(girl => {
+    if (girl.pendingFartReaction || ['reacting', 'going-to-room'].includes(girl.mode)
+      || distance(origin, girl) > radius + girl.radius) return false;
+    // A perched girl can smell the cloud over her own seat. Other furniture
+    // and walls still occlude it, just as they do for actors standing on floor.
+    const host = girl.seat && ['climbing-onto-seat', 'seated-on-furniture', 'climbing-off-seat'].includes(girl.mode)
+      ? girl.seat.furnitureId : girl.acrobatics
+        && ['couch-flipping', 'couch-sitting', 'couch-standing-up'].includes(girl.mode)
+        ? encounter.config.couchAcrobatics?.furnitureId : null;
+    return !isSightBlocked(origin, girl, host ? solids.filter(solid => solid.id !== host) : solids);
+  }) ?? [];
+}
+
+function protectedFartActivity(girl, encounter) {
+  return Boolean((girl.seat && ['climbing-onto-seat', 'seated-on-furniture', 'climbing-off-seat'].includes(girl.mode))
+    || (girl.acrobatics && ['couch-flipping', 'couch-sitting', 'couch-standing-up'].includes(girl.mode))
+    || girl.catTask || girl.carriedToRoomCatId
+    || (girl.id === 'lucy' && encounter.lucyCall?.committed));
+}
+
+function reactToFart(encounter, girl, message, cats, radial) {
+  if (girl.id === 'lucy' && encounter.config.lucyLegoDestination) {
+    const cat = catWithLucy(cats);
+    if (cat && (cat.carriedBy === girl.id || pickUpCuddledCatWithLucy(cats, cat.id, girl))) {
+      girl.carriedToRoomCatId = cat.id;
+      // The optional collector can adopt this newly owned cat on the next
+      // update. Keep the received smell until that physical delivery finishes
+      // if it pre-empts this initial reaction.
+      if (radial) girl.pendingFartReaction = { message };
+    }
+  }
+  // An actor still approaching a couch is already on checked floor. Cancelling
+  // that optional approach must not move her to the routine's distant exit.
+  if (radial && girl.mode === 'approaching-couch') girl.acrobatics = null;
+  beginReaction(encounter, girl, message);
+}
+
+function updatePendingFartReaction(girl, encounter, context) {
+  const pending = girl.pendingFartReaction;
+  if (!pending) return;
+  if (protectedFartActivity(girl, encounter)) {
+    if (girl.seat) {
+      girl.seat.remaining = 0;
+      if (girl.mode === 'seated-on-furniture') beginSeatExit(girl);
+    }
+    if (girl.mode === 'couch-sitting') girl.acrobatics.elapsed = GIRLS_PROTOTYPE.couchSitDuration;
+    girl.speech = pending.message;
+    girl.speechRemaining = Math.max(girl.speechRemaining, 0.5);
+    return;
+  }
+  girl.pendingFartReaction = null;
+  reactToFart(encounter, girl, pending.message, context.cats, true);
 }
 
 export function emitFart(encounter, {
   origin, direction, solids = [], cats = null, onMessage,
-  automatic = false, radius = 240,
+  automatic = false, radial = automatic, radius = 240,
 } = {}) {
   if (!encounter) return { emitted: false, affected: [] };
   if (!automatic && !girlsFartAvailable(encounter)) {
@@ -553,19 +602,21 @@ export function emitFart(encounter, {
     age: 0,
     duration: GIRLS_PROTOTYPE.fartDuration,
     maxDistance: gasVisibleDistance(origin, facing, solids),
-    ...(automatic ? { radial: true, radius } : {}),
+    ...(radial ? { radial: true, radius } : {}),
   });
-  const affected = automatic ? girlsInFartRange(encounter, { origin, radius, solids }) : encounter.girls.filter(girl =>
+  const affected = radial ? girlsInFartRange(encounter, { origin, radius, solids }) : encounter.girls.filter(girl =>
     girl.id === encounter.cuddledBy || (!girl.leftPlayArea
       && !['reacting', 'going-to-room'].includes(girl.mode)
       && gasTouchesGirl(origin, facing, girl, solids)));
   const reactions = { elizabeth: 'That’s disgusting!', julia: 'Urgh!', lucy: 'Broichan!' };
   for (const girl of affected) {
-    if (girl.id === 'lucy' && encounter.config.lucyLegoDestination) {
-      const cat = catWithLucy(cats);
-      if (cat && pickUpCuddledCatWithLucy(cats, cat.id, girl)) girl.carriedToRoomCatId = cat.id;
+    const message = reactions[girl.id] ?? 'Disgusting!';
+    if (radial && protectedFartActivity(girl, encounter)) {
+      girl.pendingFartReaction = { message };
+      updatePendingFartReaction(girl, encounter, { cats });
+    } else {
+      reactToFart(encounter, girl, message, cats, radial);
     }
-    beginReaction(encounter, girl, reactions[girl.id] ?? 'Disgusting!');
   }
   onMessage?.(affected.length
     ? `${affected.map(girl => girl.label).join(', ')} ${affected.length === 1 ? 'is' : 'are'} going to tidy ${affected.length === 1 ? 'her room' : 'their rooms'}.`
@@ -918,6 +969,7 @@ export function updateGirls(encounter, dt, context = {}) {
     let activityDt = dt;
     girl.speechRemaining = Math.max(0, girl.speechRemaining - dt);
     girl.routeReplanRemaining = Math.max(0, (girl.routeReplanRemaining ?? 0) - dt);
+    updatePendingFartReaction(girl, encounter, context);
     const optionalCatBusy = updateOptionalCatCollection(girl, encounter, dt, context);
     if (!optionalCatBusy) updateGirlCuddleChase(girl, encounter, dt, context);
     gatherForLego(girl, encounter, context);
@@ -932,6 +984,10 @@ export function updateGirls(encounter, dt, context = {}) {
       girl.reactionRemaining = Math.max(0, girl.reactionRemaining - reactionDt);
       activityDt -= reactionDt;
       if (girl.reactionRemaining === 0) {
+        // A reaction that reaches its normal departure has been delivered.
+        // A cat-job pre-emption instead preserves the pending reaction until
+        // Lucy has safely completed that job.
+        girl.pendingFartReaction = null;
         girl.leftPlayArea = true;
         startRoute(girl, 'going-to-room', girl.roomRoute ?? encounter.config.roomRoutes?.[girl.id] ?? []);
       }

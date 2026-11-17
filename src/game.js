@@ -1,8 +1,8 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=24-stilton';
-import { createGameHud } from './game-hud.js?v=24-stilton';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=26-area-fart';
+import { createGameHud } from './game-hud.js?v=26-area-fart';
 import { mountGameInput } from './game-input.js?v=5-stilton';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
@@ -24,7 +24,7 @@ import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=34-
 import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=35-any-target-angle";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=54-stilton";
+import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=56-area-fart-cats";
 import { girlsScenario } from "./girls-scenario.js?v=25-black-cats";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=18-c-search";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=10-black-cats";
@@ -39,8 +39,8 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=4-any-target-angle';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=2-cuddle-chase';
-import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=1';
-import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=1';
+import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=2-area-fart';
+import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=2-kitchen-cue';
 import { createStiltonAudio } from './stilton-audio.js?v=2-real-recording';
 import { mountStoryUI } from './story-ui.js?v=11-file-sync';
 import { createLornaHousehold } from "./lorna-household.js?v=2-rebuke";
@@ -939,9 +939,9 @@ function newState() {
   const bedroomStealth = hasBedroomStealth ? createBedroomStealth(bedroomStealthConfig(activeLevel)) : null;
   const family = familyConfig ? createFamily(familyConfig) : null;
   const girls = hasFocusedGirlsObjectives || hasNormalLucy ? createGirlsEncounter(placeGirlsLego(girlsConfig)) : null;
-  // Later-stage shortcuts deliberately retain their post-Stilton inspection
-  // contracts. Ordinary play and its rug/furniture starts play the chapter.
-  const legoChapter = !scenario && missionStartRank < 3 ? createLegoChapter() : null;
+  // The visible Lego start includes its refusal, hamper and first automatic
+  // fart. Only starts after this chapter have already earned manual F.
+  const legoChapter = !scenario && missionStartRank <= 3 ? createLegoChapter() : null;
   if (legoChapter) girls.fartUnlocked = false;
   if (girls && (scenario === 'grandma-pa' || scenario === 'living-room' || scenario === 'stealth')) girls.random = seededCatRandom(9347);
   if (scenario === 'stealth') {
@@ -1354,8 +1354,9 @@ function syncStoryGuidance() {
   if (state.status === 'opening' && state.livingRoomMission?.chapterFlow) return;
   const activeBefore = Boolean(state.story.active);
   const content = playableStoryContent();
-  if (state.livingRoomMission?.chapterFlow) syncStoryEvents(state.story,
-    [...state.livingRoomMission.events, ...(state.legoChapter?.events ?? [])], content);
+  if (state.livingRoomMission?.chapterFlow || state.legoChapter) syncStoryEvents(state.story,
+    [...(state.livingRoomMission?.chapterFlow ? state.livingRoomMission.events : []),
+      ...(state.legoChapter?.events ?? [])], content);
   if ((!state.livingRoomMission?.chapterFlow || state.livingRoomMission.complete)
     && (!state.legoChapter || state.legoChapter.phase === 'complete')) {
     syncStoryTask(state.story, currentStoryTaskId(), content);
@@ -1667,6 +1668,7 @@ function startSelectedMission() {
   const spawn = nearbyClearPoint(preferred, point => canStandAt(point.x, point.y, state.player.radius));
   if (!spawn) throw new Error('No clear starting point for the selected level.');
   Object.assign(state.player, spawn, { facing: missionStartRank === 3 ? { ...girls.config.playerFacing } : { x: 0, y: -1 } });
+  if (missionStartRank === 3) updateLegoGameplay(0);
   state.camera = clonePoint(spawn); state.cameraStart = clonePoint(spawn);
   const pressure = toleranceForState({ remainingItems: remainingObjectives(),
     originalItems: state.originalItemCount + 1 + state.furnitureRestoration.jobs.length,
@@ -1882,13 +1884,15 @@ function updatePlayer(dt) {
   if (fartTriggered && girlsFartAvailable(state.girls)) {
     const anchors = broichanAnchors(state.player, actionPose(state.player.action), state.animationTime);
     emitFart(state.girls, {
-      origin: anchors.bum,
+      origin: clonePoint(state.player),
       direction: anchors.bumDirection,
+      radial: true,
+      radius: LEGO_STILTON_CONFIG.fartRadius,
       solids,
       cats: state.cats,
       onMessage: setMessage,
     });
-    recordFartEffect(anchors.bum);
+    recordFartEffect(state.player);
   }
   if (actionStep.reveal) {
     const sounded = choir.play(BUMTACHE_DISPLAY_DURATION);
@@ -2572,22 +2576,26 @@ function updateLegoGameplay(dt) {
   const inRoom = state.player.x >= room.x && state.player.x <= room.x + room.width
     && state.player.y >= room.y && state.player.y <= room.y + room.height;
   const blockers = girlsBlockingLegoSweep(state.girls);
+  const blockerIds = new Set(state.girls.girls.filter(girl => !girl.leftPlayArea
+    && ['playing', 'reacting', 'restraining', 'returning-from-push'].includes(girl.mode)).map(girl => girl.id));
   const reachable = girlsInFartRange(state.girls, { origin: state.player,
     radius: LEGO_STILTON_CONFIG.fartRadius, solids });
   updateLegoChapter(chapter, dt, {
     girls: state.girls, player: state.player, ready: Boolean(state.livingRoomMission?.complete),
     eating: heldKeys.has(LEGO_STILTON_CONFIG.eatKey), inReadingRoom: inRoom,
-    allGirlsReachable: blockers > 0 && reachable.length === blockers,
+    allGirlsReachable: blockers > 0 && [...blockerIds].every(id => reachable.some(girl => girl.id === id)),
     remainingLego: legoRemaining(state.girls), blockers,
     onGurgle: strength => stiltonAudio.gurgle(strength), onMessage: setMessage,
-    onAutomaticFart: successfulPosition => {
+    onAutomaticFart: () => {
       // Expiry always sounds and blooms at his real position, even on a miss.
       // No teleport, F press, item drop or panel can trigger this first fart.
       recordFartEffect(state.player);
-      if (!successfulPosition) return false;
       const result = emitFart(state.girls, { automatic: true, origin: clonePoint(state.player),
         direction: { x: 1, y: 0 }, radius: LEGO_STILTON_CONFIG.fartRadius, solids, cats: state.cats });
-      return result.affected.length === blockers && blockers > 0;
+      // Every girl reached by the blast reacts, including a partial group.
+      // An actual hit on a Lego girl earns subsequent F; any remaining girls
+      // can then be cleared with the same unaimed area effect.
+      return result.affected.some(girl => blockerIds.has(girl.id));
     },
   });
 }
