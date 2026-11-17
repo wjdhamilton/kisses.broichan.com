@@ -202,6 +202,8 @@ for (const fps of [30, 60, 120]) {
   game.key('e');
   game.until(`${chapter}.phase!=='eat'`, 6, fps); game.keyUp('e');
   assert.notEqual(game.run(`${chapter}.phase`), 'return', 'Eating without settling must have a real failure.');
+  game.until(`${chapter}.scentTrail.length>1`,3,fps);
+  assert.equal(game.run("heldKeys.has('c')"),false,'A failed eating attempt restores the local retry ribbon automatically.');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
   assert.equal(game.run("state.looseItems.find(item=>item.id==='loose-hand-towel').ownerId"), 'player');
   assert.deepEqual(game.json('state.livingRoomMission.itemIds.map(id=>[id,state.looseItems.find(item=>item.id===id).state])'), household);

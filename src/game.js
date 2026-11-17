@@ -1,7 +1,7 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=37-cat-fart';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=38-auto-scent';
 import { createGameHud } from './game-hud.js?v=30-cat-fart';
 import { mountGameInput } from './game-input.js?v=6-scent-repeat';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -39,8 +39,8 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=5-cat-fart';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
-import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=7-guarded-return';
-import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=5-lobby-scent';
+import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=8-auto-scent';
+import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=6-auto-scent';
 import { createStiltonAudio } from './stilton-audio.js?v=4-cat-meow';
 import { mountStoryUI } from './story-ui.js?v=11-file-sync';
 import { createLornaHousehold } from "./lorna-household.js?v=2-rebuke";
@@ -1247,11 +1247,11 @@ function clearMovementKeys() {
   heldKeys.clear();
   movementPresses.clear();
   cancelDogActionPress();
+  clearStiltonScent();
 }
 
 function cancelDogActionPress() {
   if (cancelPendingLucyCall(state.girls, state.cats)) broichanCall.stop();
-  clearStiltonScent();
 }
 
 function canJumpTraverse(from, to) {
@@ -2399,7 +2399,7 @@ function useDogAction() {
   if (tryStiltonHamper()) return;
   if (stiltonScentAvailable()) {
     cancelTapSteps(); cancelCharacterAction(); startSniffAnimation();
-    setMessage('Hold C and follow the blue scent to Grandpa’s hamper in the boot lobby.');
+    setMessage('Follow the blue scent to Grandpa’s hamper in the boot lobby. Press C beside it to sniff.');
     return;
   }
   if (state.player.furnitureSurface) { setMessage('Press Space to jump down before sniffing or crawling.'); return; }
@@ -2603,10 +2603,10 @@ function clearStiltonScent() {
 
 function updateStiltonScent(dt) {
   const chapter = state.legoChapter;
-  if (!heldKeys.has('c') || !stiltonScentAvailable()) { clearStiltonScent(); return; }
-  // Following a held sniff into range discovers the actual prop, without
-  // another key press or any panel acknowledgement earning progress.
-  if (tryStiltonHamper()) return;
+  if (!stiltonScentAvailable()) { clearStiltonScent(); return; }
+  // The ribbon is automatic; a real C sniff still discovers the hamper.
+  // Holding C on arrival retains the existing search interaction.
+  if (heldKeys.has('c') && tryStiltonHamper()) return;
   const player = state.player;
   if (chapter.scentPath.length) {
     const index = chapter.scentPath.findLastIndex(point => canAutonomousTraverse(player, player, point));
@@ -2629,7 +2629,7 @@ function updateStiltonScent(dt) {
     isAllowed: point => !state.girls.playCircle || Math.hypot(point.x - state.girls.playCircle.centre.x,
       point.y - state.girls.playCircle.centre.y) + 1e-8 >= state.girls.playCircle.radius + player.radius,
     isCurrent: () => state.legoChapter === chapter && chapter.scentGuide === guide
-      && heldKeys.has('c') && stiltonScentAvailable(),
+      && stiltonScentAvailable(),
   });
   if (isRoutePending(result)) return;
   navigationQueue.cancel(guide);
@@ -2652,7 +2652,6 @@ function updateLegoGameplay(dt) {
     state.fartFog = state.fartFog.filter(cloud => cloud.age < cloud.duration);
     return;
   }
-  updateStiltonScent(dt);
   const room = layers.architecture.floorZones.find(zone => zone.id === 'reading-room').rect;
   const inRoom = state.player.x >= room.x && state.player.x <= room.x + room.width
     && state.player.y >= room.y && state.player.y <= room.y + room.height;
@@ -2684,6 +2683,7 @@ function updateLegoGameplay(dt) {
       return result.affected.some(girl => blockerIds.has(girl.id));
     },
   });
+  updateStiltonScent(dt);
 }
 
 function playerCarriedItemPose() {

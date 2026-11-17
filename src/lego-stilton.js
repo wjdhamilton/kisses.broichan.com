@@ -69,7 +69,7 @@ export function updateLegoChapter(chapter, dt, {
     && girls.lastPlayCircleRelease?.finished && girls.lastPlayCircleRelease.contacted
     && girls.lastPlayCircleRelease.moved > 0) {
     event(chapter, 'lego-try', 'complete'); phase(chapter, 'find', 'lego-find');
-    onMessage('Pushed away! Hold C and follow the blue scent to Grandpa’s Christmas hamper in the boot lobby.');
+    onMessage('Pushed away! Follow the blue scent to Grandpa’s Christmas hamper in the boot lobby. Press C beside it to sniff.');
   }
   if (chapter.phase === 'eat') {
     chapter.eatingElapsed += dt;
@@ -111,7 +111,7 @@ export function updateLegoChapter(chapter, dt, {
         onMessage('An apocalyptic trump! F is now available for smaller directed toots. Face any girls still playing and press F, then hold T + WASD to sweep.');
       } else {
         chapter.lastResult = 'missed-return'; phase(chapter, 'retry', 'lego-move');
-        onMessage('It escaped here! Hold C and follow the blue scent back to the boot-lobby hamper for another helping. F stays locked until the girls are sent away.');
+        onMessage('It escaped here! Follow the blue scent back to the boot-lobby hamper and press C for another helping. F stays locked until the girls are sent away.');
       }
     }
   }
@@ -130,11 +130,11 @@ export function legoChapterGuidance(chapter, progress, content) {
   const hintLevel = Math.max(0, Math.min(2, progress?.hintLevels?.[task?.id] ?? chapter.hintLevel));
   const fallback = {
     try: 'Go into the Lego circle and hold T + WASD to try tidying. The girls may have something to say.',
-    find: 'Hold C and follow the blue scent to Grandpa’s Christmas hamper in the boot lobby.',
+    find: 'Follow the blue scent to Grandpa’s Christmas hamper in the boot lobby. Press C beside it to sniff.',
     eat: `Hold ${LEGO_STILTON_CONFIG.eatKey.toUpperCase()} to eat; release to settle your stomach. Fill the green-blue stomach without filling the nausea bar.`,
     retry: chapter.lastResult === 'missed-return'
-      ? 'The first fart missed the girls. Hold C and follow the blue scent to the boot-lobby hamper to retry. F is still locked.'
-      : 'Hold C and follow the blue scent to the boot-lobby hamper to retry. Eat in short bursts and release to keep it down.',
+      ? 'The first fart missed the girls. Follow the blue scent to the boot-lobby hamper and press C to retry. F is still locked.'
+      : 'Follow the blue scent to the boot-lobby hamper and press C to retry. Eat in short bursts and release to keep it down.',
     return: chapter.waiting ? 'Broichan is waiting and wagging. His fart will happen automatically when the countdown ends.'
       : `Get beside the girls in the Reading Room: ${Math.ceil(chapter.returnRemaining)}s. The first fart is automatic; F stays locked.`,
     departing: 'Give the girls room to leave. If anyone is still playing, face her and press F for a smaller directed toot. Then sweep.',
