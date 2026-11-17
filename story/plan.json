@@ -114,7 +114,7 @@
           "objective": "An optional activity to bum-tache Lucy so that she moves the cats to her bedroom",
           "when": "When Broichan has been slowed by the cats 3 times, but the option remains open throughout the rest of the game",
           "doneWhen": "Once Lucy has moved all the cats to the bedroom. ",
-          "notes": "",
+          "notes": "After Lucy has been bumtached she should very clearly signal that she is going to go collect the cats",
           "gameTaskId": "",
           "hints": [
             "Perhaps someone else in the family could deal with the cats?",
