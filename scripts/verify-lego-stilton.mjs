@@ -74,6 +74,8 @@ function eatSuccessfully(game, fps) {
   }
   game.keyUp('e');
   assert.equal(game.run(`${chapter}.phase`), 'return', 'Balanced real eat/release input must finish the cheese.');
+  assert.equal(game.run('LEGO_STILTON_CONFIG.returnSeconds'), 10);
+  assert.equal(game.run(`${chapter}.returnRemaining`), 10, 'Each successful eating attempt starts a fresh ten-second countdown.');
   dismiss(game);
 }
 
@@ -199,7 +201,13 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run("state.looseItems.find(item=>item.id==='loose-hand-towel').ownerId"), 'player');
   startEating(game); eatSuccessfully(game, fps);
   const lateOrigin = game.json('({x:state.player.x,y:state.player.y})');
-  game.until(`${chapter}.automaticFarts===1`, 24, fps);
+  game.advance(10 - 1 / fps, fps);
+  assert.equal(game.run(`${chapter}.automaticFarts`), 0, 'A missed return still waits for the full ten-second deadline.');
+  assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
+  press(game, 'f');
+  assert.equal(game.run(`${chapter}.automaticFarts`), 0, 'F cannot spend the final countdown frame.');
+  game.advance(1 / fps, fps);
+  assert.equal(game.run(`${chapter}.automaticFarts`), 1, 'The missed automatic fart fires exactly when ten active seconds expire.');
   assert.equal(game.run(`${chapter}.phase`), 'retry', 'A late return has a local retry instead of a restart.');
   assert.equal(game.run(`${chapter}.lastResult`), 'missed-return');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'A kitchen fart does not unlock F.');
@@ -211,7 +219,8 @@ for (const fps of [30, 60, 120]) {
   const firstTimer = game.run(`${chapter}.returnRemaining`);
   press(game, 'f'); game.advance(.2, fps);
   assert.equal(game.run(`${chapter}.automaticFarts`), 1, 'F must not bypass the first successful timed fart, including retries.');
-  assert.ok(game.run(`${chapter}.returnRemaining`) < firstTimer);
+  assert.ok(Math.abs(game.run(`${chapter}.returnRemaining`) - (firstTimer - .2)) < 1e-8,
+    'F leaves the ten-second countdown running at its normal rate.');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
   returnToGirls(game); game.advance(.1, fps);
   assert.equal(game.run(`${chapter}.waiting`), true, 'Early arrival waits for the same automatic deadline: '
@@ -219,12 +228,21 @@ for (const fps of [30, 60, 120]) {
   const origin = game.json('({x:state.player.x,y:state.player.y})');
   const timer = game.run(`${chapter}.returnRemaining`);
   game.run('setControlsOpen(true)');
-  const returnPause = game.json(snapshot); game.advance(5, fps);
+  const returnPause = game.json(snapshot); press(game, 'f'); game.advance(12, fps);
   assert.deepEqual(game.json(snapshot), returnPause, 'The return countdown and early waiting pose pause with Controls.');
   game.run('setControlsOpen(false)');
-  game.advance(Math.max(0, timer - .2), fps);
+  game.run('document.hidden=true;onGameVisibilityChange()');
+  const hiddenReturnPause = game.json(snapshot); press(game, 'f'); game.advance(12, fps);
+  assert.deepEqual(game.json(snapshot), hiddenReturnPause, 'Hidden tabs pause the ten-second return countdown and reject F.');
+  game.run('document.hidden=false;onGameVisibilityChange();storyUI={paused:true,editing:true,render(){}}');
+  const editedReturnPause = game.json(snapshot); press(game, 'f'); game.advance(12, fps);
+  assert.deepEqual(game.json(snapshot), editedReturnPause, 'Editing pauses the ten-second return countdown and rejects F.');
+  game.run('storyUI=null;resumeFromStory()');
+  game.advance(timer - 1 / fps, fps);
   assert.equal(game.run(`${chapter}.automaticFarts`), 1);
-  game.until(`${chapter}.automaticFarts===2`, 1, fps);
+  assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'F stays locked through the final return countdown frame.');
+  game.advance(1 / fps, fps);
+  assert.equal(game.run(`${chapter}.automaticFarts`), 2, 'The retry succeeds at its ten-second active-play deadline.');
   assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'), origin);
   assert.equal(game.run('girlsFartAvailable(state.girls)'), true);
   assert.ok(game.run(`${chapter}.fog.length`) > 0, 'The automatic blast creates a visible radial fog.');
@@ -268,13 +286,12 @@ for (const fps of [30, 60, 120]) {
     game.advance(1 / 60, 60);
   }
   assert.equal(game.run(`${chapter}.phase`), 'try');
-  assert.equal(game.run('state.story.active.taskId'), 'lego');
+  assert.equal(game.run('state.story.active.taskId'), 'lego-try',
+    'The empty major introduction acknowledges itself and opens the actual two-panel try subtask.');
+  assert.equal(game.run('state.story.active.index'), 0);
   const beforePanels = game.json(snapshot);
   game.advance(2, 60);
   assert.deepEqual(game.json(snapshot), beforePanels);
-  game.run('advanceStory()');
-  assert.equal(game.run('state.story.active.taskId'), 'lego-try');
-  assert.equal(game.run('state.story.active.index'), 0);
   game.run('advanceStory()');
   assert.equal(game.run('state.story.active.index'), 1);
   game.run('advanceStory(-1)');
@@ -352,4 +369,4 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`${chapter}.automaticFarts`), 1, 'The same deadline resumes on subsequent visible frames.');
 }
 
-console.log('Lego/Stilton chapter PASS: ordinary physical gathering/refusal, early search/F gates, real eat/settle retry, late and early timed automatic farts at actual locations, pause/repeat/release/restart, actual tail collection, family handoff and independent saved writing at 30/60/120 fps.');
+console.log('Lego/Stilton chapter PASS: ordinary physical gathering/refusal, early search/F gates, real eat/settle retry, late and early ten-second automatic farts at actual locations, story/Controls/hidden/edit pause, repeat/release/restart, actual tail collection, family handoff and independent saved writing at 30/60/120 fps.');

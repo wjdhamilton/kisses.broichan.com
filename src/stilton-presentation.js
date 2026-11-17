@@ -121,15 +121,25 @@ export function drawStiltonMeter(context, { width, height, phase = 'eating', pro
   }
   context.restore();
   stomachPath(context, sx, sy); context.strokeStyle = '#c5e4ce'; context.lineWidth = 2; context.stroke();
-  context.textAlign = 'left'; context.fillStyle = '#e4f1d0'; context.font = '800 13px system-ui, sans-serif';
+  context.textBaseline = 'alphabetic'; context.textAlign = 'left';
+  context.fillStyle = '#e4f1d0'; context.font = '800 13px system-ui, sans-serif';
   context.fillText('STINKY STILTON', x + 12, y + 20, boxWidth - 24);
   const tx = x + 85, tw = boxWidth - 97;
-  context.fillStyle = '#b9ebd6'; context.font = '700 12px system-ui, sans-serif';
-  context.fillText(`Stomach ${Math.round(clamp(progress) * 100)}%`, tx, y + 43, tw);
   if (remaining !== null && Number.isFinite(remaining)) {
-    context.fillStyle = remaining <= 5 ? '#ffd38c' : '#d6eead';
-    context.fillText(`Automatic fart: ${Math.max(0, remaining).toFixed(1)}s`, tx, y + 64, tw);
+    // Keep the deadline readable while running back, without hiding the full
+    // stomach or implying that zero has arrived before the simulation expires.
+    context.textAlign = 'center';
+    context.fillStyle = remaining <= 5 ? '#ffd38c' : '#f2ffd9';
+    context.font = '800 11px system-ui, sans-serif';
+    context.fillText('AUTOMATIC FART', tx + tw / 2, y + 37, tw);
+    context.font = '900 52px system-ui, sans-serif';
+    context.fillText(String(Math.ceil(Math.max(0, remaining))), tx + tw / 2, y + 85, tw);
+    context.font = '800 10px system-ui, sans-serif';
+    context.fillText('SECONDS', tx + tw / 2, y + 99, tw);
+    context.textAlign = 'left';
   } else {
+    context.fillStyle = '#b9ebd6'; context.font = '700 12px system-ui, sans-serif';
+    context.fillText(`Stomach ${Math.round(clamp(progress) * 100)}%`, tx, y + 43, tw);
     context.fillStyle = '#c4d6ce'; context.fillText('Queasiness', tx, y + 63, tw);
     context.fillStyle = '#354c45'; context.fillRect(tx, y + 70, tw, 9);
     context.fillStyle = strain >= 0.75 ? '#eea45b' : '#8fc79c';

@@ -1,5 +1,35 @@
 import assert from 'node:assert/strict';
 import { gameHarness } from './lib/game-harness.mjs';
+import { LEGO_STILTON_STORY_CONTENT } from '../src/lego-stilton-story.js';
+
+// Fixed expectations for the accepted revised writing. The mutable saved plan
+// stays independent: later editor autosaves must not alter or fail this game.
+const housePanel = (id, title, text) => ({ id, title, speaker: '', text, artwork: 'house' });
+const expectedIntros = {
+  lego: [],
+  'lego-try': [
+    housePanel('intro-2', "Oh no! There's Lego everywhere!",
+      "The girls have tipped all the Lego out in the Reading Room, that'll never do! Go through and tidy it up. "),
+    housePanel('intro-3', 'Tail Sweep', 'Hold T + WASD to sweep tail-first'),
+  ],
+  'lego-find': [housePanel('intro-3', 'Need to move the girls',
+    "Well, that was rude! You'll need to find another way to move the girls. ")],
+};
+const expectedFindHints = [
+  'Perhaps your digestive tract could provide a solution?',
+  'Go and look in the kitchen for something not-so-delicious',
+  'Go to the kitchen and press C to sniff it out',
+];
+const runtimeTask = id => LEGO_STILTON_STORY_CONTENT.tasks.find(task => task.id === id);
+for (const [id, intro] of Object.entries(expectedIntros)) {
+  assert.deepEqual(runtimeTask(id)?.intro, intro, `${id} retains the accepted panels and their order.`);
+}
+assert.deepEqual(runtimeTask('lego-find').hints, expectedFindHints);
+assert.equal(runtimeTask('lego-eat').objective, 'Eat the Stinky Stilton without being sick.');
+assert.equal(runtimeTask('lego-sweep').intro[0].text, 'Hold T + WASD to sweep tail-first!');
+assert.match(runtimeTask('lego').hints[2], /After the girls push Broichan away.*C.*automatic fart.*F unlocks afterwards/,
+  'The runtime major hint must retain the earned automatic-first-fart gate.');
+assert.doesNotMatch(runtimeTask('lego').hints[2], /Face the girls and press F/);
 
 const press = (game, key) => { game.key(key); game.keyUp(key); };
 function readEveryPanel(game) {
@@ -50,8 +80,9 @@ for (const fps of [30, 60, 120]) {
   if (game.run("state.legoChapter.phase==='waiting'")) game.advance(1 / fps, fps);
   assert.equal(game.run('state.legoChapter.phase'), 'try');
   const intro = readEveryPanel(game);
-  assert.equal(intro.filter(panel => panel.taskId === 'lego' && panel.beat === 'intro').length, 1);
-  assert.equal(intro.filter(panel => panel.taskId === 'lego-try' && panel.beat === 'intro').length, 2);
+  assert.equal(intro.filter(panel => panel.taskId === 'lego' && panel.beat === 'intro').length, 0);
+  assert.deepEqual(intro.filter(panel => panel.taskId === 'lego-try' && panel.beat === 'intro'),
+    expectedIntros['lego-try'].map(panel => ({ ...panel, taskId: 'lego-try', beat: 'intro' })));
   assert.equal(intro.some(panel => ['living-room', 'rug', 'furniture'].includes(panel.taskId)), false,
     'Starting Lego does not replay a fictional living-room chapter.');
   assert.equal(game.run('state.legoChapter.events.some(event=>event.type==="complete")'), false,
@@ -86,13 +117,15 @@ for (const fps of [30, 60, 120]) {
   game.advance(2, fps);
   assert.deepEqual(game.json('state.legoChapter'), refusalState, 'Reading the kitchen panel pauses gameplay.');
   const kitchenPanels = readEveryPanel(game);
-  assert.equal(kitchenPanels.length, 2);
-  assert.equal(kitchenPanels[0].title, 'Need to move the girls');
-  assert.match(kitchenPanels[0].text, /Go to the kitchen.*hamper with C/,
-    'The first panel after the push must explicitly direct Broichan to the kitchen.');
-  assert.match(kitchenPanels[1].text, /Press C to sniff/);
+  assert.deepEqual(kitchenPanels, expectedIntros['lego-find'].map(panel => ({
+    ...panel, taskId: 'lego-find', beat: 'intro',
+  })), 'The real refusal immediately plays the revised authored kitchen-search sequence.');
   assert.equal(game.run('state.legoChapter.phase'), 'find');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
+  assert.match(game.run('currentStoryGuidance().title'), /kitchen.*hamper/);
+  game.run("state.story.hintLevels['lego-find']=2");
+  assert.equal(game.run('currentStoryGuidance().hint'), expectedFindHints[2],
+    'The revised strongest search hint directs C in the kitchen.');
 
   clearHamperApproach(game); press(game, 'c');
   assert.equal(game.run('state.legoChapter.phase'), 'eat');
@@ -109,7 +142,13 @@ for (const fps of [30, 60, 120]) {
   }
   game.keyUp('e');
   assert.equal(game.run('state.legoChapter.phase'), 'return');
+  assert.equal(game.run('LEGO_STILTON_CONFIG.returnSeconds'), 10);
+  assert.equal(game.run('state.legoChapter.returnRemaining'), 10, 'Eating starts the requested ten-second return countdown.');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'Eating completion alone cannot unlock F.');
+  const returnPanelState = game.json('state.legoChapter');
+  press(game, 'f'); game.advance(12, fps);
+  assert.deepEqual(game.json('state.legoChapter'), returnPanelState,
+    'Reading the return panel pauses the entire ten-second countdown and rejects F.');
   readEveryPanel(game);
   press(game, 'f'); game.advance(.2, fps);
   assert.equal(game.run('state.legoChapter.automaticFarts'), 0, 'F cannot trigger the automatic first fart.');
@@ -117,9 +156,11 @@ for (const fps of [30, 60, 120]) {
   clearReadingApproach(game); game.advance(1 / fps, fps);
   assert.equal(game.run('state.legoChapter.waiting'), true);
   const beforeExpiry = game.run('state.legoChapter.returnRemaining');
-  game.advance(beforeExpiry - .05, fps);
+  game.advance(beforeExpiry - 1 / fps, fps);
+  assert.equal(game.run('state.legoChapter.automaticFarts'), 0, 'The first fart waits through the penultimate countdown frame.');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
-  game.until('state.legoChapter.automaticFarts===1', .1, fps);
+  game.advance(1 / fps, fps);
+  assert.equal(game.run('state.legoChapter.automaticFarts'), 1, 'The automatic fart fires on the ten-second deadline.');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), true);
   game.run('updateHud()');
   assert.equal(game.element('#test-fart-button').hidden, false, 'The actual successful automatic fart releases the F button.');
@@ -195,4 +236,4 @@ for (const fps of [30, 60, 120]) for (const nonLegoOnly of [false, true]) {
   assert.equal(game.run('legoRemaining(state.girls)'), 12);
 }
 
-console.log('Lego menu start PASS: the visible stage retains real push/kitchen panels, C discovery, E eating, timed automatic radial first fart, locked F, partial-area targets and non-Lego bystanders, subsequent unaimed radial F, selected-stage restart and independent writing at30/60/120fps.');
+console.log('Lego menu start PASS: revised authored panel/hint snapshot, real push/kitchen panels, C discovery, E eating, ten-second automatic radial first fart and story pause, locked F, partial-area targets and non-Lego bystanders, subsequent unaimed radial F, selected-stage restart and independent writing at 30/60/120 fps.');

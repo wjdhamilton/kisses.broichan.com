@@ -1,5 +1,5 @@
-import { drawStiltonHamper, drawStiltonFog, drawStiltonMeter } from './stilton-presentation.js?v=2-soft-fog';
-import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=2-area-fart';
+import { drawStiltonHamper, drawStiltonFog, drawStiltonMeter } from './stilton-presentation.js?v=4-countdown-baseline';
+import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=3-ten-seconds';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=1';
 import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";

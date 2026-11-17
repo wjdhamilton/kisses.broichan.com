@@ -1,7 +1,7 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=26-area-fart';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=28-countdown-baseline';
 import { createGameHud } from './game-hud.js?v=26-area-fart';
 import { mountGameInput } from './game-input.js?v=5-stilton';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -39,8 +39,8 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=4-any-target-angle';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=2-cuddle-chase';
-import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=2-area-fart';
-import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=2-kitchen-cue';
+import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=3-ten-seconds';
+import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=3-revised-panels';
 import { createStiltonAudio } from './stilton-audio.js?v=2-real-recording';
 import { mountStoryUI } from './story-ui.js?v=11-file-sync';
 import { createLornaHousehold } from "./lorna-household.js?v=2-rebuke";

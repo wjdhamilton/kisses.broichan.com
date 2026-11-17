@@ -146,7 +146,9 @@ for (const fps of [30, 60, 120]) for (const early of [false, true]) {
   assert.equal(game.run('state.story.active'), null,
     'The Lego introduction waits for the girls to physically gather and tip it out.');
   game.until("state.legoChapter.phase==='try'", 120, fps);
-  assert.equal(game.run('state.story.active.taskId'), 'lego');
+  assert.equal(game.run('state.story.active.taskId'), 'lego-try');
+  assert.equal(game.run('state.story.seen.includes("lego:intro")'), true,
+    'The authored empty major introduction is acknowledged only after the real tip.');
   game.run('skipStory();syncStoryGuidance()');
   assert.equal(game.run('state.story.active'), null);
   assert.equal(storage.get('kisses-story-plan-v1'), '{"saved":"independent writing"}');

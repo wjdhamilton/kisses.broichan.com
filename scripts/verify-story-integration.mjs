@@ -73,7 +73,9 @@ for (const fps of [30, 60, 120]) {
   dismiss(game);
   game.run('Object.assign(state.player,activeLevel.qaSpawns.kitchen,{action:null,velocity:{x:0,y:0}})');
   game.until("state.legoChapter.phase==='try'", 120, fps);
-  assert.equal(game.run('state.story.active.taskId'), 'lego', 'The major Lego introduction follows the actual tip.');
+  assert.equal(game.run('state.story.active.taskId'), 'lego-try',
+    'The authored major intro is empty, so the real tip opens the try-Lego subtask panels.');
+  assert.equal(game.run('state.story.seen.includes("lego:intro")'), true);
   dismiss(game);
   game.run('syncStoryGuidance()');
   assert.equal(game.run('currentStoryTaskId()'), 'lego-try');
@@ -150,8 +152,8 @@ for (const [stage, task] of [['rug','rug'],['furniture','recruit-master'],['lego
   assert.equal(game.run('currentStoryTaskId()'), task);
   assert.equal(game.run('state.story.currentTaskId'), task);
   if (['lego', 'stealth', 'hoover'].includes(stage)) {
-    assert.equal(game.run('state.story.active.taskId'), stage === 'lego' ? 'lego' : task,
-      'The Lego major introduction precedes its current subtask; later starts show their own introduction without fictional completion.');
+    assert.equal(game.run('state.story.active.taskId'), task,
+      'Starts show the authored current introduction, acknowledging empty sequences without fictional completion.');
   }
   const before = game.json('({items:state.looseItems,jobs:state.furnitureRestoration.jobs,phase:state.householdSequence.phase})');
   game.run('advanceStory();skipStory();replayCurrentStory();skipStory();');

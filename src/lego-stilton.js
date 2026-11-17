@@ -2,7 +2,7 @@
 export const LEGO_STILTON_CONFIG = Object.freeze({
   hamper: Object.freeze({ x: 1260, y: 1553.3333333333 }),
   searchRadius: 68, eatKey: 'e', eatRate: 0.14, strainRate: 0.36,
-  settleRate: 0.5, eatSeconds: 35, returnSeconds: 22,
+  settleRate: 0.5, eatSeconds: 35, returnSeconds: 10,
   gurgleSeconds: 1.25, fartRadius: 240, fogSeconds: 3.2,
 });
 

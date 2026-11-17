@@ -6,11 +6,13 @@ import { createStiltonAudio, STILTON_SOUND } from '../src/stilton-audio.js';
 
 // Inspect native canvas commands rather than substituting another renderer.
 function drawingFixture() {
-  const calls = [], gradients = [];
+  const calls = [], gradients = [], textDraws = [];
   const context = new Proxy({}, {
     get: (target, name) => target[name] ?? ((...args) => {
       calls.push([name, ...args]);
       for (const value of args) if (typeof value === 'number') assert.ok(Number.isFinite(value), `${name} has finite coordinates.`);
+      if (name === 'fillText') textDraws.push({ text: args[0], x: args[1], y: args[2], maxWidth: args[3],
+        font: target.font, colour: target.fillStyle, alignment: target.textAlign, baseline: target.textBaseline });
       if (name === 'createLinearGradient' || name === 'createRadialGradient') {
         const gradient = { kind: name, args, stops: [], addColorStop(at, colour) { this.stops.push([at, colour]); } };
         gradients.push(gradient); return gradient;
@@ -19,7 +21,7 @@ function drawingFixture() {
     }),
     set(target, name, value) { target[name] = value; calls.push(['set', name, value]); return true; },
   });
-  return { context, calls, gradients };
+  return { context, calls, gradients, textDraws };
 }
 
 {
@@ -50,11 +52,31 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
   const labelPositions = calls.filter(call => call[0] === 'fillText');
   assert.ok(labelPositions.every(call => call[2] >= 0 && call[2] < width && call[3] > 0 && call[3] < height),
     'Desktop and portrait meters stay inside the viewport.');
-  calls.length = 0;
-  drawStiltonMeter(context, { width, height, phase: 'return', progress: 1, remaining: 2.25,
-    message: 'Waiting and wagging…', controls: 'The first fart is automatic · F locked' });
-  assert.ok(calls.some(call => call[0] === 'fillText' && call[1] === 'Automatic fart: 2.3s'));
-  assert.ok(calls.some(call => call[0] === 'fillText' && call[1] === 'Waiting and wagging…'));
+  for (const [remaining, displayed] of [[10, '10'], [9.999, '10'], [2.25, '3'], [1.001, '2'], [0.001, '1'], [0, '0']]) {
+    const countdown = drawingFixture();
+    countdown.context.textBaseline = 'middle';
+    const options = { width, height, phase: 'return', progress: 1, remaining,
+      message: 'Waiting and wagging…', controls: 'The first fart is automatic · F locked' };
+    const before = structuredClone(options);
+    drawStiltonMeter(countdown.context, options);
+    assert.deepEqual(options, before, 'Drawing a paused countdown cannot advance its timer or chapter state.');
+    const labels = countdown.textDraws.map(draw => draw.text);
+    assert.ok(labels.includes('AUTOMATIC FART') && labels.includes('SECONDS'), 'The large countdown names its automatic event and unit.');
+    const digit = countdown.textDraws.find(draw => draw.text === displayed);
+    assert.ok(digit, `The ${remaining}-second countdown shows ${displayed}, rounding up until its real expiry.`);
+    assert.ok(Number(digit.font.match(/([\d.]+)px/)[1]) >= 36, 'Countdown digits are prominent, at least 36px.');
+    assert.equal(digit.alignment, 'center');
+    assert.ok(countdown.textDraws.every(draw => draw.baseline === 'alphabetic'),
+      'The meter resets an inherited world-label baseline so its large digits and labels do not overlap.');
+    assert.equal(digit.colour, remaining <= 5 ? '#ffd38c' : '#f2ffd9', 'The last five seconds have a distinct urgent colour.');
+    assert.ok(digit.x > width / 2 && digit.x < width && digit.y > 0 && digit.y < height,
+      'The prominent deadline stays in the top-right meter on desktop and portrait.');
+    assert.ok(labels.includes('Waiting and wagging…') && labels.includes(options.controls), 'The countdown retains the current objective and F gate.');
+    const firstDraw = structuredClone(countdown.textDraws);
+    countdown.textDraws.length = 0;
+    drawStiltonMeter(countdown.context, options);
+    assert.deepEqual(countdown.textDraws, firstDraw, 'Repeated drawing during a pause preserves the displayed countdown.');
+  }
   calls.length = 0; drawStiltonMeter(context, { width, height, visible: false });
   assert.equal(calls.length, 0, 'An inactive stomach meter draws nothing.');
 }
@@ -218,6 +240,11 @@ try {
   assert.ok(sceneLabels.includes("GRANDPA'S HAMPER"), 'The actual scene draws the chapter hamper.');
   assert.ok(sceneLabels.includes('Stomach 60%'), 'The actual scene draws the active stomach meter.');
   assert.ok(fixture.gradients.some(gradient => gradient.kind === 'createRadialGradient'), 'The actual scene draws emitted smoke.');
+  fixture.textDraws.length = 0;
+  game.run("state.legoChapter.phase='return';state.legoChapter.progress=1;state.legoChapter.returnRemaining=10;draw()");
+  assert.ok(fixture.textDraws.some(draw => draw.text === 'AUTOMATIC FART'), 'The actual return scene names the automatic countdown.');
+  assert.ok(fixture.textDraws.some(draw => draw.text === '10' && Number(draw.font.match(/([\d.]+)px/)[1]) >= 36),
+    'The actual scene displays the ten-second deadline prominently.');
   game.run('setSoundMuted(true)'); assert.equal(game.run('stiltonAudio.muted'), true);
   game.run('resetGame()'); assert.equal(game.run('stiltonAudio.muted'), true, 'Restart retains the master mute preference.');
   assert.equal(game.run('state.legoChapter.fog.length'), 0, 'Restart discards transient smoke.');
@@ -229,4 +256,4 @@ assert.match(visibilityHook, /if \(document\.hidden\)[\s\S]*stiltonAudio\.stop\(
 assert.match(visibilityHook, /addEventListener\?\.\('visibilitychange', onGameVisibilityChange\)/,
   'The browser visibility event must use the tested pause handler.');
 assert.match(gameSource, /onPause:\s*pauseForStory/, 'Story editor and preview pauses use the tested sound-stop callback.');
-console.log('Stilton presentation PASS: responsive green-blue stomach and controls, hamper retry cue, circular expanding/fading smoke at the real origin; real CC0 WAV decode/play, loading/retry, no synthetic fart, gurgle, completion, stop, mute/dispose; production panel/Controls/editor/blur/restart/hidden sound hooks.');
+console.log('Stilton presentation PASS: responsive green-blue stomach and controls, prominent ten-second automatic countdown with ceil/urgency and paused redraws, hamper retry cue, circular expanding/fading smoke at the real origin; real CC0 WAV decode/play, loading/retry, no synthetic fart, gurgle, completion, stop, mute/dispose; production panel/Controls/editor/blur/restart/hidden sound hooks.');

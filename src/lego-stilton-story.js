@@ -12,15 +12,7 @@ export const LEGO_STILTON_STORY_CONTENT = {
         "A nasty smell clears the play circle. His tail can sweep the blocks into the tub.",
         "Try T + WASD at the Lego first. After the girls push Broichan away, sniff the kitchen hamper with C. Eat the Stilton, return for the automatic fart, then sweep. F unlocks afterwards."
       ],
-      "intro": [
-        {
-          "id": "lego-intro",
-          "title": "Clear the Lego",
-          "speaker": "",
-          "text": "Oh no!! The girls have tipped all their lego out in the Reading Room. Go and put it away!",
-          "artwork": "lego"
-        }
-      ],
+      "intro": [],
       "completion": [
         {
           "id": "lego-complete",
@@ -65,21 +57,14 @@ export const LEGO_STILTON_STORY_CONTENT = {
       "hints": [
         "Perhaps your digestive tract could provide a solution?",
         "Go and look in the kitchen for something not-so-delicious",
-        "Go to the kitchen and eat the fancy hand-ladled stilton"
+        "Go to the kitchen and press C to sniff it out"
       ],
       "intro": [
         {
           "id": "intro-3",
           "title": "Need to move the girls",
           "speaker": "",
-          "text": "Well, that was rude! You'll need to find another way to move the girls. Go to the kitchen and sniff out Grandpa’s Christmas hamper with C.",
-          "artwork": "house"
-        },
-        {
-          "id": "intro-4",
-          "title": "Find the stinky cheese",
-          "speaker": "",
-          "text": "Didn't Mistress say there is something disgusting in the hamper? Press C to sniff it out!",
+          "text": "Well, that was rude! You'll need to find another way to move the girls. ",
           "artwork": "house"
         }
       ],
