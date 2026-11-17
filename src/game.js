@@ -2833,7 +2833,7 @@ function update(dt) {
   updatePlayer(dt);
   updateFurnitureSupport();
   let protest = { started: false };
-  if (state.girls && (!state.legoChapter || ['waiting', 'try'].includes(state.legoChapter.phase))
+  if (state.girls && (!state.legoChapter || ['waiting', 'try', 'find', 'retry'].includes(state.legoChapter.phase))
     && !state.player.furnitureSurface && !(state.family?.attackRemaining > 0)) {
     protest = beginPlayCirclePush(state.girls, state.player, {
       canStand: (point, radius, ignoredGirlId) => canStandAt(point.x, point.y, radius, { ignoredGirlId }),

@@ -40,6 +40,25 @@ for (const fps of [30,60,120]) {
   centre.until("state.legoChapter.phase==='find'", 4, fps);
   assert.equal(centre.run('state.girls.lastPlayCircleRelease.finished'), true,
     'A central intrusion needs a real completed shove before the search opens.');
+  const searchEvents = centre.json('state.legoChapter.events');
+  centre.run('skipStory();Object.assign(state.player,{x:188,y:1798,velocity:{x:0,y:0}})');
+  centre.key('Shift'); centre.key('d'); centre.advance(1/fps,fps);
+  assert.ok(centre.run('state.girls.playCirclePush'),
+    'Running back into the middle during hamper search must still provoke a push.');
+  centre.keyUp('d'); centre.keyUp('Shift');
+  centre.until('!state.girls.playCirclePush', 8, fps);
+  assert.equal(centre.run('state.girls.lastPlayCircleRelease.finished'), true);
+  assert.equal(centre.run('state.girls.playCirclePushFinishedCount'), 2);
+  assert.equal(centre.run('state.legoChapter.phase'), 'find');
+  assert.deepEqual(centre.json('state.legoChapter.events'), searchEvents,
+    'A repeated refusal cannot replay panels, rediscover the hamper or alter objective progress.');
+
+  const cheeseRetry = await libraryGame({x:188,y:1798});
+  cheeseRetry.run("state.legoChapter.phase='retry';state.legoChapter.lastResult='eating-nausea'");
+  cheeseRetry.advance(1/fps,fps);
+  assert.ok(cheeseRetry.run('state.girls.playCirclePush'),
+    'The girls also keep guarding the Lego during a local cheese retry.');
+  assert.equal(cheeseRetry.run('girlsFartAvailable(state.girls)'), false);
 
   const retry = await libraryGame({x:162,y:1794});
   retry.run('globalThis.actualRouteRequest=navigationQueue.request;navigationQueue.request=()=>({status:"pending"})');
