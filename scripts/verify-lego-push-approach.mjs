@@ -34,6 +34,31 @@ function checkBodies(game, previous, fps) {
 }
 
 for (const fps of [30,60,120]) {
+  const centre = await libraryGame({x:163.33333333333334,y:1818.3333333333335});
+  centre.advance(1/fps,fps);
+  assert.ok(centre.run('state.girls.playCirclePush'), 'Standing in the centre of the Lego is an intrusion.');
+  centre.until("state.legoChapter.phase==='find'", 4, fps);
+  assert.equal(centre.run('state.girls.lastPlayCircleRelease.finished'), true,
+    'A central intrusion needs a real completed shove before the search opens.');
+
+  const retry = await libraryGame({x:162,y:1794});
+  retry.run('globalThis.actualRouteRequest=navigationQueue.request;navigationQueue.request=()=>({status:"pending"})');
+  retry.advance(1/fps,fps);
+  retry.until('!state.girls.playCirclePush', GIRLS_PROTOTYPE.playCircleApproachWaitLimit+.1, fps);
+  assert.equal(retry.run('state.girls.lastPlayCircleRelease.finished'), false);
+  retry.run('navigationQueue.request=actualRouteRequest');
+  retry.advance(1, fps);
+  assert.equal(retry.run('state.girls.playCircleIntrusions'), 1,
+    'A blocked approach cannot repeatedly reclaim Broichan while he stands still.');
+  retry.key('s'); retry.advance(.12, fps); retry.keyUp('s');
+  assert.ok(retry.run(`Math.hypot(state.player.x-state.girls.playCircle.centre.x,
+    state.player.y-state.girls.playCircle.centre.y)<state.girls.playCircle.radius`),
+    'The retry moves within the Lego, without crossing its edge.');
+  retry.until("state.legoChapter.phase==='find'", 4, fps);
+  assert.equal(retry.run('state.girls.playCircleIntrusions'), 2,
+    'Moving to a new interior spot and stopping rearms the physical push.');
+  assert.equal(retry.run('state.girls.lastPlayCircleRelease.finished'), true);
+
   // The old axis-only goal join searched roughly 180,000 work units and left
   // Elizabeth waiting for over twelve seconds before aborting this real spot.
   const game = await libraryGame({x:150,y:1800});

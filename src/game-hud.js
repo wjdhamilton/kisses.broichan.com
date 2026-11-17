@@ -1,5 +1,5 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
-import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=56-area-fart-cats';
+import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=57-interior-retry';
 import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=18-c-search';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=16-any-target-angle';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=7-stilton';

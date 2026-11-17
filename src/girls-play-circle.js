@@ -69,12 +69,20 @@ function chooseDirectPushApproach(encounter, player, girl, push, contactDistance
  * Before the opening fart, the nearest girl claims an intruding Broichan and
  * approaches him. Actual paired motion is advanced by updatePlayCirclePush().
  */
-export function beginPlayCirclePush(encounter, player, { canStand, onMessage } = {}) {
+export function beginPlayCirclePush(encounter, player, { canStand, onMessage, movementHeld = false } = {}) {
   if (player?.jump || player?.furnitureSurface) return { started: false };
   const circle = encounter?.playCircle;
   if (circle && player && encounter.playCircleMustExit) {
-    if (distance(player, circle.centre) >= circle.radius + (player.radius ?? 14)) encounter.playCircleMustExit = false;
-    return { started: false };
+    const outside = distance(player, circle.centre) >= circle.radius + (player.radius ?? 14);
+    const releasedAt = encounter.lastPlayCircleRelease?.position;
+    // A failed handhold protects an escaping or stationary dog from repeated
+    // grabs. Moving a body width to a new spot and stopping inside is also a
+    // fresh attempt; the centre must not stay immune until he crosses an edge.
+    const repositioned = releasedAt && distance(player, releasedAt) >= (player.radius ?? 14) * 2
+      && !movementHeld && Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0) < 1;
+    if (!outside && !(repositioned && encounter.playCircleReleaseRemaining <= 0)) return { started: false };
+    encounter.playCircleMustExit = false;
+    if (outside) return { started: false };
   }
   const playingGirls = encounter?.girls.filter(girl => !girl.leftPlayArea && girl.mode === 'playing') ?? [];
   if (!circle || !player || encounter.playCirclePush || encounter.playCircleReleaseRemaining > 0
@@ -151,7 +159,7 @@ function abortBlockedPlayCirclePush(encounter, player, girl, push, context) {
   girl.speech = 'The way is blocked — go!';
   girl.speechRemaining = 1.8;
   startRoute(girl, 'returning-from-push', [push.returnPosition]);
-  context.onMessage?.(`${girl.label} lets go because the way out is blocked.`);
+  context.onMessage?.(`${girl.label} lets go because the way out is blocked. Move to a clear spot in the Lego and stop to try again.`);
   return recordPlayCircleRelease(encounter, player, girl, push, false, context);
 }
 
