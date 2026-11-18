@@ -626,7 +626,7 @@ assert.ok(qa.run('state.cats.cats.some(cat=>cat.activityCount>0)'),
   'The deterministic snapshot must include real cat activity, not only initial placements.');
 const runtimeSnapshot = game => game.json('({family:state.family,cats:state.cats,girls:state.girls,james:state.james,lorna:state.lorna,items:state.looseItems,tolerance:state.tolerance})');
 const firstTrace = runtimeSnapshot(qa);
-qa.key('r');
+qa.key('r', { shiftKey: true });
 qa.run('state.family.config.endsOnGuestArrival=false');
 advanceChecked(qa, 8);
 qa.key('b'); qa.advance(REVEAL_TIME / 2); qa.advance(REVEAL_TIME / 2 + 0.02); qa.keyUp('b');
@@ -926,7 +926,7 @@ for (const fps of [30, 60, 120]) {
     near(practiceWin.run('state.tolerance'), tolerance, 'Practice victory does not spend pressure');
     assert.equal(practiceWin.run('state.ending.elapsed'), 2, 'Later simulation updates must not restart the ending.');
     practiceWin.keyUp('d');
-    practiceWin.key('r'); practiceWin.keyUp('r');
+    practiceWin.key('r', { shiftKey: true }); practiceWin.keyUp('r');
     assert.equal(practiceWin.run('state.ending'), undefined, 'Restart clears the victory overlay.');
     assert.equal(practiceWin.run('remainingObjectives()>0'), true);
   }

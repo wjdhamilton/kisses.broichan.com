@@ -1,11 +1,11 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
-import { reactHouseholdToFart } from './household-fart.js?v=2-character-fart';
+import { reactHouseholdToFart } from './household-fart.js?v=3-billow-reset';
 import { characterNames } from './character-names.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=5-scent-follow';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=42-cloud-kaboom';
-import { createGameHud } from './game-hud.js?v=32-character-fart';
-import { mountGameInput } from './game-input.js?v=6-scent-repeat';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=44-billow-reset';
+import { createGameHud } from './game-hud.js?v=34-billow-reset';
+import { mountGameInput } from './game-input.js?v=8-billow-reset';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=115-character-fart";
 import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=115-character-fart";
@@ -26,7 +26,7 @@ import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=35-
 import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=36-character-fart";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=6-character-fart";
-import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=62-character-fart";
+import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=63-billow-reset";
 import { girlsScenario } from "./girls-scenario.js?v=27-character-fart";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=20-character-fart";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=11-character-fart";
@@ -2848,8 +2848,8 @@ function checkCompletion() {
     choir.stop();
     broichanCall.stop();
     setMessage(scenario === 'cats'
-      ? 'Lucy has helped all three cats, one at a time. Press R to replay the deterministic cat scenario.'
-      : "The girls are tidying their rooms, Dusky is with Lucy, and every Lego block is in the provisional tub. Press R to replay.");
+      ? 'Lucy has helped all three cats, one at a time. Press Shift+R to replay the deterministic cat scenario.'
+      : "The girls are tidying their rooms, Dusky is with Lucy, and every Lego block is in the provisional tub. Press Shift+R to replay.");
     return true;
   }
   if (state.family && !tuning.lornaEnabled && houseIsTidy()) {
@@ -2862,7 +2862,7 @@ function checkCompletion() {
     state.player.action = null;
     choir.stop();
     broichanCall.stop();
-    setMessage(scenario === "james" ? "Everything put away! Press R to replay Master’s encounter."
+    setMessage(scenario === "james" ? "Everything put away! Press Shift+R to replay Master’s encounter."
       : "House ready! Every required item is put away and the rug is clean.");
     return true;
   }
@@ -3408,7 +3408,7 @@ function performCharacterAction(kind, { held = false } = {}) {
     return;
   }
   if (kind === "fart" && state.girls.fartSupply <= 0) {
-    setMessage("Broichan has no farts left. Press R to retry the prototype.");
+    setMessage("Broichan has no farts left. Press Shift+R to retry the prototype.");
     return;
   }
   if (state.player.action?.kind === kind && state.player.action.release === null) {

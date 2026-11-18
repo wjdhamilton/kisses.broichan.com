@@ -141,7 +141,7 @@ for (const fps of [30, 60, 120]) for (const timed of [true, false]) for (const r
   assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 7, 'Controls pauses the cooldown with play.');
   game.key('h'); game.keyUp('h'); game.advance(1);
   assert.ok(Math.abs(game.run('state.girls.cuddleReleaseRemaining') - 6) < 1e-8);
-  game.key('r'); game.keyUp('r');
+  game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 0, 'Restart clears the previous run’s cooldown.');
 }
 
@@ -195,7 +195,7 @@ for (const fps of [30, 60, 120]) {
   assert.ok(Math.abs(game.run('state.girls.cuddleRemaining') - 1.5) < 1e-8);
   game.run('updateHud()');
   assert.match(game.element('#status-text').textContent, /Released in 2s/);
-  game.key('r'); game.keyUp('r');
+  game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('state.girls.cuddleDuration'), null);
   assert.equal(game.run('state.girls.cuddledBy'), null);
 }
@@ -207,7 +207,7 @@ for (const fps of [30, 60, 120]) {
   assert.ok(game.run('state.girls.cuddleRemaining > 2.8'));
   game.until('!state.girls.cuddledBy', 4);
   assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 3);
-  game.key('r'); game.keyUp('r'); game.advance(.1);
+  game.key('r', { shiftKey: true }); game.keyUp('r'); game.advance(.1);
   assert.equal(game.run('state.girls.cuddledBy'), 'lucy', 'The timer inspection resets deterministically.');
 }
 
@@ -1715,7 +1715,7 @@ const pausedAt = game.run('state.animationTime');
 game.run('controlsPanel.hidden=false; update(1)');
 assert.equal(game.run('state.animationTime'), pausedAt, 'Controls must pause the real encounter update.');
 game.run('controlsPanel.hidden=true');
-game.key('r');
+game.key('r', { shiftKey: true });
 assert.equal(game.run('state.girls.fartSupply'), Infinity, 'R must restore unlimited prototype farting.');
 assert.equal(game.run('state.girls.girls.every(g=>g.mode==="playing")'), true);
 

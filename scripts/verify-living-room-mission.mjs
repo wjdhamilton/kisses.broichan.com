@@ -313,7 +313,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.status'), 'playing', 'Stage completion never skips the rest of the house.');
   assert.equal(game.run('houseIsTidy()'), false, 'Library, hidden objects and hoovering still matter after this stage.');
   assert.equal(game.element('#mission-hint-button').hidden, true);
-  game.key('r');
+  game.key('r', { shiftKey: true });
   assert.equal(game.run('furnitureRemaining()'), 6);
   assert.equal(game.run('state.livingRoomMission.hintLevel'), 0);
   assert.equal(game.run('state.livingRoomMission.elapsed'), 0);
@@ -579,7 +579,7 @@ console.log('Opening input PASS: F locked without pose/gas/supply/facing changes
   assert.equal(game.run('state.householdSequence.libraryCueShown'), true);
   game.run('updateMission(0)');
   assert.equal(game.run('state.cameraCue'), null, 'Completed work cannot replay the library pan.');
-  game.key('r');
+  game.key('r', { shiftKey: true });
   assert.equal(game.run('state.householdSequence.libraryCueShown'), false);
   assert.equal(game.run('state.householdSequence.parentsReady'), false);
   assert.equal(game.run('state.livingRoomMission.phase'), 'ask-master');
@@ -642,7 +642,7 @@ console.log('Household sequence PASS: stored rug prerequisite, real B/furniture/
   const targets = game.json('state.furnitureRestoration.jobs.map(job=>job.homeEntity)');
   assert.notDeepEqual(applied, accepted, 'The fixture must really apply a changed home.');
   for(const target of targets) assert.deepEqual(target, applied.layers.furniture.find(item => item.id === target.id));
-  game.key('r');
+  game.key('r', { shiftKey: true });
   assert.deepEqual(game.json('activeLevel'), applied);
   assert.deepEqual(game.json('state.furnitureRestoration.jobs.map(job=>job.homeEntity)'), targets);
   assert.equal(game.run('furnitureRemaining()'), 6);

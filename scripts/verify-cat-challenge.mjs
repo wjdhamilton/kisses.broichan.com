@@ -383,7 +383,7 @@ for (const fps of [30, 60, 120]) {
     state.family.hoover.mode='finished';checkCompletion();`);
   assert.equal(game.run('state.status'), 'success', 'Pressure-free victory does not require optional cat collection.');
   assert.equal(storage.get('kisses-story-plan-v1'), '{"independent":"saved writing"}');
-  game.key('r'); game.keyUp('r');
+  game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('state.catChallenge.available'), false);
   assert.equal(game.run('state.catChallenge.recruited'), false);
   assert.equal(game.run('state.catChallenge.complete'), false);

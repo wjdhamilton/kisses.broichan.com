@@ -105,10 +105,10 @@ export async function gameHarness(search = '', {
     : vm.createContext(globals);
   script.runInContext(sandbox);
   const run = source => inputScript(source).runInContext(sandbox);
-  const keyEvent = (type, name) => listeners.get(type)({
+  const keyEvent = (type, name, modifiers = {}) => listeners.get(type)({
     key: name,
     code: name === ' ' ? 'Space' : `Key${name.toUpperCase()}`,
-    repeat: false, target: { tagName: 'CANVAS' }, preventDefault() {},
+    repeat: false, target: { tagName: 'CANVAS' }, preventDefault() {}, ...modifiers,
   });
   const advance = (seconds, fps = 60) => run(`{
     const frames = Math.ceil(${seconds} * ${fps});
@@ -128,7 +128,7 @@ export async function gameHarness(search = '', {
   return {
     run, element, advance, until, listeners,
     json: expression => JSON.parse(run(`JSON.stringify(${expression})`)),
-    key: name => keyEvent('keydown', name),
-    keyUp: name => keyEvent('keyup', name),
+    key: (name, modifiers) => keyEvent('keydown', name, modifiers),
+    keyUp: (name, modifiers) => keyEvent('keyup', name, modifiers),
   };
 }

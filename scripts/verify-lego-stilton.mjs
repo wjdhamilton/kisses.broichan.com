@@ -4,7 +4,7 @@ import { gameHarness } from './lib/game-harness.mjs';
 const chapter = 'state.legoChapter';
 const snapshot = `({chapter:state.legoChapter,player:state.player,girls:state.girls,
   items:state.looseItems,time:state.timeLeft,tolerance:state.tolerance,family:state.family})`;
-const press = (game, key) => { game.key(key); game.keyUp(key); };
+const press = (game, key, modifiers) => { game.key(key, modifiers); game.keyUp(key); };
 const dismiss = game => game.run('skipStory()');
 
 async function ordinaryGame(fps, { panels = false, drawing } = {}) {
@@ -312,7 +312,7 @@ for (const fps of [30, 60, 120]) {
   assert.deepEqual(game.json('state.looseItems.filter(item=>item.state==="stored").map(item=>item.id).filter(id=>'+JSON.stringify(stored)+'.includes(id))'), stored);
   assert.equal(storage.get('kisses-story-plan-v1'), '{"writing":"independent authored plan"}');
   assert.equal(storage.get('kisses-story-v1'), '{"writing":"independent story copy"}');
-  press(game, 'r');
+  press(game, 'r', { shiftKey: true });
   assert.equal(game.run(`${chapter}.phase`), 'waiting');
   assert.equal(game.run(`${chapter}.automaticFarts`), 0);
   assert.equal(game.run(`${chapter}.fog.length`), 0);
@@ -370,7 +370,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`${chapter}.phase`), 'eat');
   assert.equal(game.run('state.story.active'), null);
   assert.equal(game.run(`${chapter}.progress`), 0, 'Acknowledging an empty eating panel earns no cheese.');
-  press(game, 'r');
+  press(game, 'r', { shiftKey: true });
   assert.equal(game.run(`${chapter}.phase`), 'waiting');
   assert.equal(game.run(`${chapter}.progress`), 0);
   assert.equal(game.run(`${chapter}.strain`), 0);

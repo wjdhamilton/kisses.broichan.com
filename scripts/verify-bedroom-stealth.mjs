@@ -439,7 +439,7 @@ for (const fps of [30, 60, 120]) {
   game.run(`for(const item of requiredItems()) item.state='stored';for(const girl of state.girls.girls)girl.roomItemsRemaining=0;checkCompletion();`);
   assert.equal(game.run('state.status'), 'success', 'Pressure-free completion must still win.');
   assert.equal(game.run('state.ending.kind'), 'kisses');
-  game.key('r'); game.keyUp('r');
+  game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('state.bedroomStealth.phase'), 'waiting-for-pa');
   assert.equal(game.run('state.bedroomStealth.detections'), 0); assert.equal(game.run('state.bedroomStealth.deliveries'), 0);
   assert.equal(game.run(`${itemExpr}.state`), 'misplaced'); assert.equal(game.run('state.james.onSofaPhone'), true);

@@ -49,3 +49,13 @@ assert.equal(james.run('Math.random()'), 0.1);
 assert.equal(james.run('Math.random()'), 0.8);
 await assert.rejects(gameHarness('', { seed: -1 }), /unsigned 32-bit/);
 console.log('Game harness PASS: cached compilation with isolated state, DOM, storage, input and navigation; reproducible actor defaults and restart; preserved production QA and scripted RNGs.');
+
+const restartShortcut=await gameHarness('?stage=lego&story=off');
+restartShortcut.run('globalThis.playerBeforeShortcut=state.player');
+for(const key of ['r','R'])restartShortcut.key(key);
+assert.equal(restartShortcut.run('state.player===playerBeforeShortcut'),true,'Plain R/Caps Lock cannot replace ordinary play.');
+restartShortcut.key('R',{shiftKey:true,repeat:true});
+assert.equal(restartShortcut.run('state.player===playerBeforeShortcut'),true,'Held-key repeat cannot restart.');
+restartShortcut.key('Shift');restartShortcut.key('R',{shiftKey:true});restartShortcut.keyUp('R');restartShortcut.keyUp('Shift');
+assert.equal(restartShortcut.run('state.player===playerBeforeShortcut'),false,'Actual Shift+R starts a fresh selected-stage run.');
+assert.equal(restartShortcut.run('heldKeys.size'),0,'Restart cannot leave Shift/sprint held.');

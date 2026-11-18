@@ -384,7 +384,7 @@ assert.ok(CIRCUS_MUSIC.volume > 0 && CIRCUS_MUSIC.volume < .5);
 const game = await gameHarness('?stage=stealth');
 game.run("musicToggle.listeners.click()");
 assert.equal(game.run('circusMusic.enabled'), false);
-game.key('r'); game.keyUp('r');
+game.key('r', { shiftKey: true }); game.keyUp('r');
 assert.equal(game.run('circusMusic.enabled'), false);
 game.run('toggleCharacterSound()');
 assert.equal(game.run('choir.muted'), true);

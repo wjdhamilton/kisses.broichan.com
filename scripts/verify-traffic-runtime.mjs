@@ -239,7 +239,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('trafficPaths.size'), 0);
   assert.equal(game.run('navigationQueue.stats().pending'), 0);
   game.run('restoreTrafficRuntime()');
-  game.key('r');
+  game.key('r', { shiftKey: true });
   assert.equal(game.run('traffic.stats().leases'), 0);
   assert.equal(game.run('trafficPaths.size'), 0);
 }

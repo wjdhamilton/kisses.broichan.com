@@ -152,7 +152,7 @@ for (const fps of [30, 60, 120]) for (const early of [false, true]) {
   game.run('skipStory();syncStoryGuidance()');
   assert.equal(game.run('state.story.active'), null);
   assert.equal(storage.get('kisses-story-plan-v1'), '{"saved":"independent writing"}');
-  game.key('r'); game.keyUp('r');
+  game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('state.status'), 'opening');
   assert.deepEqual(game.json('state.story.seen'), []);
   assert.equal(game.run('state.james.workDistractionCount'), 0);

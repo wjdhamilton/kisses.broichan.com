@@ -1,4 +1,4 @@
-import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=9-cloud-kaboom';
+import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=11-billow-reset';
 import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=10-scent-follow';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=2-character-fart';
 import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=5-scent-follow';
@@ -8,12 +8,12 @@ import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=35
 import { drawJames } from "./james-renderer.js?v=15-character-fart";
 import { isJamesWatchingBedrooms } from './james-recruitment.js?v=36-character-fart';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
-import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=44-character-fart";
+import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=45-billow-reset";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
 import { drawFamily } from "./family-renderer.js?v=6-character-fart";
 import { drawLornaHousehold } from "./lorna-household.js?v=3-character-fart";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=3-character-fart";
-import { drawKissesEnding } from "./kisses-ending.js?v=2-character-fart";
+import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
 
 const MATERIALS = {
   carpet: "#a9a7a2",
@@ -694,7 +694,7 @@ export function createSceneRenderer(runtime) {
       : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
     context.fillStyle = "#f0f5f9";
     context.font = "500 15px system-ui, sans-serif";
-    context.fillText("Press R or Restart to try again.", metrics.width / 2, metrics.height / 2 + 18);
+    context.fillText("Press Shift+R or Restart to try again.", metrics.width / 2, metrics.height / 2 + 18);
   }
 
   function draw() {

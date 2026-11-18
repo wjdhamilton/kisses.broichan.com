@@ -417,7 +417,7 @@ for (const fps of [30, 60, 120]) {
   game.until('!state.player.jump', 1);
   game.run('setJumpStart(clearJumpStart({x:1,y:0}))');
   tapSpace(game); game.advance(0.15);
-  game.key('r'); game.keyUp('r');
+  game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('state.player.jump'), null, 'Restart clears airborne state.');
   assert.equal(game.run("heldKeys.has('space')||heldKeys.has('c')"), false, 'Restart clears held jump/search keys.');
 }
@@ -519,7 +519,7 @@ for (const fps of [30, 60, 120]) {
   game.key('c'); game.advance(0.21); game.keyUp('c');
   assert.equal(game.run('state.player.action'), null, 'A C sniff cannot start while perched.');
   assert.equal(game.run('state.player.jump'), null, 'C cannot become a jump while perched.');
-  game.key('r'); game.keyUp('r');
+  game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('state.player.furnitureSurface'), null);
   assert.equal(game.run('state.player.elevation'), 0, 'Restart clears the supporting surface and elevation.');
 }

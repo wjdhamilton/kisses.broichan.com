@@ -46,7 +46,7 @@ for (const fps of [30, 60, 120]) {
       assert.equal(game.run('state.player.carryingId'), null, 'A sprint impact keeps the established drop consequence.');
     }
   }
-  game.key('r'); game.keyUp('r');
+  game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('hitsSolid(1096,1512,12)'), true, 'Restart must retain the closed-door collider.');
 }
 console.log('Exterior boundary PASS: all five closed doors block collision and sight; screenshot escape route, walking/carrying, sprint impact and restart at 30/60/120 fps.');

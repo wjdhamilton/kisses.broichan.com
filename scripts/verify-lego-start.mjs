@@ -33,7 +33,7 @@ assert.match(runtimeTask('lego').hints[2], /After the girls push Broichan away.*
   'The runtime major hint must retain the earned automatic-first-fart gate.');
 assert.doesNotMatch(runtimeTask('lego').hints[2], /Face the girls and press F/);
 
-const press = (game, key) => { game.key(key); game.keyUp(key); };
+const press = (game, key, modifiers) => { game.key(key, modifiers); game.keyUp(key); };
 function readEveryPanel(game) {
   const panels = [];
   for (let count = 0; game.run('Boolean(state.story.active)') && count < 30; count++) {
@@ -315,7 +315,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.legoChapter.automaticFarts'), 1, 'Manual F cannot create another first-fart event.');
   assert.equal(writing.get('kisses-story-plan-v1'), 'independent browser writing');
 
-  press(game, 'r');
+  press(game, 'r', { shiftKey: true });
   assert.ok(game.run('state.legoChapter'));
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'Restarting the Lego menu start restores the first-fart gate.');
   assert.equal(game.run('legoRemaining(state.girls)'), 12);

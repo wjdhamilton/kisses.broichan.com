@@ -55,7 +55,7 @@ for(const fps of [30,60,120]) {
   assert.equal(game.run(`state.looseItems.find(i=>i.id==='${carrying}').ownerId`),'player');
   assert.notEqual(game.run('playerVisualPose().kind'),'hoover-attack');
   assert.equal(game.run('playerControlLocked()'),false);
-  game.key('r');game.keyUp('r');
+  game.key('r', { shiftKey: true });game.keyUp('r');
   assert.equal(game.run('state.family.attackRemaining'),0);
   assert.equal(game.run('state.family.lastBarkIndex'),-1);
 }

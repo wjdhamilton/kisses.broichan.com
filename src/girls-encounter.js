@@ -598,7 +598,7 @@ export function emitFart(encounter, {
     return { emitted: false, affected: [] };
   }
   if (!automatic && encounter.fartSupply <= 0) {
-    onMessage?.('Broichan has no farts left. Press R to retry the prototype.');
+    onMessage?.('Broichan has no farts left. Press Shift+R to retry the prototype.');
     return { emitted: false, affected: [] };
   }
   const facing = normalise(direction ?? { x: -1, y: 0 });

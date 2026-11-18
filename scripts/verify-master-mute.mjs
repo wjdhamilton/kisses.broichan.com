@@ -14,7 +14,7 @@ assert.equal(sound.attributes['aria-label'],'Unmute all audio');
 assert.equal(sound.attributes['aria-pressed'],'true');
 assert.equal(game.element('#music-toggle').dataset.playing,'false');
 assert.equal(JSON.parse(storage.get('kisses-movement-tuning-v3')).soundMuted,true);
-game.key('r');game.keyUp('r');
+game.key('r', { shiftKey: true });game.keyUp('r');
 assert.equal(game.run('choir.muted && broichanCall.muted'),true,'Restart must retain master mute.');
 assert.equal(sound.textContent,'Unmute');
 

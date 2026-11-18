@@ -60,9 +60,9 @@ export function mountGameInput(runtime) {
       event.preventDefault();
       beginMovementPress(key);
     }
-    if (event.key.toLowerCase() === "r") {
+    if (event.key.toLowerCase() === "r" && event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
-      resetGame();
+      if (!event.repeat) resetGame();
     }
     if (event.key.toLowerCase() === "q") {
       event.preventDefault();

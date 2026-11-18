@@ -105,7 +105,7 @@ for (const fps of [30, 60, 120]) {
       ? text => labels.push(text) : () => {} });
   drawCat(context, { cat: system.cats[0], time: 10 });
   assert.ok(labels.includes('BUSY IN LUCY’S ROOM'), 'The placeholder identifies the completed activity.');
-  game.key('r'); game.keyUp('r');
+  game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.ok(game.run('state.cats.cats.every(cat=>cat.mode!=="busy-in-room"&&!cat.busy)'),
     'Restart creates the original shared cats again.');
 }

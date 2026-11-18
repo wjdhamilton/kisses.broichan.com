@@ -1,5 +1,8 @@
 # Kisses — project TODO
 
+- [x] Replace the mega-fart’s ring of flat green circles with soft, overlapping billowing smoke: irregular interior/edge volumes, rolling shadows/highlights and age-driven curls, retaining the rising curved KABOOM text and existing gameplay — implemented 18 November 2026.
+- [x] Require Shift+R for keyboard restart; ignore plain R/Caps Lock/repeat, preserve explicit button clicks and paused editing/browser shortcuts, update control hints and keep existing restart verification on the actual new chord — implemented 18 November 2026.
+
 - [x] Let held C reveal and physically follow the fixed blue scent trail, rejoining through shared checked navigation; release C stops, WASD can steer, and blocked bodies cause a safe retry rather than an impact/item drop. Give early pre-fart waiting an eager standing stance, forward attention and raised rapid tail wag — implemented 18 November 2026.
 - [ ] Human-tune guided sniffing (shared 100-unit speed, existing cat slowdown, provisional 0.5-second blocked retry) and the pre-fart anticipation pose; a persistent obstruction can be bypassed by releasing C and steering.
 

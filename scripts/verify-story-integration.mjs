@@ -35,10 +35,10 @@ for (const fps of [30, 60, 120]) {
   arrangement(game, 'bass', 'Reading the opening instruction cannot start the full arrangement.');
   game.run('globalThis.originalPlayer=state.player');
   for (const key of ['w', 'a', 's', 'd', 'Shift', 'b', 't', 'f', ' ', 'q', 'r']) {
-    game.key(key); game.keyUp(key);
+    game.key(key,{shiftKey:key==='r'}); game.keyUp(key);
   }
   assert.deepEqual(game.json(simulation), initial, 'Story controls must not leak into game input.');
-  assert.equal(game.run('state.player===originalPlayer'), true, 'R must not restart behind the story.');
+  assert.equal(game.run('state.player===originalPlayer'), true, 'Shift+R must not restart behind the story.');
   dismiss(game);
   assert.equal(game.run('storyOverlayPaused()'), false);
   arrangement(game, 'full', 'Skipping the remaining initial instructions starts the full arrangement.');
@@ -91,7 +91,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.family.pa.recruited'), false);
   assert.equal(game.run('state.family.hoover.mode'), 'off');
   dismiss(game);
-  game.key('r'); game.keyUp('r');
+  game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('state.status'), 'opening');
   arrangement(game, 'bass', 'Restarting ordinary play begins a fresh bass-only introduction.');
 
@@ -158,7 +158,7 @@ for (const [stage, task] of [['rug','rug'],['furniture','recruit-master'],['lego
   const before = game.json('({items:state.looseItems,jobs:state.furnitureRestoration.jobs,phase:state.householdSequence.phase})');
   game.run('advanceStory();skipStory();replayCurrentStory();skipStory();');
   assert.deepEqual(game.json('({items:state.looseItems,jobs:state.furnitureRestoration.jobs,phase:state.householdSequence.phase})'), before);
-  game.key('r'); game.keyUp('r');
+  game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('storyOverlayPaused()'), true, 'Restart begins the selected task story afresh.');
   assert.equal(game.run('currentStoryTaskId()'), task);
   arrangement(game, 'full', 'Restarting a level shortcut retains its full arrangement.');
@@ -230,7 +230,7 @@ assert.equal(writing.element('#mission-hint').textContent, 'My useful hint');
 writing.element('#mission-hint-button').listeners.click();
 writing.element('#mission-hint-button').listeners.click();
 assert.equal(writing.element('#mission-hint').textContent, 'My exact hint', 'Hints stop at the strongest authored clue.');
-writing.key('r'); writing.keyUp('r');
+writing.key('r', { shiftKey: true }); writing.keyUp('r');
 assert.equal(writing.element('#mission-title').textContent, 'My rug objective', 'Restart retains applied writing.');
 assert.equal(writing.element('#mission-hint').textContent, 'My gentle hint', 'Restart resets the per-run hint ladder.');
 const reloaded = await gameHarness('?scenario=living-room&story=on', { storyPanels: true, storage });
@@ -245,7 +245,7 @@ reloaded.run('storyUI={paused:true,editing:true,render(){}};globalThis.editorPla
 const editingSnapshot = reloaded.json(simulation);
 for (const key of ['w', 'b', 't', 'f', 'c', ' ', 'q', 'r', 'h']) {
   let prevented = false;
-  reloaded.listeners.get('keydown')({key,code:key===' '?'Space':`Key${key.toUpperCase()}`,repeat:false,
+  reloaded.listeners.get('keydown')({key,shiftKey:key==='r',code:key===' '?'Space':`Key${key.toUpperCase()}`,repeat:false,
     target:{tagName:'TEXTAREA'},preventDefault(){prevented=true;}});
   assert.equal(prevented, false, 'Ordinary typing belongs to the editor, including Space.');
 }

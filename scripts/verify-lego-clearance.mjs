@@ -26,7 +26,7 @@ for (const search of ['?scenario=girls', '?stage=lego', '']) {
     .every(q=>Math.hypot(p.position.x-q.position.x,p.position.y-q.position.y)>=14-1e-8))`), true,
   'Relocating the red block cannot stack it onto another block.');
   const scatter = game.json('state.girls.lego.map(p=>p.position)');
-  game.key('r'); game.keyUp('r');
+  game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.deepEqual(game.json('state.girls.lego.map(p=>p.position)'), scatter, 'Restart must rebuild the same safe scatter.');
 }
 assert.equal(JSON.stringify(GIRLS_SCENARIOS.reading.lego), baseLego, 'The authored scatter must remain immutable.');

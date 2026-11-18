@@ -33,7 +33,7 @@ for (const fps of [30, 60, 120]) {
       JSON.stringify(furniture.find(item=>item.id===job.id))===JSON.stringify(job.homeEntity))`), true);
     const initial = h.json('({phase:state.livingRoomMission.phase,seq:state.householdSequence.phase,items:state.looseItems.map(i=>[i.id,i.state]),player:{x:state.player.x,y:state.player.y}})');
     h.advance(.5, fps);
-    h.key('r'); h.keyUp('r');
+    h.key('r', { shiftKey: true }); h.keyUp('r');
     assert.deepEqual(h.json('({phase:state.livingRoomMission.phase,seq:state.householdSequence.phase,items:state.looseItems.map(i=>[i.id,i.state]),player:{x:state.player.x,y:state.player.y}})'), initial, 'Restart must keep the selected starting level.');
     if (stage === 'lego') {
       const supply = h.run('state.girls.fartSupply');

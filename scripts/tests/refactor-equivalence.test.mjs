@@ -124,7 +124,7 @@ try {
       both(game => game.advance(1, fps));
       compare('paused');
       both(game => game.key('h'));
-      both(game => game.key('r'));
+      both(game => game.key('r', { shiftKey: true }));
       compare('restart');
 
       results.push({ scenario: scenario || 'ordinary', fps, hashes });

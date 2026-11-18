@@ -243,7 +243,7 @@ for (const fps of [30, 60, 120]) for (const kind of ['forced', 'cat', 'carrier',
   assert.equal(game.run('navigationGapRegions.size'), 0);
   assert.equal(game.run('navigationPortalFactories.size'), 0);
   game.run('requestActorRoute(state.player, { x: 280, y: 1548 })');
-  game.key('r');
+  game.key('r', { shiftKey: true });
   assert.equal(game.run('navigationQueue.stats().pending'), 0);
   assert.equal(game.run('navigationGapRegions.size'), 0);
   assert.equal(game.run('navigationPortalFactories.size'), 0);

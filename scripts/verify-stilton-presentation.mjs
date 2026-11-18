@@ -96,8 +96,16 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
       'The soft fog has no visible boundary ring or other stroked outline.');
     assert.equal(gradient.stops.at(-1)[1], 'rgba(73,146,53,0)',
       'The circular cloud fades to a transparent edge rather than a hard border.');
-    assert.ok(fixture.calls.filter(call => call[0] === 'fill').length > 1,
-      'Filled smoke puffs remain around the expanding radial fog.');
+    assert.ok(fixture.gradients.length>16,'Many feathered volumes build the billowing smoke.');
+    assert.ok(fixture.gradients.every(layer=>layer.stops.at(-1)[1].endsWith(',0)')),
+      'Every billow fades to transparency, without a hard disc boundary.');
+    assert.equal(fixture.calls.some(call=>call[0]==='set'&&call[1]==='fillStyle'&&typeof call[2]==='string'),false,
+      'The cloud has no flat-filled circular puffs.');
+    const centres=fixture.calls.filter(call=>call[0]==='translate').slice(1).map(call=>Math.hypot(call[1],call[2]));
+    assert.ok(Math.max(...centres)-Math.min(...centres)>gradient.args[5]*.3,
+      'Billows fill the cloud interior as well as its edges, rather than sitting on a ring.');
+    const paused=drawingFixture();drawStiltonFog(paused.context,{x:317,y:629,age,radius:240,duration:3.2});
+    assert.equal(JSON.stringify(paused.calls),JSON.stringify(fixture.calls),'Paused age freezes every curl and billow.');
     return { radius: gradient.args[5], alpha: Number(gradient.stops[0][1].match(/,([0-9.]+)\)/)[1]) };
   });
   assert.ok(states[0].radius < states[1].radius && states[1].radius < states[2].radius, 'Green fog visibly expands.');

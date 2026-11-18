@@ -69,7 +69,7 @@ for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
   const fixture = inputFixture(), { runtime, calls } = fixture;
   runtime.controlsPanel.hidden = false;
   for (const key of ['w', 'f', 'r', 'q', 'c', ' ']) {
-    const event = runtime.window.fire('keydown', { key, code: key === ' ' ? 'Space' : '', target: { tagName } });
+    const event = runtime.window.fire('keydown', { key, shiftKey:key==='r', code: key === ' ' ? 'Space' : '', target: { tagName } });
     assert.equal(event.defaultPrevented, false, 'Settings form keys retain native behavior while paused.');
   }
   assert.deepEqual(calls, []);
@@ -153,8 +153,13 @@ for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
     runtime.window.fire('keydown', { key }); runtime.window.fire('keydown', { key, repeat: true });
   }
   assert.deepEqual(calls, [['dropCarriedItem'], ['setControlsOpen', true], ['toggleInfoPanels']]);
-  fixture.clear(); runtime.window.fire('keydown', { key: 'r' });
-  assert.deepEqual(calls, [['resetGame']]);
+  fixture.clear();
+  for (const options of [{key:'r'},{key:'R'},{key:'R',shiftKey:true,repeat:true},
+    {key:'R',shiftKey:true,metaKey:true},{key:'R',shiftKey:true,ctrlKey:true}])
+    runtime.window.fire('keydown',options);
+  assert.deepEqual(calls,[],'Plain R, Caps Lock, repeat and browser shortcuts cannot restart play.');
+  runtime.window.fire('keydown',{key:'R',shiftKey:true});
+  assert.deepEqual(calls,[['resetGame']],'Only an initial Shift+R restarts.');
 }
 
 {

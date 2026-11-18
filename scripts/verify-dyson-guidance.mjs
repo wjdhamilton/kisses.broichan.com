@@ -55,7 +55,7 @@ for(const search of ['?stage=stealth','?scenario=stealth']) for(const fps of [30
   game.until("state.status==='playing'",5,fps);
   game.run('updateBedroomMission();updateHud()');
   assert.equal(game.run('state.cameraCue'),null,'Normal updates must not replay the introduction.');
-  game.key('r');game.keyUp('r');
+  game.key('r', { shiftKey: true });game.keyUp('r');
   assert.equal(game.run('state.bedroomStealth.locationCueShown'),false);
 }
 

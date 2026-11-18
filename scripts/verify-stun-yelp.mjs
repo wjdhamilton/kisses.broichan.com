@@ -15,7 +15,7 @@ for (const fps of [30,60,120]) {
   assert.equal(game.run('state.player.carryingId'),null,'The original impact/drop consequence is retained.');
   game.advance(.3,fps);assert.equal(game.run('yelps'),1,'Recovery and bounce must not repeat the sound.');
   game.until('state.player.impactRecovery===0',2,fps);assert.equal(game.run('yelps'),1);
-  game.key('r');game.keyUp('r');assert.equal(game.run('yelps'),1,'Restart must not replay an old impact.');
+  game.key('r', { shiftKey: true });game.keyUp('r');assert.equal(game.run('yelps'),1,'Restart must not replay an old impact.');
   game.run(`Object.assign(state.player,{x:125,y:1350,velocity:{x:0,y:0},wasSprinting:false});
     solids.push({id:'qa-walk-wall',type:'rect',x:80,y:1240,width:90,height:8});`);
   game.key('w');game.advance(1,fps);game.keyUp('w');

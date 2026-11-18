@@ -1,6 +1,6 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
 import { characterNames } from './character-names.js?v=1';
-import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=62-character-fart';
+import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=63-billow-reset';
 import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=20-character-fart';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=18-character-fart';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=8-character-fart';
@@ -316,7 +316,7 @@ export function createGameHud(runtime) {
       jamesReadout.textContent += `\n${jamesEncounter.label}${jamesPressureMode ? " · TIME PRESSURE" : ""} · Recruit → leave him working → watch for stuck pondering or phone use`;
     }
     if (state.status === "success") {
-      jamesReadout.textContent = `MASTER · ${james.completedCount} put away\nEverything is stored. Press R to play again.`;
+      jamesReadout.textContent = `MASTER · ${james.completedCount} put away\nEverything is stored. Press Shift+R to play again.`;
     }
     // Read-only, DOM-visible encounter telemetry for the dedicated play check.
     jamesReadout.dataset.mode = james.mode;

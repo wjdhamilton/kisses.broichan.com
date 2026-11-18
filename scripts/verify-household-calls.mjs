@@ -88,7 +88,7 @@ for (const fps of [30, 60, 120]) {
     assert.equal(game.run('state.tolerance'), pressure, 'The challenge runs without pressure or a new failure clock.');
     assert.equal(game.run('state.lorna.mode'), 'cooking');
     assert.equal(game.run("floorActors().filter(actor=>actor.id==='james').length"), 1);
-    game.key('r'); game.keyUp('r');
+    game.key('r', { shiftKey: true }); game.keyUp('r');
     assert.equal(game.run('state.bedroomStealth.girlCalls'), 0);
     assert.equal(game.run('state.bedroomStealth.girlAlert'), null);
     assert.equal(game.run('state.james.bedroomWatch'), null);

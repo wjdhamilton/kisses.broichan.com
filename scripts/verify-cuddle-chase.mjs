@@ -412,7 +412,7 @@ for (const fps of [30, 60, 120]) {
   assert.deepEqual(game.json('({girls:state.girls,items:state.looseItems,player:state.player})'), paused,
     'Story reading freezes pursuit and ownership together.');
   game.run('storyUI=null');
-  game.key('r'); game.keyUp('r');
+  game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('state.livingRoomMission.furnitureWorkStarted'), false);
   assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 0);
   assert.equal(game.run('state.girls.girls.every(girl=>!girl.cuddleChase&&girl.cuddleChaseRetryRemaining===0)'), true);

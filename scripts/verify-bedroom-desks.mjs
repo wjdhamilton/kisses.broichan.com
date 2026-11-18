@@ -124,7 +124,7 @@ for (const fps of [30,60,120]) {
   h.key('a');h.key('w');h.advance(1.25,fps);h.keyUp('a');h.keyUp('w');
   assert.equal(h.run('state.player.crawlSpaceId'),null);
   h.run("Object.assign(state.player,concealmentById.get('elizabeth-bunk-under').entries[0].point,{velocity:{x:0,y:0}})");
-  h.key('c');h.advance(.2,fps);h.keyUp('c');h.key('r');h.keyUp('r');
+  h.key('c');h.advance(.2,fps);h.keyUp('c');h.key('r', { shiftKey: true });h.keyUp('r');
   assert.equal(h.run('state.player.crawlSpaceId'),null,'Restart clears the active crawlspace.');
   assert.equal(h.run('canStandAt(state.player.x,state.player.y,state.player.radius)'),true);
 }

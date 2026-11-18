@@ -81,7 +81,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('navigationQueue.stats().pending'), 0, 'Refreshing applied geometry must discard pending searches.');
   assert.equal(game.run('navigationQueue.stats().cached'), 0, 'Refreshing geometry must discard completed route caches too.');
   game.run('requestActorRoute(state.player, { x: 280, y: 1548 })');
-  game.key('r');
+  game.key('r', { shiftKey: true });
   assert.equal(game.run('navigationQueue.stats().pending'), 0, 'The real Restart input must clear previous-world jobs.');
   assert.equal(game.run('navigationQueue.stats().cached'), 0);
 }
