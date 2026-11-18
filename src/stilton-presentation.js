@@ -2,6 +2,17 @@
 // positions, so drawing cannot advance a challenge or its automatic fart.
 const clamp = (value, maximum = 1) => Math.max(0, Math.min(maximum, Number(value) || 0));
 export const STILTON_SCENT_STYLE = Object.freeze({ speed: 32, spacing: 68, waftWidth: 8, puffRadius: 32, ribbonStep: 12, bendSmoothing: 12 });
+export const STILTON_BLAST_STYLE = Object.freeze({ riseSpeed: 18, textSeconds: 2.2,
+  textGrowSeconds: 0.45, textArc: 1.7, textFont: 48 });
+
+function fogEnvelope(age, duration, radius) {
+  const expansion = clamp(age / Math.min(1.35, duration * 0.5));
+  return {
+    size: Math.max(1, radius) * (0.08 + 0.92 * (1 - (1 - expansion) ** 3)),
+    fade: clamp((duration - age) / Math.min(1.5, duration * 0.55)),
+    rise: age * STILTON_BLAST_STYLE.riseSpeed,
+  };
+}
 
 function roundedBox(context, x, y, width, height, radius = 9) {
   context.beginPath();
@@ -59,11 +70,9 @@ export function drawStiltonHamper(context, { x, y, discovered = false, active = 
 
 export function drawStiltonFog(context, { x, y, age = 0, duration = 3.2, radius = 190 }) {
   if (age < 0 || age >= duration || duration <= 0) return;
-  const expansion = clamp(age / Math.min(1.35, duration * 0.5));
-  const size = Math.max(1, radius) * (0.08 + 0.92 * (1 - (1 - expansion) ** 3));
-  const fade = clamp((duration - age) / Math.min(1.5, duration * 0.55));
+  const { size, fade, rise } = fogEnvelope(age, duration, radius);
   context.save();
-  context.translate(x, y);
+  context.translate(x, y - rise);
   const fog = context.createRadialGradient(0, 0, 0, 0, 0, size);
   fog.addColorStop(0, `rgba(107,190,36,${0.48 * fade})`);
   fog.addColorStop(0.55, `rgba(96,180,43,${0.4 * fade})`);
@@ -144,28 +153,39 @@ export function drawStiltonScent(context, { route = [], time = 0 }) {
   context.restore();
 }
 
-export function drawStiltonKaboom(context, { x, y, age = 0, duration = 3.2 }) {
-  const seconds = Math.min(1.2, duration);
+export function drawStiltonKaboom(context, { x, y, age = 0, duration = 3.2, radius = 190 }) {
+  const style = STILTON_BLAST_STYLE;
+  const seconds = Math.min(style.textSeconds, duration);
   if (age < 0 || age >= seconds || seconds <= 0) return;
-  const growth = 1 - (1 - clamp(age / 0.45)) ** 3;
-  const scale = 0.25 + growth * 1.05;
+  const { size, fade, rise } = fogEnvelope(age, duration, radius);
+  const growth = 1 - (1 - clamp(age / style.textGrowSeconds)) ** 3;
+  const font = 14 + growth * (style.textFont - 14);
+  const rim = size + font * 0.6 + 6;
+  const letters = [...'KABOOM!'];
   context.save();
-  context.translate(x, y - 48 - growth * 12);
-  context.rotate(-0.1); context.scale(scale, scale);
-  context.globalAlpha = clamp((seconds - age) / 0.35);
-  context.beginPath();
-  for (let index = 0; index < 24; index++) {
-    const angle = index * Math.PI / 12, reach = index % 2 ? 0.73 : 1;
-    const px = Math.cos(angle) * 142 * reach, py = Math.sin(angle) * 58 * reach;
-    if (index === 0) context.moveTo(px, py); else context.lineTo(px, py);
-  }
-  context.closePath(); context.fillStyle = '#ffcb35'; context.fill();
-  context.strokeStyle = '#e26b21'; context.lineWidth = 5; context.stroke();
+  context.translate(x, y - rise);
+  context.globalAlpha = Math.min(fade, clamp((seconds - age) / 0.45));
   context.textAlign = 'center'; context.textBaseline = 'middle';
-  context.font = 'italic 900 42px system-ui, sans-serif';
-  context.strokeStyle = '#282334'; context.lineWidth = 7; context.lineJoin = 'round';
-  context.strokeText('KABOOM', 0, 1, 244);
-  context.fillStyle = '#fff8df'; context.fillText('KABOOM', 0, 1, 244);
+  context.font = `italic 900 ${font}px system-ui, sans-serif`;
+  const widths = letters.map(letter => context.measureText(letter).width);
+  const length = widths.reduce((sum, width) => sum + width, 0);
+  const fit = Math.min(1, rim * style.textArc / Math.max(1, length));
+  const spacing = Math.max(0, (rim * style.textArc - length * fit) / (letters.length - 1));
+  context.font = `italic 900 ${font * fit}px system-ui, sans-serif`;
+  context.strokeStyle = '#282334'; context.lineWidth = Math.max(1.2, font * fit * 0.1);
+  context.fillStyle = '#fff0a5'; context.lineJoin = 'round';
+  let travel = -rim * style.textArc / 2;
+  // Only glyphs cover the upper rim. The central explosion remains visible,
+  // and every letter tracks the same expansion and ascent as the green fog.
+  letters.forEach((letter, index) => {
+    const width = widths[index] * fit;
+    const angle = (travel + width / 2) / rim;
+    context.save(); context.translate(Math.sin(angle) * rim, -Math.cos(angle) * rim);
+    context.rotate(angle);
+    context.strokeText(letter, 0, 0); context.fillText(letter, 0, 0);
+    context.restore();
+    travel += width + spacing;
+  });
   context.restore();
 }
 

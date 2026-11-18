@@ -47,7 +47,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [ ] Develop Mistress’s responses as her window of tolerance narrows beyond the implemented mess-driven drain, Grandmaster Pa’s rug work and Grandma’s one-use conversation reprieve — recorded 5 September 2026.
 
 - [x] Make the blue hamper scent a broad, diffuse ribbon of overlapping transparent wisps, with gentle continuous drift and smoothed corner headings. Remove the hard centreline and per-segment wave resets that produced saw teeth around bends. Anchor arrows to the hamper at fixed 68-unit spacing and 32 units/second, so running and route shortening cannot accelerate or redistribute them — implemented/corrected 17 November 2026; visual tuning remains provisional.
-- [x] Expand a large comic “KABOOM” starburst above Broichan’s actual mega-fart position, growing over 0.45 seconds and fading by 1.2 seconds with the fog’s paused simulation age. Later small toots retain their directed plume without the comic burst — implemented 17 November 2026.
+- [x] Show expanding comic “KABOOM!” letters around the mega-fart cloud’s upper rim, with the opaque star removed. Text and fog rise together at a provisional 18 units/second; lettering grows over 0.45 seconds and fades by 2.2 seconds, using paused cloud age. Keep the cloud centre visible and later small directed toots free of this effect — revised 18 November 2026.
 - [ ] When Broichan farts without a girl cuddling him, have him get a fright and chase his tail, reflecting his real behaviour — requested 17 November 2026. Exact animation, duration and interaction with the timed mega-fart remain to settle.
 
 ## Controls and display

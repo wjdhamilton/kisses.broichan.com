@@ -82,12 +82,14 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
 }
 
 {
-  const states = [0.05, 0.65, 1.4, 2.9].map(age => {
+  const states = [0, 0.65, 1.4, 2.9].map(age => {
     const fixture = drawingFixture();
     drawStiltonFog(fixture.context, { x: 317, y: 629, age, radius: 240, duration: 3.2 });
     const gradient = fixture.gradients.find(item => item.kind === 'createRadialGradient');
-    assert.deepEqual(fixture.calls.find(call => call[0] === 'translate'), ['translate', 317, 629],
-      'The cloud remains centred on the emitted fart, with no directional movement.');
+    const fogOrigin=fixture.calls.find(call => call[0] === 'translate');
+    assert.equal(fogOrigin[1],317);assert.ok(fogOrigin[2]<=629);
+    assert.ok(age===0 ? fogOrigin[2]===629 : fogOrigin[2]<629,
+      'The cloud starts at the actual fart position and then drifts upward, independently of facing.');
     assert.ok(fixture.calls.some(call => call[0] === 'arc' && call[1] === 0 && call[2] === 0 && call[4] === 0 && call[5] === Math.PI * 2),
       'The smoke-bomb footprint is a complete circle.');
     assert.equal(fixture.calls.some(call => call[0] === 'stroke' || call[0] === 'strokeRect'), false,
@@ -175,24 +177,40 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
 }
 
 {
-  const scales = [0, 0.2, 0.5, 1.1].map(age => {
-    const fixture = drawingFixture(), options = { x: 317, y: 629, age, duration: 3.2 };
+  const frames = [0, 0.2, 0.5, 1.1, 1.8].map(age => {
+    const fixture = drawingFixture(), options = { x: 317, y: 629, age, duration: 3.2, radius: 240 };
     const before = structuredClone(options);
     drawStiltonKaboom(fixture.context, options);
     assert.deepEqual(options, before);
-    assert.equal(fixture.textDraws.filter(draw => draw.text === 'KABOOM').length, 1);
-    const origin = fixture.calls.find(call => call[0] === 'translate');
-    assert.equal(origin[1], 317); assert.ok(origin[2] < 629, 'The comic burst appears above the actual emission position.');
+    assert.equal(fixture.textDraws.map(draw=>draw.text).join(''),'KABOOM!');
+    assert.equal(fixture.calls.some(call=>['fill','lineTo','moveTo','closePath'].includes(call[0])),false,
+      'The lettering has no opaque star, polygon or backing shape.');
+    const fog=drawingFixture();drawStiltonFog(fog.context,options);
+    const origin=fixture.calls.find(call=>call[0]==='translate');
+    assert.deepEqual(origin,fog.calls.find(call=>call[0]==='translate'),'Text and fog share the same upward drift.');
+    const radius=fog.gradients[0].args[5];
+    const glyphs=fixture.calls.filter(call=>call[0]==='translate').slice(1);
+    assert.equal(glyphs.length,7);
+    for(const glyph of glyphs) {
+      assert.ok(Math.hypot(glyph[1],glyph[2])>radius,'Letters stay outside the cloud perimeter.');
+      assert.ok(glyph[2]<0,'Letters wrap around the upper edge, leaving the centre visible.');
+    }
+    assert.ok(glyphs[0][2]>glyphs[3][2]&&glyphs.at(-1)[2]>glyphs[3][2],'The text forms an arch.');
     assert.equal(fixture.calls[0][0], 'save'); assert.equal(fixture.calls.at(-1)[0], 'restore');
     const paused = drawingFixture(); drawStiltonKaboom(paused.context, options);
-    assert.deepEqual(paused.calls, fixture.calls, 'Paused cloud age also freezes the comic burst.');
-    return fixture.calls.find(call => call[0] === 'scale')[1];
+    assert.deepEqual(paused.calls, fixture.calls, 'Paused cloud age freezes the rising lettering too.');
+    return {font:Number(fixture.textDraws[0].font.match(/([\d.]+)px/)[1]),
+      top:origin[2]+glyphs[3][2],width:glyphs.at(-1)[1]-glyphs[0][1]};
   });
-  assert.ok(scales[0] < scales[1] && scales[1] < scales[2] && scales[2] === scales[3],
-    'KABOOM expands rapidly to its full comic size before fading.');
-  for (const age of [-1, 1.2, 3.2]) {
+  assert.ok(frames[0].font<frames[1].font&&frames[1].font<frames[2].font&&frames[2].font===frames[3].font,
+    'KABOOM grows rapidly to a readable comic size.');
+  for(let i=1;i<frames.length;i++) {
+    assert.ok(frames[i].top<frames[i-1].top,'The word travels upward with the cloud.');
+    assert.ok(frames[i].width>=frames[i-1].width,'Letter spacing expands around the growing rim.');
+  }
+  for (const age of [-1, 2.2, 3.2]) {
     const fixture = drawingFixture(); drawStiltonKaboom(fixture.context, { x: 317, y: 629, age });
-    assert.equal(fixture.calls.length, 0, 'The comic burst expires before the lingering green fog.');
+    assert.equal(fixture.calls.length, 0, 'The lettering expires before the lingering green fog.');
   }
 }
 
@@ -362,7 +380,7 @@ try {
   const sceneLabels = fixture.calls.filter(call => call[0] === 'fillText').map(call => call[1]);
   assert.ok(sceneLabels.includes("GRANDPA'S HAMPER"), 'The actual scene draws the chapter hamper.');
   assert.ok(sceneLabels.includes('Stomach 60%'), 'The actual scene draws the active stomach meter.');
-  assert.ok(sceneLabels.includes('KABOOM'), 'The actual mega-fart scene renders its comic burst.');
+  assert.ok(sceneLabels.join('').includes('KABOOM!'), 'The actual mega-fart scene renders its comic burst.');
   assert.ok(fixture.gradients.some(gradient => gradient.kind === 'createRadialGradient'), 'The actual scene draws emitted smoke.');
   fixture.textDraws.length = 0;
   game.run("state.legoChapter.phase='return';state.legoChapter.progress=1;state.legoChapter.returnRemaining=10;draw()");
@@ -378,7 +396,7 @@ try {
   assert.equal(game.run('stiltonToots'), 1); assert.equal(game.run('stiltonFarts'), 1,
     'Later F uses the quieter toot, while the mega-fart sound remains separate.');
   assert.equal(game.run('state.legoChapter.fog.length'), 0, 'Later F cannot create another circular mega cloud.');
-  assert.equal(fixture.calls.some(call=>call[0]==='fillText'&&call[1]==='KABOOM'),false,
+  assert.equal(fixture.calls.filter(call=>call[0]==='fillText').map(call=>call[1]).join('').includes('KABOOM!'),false,
     'A later small toot cannot trigger the mega-fart comic burst.');
   assert.ok(fixture.calls.some(call=>call[0]==='set'&&call[1]==='fillStyle'&&String(call[2]).startsWith('rgba(109, 190, 78')),
     'The main scene renders the original directed green plume after the mega-fart.');
