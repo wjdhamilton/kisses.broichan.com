@@ -144,7 +144,7 @@ export function createGameHud(runtime) {
     const cuddleMessage = cuddlingGirl ? Number.isFinite(state.girls.cuddleRemaining)
       ? `${cuddlingGirl.label} is cuddling Broichan. Released in ${Math.ceil(Math.max(0, state.girls.cuddleRemaining - 1e-8))}s.`
       : `${cuddlingGirl.label} is cuddling Broichan. Press F to escape.` : state.player.fartFright
-        ? 'His own fart startled Broichan! He hops round to look behind him.' : state.message;
+        ? 'His own fart startled Broichan! He spins round to investigate.' : state.message;
     if (statusText.textContent !== cuddleMessage) statusText.textContent = cuddleMessage;
     const carriedItem = state.looseItems.find((item) => item.id === state.player.carryingId);
     carriedIndicator.classList.toggle("is-empty", !carriedItem);

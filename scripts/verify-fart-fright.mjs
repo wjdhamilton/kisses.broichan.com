@@ -46,7 +46,7 @@ for(const heading of [0,Math.PI/2,Math.PI,-Math.PI/2]) {
   const stance=drawing(landed.player,{kind:'fright',amount:1}).paws;
   for(let i=0;i<4;i++)assert.ok(Math.hypot(view.paws[i].x-stance[i].x,view.paws[i].y-stance[i].y)<1e-8,
     'All four feet regain their normal planted stance together on landing.');
-  for(const paw of view.paws)assert.ok(Math.cos(paw.facing-heading)<-.99,'Every paw lands facing behind him.');
+  for(const paw of view.paws)assert.ok(Math.cos(paw.facing-heading)>.99,'Every paw lands with his original heading after one full turn.');
 }
 
 for (const fps of [30,60,120]) {
@@ -64,7 +64,7 @@ for (const fps of [30,60,120]) {
     previousAngle=angle;maxHeight=Math.max(maxHeight,fartFrightPose(player)?.hopHeight??0);
     assert.deepEqual([player.x,player.y],[0,0],'The hop never moves his collision body into furniture or characters.');
   }
-  assert.ok(Math.abs(turn-Math.PI)<1e-8,'One half turn looks behind him, with no full circles.');
+  assert.ok(Math.abs(turn-Math.PI*2)<1e-8,'Exactly one full turn restores his original heading, without repeated circling.');
   assert.ok(maxHeight>FART_FRIGHT.hopHeight*.9,'The turn has a visible little hop.');
   assert.ok(frames/fps<.65,'The whole reaction is brief.');
   assert.equal(player.fartFright,null,'The reaction ends locally even in a confined space.');
@@ -89,6 +89,7 @@ for (const fps of [30,60,120]) {
   game.key('f');game.advance(.4,fps);game.keyUp('f');
   assert.equal(game.run('state.player.fartFrightCount'),1,'A real untargeted F starts one reaction.');
   assert.equal(game.run('frightYelps'),1,'The real untargeted F starts one short yelp.');
+  const fartHeading=game.json('state.girls.gasClouds.at(-1).direction');
   assert.equal(game.run('playerVisualPose().kind'),'fright');
   const pause=()=>game.json('({player:state.player,time:state.animationTime,chapter:state.legoChapter})');
   game.run('setControlsOpen(true)');const controls=pause();game.advance(3,fps);
@@ -109,7 +110,10 @@ for (const fps of [30,60,120]) {
     assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'),position,'The quick look stays on his safe floor position.');
     assert.equal(game.run('canStandAt(state.player.x,state.player.y,state.player.radius)'),true);
   }
-  assert.ok(game.run('state.player.facing.x')<-.99,'He actually faces behind his original heading.');
+  assert.ok(game.run('state.player.facing.x')>.99,'The full turn restores his original heading.');
+  const landedHeading=game.json('state.player.facing');
+  assert.ok(Math.hypot(landedHeading.x-fartHeading.x,landedHeading.y-fartHeading.y)<1e-8,
+    'After the real directed fart he lands facing the same way as its plume, rather than away from it.');
   assert.equal(game.run('state.player.fartFright'),null);
   assert.equal(game.run('frightYelps'),1,'Pause, replay, input repeats and landing cannot repeat the yelp.');
   assert.deepEqual(game.json('state.looseItems.map(item=>[item.id,item.state,item.ownerId])'),ownership,
@@ -135,4 +139,4 @@ for (const fps of [30,60,120]) {
   first.advance(2.1,fps);assert.equal(first.run('state.player.fartFright'),null);
   assert.equal(first.run('state.girls.fartUnlocked'),false,'The startled hop cannot unlock F or complete the chapter.');
 }
-console.log('Fart fright PASS: real untargeted F/automatic events, one brief hopping half turn, confined/protected recovery, ownership, movement cancel, pause/edit/replay/hidden, repeat/restart and first-fart gates at 30/60/120 fps.');
+console.log('Fart fright PASS: real untargeted F/automatic events, one brief full turn landing toward the plume, confined/protected recovery, ownership, movement cancel, pause/edit/replay/hidden, repeat/restart and first-fart gates at 30/60/120 fps.');

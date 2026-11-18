@@ -1,11 +1,11 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
-import { startFartFright, cancelFartFright, updateFartFright, fartFrightPose } from './fart-fright.js?v=4-yelp-short-scent';
+import { startFartFright, cancelFartFright, updateFartFright, fartFrightPose } from './fart-fright.js?v=5-full-turn';
 import { reactHouseholdToFart } from './household-fart.js?v=4-fart-fright';
 import { characterNames } from './character-names.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
 import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=51-live-scent';
-import { createGameHud } from './game-hud.js?v=36-startled-hop';
+import { createGameHud } from './game-hud.js?v=37-full-turn';
 import { mountGameInput } from './game-input.js?v=8-billow-reset';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=115-character-fart";
@@ -2613,7 +2613,7 @@ function reactToUntargetedFart(result, adults) {
   if (!startFartFright(state.player)) return;
   cancelTapSteps(); cancelStiltonFollowing();
   updateFartFright(state.player, 0, { ready: fartFrightReady(), onStart: () => broichanCall.yelp() });
-  setMessage('His own fart startled Broichan! He hops round to see what made that noise.');
+  setMessage('His own fart startled Broichan! He spins round to investigate.');
 }
 
 function tryStiltonHamper() {
@@ -3440,7 +3440,7 @@ function cancelCharacterAction() {
 
 function performCharacterAction(kind, { held = false } = {}) {
   if (storyOverlayPaused()) return;
-  if (state.player.fartFright) { setMessage('Broichan is looking behind him. WASD settles him.'); return; }
+  if (state.player.fartFright) { setMessage('Broichan is investigating that noise. WASD settles him.'); return; }
   if (state.legoChapter?.phase === 'eat') {
     setMessage(`Hold ${LEGO_STILTON_CONFIG.eatKey.toUpperCase()} to eat the Stilton; release to keep it down.`); return;
   }

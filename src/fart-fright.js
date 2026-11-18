@@ -37,7 +37,7 @@ export function updateFartFright(player, dt, { ready = true, onStart } = {}) {
   const duration = FART_FRIGHT.startleSeconds + FART_FRIGHT.turnSeconds + FART_FRIGHT.lookSeconds;
   reaction.elapsed = Math.min(duration, reaction.elapsed + Math.max(0, dt));
   const turn = turnProgress(reaction), eased = smooth(turn);
-  const angle = reaction.startAngle - Math.PI * eased;
+  const angle = reaction.startAngle - Math.PI * 2 * eased;
   player.facing = { x: Math.cos(angle), y: Math.sin(angle) };
   player.velocity = { x: 0, y: 0 };
   if (reaction.elapsed >= duration) cancelFartFright(player);
