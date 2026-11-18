@@ -117,7 +117,8 @@ function rig(player, pose = {}, time = 0) {
   // not translations of the whole dog. Lower height projects screen-down.
   head.x += sniff * 2 + Math.sin(facing) * noseDip + (attacking ? pose.headReach * 3 : 0);
   head.mouthOpen = attacking ? pose.mouthOpen : 0;
-  if (anticipating) { head.x += 2; head.angle += Math.sin(time*9)*0.035; head.mouthOpen=0.12+Math.sin(time*14)*0.03; }
+  head.tongue = anticipating ? 3.6 + Math.sin(time * 14) * 0.35 : 0;
+  if (anticipating) { head.x += 2; head.angle += Math.sin(time*9)*0.035; }
   head.y += handedness * Math.cos(facing) * noseDip;
   const rear = mix(-7, 0, sitAmount);
   const bum = {
@@ -556,6 +557,20 @@ function drawHead(ctx, r) {
       ctx.beginPath(); ctx.moveTo(x - 0.7, 1.4); ctx.lineTo(x + 0.7, 1.4);
       ctx.lineTo(x, 2.3 + opening); ctx.closePath(); ctx.fill();
     }
+  }
+  if (head.tongue > 0) {
+    // The root overlaps the muzzle and sits under the nose, so the pink
+    // tongue reads as attached rather than a separate lower-jaw prop.
+    const tip = 2 + head.tongue;
+    ctx.beginPath(); ctx.moveTo(7.8, 1.7);
+    ctx.bezierCurveTo(7.5, 3.1, 7.7, tip - 0.7, 8.5, tip);
+    ctx.bezierCurveTo(9.2, tip + 0.6, 10.4, tip + 0.3, 10.9, tip - 0.7);
+    ctx.quadraticCurveTo(11.6, 3.1, 10.9, 1.7);
+    ctx.closePath(); ctx.fillStyle = '#dc8799'; ctx.fill();
+    ctx.strokeStyle = '#985669'; ctx.lineWidth = 0.45; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(9.3, 2.8);
+    ctx.quadraticCurveTo(9.6, 3.8, 9.3, tip - 0.7);
+    ctx.strokeStyle = '#b9657b'; ctx.lineWidth = 0.3; ctx.stroke();
   }
   // Broichan's nose has a rosy brown centre and dark nostrils.
   ellipse(ctx,10.7,0,2.35,2.85,FUR.nose,"#4b382e",0.65);

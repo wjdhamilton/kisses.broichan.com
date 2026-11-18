@@ -1,5 +1,7 @@
 # Kisses — project TODO
 
+- [x] Draw the eager waiting pant as a small, rounded pink tongue attached beneath the muzzle, with a gentle bob and centre crease; keep the separate hoover bark/bite jaw animation intact — corrected 18 November 2026.
+
 - [x] Speed up the complete verification workflow while preserving every check/assertion/frame rate: adaptive isolated workers (up to six), lazy failure snapshots and measured 27–29-second full runs versus 46.6 seconds with three workers on this Mac. Gameplay and the existing scenario scripts remain unchanged; explicit --jobs overrides remain available — completed 18 November 2026.
 
 - [x] Replace the mega-fart’s ring of flat green circles with soft, overlapping billowing smoke: irregular interior/edge volumes, rolling shadows/highlights and age-driven curls, retaining the rising curved KABOOM text and existing gameplay — implemented 18 November 2026.

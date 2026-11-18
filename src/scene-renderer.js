@@ -1,10 +1,10 @@
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=11-billow-reset';
 import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=10-scent-follow';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=2-character-fart';
-import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=5-scent-follow';
+import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=6-panting-tongue';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
-import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=35-scent-follow";
+import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=36-panting-tongue";
 import { drawJames } from "./james-renderer.js?v=15-character-fart";
 import { isJamesWatchingBedrooms } from './james-recruitment.js?v=36-character-fart';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
