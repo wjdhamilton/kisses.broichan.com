@@ -1,4 +1,4 @@
-import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=12-fart-fright';
+import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=13-yelp-short-scent';
 import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=10-scent-follow';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=2-character-fart';
 import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
@@ -727,7 +727,7 @@ export function createSceneRenderer(runtime) {
     drawRestrictedWing();
     drawJamesSight();
     drawLabels(view);
-    drawStiltonScent(context, { route: runtime.visibleStiltonScent?.() ?? [], time: state.animationTime });
+    drawStiltonScent(context, { route: runtime.visibleStiltonScent?.() ?? [], time: state.animationTime, from: state.player });
     for (const destination of runtime.activeStorageDestinations?.() ?? layers.storageDestinations) drawStorageDestination(destination);
     for (const item of state.looseItems) drawLooseItem(item);
     if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime,

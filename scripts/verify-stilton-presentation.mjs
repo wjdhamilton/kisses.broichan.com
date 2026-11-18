@@ -152,7 +152,12 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
     for (let frame = 0; frame <= fps * 2; frame++) {
       const time = frame / fps, expectedX = 1728 + time * 32;
       const fixture = drawingFixture();
-      drawStiltonScent(fixture.context, { route: [{ x: playerSpeed * time, y: 629 }, { x: 2000, y: 629 }], time });
+      drawStiltonScent(fixture.context, { route: [{ x: 0, y: 629 }, { x: 2000, y: 629 }],
+        from: { x: playerSpeed * time, y: 629 }, time });
+      assert.ok(fixture.calls.filter(call=>call[0]==='translate').every(call=>call[1]>=playerSpeed*time),
+        'The ribbon leaves no arrows on the route behind Broichan.');
+      assert.ok(fixture.gradients.every(gradient=>gradient.args[0]>=playerSpeed*time),
+        'Waft samples are limited to the route ahead of Broichan too.');
       const arrow = fixture.calls.filter(call => call[0] === 'translate')
         .find(call => Math.abs(call[1] - expectedX) < 1e-7);
       assert.ok(arrow, `An arrow keeps its world position at ${fps} fps while Broichan moves at ${playerSpeed}.`);
@@ -162,6 +167,16 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
     }
   }
   const suffix = [{ x: 400, y: 629 }, { x: 400, y: 1000 }];
+  const fullRoute=[{x:0,y:629},...suffix],beforeRoute=structuredClone(fullRoute);
+  const passedCorner=drawingFixture();
+  drawStiltonScent(passedCorner.context,{route:fullRoute,from:{x:410,y:800},time:2});
+  assert.deepEqual(fullRoute,beforeRoute,'Cropping the drawing never edits the cached navigation route.');
+  assert.ok(passedCorner.calls.filter(call=>call[0]==='translate').every(call=>call[2]>=800),
+    'After a corner only the remaining leg toward the hamper stays visible.');
+  for(const from of [{x:400,y:1000},{x:400,y:1200}]) {
+    const arrived=drawingFixture();drawStiltonScent(arrived.context,{route:fullRoute,from,time:2});
+    assert.equal(arrived.calls.length,0,'At/past the hamper the route cannot remain as a road behind him.');
+  }
   const full = drawingFixture(), cropped = drawingFixture();
   drawStiltonScent(full.context, { route: [{ x: 0, y: 629 }, ...suffix], time: 2 });
   drawStiltonScent(cropped.context, { route: suffix, time: 2 });

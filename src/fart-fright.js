@@ -21,7 +21,7 @@ export function cancelFartFright(player) {
   player.fartFright = null;
 }
 
-export function updateFartFright(player, dt, { ready = true } = {}) {
+export function updateFartFright(player, dt, { ready = true, onStart } = {}) {
   const reaction = player?.fartFright;
   if (!reaction) return false;
   if (!ready) {
@@ -32,6 +32,7 @@ export function updateFartFright(player, dt, { ready = true } = {}) {
     reaction.pending = false;
     reaction.startAngle = Math.atan2(player.facing.y, player.facing.x);
     player.velocity = { x: 0, y: 0 }; player.wasSprinting = false;
+    onStart?.();
   }
   const duration = FART_FRIGHT.startleSeconds + FART_FRIGHT.turnSeconds + FART_FRIGHT.lookSeconds;
   reaction.elapsed = Math.min(duration, reaction.elapsed + Math.max(0, dt));

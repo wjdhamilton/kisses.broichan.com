@@ -1,5 +1,8 @@
 # Kisses — project TODO
 
+- [x] Sound one short real dog yip at the start of an untargeted-fart fright, using the existing recorded yip and mute/pause/restart/loading lifecycle — implemented 18 November 2026.
+- [x] Draw only the remaining blue scent from Broichan’s nearest route point to the hamper while C is held; retain cached navigation, smooth corners and hamper-anchored animation speed, with no trail left behind him — implemented 18 November 2026.
+
 - [x] Give small directed farts the mega-fart's feathered, billowing green smoke texture, retaining directed reach, clipping and the quiet toot — implemented 18 November 2026.
 - [ ] Human-tune the untargeted fart's quick 0.58-second head-led hopping half turn (seven-unit visual height, four-unit arc, curled spine and simultaneous four-paw landing), plus small-plume smoke opacity. WASD settles him; C at the hamper preserves immediate local retry.
 

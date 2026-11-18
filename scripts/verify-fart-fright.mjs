@@ -51,12 +51,14 @@ for(const heading of [0,Math.PI/2,Math.PI,-Math.PI/2]) {
 
 for (const fps of [30,60,120]) {
   const player={x:0,y:0,facing:{x:1,y:0},velocity:{x:0,y:0},carryingId:'owned-book'};
-  startFartFright(player);updateFartFright(player,1/fps,{ready:false});
+  let yelps=0;const onStart=()=>yelps++;
+  startFartFright(player);updateFartFright(player,1/fps,{ready:false,onStart});
+  assert.equal(yelps,0,'A protected pending reaction has not started its yelp.');
   assert.equal(player.fartFright.pending,true,'An airborne/protected fart waits for safe floor.');
   assert.deepEqual([player.x,player.y],[0,0]);
   let turn=0, previousAngle=0, maxHeight=0, frames=0;
   for(let frame=0;frame<fps*3&&player.fartFright;frame++) {
-    updateFartFright(player,1/fps);frames++;
+    updateFartFright(player,1/fps,{onStart});frames++;
     const angle=Math.atan2(player.facing.y,player.facing.x);
     turn+=Math.abs(Math.atan2(Math.sin(angle-previousAngle),Math.cos(angle-previousAngle)));
     previousAngle=angle;maxHeight=Math.max(maxHeight,fartFrightPose(player)?.hopHeight??0);
@@ -66,10 +68,12 @@ for (const fps of [30,60,120]) {
   assert.ok(maxHeight>FART_FRIGHT.hopHeight*.9,'The turn has a visible little hop.');
   assert.ok(frames/fps<.65,'The whole reaction is brief.');
   assert.equal(player.fartFright,null,'The reaction ends locally even in a confined space.');
+  assert.equal(yelps,1,'Only the transition into the fright sounds, never subsequent animation frames.');
   assert.equal(player.carryingId,'owned-book');
 
   const game=await gameHarness('?stage=stealth&story=on');
   game.run(`while(state.story.active)skipStory();
+    globalThis.frightYelps=0;broichanCall.yelp=()=>{frightYelps++;return true;};
     globalThis.frightTargets=[...humanActors(),...state.cats.cats];
     globalThis.clearance=p=>Math.min(...frightTargets.map(actor=>Math.hypot(actor.x-p.x,actor.y-p.y)));
     globalThis.frightFloor=layers.architecture.floorZones.flatMap(zone=>{
@@ -84,6 +88,7 @@ for (const fps of [30,60,120]) {
   const ownership=game.json('state.looseItems.map(item=>[item.id,item.state,item.ownerId])');
   game.key('f');game.advance(.4,fps);game.keyUp('f');
   assert.equal(game.run('state.player.fartFrightCount'),1,'A real untargeted F starts one reaction.');
+  assert.equal(game.run('frightYelps'),1,'The real untargeted F starts one short yelp.');
   assert.equal(game.run('playerVisualPose().kind'),'fright');
   const pause=()=>game.json('({player:state.player,time:state.animationTime,chapter:state.legoChapter})');
   game.run('setControlsOpen(true)');const controls=pause();game.advance(3,fps);
@@ -106,6 +111,7 @@ for (const fps of [30,60,120]) {
   }
   assert.ok(game.run('state.player.facing.x')<-.99,'He actually faces behind his original heading.');
   assert.equal(game.run('state.player.fartFright'),null);
+  assert.equal(game.run('frightYelps'),1,'Pause, replay, input repeats and landing cannot repeat the yelp.');
   assert.deepEqual(game.json('state.looseItems.map(item=>[item.id,item.state,item.ownerId])'),ownership,
     'The reaction cannot drop, scatter, pick up or store household items.');
   game.key('f');game.advance(.4,fps);game.keyUp('f');
@@ -115,14 +121,17 @@ for (const fps of [30,60,120]) {
   game.key('f');game.advance(.4,fps);game.keyUp('f');
   game.key('R',{shiftKey:true});game.keyUp('R');
   assert.equal(game.run('state.player.fartFright'),null);assert.equal(game.run('state.player.fartFrightCount'),0);
+  assert.equal(game.run('frightYelps'),3,'Restart cannot sound an old fright.');
 
   const first=await gameHarness('?stage=lego&story=off');
-  first.run(`Object.assign(state.player,{x:160,y:300,facing:{x:1,y:0},velocity:{x:0,y:0},action:null});
+  first.run(`globalThis.frightYelps=0;broichanCall.yelp=()=>{frightYelps++;return true;};
+    Object.assign(state.player,{x:160,y:300,facing:{x:1,y:0},velocity:{x:0,y:0},action:null});
     Object.assign(state.legoChapter,{phase:'return',returnRemaining:.001,progress:1});`);
   first.key('f');first.advance(.05,fps);first.keyUp('f');
   assert.equal(first.run('state.legoChapter.automaticFarts'),1,'A missed first fart still happens automatically.');
   assert.equal(first.run('state.girls.fartUnlocked'),false);assert.equal(first.run('state.legoChapter.phase'),'retry');
   assert.equal(first.run('state.player.fartFrightCount'),1,'An untargeted automatic fart also startles him.');
+  assert.equal(first.run('frightYelps'),1,'The missed automatic fart also has its short yelp.');
   first.advance(2.1,fps);assert.equal(first.run('state.player.fartFright'),null);
   assert.equal(first.run('state.girls.fartUnlocked'),false,'The startled hop cannot unlock F or complete the chapter.');
 }

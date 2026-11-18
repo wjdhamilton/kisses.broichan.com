@@ -74,8 +74,9 @@ the previous longer unfa recording, which Master found too much like a squeal.
   Natural pitch and timing are unchanged.
 - Bundled WAV SHA-256: `419c33714d05dd5d1f2fec3911b6d62c29c337e72f5dc8155a6d79b4f7cda64f`.
 
-One stun plays the local recording once at a provisional 55% gain. Loading or
-unlocking audio never replays an old impact. Master mute and existing effects
+A stun or the start of an untargeted-fart fright plays the local recording once
+at a provisional 55% gain. A protected fright waits until its visual reaction
+starts. Loading or unlocking audio never replays an old impact or fright. Master mute and existing effects
 stop controls apply. Other temporary synthesized character effects are unchanged.
 
 ## Stinky Stilton fart — real recording

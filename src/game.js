@@ -1,10 +1,10 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
-import { startFartFright, cancelFartFright, updateFartFright, fartFrightPose } from './fart-fright.js?v=3-head-led-hop';
+import { startFartFright, cancelFartFright, updateFartFright, fartFrightPose } from './fart-fright.js?v=4-yelp-short-scent';
 import { reactHouseholdToFart } from './household-fart.js?v=4-fart-fright';
 import { characterNames } from './character-names.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=49-head-led-hop';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=50-yelp-short-scent';
 import { createGameHud } from './game-hud.js?v=36-startled-hop';
 import { mountGameInput } from './game-input.js?v=8-billow-reset';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -1897,7 +1897,7 @@ function updatePlayer(dt) {
     return;
   }
   if (state.player.fartFright && fartFrightReady()) {
-    updateFartFright(state.player, dt);
+    updateFartFright(state.player, dt, { onStart: () => broichanCall.yelp() });
     return;
   }
   if (state.player.forcedReturn || state.player.impactRecovery > 0) cancelTapSteps();
@@ -2612,7 +2612,7 @@ function reactToUntargetedFart(result, adults) {
   if (!result.emitted || result.affected.length || result.affectedCats?.length || adults.length) return;
   if (!startFartFright(state.player)) return;
   cancelTapSteps(); cancelStiltonFollowing();
-  updateFartFright(state.player, 0, { ready: fartFrightReady() });
+  updateFartFright(state.player, 0, { ready: fartFrightReady(), onStart: () => broichanCall.yelp() });
   setMessage('His own fart startled Broichan! He hops round to see what made that noise.');
 }
 

@@ -78,7 +78,7 @@ export function drawStiltonFog(context, { x, y, age = 0, duration = 3.2, radius 
   context.restore();
 }
 
-export function drawStiltonScent(context, { route = [], time = 0 }) {
+export function drawStiltonScent(context, { route = [], time = 0, from } = {}) {
   const points = route.filter(point => Number.isFinite(point?.x) && Number.isFinite(point?.y));
   const segments = [];
   let distance = 0;
@@ -90,6 +90,22 @@ export function drawStiltonScent(context, { route = [], time = 0 }) {
     }
   }
   if (!segments.length) return;
+  // Keep the cached geometry and hamper-anchored phases. Only shorten the
+  // visible extent at the point nearest Broichan; no ribbon is left behind him.
+  let start = 0;
+  if (Number.isFinite(from?.x) && Number.isFinite(from?.y)) {
+    let nearest = Infinity;
+    for (const segment of segments) {
+      const dx = segment.to.x - segment.from.x, dy = segment.to.y - segment.from.y;
+      const along = clamp(((from.x - segment.from.x) * dx + (from.y - segment.from.y) * dy)
+        / (segment.length * segment.length));
+      const separation = Math.hypot(segment.from.x + along * dx - from.x,
+        segment.from.y + along * dy - from.y);
+      if (separation < nearest) { nearest = separation; start = segment.start + along * segment.length; }
+    }
+  }
+  const visibleDistance = distance - start;
+  if (visibleDistance <= 1e-8) return;
   const age = Number.isFinite(time) ? time : 0;
   const style = STILTON_SCENT_STYLE;
   // Sample by distance from the hamper, without restarting a wave at each
@@ -110,7 +126,7 @@ export function drawStiltonScent(context, { route = [], time = 0 }) {
   context.save();
   // Overlapping transparent gradients form a feathered ribbon. There is no
   // stroked centreline to expose the planner's short segments as saw teeth.
-  for (let remaining = 0, count = 0; remaining < distance && count < 512; remaining += style.ribbonStep, count++) {
+  for (let remaining = 0, count = 0; remaining < visibleDistance && count < 512; remaining += style.ribbonStep, count++) {
     const { point, before, after, dx, dy } = frameAt(distance - remaining);
     const drift = (Math.sin(remaining * 0.022 + age * 0.85)
       + Math.sin(remaining * 0.011 - age * 0.55) * 0.4) * style.waftWidth;
@@ -129,7 +145,7 @@ export function drawStiltonScent(context, { route = [], time = 0 }) {
   // Arrow phase and fixed spacing stay anchored to the hamper end, so running
   // and shortening the visible path cannot accelerate or redistribute them.
   const phase = ((-age * style.speed % style.spacing) + style.spacing) % style.spacing;
-  for (let remaining = phase, count = 0; remaining < distance && count < 80; remaining += style.spacing, count++) {
+  for (let remaining = phase, count = 0; remaining < visibleDistance && count < 80; remaining += style.spacing, count++) {
     const { point, dx, dy } = frameAt(distance - remaining);
     context.save(); context.translate(point.x, point.y);
     context.rotate(Math.atan2(dy, dx));
