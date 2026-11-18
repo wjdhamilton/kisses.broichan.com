@@ -4,7 +4,7 @@ import { reactHouseholdToFart } from './household-fart.js?v=4-fart-fright';
 import { characterNames } from './character-names.js?v=1';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=50-yelp-short-scent';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=51-live-scent';
 import { createGameHud } from './game-hud.js?v=36-startled-hop';
 import { mountGameInput } from './game-input.js?v=8-billow-reset';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -42,7 +42,7 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=6-character-fart';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
-import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=10-scent-follow';
+import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=11-live-scent';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=9-scent-follow';
 import { createStiltonAudio } from './stilton-audio.js?v=4-cat-meow';
 import { mountStoryUI } from './story-ui.js?v=12-character-fart';
@@ -2670,30 +2670,21 @@ function updateStiltonFollowing(dt) {
   if(chapter.scentFollowRetry>0)return true;
   if (chapter.scentPath.length<2) return true;
   if (!chapter.scentFollow) {
-    // Rejoin the nearest part of the fixed ribbon, using checked navigation
-    // from his real position if he has wandered away between sniffs.
-    let join=null;
-    for(let i=1;i<chapter.scentPath.length;i++) {
-      const a=chapter.scentPath[i-1],b=chapter.scentPath[i],dx=b.x-a.x,dy=b.y-a.y;
-      const t=Math.max(0,Math.min(1,((player.x-a.x)*dx+(player.y-a.y)*dy)/(dx*dx+dy*dy||1)));
-      const point={x:a.x+t*dx,y:a.y+t*dy},distance=Math.hypot(point.x-player.x,point.y-player.y);
-      if(!join||distance<join.distance) join={point,distance,index:i};
-    }
-    chapter.scentFollow={join:join.point,index:join.index,step:null,retry:0};
+    const route=chapter.scentTrail.slice(1);
+    const canStart=route.length && canTraverseReturnRoute(player,route[0]);
+    chapter.scentFollow={origin:clonePoint(player),step:canStart
+      ? {routeIndex:0,returnData:{route,runSpeed:SNIFF_SPEED}} : null};
   }
   const follow=chapter.scentFollow;
-  follow.retry=Math.max(0,follow.retry-dt);
   if(!follow.step) {
-    if(follow.retry>0)return true;
-    const result=requestActorRoute(player,follow.join,{priority:80,trafficKey:'stilton-follow',
-      isAllowed:point=>!state.girls.playCircle || Math.hypot(point.x-state.girls.playCircle.centre.x,
-        point.y-state.girls.playCircle.centre.y)+1e-8>=state.girls.playCircle.radius+player.radius,
+    // Plan from his actual position to the hamper, never back to an old marker.
+    const result=requestActorRoute(player,chapter.hamper,{priority:80,trafficKey:'stilton-follow',
+      isAllowed:point=>stiltonRouteAllowed(point,follow.origin),
       isCurrent:()=>state.legoChapter===chapter&&chapter.scentFollow===follow&&heldKeys.has('c')&&stiltonScentAvailable()});
     if(isRoutePending(result))return true;
     navigationQueue.cancel(player);
-    const connector=routePoints(result);
-    if(!connector){follow.retry=LEGO_STILTON_CONFIG.scentFollowRetrySeconds;return true;}
-    const route=[...connector,follow.join,...chapter.scentPath.slice(follow.index)];
+    const route=routePoints(result);
+    if(!route?.length){chapter.scentFollow=null;chapter.scentFollowRetry=LEGO_STILTON_CONFIG.scentFollowRetrySeconds;return true;}
     follow.step={routeIndex:0,returnData:{route,runSpeed:SNIFF_SPEED}};
   }
   const before=clonePoint(player);
@@ -2727,42 +2718,84 @@ function clearStiltonScent() {
   chapter.scentGuide = null; chapter.scentPath = []; chapter.scentTrail = []; chapter.scentRetry = 0;
 }
 
+function stiltonRouteAllowed(point, origin) {
+  const circle=state.girls.playCircle;
+  if(!circle)return true;
+  // Inside the guarded area, allow an outward escape rather than requiring
+  // a connector back to the position from which the search first started.
+  const clearance=Math.min(circle.radius+state.player.radius,
+    Math.hypot(origin.x-circle.centre.x,origin.y-circle.centre.y));
+  return Math.hypot(point.x-circle.centre.x,point.y-circle.centre.y)+1e-8>=clearance;
+}
+
+function scentRouteFromPlayer(path) {
+  const player=state.player;
+  const candidates=[];
+  for(let index=1;index<path.length;index++) {
+    const a=path[index-1],b=path[index],dx=b.x-a.x,dy=b.y-a.y;
+    const t=Math.max(0,Math.min(1,((player.x-a.x)*dx+(player.y-a.y)*dy)/(dx*dx+dy*dy||1)));
+    const point={x:a.x+t*dx,y:a.y+t*dy};
+    candidates.push({point,index,distance:Math.hypot(point.x-player.x,point.y-player.y)});
+  }
+  candidates.sort((a,b)=>a.distance-b.distance);
+  for(const join of candidates.slice(0,16)) {
+    if(!actorSegmentClear(player,player,join.point,[]))continue;
+    const steps=Math.max(1,Math.ceil(join.distance/3));
+    let clear=true;
+    for(let step=0;step<=steps;step++) {
+      const t=step/steps,p={x:player.x+(join.point.x-player.x)*t,y:player.y+(join.point.y-player.y)*t};
+      if(!staticActorStand(player,p)||!stiltonRouteAllowed(p,player)){clear=false;break;}
+    }
+    if(!clear)continue;
+    const route=[clonePoint(player)];
+    for(const point of [join.point,...path.slice(join.index)])
+      if(Math.hypot(point.x-route.at(-1).x,point.y-route.at(-1).y)>1e-6)route.push(clonePoint(point));
+    return route;
+  }
+  return [];
+}
+
 function updateStiltonScent(dt) {
   const chapter = state.legoChapter;
   if (!chapter || !['find', 'retry'].includes(chapter.phase)) { clearStiltonScent(); return; }
-  // Prepare one fixed path in the background; only a held C sniff reveals it.
-  // Releasing C hides the marker without clearing/replanning its geometry.
   if (heldKeys.has('c') && stiltonScentAvailable() && tryStiltonHamper()) return;
   const player = state.player;
   if (chapter.scentPath.length && stiltonScentGeometry.get(chapter) !== solids) clearStiltonScent();
-  // This is a world marker, not a tether to Broichan. Keep the whole route
-  // fixed as he walks, jumps, is pushed again, or other people cross it.
-  if (chapter.scentTrail.length > 1) return;
-  chapter.scentRetry = Math.max(0, chapter.scentRetry - dt);
-  if (chapter.scentRetry > 0) return;
-  // A passive request owner shares the cooperative navigation budget without
-  // borrowing Broichan's forced-return route or moving any actor or item.
-  chapter.scentGuide ??= { ...clonePoint(player), id: 'stilton-scent', radius: player.radius, mode: 'scent' };
-  const guide = chapter.scentGuide;
-  guide.ignoreActorIds ??= floorActors().map(actor => actor.id);
-  const result = requestActorRoute(guide, chapter.hamper, {
-    // Smell passes around the house, not around momentary moving bodies.
-    // The real actors retain their usual live collision and traffic checks.
-    ignoreActorIds: guide.ignoreActorIds, trafficKey: 'stilton-scent', priority: 30,
-    isAllowed: point => !state.girls.playCircle || Math.hypot(point.x - state.girls.playCircle.centre.x,
-      point.y - state.girls.playCircle.centre.y) + 1e-8 >= state.girls.playCircle.radius + player.radius,
-    isCurrent: () => state.legoChapter === chapter && chapter.scentGuide === guide
-      && ['find', 'retry'].includes(chapter.phase),
+  const following=chapter.scentFollow?.step;
+  if(following) {
+    // Drawing and movement share the remaining checked route, starting here.
+    if(chapter.scentGuide)navigationQueue.cancel(chapter.scentGuide);
+    chapter.scentGuide=null;
+    chapter.scentPath=[clonePoint(player),...following.returnData.route.slice(following.routeIndex).map(clonePoint)];
+    chapter.scentTrail=chapter.scentPath.map(clonePoint);
+    stiltonScentGeometry.set(chapter,solids);
+    return;
+  }
+  // Keep a valid current-position connector visible while a fresh search is
+  // pending. No breadcrumbs, fixed starting point or per-frame route flicker.
+  chapter.scentTrail=scentRouteFromPlayer(chapter.scentPath);
+  chapter.scentRetry=Math.max(0,chapter.scentRetry-dt);
+  const origin=chapter.scentPath[0];
+  const moved=!origin||Math.hypot(player.x-origin.x,player.y-origin.y)>=LEGO_STILTON_CONFIG.scentRepathDistance;
+  if(!chapter.scentGuide&&chapter.scentTrail.length>1&&(!moved||chapter.scentRetry>0))return;
+  if(!chapter.scentGuide&&chapter.scentRetry>0)return;
+  chapter.scentGuide??={...clonePoint(player),id:'stilton-scent',radius:player.radius,mode:'scent'};
+  const guide=chapter.scentGuide;
+  guide.ignoreActorIds??=floorActors().map(actor=>actor.id);
+  const result=requestActorRoute(guide,chapter.hamper,{
+    ignoreActorIds:guide.ignoreActorIds,trafficKey:'stilton-scent',priority:30,
+    isAllowed:point=>stiltonRouteAllowed(point,guide),
+    isCurrent:()=>state.legoChapter===chapter&&chapter.scentGuide===guide&&['find','retry'].includes(chapter.phase),
   });
-  if (isRoutePending(result)) return;
-  navigationQueue.cancel(guide);
-  chapter.scentGuide = null;
-  const route = routePoints(result);
-  if (route?.length) {
-    chapter.scentPath = [clonePoint(guide), ...route];
-    chapter.scentTrail = chapter.scentPath.map(clonePoint);
-    stiltonScentGeometry.set(chapter, solids);
-  } else chapter.scentRetry = 0.5;
+  if(isRoutePending(result))return;
+  navigationQueue.cancel(guide);chapter.scentGuide=null;
+  const route=routePoints(result);
+  chapter.scentRetry=LEGO_STILTON_CONFIG.scentRepathSeconds;
+  if(route?.length) {
+    chapter.scentPath=[clonePoint(guide),...route];
+    chapter.scentTrail=scentRouteFromPlayer(chapter.scentPath);
+    stiltonScentGeometry.set(chapter,solids);
+  }
 }
 
 function updateLegoGameplay(dt) {

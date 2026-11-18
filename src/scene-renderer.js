@@ -1,5 +1,5 @@
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=13-yelp-short-scent';
-import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=10-scent-follow';
+import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=11-live-scent';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=2-character-fart';
 import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
