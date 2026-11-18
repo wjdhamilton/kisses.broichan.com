@@ -1,6 +1,7 @@
 # Kisses — project TODO
 
 - [x] Sound one short real dog yip at the start of an untargeted-fart fright, using the existing recorded yip and mute/pause/restart/loading lifecycle — implemented 18 November 2026.
+- [ ] Verify/ensure that an untargeted fart plays the short fart recording together with Broichan’s yip, with neither sound replacing or cutting off the other — requested 18 November 2026.
 - [x] Route the blue scent from Broichan’s actual current position to the hamper while C is held; refresh after exploration/steering instead of cropping a fixed path, retain checked navigation, smooth corners and hamper-anchored animation speed — implemented 18 November 2026.
 
 - [x] Give small directed farts the mega-fart's feathered, billowing green smoke texture, retaining directed reach, clipping and the quiet toot — implemented 18 November 2026.
@@ -150,6 +151,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 - [x] Give Broichan a cooldown after each cuddle ends, determined by the girl who released him: Elizabeth 7 seconds, Julia 5, Lucy 3. Every girl must leave him alone during that window. Apply it after both automatic release and fart escapes; pause it with Controls and clear it on restart — completed 10 November 2026.
 - [ ] Keep every cuddle bounded to three active seconds, including after F unlocks. F provides a faster escape; if Broichan does not fart, the girl must still release him automatically after three seconds. Preserve the F unlock gate and per-girl cooldowns — requested 18 November 2026.
+- [ ] Verify whether farting on a character already resets their cooldowns; if not, add that behaviour so pre-emptive farting works. Confirm which cooldowns apply and whether “reset” means clearing or restarting them before implementation — requested 18 November 2026.
 - [x] Show a small countdown ring beside the cuddling girl, shrinking with the actual automatic-release timer and displaying the seconds remaining. Use an F/ESCAPE badge for untimed cuddles; keep the three-second opening hold and later fart escape rule — completed 10 November 2026.
 
 - [x] Avoid long waits before a Lego push: check a usable approach and paired exit, retain a shared checked route for oblique contact and release a no-progress approach after a provisional four seconds. Preserve collision, pending search, F escape and the leave-circle latch — corrected 16 November 2026.
