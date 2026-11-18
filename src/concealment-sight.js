@@ -1,4 +1,4 @@
-import { broichanCrawlSightPoints } from './broichan-renderer.js?v=37-fart-fright';
+import { broichanCrawlSightPoints } from './broichan-renderer.js?v=38-startled-hop';
 import { insideCrawlRect } from './bedroom-desks.js?v=2-character-fart';
 
 // The same covered footprint drives the player's ghosted drawing and sight.

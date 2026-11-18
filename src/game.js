@@ -1,11 +1,11 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
-import { startFartFright, cancelFartFright, updateFartFright, fartFrightPose } from './fart-fright.js?v=1';
+import { startFartFright, cancelFartFright, updateFartFright, fartFrightPose } from './fart-fright.js?v=2-startled-hop';
 import { reactHouseholdToFart } from './household-fart.js?v=4-fart-fright';
 import { characterNames } from './character-names.js?v=1';
-import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=7-fart-fright';
+import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=8-startled-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=47-fart-fright';
-import { createGameHud } from './game-hud.js?v=35-fart-fright';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=48-startled-hop';
+import { createGameHud } from './game-hud.js?v=36-startled-hop';
 import { mountGameInput } from './game-input.js?v=8-billow-reset';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=115-character-fart";
@@ -18,12 +18,12 @@ import { createRouteSearch } from './navigation-search.js?v=2-adaptive-passages'
 import { createNavigationPortals, createGapRefinementRegions } from './navigation-portals.js?v=1';
 import { isRoutePending, routePoints } from './navigation-result.js?v=1';
 import { createTrafficCoordinator } from './traffic-coordinator.js?v=1';
-import { advanceLocomotion } from "./broichan-locomotion.js?v=11-fart-fright";
+import { advanceLocomotion } from "./broichan-locomotion.js?v=12-startled-hop";
 import { JUMP_CONFIG, planJump, advanceJump } from './broichan-jump.js?v=3-two-metres';
 import { furnitureLandingAt, furnitureOutsideDistance, rebukeFurnitureLanding } from './furniture-jump-rebuke.js?v=3-character-fart';
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=13-surfaces";
-import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=37-fart-fright";
+import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=38-startled-hop";
 import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=36-character-fart";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=6-character-fart";
@@ -1897,7 +1897,7 @@ function updatePlayer(dt) {
     return;
   }
   if (state.player.fartFright && fartFrightReady()) {
-    updateFartFright(state.player, dt, { canTraverse: canTraverseReturnRoute, move: movePlayer });
+    updateFartFright(state.player, dt);
     return;
   }
   if (state.player.forcedReturn || state.player.impactRecovery > 0) cancelTapSteps();
@@ -2613,7 +2613,7 @@ function reactToUntargetedFart(result, adults) {
   if (!startFartFright(state.player)) return;
   cancelTapSteps(); cancelStiltonFollowing();
   updateFartFright(state.player, 0, { ready: fartFrightReady() });
-  setMessage('His own fart gave Broichan a fright! Now he’s chasing his tail. WASD settles him.');
+  setMessage('His own fart startled Broichan! He hops round to see what made that noise.');
 }
 
 function tryStiltonHamper() {
@@ -3407,7 +3407,7 @@ function cancelCharacterAction() {
 
 function performCharacterAction(kind, { held = false } = {}) {
   if (storyOverlayPaused()) return;
-  if (state.player.fartFright) { setMessage('Broichan is chasing his tail. WASD settles him.'); return; }
+  if (state.player.fartFright) { setMessage('Broichan is looking behind him. WASD settles him.'); return; }
   if (state.legoChapter?.phase === 'eat') {
     setMessage(`Hold ${LEGO_STILTON_CONFIG.eatKey.toUpperCase()} to eat the Stilton; release to keep it down.`); return;
   }

@@ -9,7 +9,6 @@ export function locomotionState(player, pose = {}, speed = Math.hypot(player.vel
   if (player.crawlSpaceId) return "crouch";
   if (player.impactRecovery > 0) return "sit";
   if (pose.kind === 'anticipate' || pose.kind === 'fright') return 'stand';
-  if (pose.kind === 'tail-chase') return 'walk';
   if (pose.kind === "bumtache" || pose.kind === "fart" || (pose.kind === "sweep" && !(pose.held && speed > 0.5))) return "stand";
   if (player.stepPhase != null || speed > 0.5) return player.sprinting || player.forcedReturn || speed > 241 ? "run" : "walk";
   if (pose.kind === "sniff") return "stand";

@@ -1,4 +1,4 @@
-import { locomotionPose, legChain, torsoMotion } from "./broichan-locomotion.js?v=11-fart-fright";
+import { locomotionPose, legChain, torsoMotion } from "./broichan-locomotion.js?v=12-startled-hop";
 import { TAIL_SEGMENT_WEIGHTS } from "./canine-tail-data.js?v=1";
 
 // Canvas character rig. Coordinates are visual only: the player's collision
@@ -72,10 +72,9 @@ function rig(player, pose = {}, time = 0) {
   const motion = locomotionPose(player, pose, time);
   const attacking = pose.kind === 'hoover-attack';
   const anticipating = pose.kind === 'anticipate';
-  const startled = pose.kind === 'fright', chasing = pose.kind === 'tail-chase';
-  if (startled) Object.assign(motion, { state: 'stand', sit: 0, crouch: 0.35, moving: false, action: true });
-  if (chasing) Object.assign(motion, { state: 'walk', sit: 0, crouch: 0.1, moving: true,
-    action: false, phase: (pose.elapsed * 3.5) % 1, run: 0.2 });
+  const startled = pose.kind === 'fright';
+  if (startled) Object.assign(motion, { state: 'stand', sit: 0,
+    crouch: 0.12 + (pose.recoil ?? 0) * 0.23, moving: false, action: true });
   if (anticipating) Object.assign(motion, { state: 'stand', sit: 0, crouch: 0, moving: false, action: true });
   if (attacking) Object.assign(motion, { state: 'stand', sit: 0, crouch: 0.2, moving: false, action: true });
   const sitting = motion.sit > 0.99;
@@ -85,7 +84,7 @@ function rig(player, pose = {}, time = 0) {
   const speed = Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0);
   const amount = crawling || player.impactRecovery > 0 ? 0 : clamp(pose.amount ?? 0);
   const presentingRear = pose.kind === "bumtache" || pose.kind === "fart";
-  const presentation = chasing ? 0.85 : presentingRear ? amount : 0;
+  const presentation = presentingRear ? amount : 0;
   const targetFacing = pose.targetFacing ?? player.facing ?? { x: 1, y: 0 };
   const targetAngle = Math.atan2(targetFacing.y, targetFacing.x);
   // B and F present the rear broadside towards the heading at key-down. T
@@ -96,8 +95,8 @@ function rig(player, pose = {}, time = 0) {
     presentingRear || pose.kind === "sweep" ? amount : 0);
   // Mirror ordinary left-facing poses instead of turning the top of the
   // drawing upside down. The directional actions keep their target-relative geometry.
-  const handedness = !["bumtache", "fart", "sweep", "tail-chase"].includes(pose.kind) && Math.cos(facing) < -0.000001 ? -1 : 1;
-  const torso = startled ? { sway: 0, bob: (pose.recoil ?? 0) * 3, yaw: 0 }
+  const handedness = !["bumtache", "fart", "sweep", "fright"].includes(pose.kind) && Math.cos(facing) < -0.000001 ? -1 : 1;
+  const torso = startled ? { sway: 0, bob: (pose.hopHeight ?? 0) + (pose.recoil ?? 0) * 2, yaw: 0 }
     : anticipating ? { sway: Math.sin(time*18)*0.75, bob: (1+Math.sin(time*12))*0.4,
     yaw: Math.sin(time*18)*0.025 } : torsoMotion(motion);
   // Height projects vertically on screen; sway remains across the dog's back.
@@ -113,7 +112,6 @@ function rig(player, pose = {}, time = 0) {
       : -glance * 2.15 + (pose.sniff ?? 0) * 0.12,
     scale: 1 - sniff * 0.12,
   };
-  if (chasing) head.angle = -2.2;
   if (startled) { head.angle = (pose.recoil ?? 0) * -0.85; head.scale *= 1.06; }
   if (pose.kind === 'idle' && player.catGlance?.strength > 0) {
     const catAngle = Math.atan2(player.catGlance.y - player.y, player.catGlance.x - player.x);
@@ -124,7 +122,7 @@ function rig(player, pose = {}, time = 0) {
   // not translations of the whole dog. Lower height projects screen-down.
   head.x += sniff * 2 + Math.sin(facing) * noseDip + (attacking ? pose.headReach * 3 : 0);
   head.mouthOpen = attacking ? pose.mouthOpen : 0;
-  head.tongue = anticipating || chasing ? 3.6 + Math.sin(time * 14) * 0.35 : 0;
+  head.tongue = anticipating ? 3.6 + Math.sin(time * 14) * 0.35 : 0;
   if (anticipating) { head.x += 2; head.angle += Math.sin(time*9)*0.035; }
   head.y += handedness * Math.cos(facing) * noseDip;
   const rear = mix(-7, 0, sitAmount);
@@ -357,7 +355,7 @@ function tailShape(r, pose) {
   const sweeping = pose.kind === "sweep" ? r.amount : 0;
   const sweep = clamp(pose.sweep ?? 0, -1, 1);
   const wag = pose.wag ?? (r.motion.moving ? Math.sin(r.motion.phase * TAU) * mix(3, 1, r.motion.run) : 0);
-  const root = bendBodyPoint(r.rear - 4, 0, pose.kind === 'tail-chase' ? r.presentation : lift);
+  const root = bendBodyPoint(r.rear - 4, 0, lift);
   const rootX = root.x;
   const rootY = root.y;
   // A long, tapering otter tail, kept rounded rather than fox-like and bushy.
