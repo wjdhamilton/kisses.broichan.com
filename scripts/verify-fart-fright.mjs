@@ -1,6 +1,53 @@
 import assert from 'node:assert/strict';
 import { FART_FRIGHT, startFartFright, updateFartFright, fartFrightPose } from '../src/fart-fright.js';
 import { gameHarness } from './lib/game-harness.mjs';
+import { drawBroichanBody, broichanAnchors } from '../src/broichan-renderer.js';
+
+// Record the actual drawn paw ellipses after Canvas transforms. A pose field
+// alone cannot prove that the planted-leg renderer lets the feet leave ground.
+function drawing(player,pose) {
+  let matrix=[1,0,0,1,0,0];const stack=[],paws=[];
+  const multiply=([a,b,c,d,e,f])=>{const[g,h,i,j,k,l]=matrix;
+    matrix=[g*a+i*b,h*a+j*b,g*c+i*d,h*c+j*d,g*e+i*f+k,h*e+j*f+l];};
+  const methods={save(){stack.push([...matrix]);},restore(){matrix=stack.pop();},
+    translate(x,y){multiply([1,0,0,1,x,y]);},scale(x,y){multiply([x,0,0,y,0,0]);},
+    rotate(a){multiply([Math.cos(a),Math.sin(a),-Math.sin(a),Math.cos(a),0,0]);},
+    ellipse(x,y,rx,ry){if(rx!==3.2||ry!==2.05)return;const[a,b,c,d,e,f]=matrix;
+      paws.push({x:a*x+c*y+e,y:b*x+d*y+f,facing:Math.atan2(b,a)});}};
+  const ctx=new Proxy(methods,{get:(target,key)=>target[key]??(()=>{}),set:(target,key,value)=>(target[key]=value,true)});
+  const anchors=drawBroichanBody(ctx,{player,pose,time:0});
+  assert.deepEqual(anchors,broichanAnchors(player,pose,0),'Carried items use the same moving head as the drawing.');
+  assert.equal(paws.length,4);assert.equal(stack.length,0);
+  return {paws,anchors};
+}
+for(const heading of [0,Math.PI/2,Math.PI,-Math.PI/2]) {
+  const sample=age=>{const player={x:100,y:100,radius:12,facing:{x:Math.cos(heading),y:Math.sin(heading)},velocity:{x:0,y:0}};
+    startFartFright(player);updateFartFright(player,age);return {player,pose:fartFrightPose(player)};};
+  const lead=sample(.07),head=drawing(lead.player,lead.pose).anchors;
+  assert.ok(Math.abs(Math.atan2(Math.sin(Math.atan2(head.bodyDirection.y,head.bodyDirection.x)-heading),
+    Math.cos(Math.atan2(head.bodyDirection.y,head.bodyDirection.x)-heading)))<1e-8,'The head turns before the body.');
+  assert.ok(Math.acos(Math.min(1,head.bodyDirection.x*head.noseDirection.x+head.bodyDirection.y*head.noseDirection.y))>.8,
+    'The drawn muzzle already looks around while the body still faces forwards.');
+  for(const age of [.12,.22,.32]) {
+    const {player,pose}=sample(age),air=drawing(player,pose),floor=drawing(player,{...pose,hopHeight:0,arcOffset:{x:0,y:0}});
+    for(let i=0;i<4;i++) {
+      assert.ok(Math.abs(air.paws[i].x-floor.paws[i].x-pose.arcOffset.x)<1e-8);
+      assert.ok(Math.abs(air.paws[i].y-floor.paws[i].y-pose.arcOffset.y+pose.hopHeight)<1e-8,
+        'Every drawn paw follows the same airborne rise and curved flight, rather than staying planted.');
+    }
+    if(age===.22) {
+      const normal={x:-air.anchors.bodyDirection.y,y:air.anchors.bodyDirection.x};
+      assert.ok(Math.abs((floor.anchors.bum.x-player.x)*normal.x+(floor.anchors.bum.y-player.y)*normal.y)>2,
+        'The drawn spine curls into the turn instead of rotating as a straight plank.');
+    }
+  }
+  const landed=sample(.34),view=drawing(landed.player,landed.pose);
+  assert.equal(landed.pose.airborne,0);assert.equal(landed.pose.hopHeight,0);assert.equal(landed.pose.headLead,0);
+  const stance=drawing(landed.player,{kind:'fright',amount:1}).paws;
+  for(let i=0;i<4;i++)assert.ok(Math.hypot(view.paws[i].x-stance[i].x,view.paws[i].y-stance[i].y)<1e-8,
+    'All four feet regain their normal planted stance together on landing.');
+  for(const paw of view.paws)assert.ok(Math.cos(paw.facing-heading)<-.99,'Every paw lands facing behind him.');
+}
 
 for (const fps of [30,60,120]) {
   const player={x:0,y:0,facing:{x:1,y:0},velocity:{x:0,y:0},carryingId:'owned-book'};

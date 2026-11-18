@@ -1,7 +1,7 @@
 # Kisses — project TODO
 
 - [x] Give small directed farts the mega-fart's feathered, billowing green smoke texture, retaining directed reach, clipping and the quiet toot — implemented 18 November 2026.
-- [ ] Human-tune the untargeted fart's quick 0.58-second hopping half turn (seven-unit visual height), plus small-plume smoke opacity. WASD settles him; C at the hamper preserves immediate local retry.
+- [ ] Human-tune the untargeted fart's quick 0.58-second head-led hopping half turn (seven-unit visual height, four-unit arc, curled spine and simultaneous four-paw landing), plus small-plume smoke opacity. WASD settles him; C at the hamper preserves immediate local retry.
 
 - [x] Draw the eager waiting pant as a small, rounded pink tongue attached beneath the muzzle, with a gentle bob and centre crease; keep the separate hoover bark/bite jaw animation intact — corrected 18 November 2026.
 
@@ -58,7 +58,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 - [x] Make the blue hamper scent a broad, diffuse ribbon of overlapping transparent wisps, with gentle continuous drift and smoothed corner headings. Remove the hard centreline and per-segment wave resets that produced saw teeth around bends. Anchor arrows to the hamper at fixed 68-unit spacing and 32 units/second, so running and route shortening cannot accelerate or redistribute them — implemented/corrected 17 November 2026; visual tuning remains provisional.
 - [x] Show expanding comic “KABOOM!” letters around the mega-fart cloud’s upper rim, with the opaque star removed. Text and fog rise together at a provisional 18 units/second; lettering grows over 0.45 seconds and fades by 2.2 seconds, using paused cloud age. Keep the cloud centre visible and later small directed toots free of this effect — revised 18 November 2026.
-- [x] When a fart reaches nobody, have Broichan get a fright and hop round once to look behind him (replacing the excessive tail chase); the revised trigger is no girl, adult or cat hit, including an untargeted automatic mega-fart. Turn in place with interruptible local recovery and paused timers; preserve carrying, initial F gating and cheese retries — implemented 18 November 2026.
+- [x] When a fart reaches nobody, have Broichan get a fright and hop round once to look behind him (replacing the excessive tail chase); the revised trigger is no girl, adult or cat hit, including an untargeted automatic mega-fart. Have the head lead, the body curl after it and all four paws lift/tuck/land together; retain the fixed collision position, interruptible local recovery and paused timers; preserve carrying, initial F gating and cheese retries — implemented 18 November 2026.
 
 ## Controls and display
 

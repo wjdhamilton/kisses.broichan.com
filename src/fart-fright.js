@@ -2,7 +2,8 @@
 // owns elapsed time. The little hop turns in place, leaving collision/ownership
 // untouched rather than sending him running in circles.
 export const FART_FRIGHT = Object.freeze({ startleSeconds: 0.1, turnSeconds: 0.24,
-  lookSeconds: 0.24, hopHeight: 7 });
+  lookSeconds: 0.24, hopHeight: 7, headLead: 1.2, curl: 0.5, arc: 4 });
+const smooth = value => value * value * (3 - 2 * value);
 const turnProgress = reaction => Math.max(0, Math.min(1,
   (reaction.elapsed - FART_FRIGHT.startleSeconds) / FART_FRIGHT.turnSeconds));
 
@@ -34,7 +35,7 @@ export function updateFartFright(player, dt, { ready = true } = {}) {
   }
   const duration = FART_FRIGHT.startleSeconds + FART_FRIGHT.turnSeconds + FART_FRIGHT.lookSeconds;
   reaction.elapsed = Math.min(duration, reaction.elapsed + Math.max(0, dt));
-  const turn = turnProgress(reaction), eased = turn * turn * (3 - 2 * turn);
+  const turn = turnProgress(reaction), eased = smooth(turn);
   const angle = reaction.startAngle - Math.PI * eased;
   player.facing = { x: Math.cos(angle), y: Math.sin(angle) };
   player.velocity = { x: 0, y: 0 };
@@ -46,9 +47,20 @@ export function fartFrightPose(player) {
   const reaction = player?.fartFright;
   if (!reaction || reaction.pending) return null;
   const turn = turnProgress(reaction);
+  const startle = Math.min(1, reaction.elapsed / FART_FRIGHT.startleSeconds);
+  const airborne = turn > 0 && turn < 1 ? Math.sin(Math.PI * turn) : 0;
+  const arc = airborne * FART_FRIGHT.arc;
+  const landing = Math.max(0, Math.min(1,
+    (reaction.elapsed - FART_FRIGHT.startleSeconds - FART_FRIGHT.turnSeconds) / 0.06));
   return { kind: 'fright', amount: 1, phase: reaction.elapsed < FART_FRIGHT.startleSeconds
     ? 'startle' : turn < 1 ? 'hop' : 'look',
     recoil: reaction.elapsed < FART_FRIGHT.startleSeconds
       ? Math.sin(Math.PI * reaction.elapsed / FART_FRIGHT.startleSeconds) : 0,
-    hopHeight: Math.sin(Math.PI * turn) * FART_FRIGHT.hopHeight };
+    // Head leads while the feet are still planted; the curling body catches
+    // up in the air. All lift/tuck disappears on the same landing frame.
+    headLead: FART_FRIGHT.headLead * smooth(startle) * (1 - smooth(turn)),
+    curl: 0.16 * smooth(startle) * (1 - turn) + FART_FRIGHT.curl * airborne,
+    airborne, hopHeight: airborne * FART_FRIGHT.hopHeight,
+    arcOffset: { x: Math.sin(reaction.startAngle) * arc, y: -Math.cos(reaction.startAngle) * arc },
+    landingSquash: Math.sin(Math.PI * landing) * 0.18 };
 }

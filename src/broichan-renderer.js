@@ -74,7 +74,8 @@ function rig(player, pose = {}, time = 0) {
   const anticipating = pose.kind === 'anticipate';
   const startled = pose.kind === 'fright';
   if (startled) Object.assign(motion, { state: 'stand', sit: 0,
-    crouch: 0.12 + (pose.recoil ?? 0) * 0.23, moving: false, action: true });
+    crouch: 0.12 + (pose.recoil ?? 0) * 0.23 + (pose.landingSquash ?? 0),
+    airborne: pose.airborne ?? 0, moving: false, action: true });
   if (anticipating) Object.assign(motion, { state: 'stand', sit: 0, crouch: 0, moving: false, action: true });
   if (attacking) Object.assign(motion, { state: 'stand', sit: 0, crouch: 0.2, moving: false, action: true });
   const sitting = motion.sit > 0.99;
@@ -84,7 +85,7 @@ function rig(player, pose = {}, time = 0) {
   const speed = Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0);
   const amount = crawling || player.impactRecovery > 0 ? 0 : clamp(pose.amount ?? 0);
   const presentingRear = pose.kind === "bumtache" || pose.kind === "fart";
-  const presentation = presentingRear ? amount : 0;
+  const presentation = startled ? pose.curl ?? 0 : presentingRear ? amount : 0;
   const targetFacing = pose.targetFacing ?? player.facing ?? { x: 1, y: 0 };
   const targetAngle = Math.atan2(targetFacing.y, targetFacing.x);
   // B and F present the rear broadside towards the heading at key-down. T
@@ -101,6 +102,11 @@ function rig(player, pose = {}, time = 0) {
     yaw: Math.sin(time*18)*0.025 } : torsoMotion(motion);
   // Height projects vertically on screen; sway remains across the dog's back.
   const bodyOffset = {x:-Math.sin(facing)*torso.bob, y:torso.sway-handedness*Math.cos(facing)*torso.bob};
+  if (startled && pose.arcOffset) {
+    // Project the short curved hop into the same local space as torso lift.
+    bodyOffset.x += Math.cos(facing) * pose.arcOffset.x + Math.sin(facing) * pose.arcOffset.y;
+    bodyOffset.y += handedness * (-Math.sin(facing) * pose.arcOffset.x + Math.cos(facing) * pose.arcOffset.y);
+  }
   const bend = pose.kind === "sweep" ? amount * 0.65 : 0;
   const glance = pose.kind === "sweep" ? amount : 0;
   const sniff = pose.kind === "sniff" ? amount : 0;
@@ -112,7 +118,10 @@ function rig(player, pose = {}, time = 0) {
       : -glance * 2.15 + (pose.sniff ?? 0) * 0.12,
     scale: 1 - sniff * 0.12,
   };
-  if (startled) { head.angle = (pose.recoil ?? 0) * -0.85; head.scale *= 1.06; }
+  if (startled) {
+    head.angle = -(pose.headLead ?? 0) - 11 * presentation * 2.2 / 26;
+    head.scale *= 1.06;
+  }
   if (pose.kind === 'idle' && player.catGlance?.strength > 0) {
     const catAngle = Math.atan2(player.catGlance.y - player.y, player.catGlance.x - player.x);
     const waryTurn = clamp(angleDifference(facing, catAngle), -1.15, 1.15) * handedness;
@@ -131,6 +140,7 @@ function rig(player, pose = {}, time = 0) {
     angle: Math.PI + presentation * Math.PI / 2,
   };
   return {
+    freePaws: startled && motion.airborne > 0,
     crawling, sitting, sitAmount, motion, torso, bodyOffset, scale, facing, handedness, speed, amount, bend, head, bum, presentation,
     stride: sitting ? 0 : clamp(speed / 215),
     stepDrive: !sitting && player.stepPhase != null
@@ -160,7 +170,9 @@ function supportedLeg(r, hip, chain) {
   return chain.map((point,index)=>{
     const base={x:hip.x+point.x,y:hip.y+point.y};
     const moved=torsoPoint(r,base);
-    const support=1-index/(chain.length-1);
+    // A hopping dog has no planted paws: the complete tucked limb follows
+    // the torso's rise and arc, then all four supports return on landing.
+    const support=r.freePaws ? 1 : 1-index/(chain.length-1);
     return {x:point.x+(moved.x-base.x)*support,y:point.y+(moved.y-base.y)*support};
   });
 }
@@ -355,14 +367,19 @@ function tailShape(r, pose) {
   const sweeping = pose.kind === "sweep" ? r.amount : 0;
   const sweep = clamp(pose.sweep ?? 0, -1, 1);
   const wag = pose.wag ?? (r.motion.moving ? Math.sin(r.motion.phase * TAU) * mix(3, 1, r.motion.run) : 0);
-  const root = bendBodyPoint(r.rear - 4, 0, lift);
+  const root = bendBodyPoint(r.rear - 4, 0, pose.kind === 'fright' ? r.presentation : lift);
   const rootX = root.x;
   const rootY = root.y;
   // A long, tapering otter tail, kept rounded rather than fox-like and bushy.
-  const tipX = rootX - mix(14, 9, r.sitAmount) + sweeping * Math.abs(sweep) * 7;
-  const tipY = rootY + wag * (1 - lift) * (1 - sweeping) - lift * 12 + sweep * sweeping * 19 + r.sitAmount * 7;
-  const centreX = rootX - 7 - lift * 3;
-  const centreY = mix(tipY * 0.55, rootY + 4, lift);
+  let tipX = rootX - mix(14, 9, r.sitAmount) + sweeping * Math.abs(sweep) * 7;
+  let tipY = rootY + wag * (1 - lift) * (1 - sweeping) - lift * 12 + sweep * sweeping * 19 + r.sitAmount * 7;
+  let centreX = rootX - 7 - lift * 3;
+  let centreY = mix(tipY * 0.55, rootY + 4, lift);
+  if (pose.kind === 'fright') {
+    const angle = -(r.rear - 4) * r.presentation * 2.2 / 26;
+    tipX = rootX - Math.cos(angle) * 14; tipY = rootY - Math.sin(angle) * 14;
+    centreX = rootX - Math.cos(angle) * 7; centreY = rootY - Math.sin(angle) * 7;
+  }
   return { lift, sweeping, sweep, root, tip: { x: tipX, y: tipY }, centre: { x: centreX, y: centreY } };
 }
 
