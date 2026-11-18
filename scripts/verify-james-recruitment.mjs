@@ -29,7 +29,7 @@ function renderedSkin(mode, { lying = false, carried = false } = {}) {
     fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 0.4,
     globalCompositeOperation: 'multiply', filter: 'sepia(1)',
     save() {}, restore() {}, translate() {}, rotate() {}, moveTo() {}, lineTo() {},
-    fillText(text) { if (String(text).startsWith('JAMES ·')) labelTextFills.push(this.fillStyle); }, strokeText() {},
+    fillText(text) { if (String(text).startsWith('MASTER ·')) labelTextFills.push(this.fillStyle); }, strokeText() {},
     measureText: text => ({ width: text.length * 6 }),
     beginPath() { shape = null; },
     ellipse(x, y, rx, ry) { shape = { rx, ry }; },
@@ -58,14 +58,14 @@ for (const [mode, options] of [
 ]) {
   const rendered = renderedSkin(mode, options);
   assert.ok(rendered.fills.length >= 3, `${mode} must render visible skin.`);
-  assert.deepEqual([...new Set(rendered.fills)], [JAMES_PALETTE.skin], `${mode} changed James's skin fill.`);
-  assert.deepEqual([...new Set(rendered.outlines)], [JAMES_PALETTE.skinOutline], `${mode} changed James's skin outline.`);
+  assert.deepEqual([...new Set(rendered.fills)], [JAMES_PALETTE.skin], `${mode} changed Master's skin fill.`);
+  assert.deepEqual([...new Set(rendered.outlines)], [JAMES_PALETTE.skinOutline], `${mode} changed Master's skin outline.`);
   assert.equal(rendered.context.globalAlpha, 1, `${mode} inherited a tinted alpha.`);
   assert.equal(rendered.context.globalCompositeOperation, 'source-over', `${mode} inherited tinted compositing.`);
   assert.equal(rendered.context.filter, 'none', `${mode} inherited a colour filter.`);
   if (mode !== 'reaction') {
-    assert.deepEqual(rendered.labelFills, [JAMES_PALETTE.label], `${mode} changed James's label colour.`);
-    assert.deepEqual(rendered.labelTextFills, [JAMES_PALETTE.labelText], `${mode} changed James's label text colour.`);
+    assert.deepEqual(rendered.labelFills, [JAMES_PALETTE.label], `${mode} changed Master's label colour.`);
+    assert.deepEqual(rendered.labelTextFills, [JAMES_PALETTE.labelText], `${mode} changed Master's label text colour.`);
   }
 }
 
@@ -129,7 +129,7 @@ function fixture(overrides = {}) {
       if (predicate()) return;
       step();
     }
-    assert.fail(`James did not reach the expected state: ${JSON.stringify(james)}`);
+    assert.fail(`Master did not reach the expected state: ${JSON.stringify(james)}`);
   };
   const flash = () => {
     james.facing = point(-1, 0);
@@ -141,7 +141,7 @@ function fixture(overrides = {}) {
   return { james, items, destinations, player, messages, context, step, until, flash };
 }
 
-// James's drawn head must intersect the actual light cone from any approach
+// Master's drawn head must intersect the actual light cone from any approach
 // angle, and solids use their true shape.
 {
   const { james } = fixture();
@@ -150,16 +150,16 @@ function fixture(overrides = {}) {
   });
   assert.equal(visible(), true, 'A nearby audience looking at the reveal must see it.');
   assert.equal(visible({ origin: point(-500, 100) }), false, 'Flashes must have a bounded range.');
-  assert.equal(visible({ direction: point(-1, 0) }), false, 'The beam must point towards James.');
-  assert.equal(visible({ direction: point(0, 1) }), false, 'James must be inside the reveal cone.');
+  assert.equal(visible({ direction: point(-1, 0) }), false, 'The beam must point towards Master.');
+  assert.equal(visible({ direction: point(0, 1) }), false, 'Master must be inside the reveal cone.');
   assert.equal(visible({ origin: point(82, 130), direction: point(0, -1) }), true,
     'A close target visibly intersecting the cone should not fail only because its centre is outside it.');
   james.facing = point(1, 0);
-  assert.equal(visible(), true, 'An aimed flash behind standing James works without requiring him to turn first.');
+  assert.equal(visible(), true, 'An aimed flash behind standing Master works without requiring him to turn first.');
   james.mode = 'lounging';
   james.lyingAmount = 1;
   assert.equal(visible(), true,
-    'Aimed light reaches James on the sofa regardless of his face direction.');
+    'Aimed light reaches Master on the sofa regardless of his face direction.');
   james.mode = 'obstruct';
   james.lyingAmount = 0;
   james.facing = point(-1, 0);
@@ -180,9 +180,9 @@ function fixture(overrides = {}) {
     { type: 'rotated-rect', x: 70, y: 70, width: 40, height: 4, rotationDegrees: 45 },
   ] }), true, 'The empty corner of a rotated furniture bounding box must not block sight.');
 }
-console.log('James visibility PASS: rendered head cone from any target-facing angle, standing/sofa poses, thin walls, circles and true rotated furniture.');
+console.log('Master visibility PASS: rendered head cone from any target-facing angle, standing/sofa poses, thin walls, circles and true rotated furniture.');
 
-// Phone use must not turn James's rendered body as Broichan circles him.
+// Phone use must not turn Master's rendered body as Broichan circles him.
 for (const seated of [false, true]) for (const sourceX of [50, 150]) {
   const { james, player, context, step } = fixture();
   Object.assign(james, { mode: 'distracted', onSofaPhone: seated,
@@ -205,7 +205,7 @@ for (const seated of [false, true]) for (const sourceX of [50, 150]) {
     'The same reveal cannot restart a reaction or count recovery twice.');
   assert.equal(james.recoveryCount, 1);
 }
-console.log('James phone attention PASS: stable seated/standing pose while Broichan circles, front/rear aimed reveals interrupt once.');
+console.log('Master phone attention PASS: stable seated/standing pose while Broichan circles, front/rear aimed reveals interrupt once.');
 
 {
   const { james, player, context, step, until } = fixture({
@@ -217,10 +217,10 @@ console.log('James phone attention PASS: stable seated/standing pose while Broic
     origin: point(50, 100), direction: point(1, 0), player, solids: context.solids,
   }));
   assert.deepEqual(james.facing, point(1, 0),
-    'The sofa reaction must not swap James’s east head and west feet.');
+    'The sofa reaction must not swap Master’s east head and west feet.');
   until(() => james.mode === 'getting-up');
   for (let frame = 0; frame < 2 * 60; frame++) step();
-  assert.equal(james.mode, 'getting-up', 'James must wait rather than standing inside Broichan.');
+  assert.equal(james.mode, 'getting-up', 'Master must wait rather than standing inside Broichan.');
   assert.equal(james.waitingToStand, true);
   assert.equal(james.lyingAmount, 1);
   assert.deepEqual(point(james.x, james.y), point(100, 100));
@@ -230,9 +230,9 @@ console.log('James phone attention PASS: stable seated/standing pose while Broic
   assert.equal(james.waitingToStand, false);
   assert.equal(james.lyingAmount, 0);
   assert.ok(Math.hypot(james.x - player.x, james.y - player.y) >= james.radius + player.radius,
-    'James must finish standing with a full combined-radius gap from Broichan.');
+    'Master must finish standing with a full combined-radius gap from Broichan.');
 }
-console.log('James sofa exit PASS: an occupied landing keeps him on the sofa until Broichan moves.');
+console.log('Master sofa exit PASS: an occupied landing keeps him on the sofa until Broichan moves.');
 
 {
   const { james, player, context, step, until } = fixture({
@@ -248,13 +248,13 @@ console.log('James sofa exit PASS: an occupied landing keeps him on the sofa unt
   until(() => james.mode === 'getting-up');
   for (let frame = 0; frame < 2 * 60; frame++) step();
   assert.equal(james.waitingToStand, true,
-    'James must reserve his get-up path against a cat, not materialise through it.');
+    'Master must reserve his get-up path against a cat, not materialise through it.');
   Object.assign(cat, { x: 220, y: 180 });
   until(() => james.mode === 'seeking', 3);
   assert.ok(Math.hypot(james.x - cat.x, james.y - cat.y) >= james.radius + cat.radius,
-    'James must finish standing clear of the moved cat.');
+    'Master must finish standing clear of the moved cat.');
 }
-console.log('James cat-aware sofa exit PASS: a live cat blocks and releases the get-up path safely.');
+console.log('Master cat-aware sofa exit PASS: a live cat blocks and releases the get-up path safely.');
 
 {
   const { james, player, context, until } = fixture({
@@ -272,9 +272,9 @@ console.log('James cat-aware sofa exit PASS: a live cat blocks and releases the 
   assert.notDeepEqual(james.getUpDestination, point(100, 140),
     'A persistently occupied landing needs an alternate clear position.');
   assert.ok(Math.hypot(james.x - cat.x, james.y - cat.y) >= james.radius + cat.radius,
-    'James must get up without overlapping the settled cat.');
+    'Master must get up without overlapping the settled cat.');
 }
-console.log('James sofa recovery PASS: a persistent cat cannot trap him on the sofa.');
+console.log('Master sofa recovery PASS: a persistent cat cannot trap him on the sofa.');
 
 {
   const { james, player, items, step, until, flash } = fixture({ randomValues: [0.9, 0.9] });
@@ -286,11 +286,11 @@ console.log('James sofa recovery PASS: a persistent cat cannot trap him on the s
     if (Math.abs(james.y - 100) > 1) leftDirectLine = true;
   }
   until(() => items[0].state !== 'loose');
-  assert.equal(leftDirectLine, true, 'James must route around Broichan rather than waiting on the direct line.');
+  assert.equal(leftDirectLine, true, 'Master must route around Broichan rather than waiting on the direct line.');
   assert.ok(Math.hypot(james.x - player.x, james.y - player.y) >= james.radius + player.radius,
-    'James must keep his full collision clearance while going around Broichan.');
+    'Master must keep his full collision clearance while going around Broichan.');
 }
-console.log('James live-obstacle route PASS: he detours around Broichan.');
+console.log('Master live-obstacle route PASS: he detours around Broichan.');
 
 {
   const { layers } = LEVEL_DATA;
@@ -309,7 +309,7 @@ console.log('James live-obstacle route PASS: he detours around Broichan.');
   for (const config of Object.values(JAMES_SCENARIOS)) {
     const placements = [
       [config.playerSpawn, 12, 'Broichan'],
-      ...(config.standPoint ? [[config.standPoint, 17, 'James standing']] : [[config.spawn, 17, 'James']]),
+      ...(config.standPoint ? [[config.standPoint, 17, 'Master standing']] : [[config.spawn, 17, 'Master']]),
       ...createJamesScenarioItems(config).map(item => [item.position, item.radius, item.label]),
     ];
     for (const [position, radius, label] of placements) {
@@ -319,8 +319,8 @@ console.log('James live-obstacle route PASS: he detours around Broichan.');
     }
     if (config.startLying) {
       assert.ok(circleTouchesSolid(config.spawn.x, config.spawn.y, 17, greySofa),
-        `${config.id} James must begin on the grey sofa.`);
-      assert.deepEqual(config.facing, point(1, 0), 'James’s head rests at the east end so his feet point west.');
+        `${config.id} Master must begin on the grey sofa.`);
+      assert.deepEqual(config.facing, point(1, 0), 'Master’s head rests at the east end so his feet point west.');
     }
   }
   for (const id of ['passage', 'open']) {
@@ -341,7 +341,7 @@ console.log('James live-obstacle route PASS: he detours around Broichan.');
   }), false, 'The wall comparison must block the tempting initial flash.');
   assert.equal(jamesScenario('unknown'), JAMES_SCENARIOS.passage, 'Unknown position should retain the standard setup.');
 }
-console.log('James positions PASS: three clear authored setups, two immediate sightlines and one genuinely wall-blocked opening.');
+console.log('Master positions PASS: three clear authored setups, two immediate sightlines and one genuinely wall-blocked opening.');
 
 {
   const test = fixture();
@@ -367,7 +367,7 @@ console.log('James positions PASS: three clear authored setups, two immediate si
   assert.equal(james.carryingId, null);
   assert.equal(items[0].ownerId, null);
   assert.equal(james.completedCount, 1);
-  assert.equal(james.mode, 'after-store', 'James must finish the useful delivery before noticing the distraction.');
+  assert.equal(james.mode, 'after-store', 'Master must finish the useful delivery before noticing the distraction.');
   assert.equal(james.speech, 'First book put away.', 'The completed delivery needs its own visible beat.');
   for (let frame = 0; frame < 30; frame++) step();
   assert.equal(james.mode, 'after-store', 'The distraction must not overwrite the completed delivery immediately.');
@@ -383,7 +383,7 @@ console.log('James positions PASS: three clear authored setups, two immediate si
   assert.deepEqual(point(james.x, james.y), distractedPosition);
   assert.equal(items[1].state, 'loose', 'Looking at the phone must not count as useful tidying.');
   assert.equal(james.completedCount, 1);
-  assert.ok(flash(), 'A new flash must visibly recover James from his phone.');
+  assert.ok(flash(), 'A new flash must visibly recover Master from his phone.');
   assert.equal(james.recoveryCount, 1);
   for (let repeat = 0; repeat < 10; repeat++) flash();
   assert.equal(james.recoveryCount, 1, 'Repeated reveals must not duplicate the recovery.');
@@ -395,16 +395,16 @@ console.log('James positions PASS: three clear authored setups, two immediate si
   for (let frame = 0; frame < 600; frame++) { if (frame % 30 === 0) flash(); step(); }
   assert.equal(james.completedCount, 2, 'Idle flashes must never store the same item again.');
 }
-console.log('James encounter PASS: recruitment, carried stupor, immediate interruption, useful storage, phone distraction and useful recovery.');
+console.log('Master encounter PASS: recruitment, carried stupor, immediate interruption, useful storage, phone distraction and useful recovery.');
 
 {
   const { james, flash, until } = fixture({ randomValues: [0.9, 0.9] });
   flash();
   until(() => james.carryingId !== null);
   assert.equal(james.mode, 'storing');
-  assert.equal(james.speechRemaining, 0, 'Routine pickups should not announce the item James is carrying.');
+  assert.equal(james.speechRemaining, 0, 'Routine pickups should not announce the item Master is carrying.');
 }
-console.log('James pickup dialogue PASS: ordinary pickups are silent while failure and completion beats remain visible.');
+console.log('Master pickup dialogue PASS: ordinary pickups are silent while failure and completion beats remain visible.');
 
 {
   const ponderRun = (positionRandom) => {
@@ -431,9 +431,9 @@ console.log('James pickup dialogue PASS: ordinary pickups are silent while failu
   assert.ok(Math.hypot(early.position.x - late.position.x, early.position.y - late.position.y) > 15,
     'Pondering must not use one fixed authored location.');
   assert.ok(early.destinationClearance >= 69 && late.destinationClearance >= 69,
-    'James must still have a substantial journey to the destination when he ponders.');
+    'Master must still have a substantial journey to the destination when he ponders.');
 }
-console.log('James pondering route PASS: a rare stuck ponder begins shortly after pickup at a variable, non-storage position.');
+console.log('Master pondering route PASS: a rare stuck ponder begins shortly after pickup at a variable, non-storage position.');
 
 {
   const { james, items, flash, until } = fixture({ randomValues: [0.1] });
@@ -442,19 +442,19 @@ console.log('James pondering route PASS: a rare stuck ponder begins shortly afte
   flash();
   until(() => items[0].state === 'stored');
   assert.equal(james.milestones.pondering, false,
-    'A pondering roll must be discarded when James picks up an item close to its destination.');
+    'A pondering roll must be discarded when Master picks up an item close to its destination.');
 }
-console.log('James nearby-storage PASS: he puts an item away when he already knows and has reached where it lives.');
+console.log('Master nearby-storage PASS: he puts an item away when he already knows and has reached where it lives.');
 
 {
   const { james, items, flash, until } = fixture({ randomValues: [0.9, 0.9, 0.9] });
   flash();
   until(() => items.every(item => item.state === 'stored'));
   assert.equal(james.stuporInterruptions, 0, 'Ordinary items must not require a follow-up flash.');
-  assert.equal(james.recoveryCount, 0, 'A useful run may finish without James checking his phone.');
+  assert.equal(james.recoveryCount, 0, 'A useful run may finish without Master checking his phone.');
   assert.equal(james.completedCount, 2);
 }
-console.log('James autonomy PASS: most work completes without supervision, while rare pondering remains interruptible.');
+console.log('Master autonomy PASS: most work completes without supervision, while rare pondering remains interruptible.');
 
 for (const [firstOwner, nextOwner] of [['player', 'james'], ['james', 'player']]) {
   const { items: [item], destinations: [destination] } = fixture();
@@ -492,9 +492,9 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
 {
   const pressureGame = await gameHarness('?scenario=james&position=passage&pressure=1');
   const { run, step, element } = pressureGame;
-  assert.equal(run('tuning.lornaEnabled'), true, 'The James pressure route must start Lorna without relying on saved settings.');
-  assert.equal(run('state.debugTimerFrozen'), false, 'The James pressure route must start with its tolerance clock running.');
-  assert.equal(run('state.toleranceFullLoadSeconds'), 30, 'The James pressure route must use the editable seconds default.');
+  assert.equal(run('tuning.lornaEnabled'), true, 'The Master pressure route must start Mistress without relying on saved settings.');
+  assert.equal(run('state.debugTimerFrozen'), false, 'The Master pressure route must start with its tolerance clock running.');
+  assert.equal(run('state.toleranceFullLoadSeconds'), 30, 'The Master pressure route must use the editable seconds default.');
   const timeBefore = run('state.timeLeft');
   const toleranceBefore = run('state.tolerance');
   const drainBefore = run('state.toleranceDrainRate');
@@ -511,7 +511,7 @@ console.log('Shared ownership PASS: competing claims in both orders, ownership-c
   assert.equal(run('state.toleranceFullLoadSeconds'), 120, 'The seconds field must update the live encounter.');
   assert.equal(run('state.tolerance'), accumulatedTolerance, 'Changing the seconds field must not refill tolerance.');
 }
-console.log('James pressure PASS: identical encounter setup with an immediate tolerance drain that slows without recharging after progress.');
+console.log('Master pressure PASS: identical encounter setup with an immediate tolerance drain that slows without recharging after progress.');
 
 {
   const ordinaryGame = await gameHarness('');
@@ -525,7 +525,7 @@ console.log('James pressure PASS: identical encounter setup with an immediate to
   assert.equal(prototypeGame.run('state.james.config.distractionChance'), 0.4,
     'The dedicated item-helper QA retains its frequent failure inspection tuning.');
 }
-console.log('James integration PASS: shared phone behavior with bounded ordinary furniture tuning and dedicated item-helper QA tuning.');
+console.log('Master integration PASS: shared phone behavior with bounded ordinary furniture tuning and dedicated item-helper QA tuning.');
 
 
 
@@ -533,12 +533,12 @@ console.log('James integration PASS: shared phone behavior with bounded ordinary
   const game = await gameHarness();
   const { run, key, step, until } = game;
   assert.equal(run('state.james.mode'), 'lounging');
-  assert.equal(run('requiredItems().length'), 8, 'The dedicated encounter needs enough real items to observe James over time.');
+  assert.equal(run('requiredItems().length'), 8, 'The dedicated encounter needs enough real items to observe Master over time.');
   assert.equal(run('completedItems().length'), 0);
   assert.equal(run('tuning.lornaEnabled'), false);
   assert.equal(run('state.james.lyingAmount'), 1);
   assert.ok(run('state.james.facing.x > 0 && Math.abs(state.james.facing.y) < 0.001'),
-    'James’s head must rest at the east end so his feet point west on the sofa.');
+    'Master’s head must rest at the east end so his feet point west on the sofa.');
 
   run(`function standWhereJamesCanSee() {
     clearMovementKeys(); state.player.action=null; state.player.velocity={x:0,y:0};
@@ -554,13 +554,13 @@ console.log('James integration PASS: shared phone behavior with bounded ordinary
         return;
       }
     }
-    throw new Error('No clear player position in James audience direction');
+    throw new Error('No clear player position in Master audience direction');
   }`);
 
   key('keydown', 'a');
   for (let frame = 0; frame < 90; frame++) step();
   key('keyup', 'a');
-  assert.equal(run('state.james.mode'), 'lounging', 'Approaching alone must not activate James.');
+  assert.equal(run('state.james.mode'), 'lounging', 'Approaching alone must not activate Master.');
   assert.equal(run('state.james.lyingAmount'), 1);
   assert.equal(run('state.james.recruitmentCount'), 0);
 
@@ -570,12 +570,12 @@ console.log('James integration PASS: shared phone behavior with bounded ordinary
   step(REVEAL_TIME - 0.01);
   assert.equal(run('state.james.mode'), 'lounging', 'The unrevealed part of the animation must not activate him.');
   step(0.02);
-  assert.equal(run('state.james.mode'), 'reaction', 'The actual reveal must activate and recruit James on the sofa.');
+  assert.equal(run('state.james.mode'), 'reaction', 'The actual reveal must activate and recruit Master on the sofa.');
   assert.equal(run('state.james.recruitmentCount'), 1);
   assert.ok(run('state.james.facing.x > 0 && Math.abs(state.james.facing.y) < 0.001'),
-    'Recruitment must preserve the sofa body orientation with James’s head at the east end.');
+    'Recruitment must preserve the sofa body orientation with Master’s head at the east end.');
   until('state.james.mode === "seeking"', 4);
-  assert.equal(run('state.james.lyingAmount'), 0, 'Recruited James must get off the sofa before starting work.');
+  assert.equal(run('state.james.lyingAmount'), 0, 'Recruited Master must get off the sofa before starting work.');
   for (let frame = 0; frame < 90; frame++) { key('keydown', 'b', true); step(); }
   assert.equal(run('state.james.recruitmentCount'), 1, 'Held B must not generate repeated recruitment events.');
 
@@ -617,7 +617,7 @@ console.log('James integration PASS: shared phone behavior with bounded ordinary
   const carriedId = run('state.james.carryingId');
   assert.equal(run(`state.looseItems.find(item=>item.id===${JSON.stringify(carriedId)}).ownerId`), 'james');
   run('Object.assign(state.player,{x:state.james.x,y:state.james.y}); maybePickUp()');
-  assert.notEqual(run('state.player.carryingId'), carriedId, 'Broichan cannot steal the item carried by James.');
+  assert.notEqual(run('state.player.carryingId'), carriedId, 'Broichan cannot steal the item carried by Master.');
   assert.equal(run('state.james.carryingId'), carriedId);
   run('if (state.player.carryingId) releaseCarriedItem()');
 
@@ -663,7 +663,7 @@ console.log('James integration PASS: shared phone behavior with bounded ordinary
   until('state.james.recruitmentCount === 1', 2);
   run('Object.assign(state.player,{x:700,y:1700}); state.player.action=null');
   until('state.james.carryingId !== null');
-  assert.notEqual(run('state.james.carryingId'), playerItem, 'James must choose a different loose item when Broichan owns his first target.');
+  assert.notEqual(run('state.james.carryingId'), playerItem, 'Master must choose a different loose item when Broichan owns his first target.');
   assert.equal(run('state.player.carryingId'), playerItem);
   assert.equal(run(`state.looseItems.find(item=>item.id===${JSON.stringify(playerItem)}).ownerId`), 'player');
   run(`(()=>{const destination=layers.storageDestinations.find(candidate=>candidate.id===
@@ -685,7 +685,7 @@ console.log('James integration PASS: shared phone behavior with bounded ordinary
   run('maybeStore()');
   assert.equal(run('completedItems().length'), 1);
 }
-console.log('James runtime PASS: sofa rise, real B reveal timing/cancellation/walls, physical obstruction, pause, competing ownership, rare stuck ponder, post-delivery phone use, recovery, actual completion and reset.');
+console.log('Master runtime PASS: sofa rise, real B reveal timing/cancellation/walls, physical obstruction, pause, competing ownership, rare stuck ponder, post-delivery phone use, recovery, actual completion and reset.');
 
 
 {
@@ -707,11 +707,11 @@ console.log('James runtime PASS: sofa rise, real B reveal timing/cancellation/wa
       'The route must keep the whole person outside the obstacle.');
     if (james.y > wall.y + wall.height + james.radius) wentAroundWall = true;
   }
-  assert.equal(items[0].state, 'stored', `James must find a route to storage around the blocking wall: ${JSON.stringify(james)}`);
+  assert.equal(items[0].state, 'stored', `Master must find a route to storage around the blocking wall: ${JSON.stringify(james)}`);
   assert.ok(wentAroundWall && travelled >= 599.9,
     `Storage must be reached by physically travelling around the wall: wentAround=${wentAroundWall}, travelled=${travelled}.`);
 }
-console.log('James routing PASS: full-body obstacle clearance, bounded per-frame movement and an actual detour to storage.');
+console.log('Master routing PASS: full-body obstacle clearance, bounded per-frame movement and an actual detour to storage.');
 
 {
   const { james, items, context, step, flash } = fixture({ randomValues: [0.9, 0.9] });
@@ -728,7 +728,7 @@ console.log('James routing PASS: full-body obstacle clearance, bounded per-frame
     if (items[0].state === 'stored') storedFrame = frame;
   }
   assert.notEqual(storedFrame, null,
-    'A moving cat elsewhere in the house must not continuously restart James\'s incremental route search.');
-  assert.ok(storedFrame < 40 * 60, 'James must retain bounded progress around the wall with a moving cat present.');
+    'A moving cat elsewhere in the house must not continuously restart Master\'s incremental route search.');
+  assert.ok(storedFrame < 40 * 60, 'Master must retain bounded progress around the wall with a moving cat present.');
 }
-console.log('James moving-cat route PASS: unrelated cat motion cannot starve incremental navigation.');
+console.log('Master moving-cat route PASS: unrelated cat motion cannot starve incremental navigation.');

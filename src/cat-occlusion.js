@@ -1,5 +1,5 @@
-import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=19-fart-flight';
-import { furnitureBounds } from './furniture-placements.js';
+import { activeCatFurnitureSpot, catRenderPoint } from './cat-system.js?v=20-character-fart';
+import { furnitureBounds } from './furniture-placements.js?v=115-character-fart';
 
 // Greybox surface heights: cats sit above their own surface, while a taller
 // overlapping surface hides the part of the cat behind it in the overhead view.

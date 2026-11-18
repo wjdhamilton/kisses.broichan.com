@@ -38,10 +38,10 @@ function drawingContext() {
 {
   const normal = familyScenario('normal', DEFAULT_LEVEL_DATA);
   const qa = familyScenario('qa', DEFAULT_LEVEL_DATA);
-  assert.match(normal.pa.relation, /Lorna/);
-  assert.match(normal.grandma.relation, /Lorna/);
-  assert.match(normal.granny.relation, /James/);
-  assert.match(normal.grandpa.relation, /James/);
+  assert.match(normal.pa.relation, /Mistress/);
+  assert.match(normal.grandma.relation, /Mistress/);
+  assert.match(normal.granny.relation, /Master/);
+  assert.match(normal.grandpa.relation, /Master/);
   assert.equal(qa.pa.arrivalSeconds, 0);
   assert.equal(normal.pa.arrivalSeconds, 0);
   assert.equal(normal.grandma.arrivalSeconds, 0);
@@ -58,7 +58,7 @@ function drawingContext() {
     }
   }
   assert.equal(qa.paSpeed, normal.paSpeed);
-  assert.ok(normal.paSpeed>82,'Pa must now walk faster than the former 82-unit pace.');
+  assert.ok(normal.paSpeed>82,'Grandmaster Pa must now walk faster than the former 82-unit pace.');
   assert.equal(normal.paSpeed,FAMILY_PROTOTYPE.paSpeed);
   assert.equal(normal.hooverSpeed,43,'Hoovering must retain its existing pace.');
   assert.equal(qa.reprieveSeconds, normal.reprieveSeconds);
@@ -78,10 +78,10 @@ function drawingContext() {
     near(movedConfig.hooverPath[i].x - qa.hooverPath[i].x, 24, 'Hoover path follows the applied rug');
     near(movedConfig.hooverPath[i].y - qa.hooverPath[i].y, 18, 'Hoover path follows the applied rug');
   }
-  near(movedConfig.pa.waitPoint.x - qa.pa.waitPoint.x, 0, 'Pa remains at the east lobby start');
+  near(movedConfig.pa.waitPoint.x - qa.pa.waitPoint.x, 0, 'Grandmaster Pa remains at the east lobby start');
 }
 
-// Ownership uses the same one-owner transitions for Pa, James and Broichan.
+// Ownership uses the same one-owner transitions for Grandmaster Pa, Master and Broichan.
 // Exercise every order, including the winner trying to store twice and a loser
 // attempting to release another actor's item.
 for (const otherId of ['player', 'james']) {
@@ -117,14 +117,14 @@ assert.equal(lorna.mode, 'cooking');
 const lornaContext = drawingContext();
 drawLornaHousehold(lornaContext, { lorna, time: 1 });
 assert.ok(lornaContext.operations.some(operation => operation.kind === 'text'
-  && /LORNA.*COOKING/.test(operation.value)), 'Lorna must have a visible activity label.');
+  && /MISTRESS.*COOKING/.test(operation.value)), 'Mistress must have a visible activity label.');
 assert.ok(lornaContext.operations.some(operation => operation.kind === 'text'
   && /Soup for the visitors/.test(operation.value)), 'The household task must explain her activity at play scale.');
 const movedHob = { id: 'kitchen-west-hob-run', rect: { x: 100, y: 200, width: 40, height: 120 },
   rotationDegrees: 90 };
 const movedLorna = createLornaHousehold({ fixedFixtures: [movedHob] });
-near(movedLorna.preferredPosition.x, 120, 'Lorna follows the rotated applied hob');
-near(movedLorna.preferredPosition.y, 302, 'Lorna stands clear of the rotated hob edge');
+near(movedLorna.preferredPosition.x, 120, 'Mistress follows the rotated applied hob');
+near(movedLorna.preferredPosition.y, 302, 'Mistress stands clear of the rotated hob edge');
 near(movedLorna.saucepan.x, 120, 'The saucepan remains on the rotated worktop');
 near(movedLorna.saucepan.y, 268, 'The saucepan follows the applied worktop');
 
@@ -164,7 +164,7 @@ near(movedLorna.saucepan.y, 268, 'The saucepan follows the applied worktop');
   const absent = drawingContext();
   drawFamily(absent, { family });
   assert.ok(!absent.operations.some(operation => operation.kind === 'text'
-    && operation.value.startsWith('PA ·')), 'Characters must not render before collision-safe arrival.');
+    && operation.value.startsWith('GRANDMASTER PA ·')), 'Characters must not render before collision-safe arrival.');
 }
 
 // Grandma changes the existing mess-weighted accounting, without replenishing
@@ -264,7 +264,7 @@ function fixture({ clean = false, solids = [], config: overrides = {} } = {}) {
   const test = fixture();
   const { family, config, context } = test;
   assert.equal(familyActors(family).length, 0, 'Absent characters must not collide or render.');
-  assert.equal(test.flash(), null, 'An absent Pa cannot be recruited.');
+  assert.equal(test.flash(), null, 'An absent Grandmaster Pa cannot be recruited.');
   test.step();
   assert.deepEqual(familyActors(family).map(actor => actor.id), ['pa', 'grandma']);
   assert.ok(config.paSpeed < JAMES_RECRUITMENT.speed && config.paSpeed > 0,
@@ -276,17 +276,17 @@ function fixture({ clean = false, solids = [], config: overrides = {} } = {}) {
   assert.equal(canPaSeeReveal(family, { ...reveal, origin: point(-400, 100) }), false);
   assert.equal(canPaSeeReveal(family, { ...reveal,
     solids: [{ type: 'rect', x: 75, y: 60, width: 1, height: 80 }] }), false,
-  'A wall must block Pa’s attention just as it blocks James’s.');
+  'A wall must block Grandmaster Pa’s attention just as it blocks Master’s.');
   assert.ok(test.flash());
   assert.equal(family.pa.mode, 'reaction');
-  assert.equal(test.flash(), null, 'B recruits Pa once; it does not order his next task.');
+  assert.equal(test.flash(), null, 'B recruits Grandmaster Pa once; it does not order his next task.');
   test.until(() => family.hoover.mode === 'operating');
   assert.equal(test.items.every(item => item.state === 'stored'), true,
-    'Pa must put every rug item in the correct storage before switching the hoover on.');
+    'Grandmaster Pa must put every rug item in the correct storage before switching the hoover on.');
   assert.equal(family.pa.completedCount, 2);
   assert.ok(test.messages.some(message => /Hoover coming on/.test(message)));
   assert.ok(!test.modes.has('pondering') && !test.modes.has('distracted'),
-    'Pa’s reliable work must never enter James’s authored failures.');
+    'Grandmaster Pa’s reliable work must never enter Master’s authored failures.');
   const dirtyStart = family.elapsed;
   test.until(() => family.hoover.mode === 'finished');
   assert.equal(family.hoover.completedCount, 1);
@@ -298,7 +298,7 @@ function fixture({ clean = false, solids = [], config: overrides = {} } = {}) {
   clean.step(); clean.flash();
   clean.until(() => clean.family.hoover.mode === 'operating');
   assert.ok(clean.family.elapsed < dirtyStart - 4,
-    'Clearing the rug before Pa arrives must save meaningful time before hoovering.');
+    'Clearing the rug before Grandmaster Pa arrives must save meaningful time before hoovering.');
   assert.equal(clean.family.pa.completedCount, 0);
   // A later dropped item resets work rather than letting the hoover pass through it.
   Object.assign(test.items[0], { state: 'loose', ownerId: null, position: point(220, 110) });
@@ -308,7 +308,7 @@ function fixture({ clean = false, solids = [], config: overrides = {} } = {}) {
   assert.equal(rugItemsRemaining(family, context.items).length, 1);
 }
 
-// Claim races through Pa's actual autonomous selection, rather than only the
+// Claim races through Grandmaster Pa's actual autonomous selection, rather than only the
 // inventory helper: the losing actor must abandon its stale target safely.
 for (const otherId of ['james', 'player']) {
   const test = fixture();
@@ -325,14 +325,14 @@ for (const otherId of ['james', 'player']) {
   assert.equal(other.carryingId, test.items[0].id);
   assert.equal(test.items[1].state, 'stored');
   assert.equal(test.family.pa.completedCount, 1,
-    'Pa must only count the item he personally claimed and stored.');
+    'Grandmaster Pa must only count the item he personally claimed and stored.');
 }
 
 {
   const test = fixture();
   Object.assign(test.player, test.config.pa.spawn);
   test.advance(2);
-  assert.equal(test.family.pa.arrived, false, 'An occupied entry must defer Pa’s arrival.');
+  assert.equal(test.family.pa.arrived, false, 'An occupied entry must defer Grandmaster Pa’s arrival.');
   assert.equal(test.family.pa.waitingForRoute, true);
   Object.assign(test.player, point(650, 450));
   test.step();
@@ -346,7 +346,7 @@ for (const otherId of ['james', 'player']) {
   test.context.solids.length = 0;
   test.until(() => test.family.pa.completedCount === 2);
   assert.equal(test.family.pa.recruitmentCount, 1,
-    'Removing a route blocker must recover practical work without re-recruiting Pa.');
+    'Removing a route blocker must recover practical work without re-recruiting Grandmaster Pa.');
 }
 
 {
@@ -359,7 +359,7 @@ for (const otherId of ['james', 'player']) {
   test.step();
   assert.equal(test.family.grandma.arrived, true);
   assert.equal(test.family.grandma.mode, 'helping-lorna',
-    'A delayed Grandma still goes to help Lorna after Pa has already been called.');
+    'A delayed Grandma still goes to help Mistress after Grandmaster Pa has already been called.');
 }
 
 {
@@ -461,7 +461,7 @@ for (const fps of [30, 60, 120]) {
   near(test.family.reprieveUsed, 15, 'Even oversized configuration/frames cannot create an unlimited delay');
 }
 
-console.log('Grandma/Pa module PASS: distinct visible characters and Lorna task; shared ownership races; reliable configurable rug clearing; warning, hoover, attack; blocked arrival/routes; bounded pressure reprieve at 30/60/120 fps.');
+console.log('Grandma/Grandmaster Pa module PASS: distinct visible characters and Mistress task; shared ownership races; reliable configurable rug clearing; warning, hoover, attack; blocked arrival/routes; bounded pressure reprieve at 30/60/120 fps.');
 
 function assertActiveCast(game) {
   assert.ok(game.run('Boolean(state.family && state.james && state.girls && state.cats && state.lorna)'));
@@ -484,7 +484,7 @@ for (const fps of [30, 60, 120]) {
   const context = { player:point(1000,1000),items:[],destinations:[],pressureRunning:false,
     canStand:()=>true,planRoute:(_actor,target)=>[{...target}] };
   for(let frame=0;frame<fps;frame++) updateFamily(family,1/fps,context);
-  near(family.pa.x-100,140,`${fps} fps: Pa's unobstructed walking speed`);
+  near(family.pa.x-100,140,`${fps} fps: Grandmaster Pa's unobstructed walking speed`);
   Object.assign(family.pa,{x:100,y:100,recruited:true,mode:'hoovering',route:[],routeTarget:null,approachTarget:null});
   family.hoover.mode='operating';
   for(let frame=0;frame<fps;frame++) updateFamily(family,1/fps,context);
@@ -541,7 +541,7 @@ assert.deepEqual(normal.json('requiredItems().filter(item=>!item.playerOnly).map
 assert.equal(normal.run('requiredItems().length'), 9,
   'The later retrieval contributes one additional required object.');
 assert.equal(normal.run('requiredItems().find(item=>item.playerOnly).state'), 'misplaced',
-  'Pa’s retrieval starts dormant rather than bypassing the opening missions.');
+  'Grandmaster Pa’s retrieval starts dormant rather than bypassing the opening missions.');
 assert.equal(normal.run('state.originalItemCount'), 21,
   'Ordinary play includes twelve library blocks, eight household props and the retrieval object.');
 assert.equal(normal.run('state.furnitureRestoration.jobs.length'), 6,
@@ -553,18 +553,18 @@ assert.equal(normal.run('state.girls.girls.every(girl=>girl.mode==="mischief")')
 assert.equal(normal.run('state.girls.legoStage'), 'packed');
 assert.equal(normal.run('state.girls.lego.length'), 12);
 assert.equal(normal.run('rugItemsRemaining(state.family,state.looseItems).length'), 5,
-  'Ordinary Pa must have useful real rug work, not only a scenario-specific implementation.');
+  'Ordinary Grandmaster Pa must have useful real rug work, not only a scenario-specific implementation.');
 normal.until('state.status === "playing"', 20);
 normal.run('tuning.lornaEnabled=true');
 advanceChecked(normal, 1);
 assert.equal(normal.run('state.family.pa.arrived'), false,
-  'Grandma and Pa must not appear at the start of ordinary play.');
+  'Grandma and Grandmaster Pa must not appear at the start of ordinary play.');
 assert.ok(normal.run('state.tolerance<100'), 'Ordinary configured family play must use live pressure.');
 normal.run('state.timeLeft=0');
 advanceChecked(normal, 0.1);
 assert.equal(normal.run('state.status'), 'playing', 'An elapsed arrival horizon must not become a second failure clock.');
 normal.advance(38.5, 30);
-assert.equal(normal.run('state.family.pa.arrived'), false, 'Ordinary Pa waits for the library task.');
+assert.equal(normal.run('state.family.pa.arrived'), false, 'Ordinary Grandmaster Pa waits for the library task.');
 normal.advance(1, 30);
 assert.equal(normal.run('state.family.pa.arrived||state.family.grandma.arrived'), false,
   'Elapsed time alone cannot bring the parents in before the library task.');
@@ -575,7 +575,7 @@ normal.until('state.girls.legoStage==="out"', 60);
 assert.equal(normal.run('state.status'), 'playing', 'The physical Lego handoff continues without a camera pause.');
 assert.equal(normal.run('state.cameraCue'), null);
 // Seed completed prior Stilton work for this family-arrival fixture. This
-// does not read/skip panels or grant the Pa recruitment exercised below.
+// does not read/skip panels or grant the Grandmaster Pa recruitment exercised below.
 normal.run(`state.girls.lego.forEach(piece=>{piece.tidy=true});
   Object.assign(state.legoChapter,{phase:'complete',currentSubtaskId:null,fartUnlocked:true});
   state.girls.fartUnlocked=true;updateMission(0)`);
@@ -604,12 +604,12 @@ qa.key('b');
 qa.advance(REVEAL_TIME / 2);
 assert.equal(qa.run('state.family.pa.recruited'), false, 'B cannot recruit before its visible reveal.');
 qa.advance(REVEAL_TIME / 2 + 0.02);
-assert.equal(qa.run('state.family.pa.recruited'), true, 'The real correctly aimed B input must recruit Pa.');
+assert.equal(qa.run('state.family.pa.recruited'), true, 'The real correctly aimed B input must recruit Grandmaster Pa.');
 qa.keyUp('b');
 advanceChecked(qa, 37);
-assert.ok(qa.run('state.family.pa.completedCount>=1'), 'Pa must genuinely deliver rug items through the real shared inventory.');
+assert.ok(qa.run('state.family.pa.completedCount>=1'), 'Grandmaster Pa must genuinely deliver rug items through the real shared inventory.');
 assert.equal(qa.run('state.family.grandma.mode'), 'helping-lorna',
-  'Grandma must leave the only entrance and help Lorna in the kitchen after Pa is called.');
+  'Grandma must leave the only entrance and help Mistress in the kitchen after Grandmaster Pa is called.');
 assert.equal(qa.run('state.family.reprieveStarted'), false,
   'The airport taxi alone cannot trigger Grandma’s delay before Broichan calls her.');
 assert.equal(qa.run(`(() => {
@@ -621,7 +621,7 @@ assert.equal(qa.run(`(() => {
 })()`), true, 'Broichan needs a collision-clear kitchen position from which to call Grandma.');
 qa.key('b'); qa.advance(REVEAL_TIME + 0.04); qa.keyUp('b');
 assert.equal(qa.run('state.family.grandma.calledForGuests'), true,
-  'The real bum-tache reveal must call Grandma while she is helping Lorna.');
+  'The real bum-tache reveal must call Grandma while she is helping Mistress.');
 assert.ok(qa.run('state.cats.cats.some(cat=>cat.activityCount>0)'),
   'The deterministic snapshot must include real cat activity, not only initial placements.');
 const runtimeSnapshot = game => game.json('({family:state.family,cats:state.cats,girls:state.girls,james:state.james,lorna:state.lorna,items:state.looseItems,tolerance:state.tolerance})');
@@ -635,7 +635,7 @@ qa.run(`(() => {const grandma=state.family.grandma;
   Object.assign(state.player,{x:grandma.x+15,y:grandma.y+56,facing:{x:-0.26,y:-0.96},velocity:{x:0,y:0},action:null});})()`);
 qa.key('b'); qa.advance(REVEAL_TIME + 0.04); qa.keyUp('b');
 assert.deepEqual(runtimeSnapshot(qa), firstTrace,
-  'Restarting QA must reproduce family, James, all girls, all cats, items and pressure after real autonomous work.');
+  'Restarting QA must reproduce family, Master, all girls, all cats, items and pressure after real autonomous work.');
 
 for (let batch = 0; batch < 60 && qa.run('state.family.hoover.mode') !== 'operating'; batch += 1) advanceChecked(qa, 1);
 assert.equal(qa.run('state.family.hoover.mode'), 'operating');
@@ -675,10 +675,10 @@ advanceChecked(qa, 0.2);
 assert.ok(qa.run('state.tolerance') < afterChat, 'Mess-driven pressure resumes when Grandma finishes chatting.');
 qa.run('updateHud()');
 assert.equal(qa.element('#family-readout').dataset.hoover, 'finished');
-assert.match(qa.element('#family-readout').textContent, /Lorna’s parents/);
+assert.match(qa.element('#family-readout').textContent, /Mistress’s parents/);
 assert.match(qa.element('#family-readout').textContent, /Granny and Grandpa.*airport taxi/);
 
-console.log('Grandma/Pa runtime PASS: later ordinary arrival, eight-item objective and live all-cast pressure; real B timing; collision/ownership audit; deterministic reset after work; warning and time-costing attack; bounded inspection conversation; pause and HUD.');
+console.log('Grandma/Grandmaster Pa runtime PASS: later ordinary arrival, eight-item objective and live all-cast pressure; real B timing; collision/ownership audit; deterministic reset after work; warning and time-costing attack; bounded inspection conversation; pause and HUD.');
 
 // Compose the existing reading encounter with the ordinary family systems by
 // configuration. This is deliberately a test assembly, not a new level/route.
@@ -700,7 +700,7 @@ combined.key('f');
 combined.advance(FART_EMIT_TIME + 0.04);
 combined.keyUp('f');
 assert.equal(combined.run('state.girls.girls.every(girl=>girl.mode==="reacting")'), true,
-  'The real F interaction must still reach all three girls with family, James and all cats active.');
+  'The real F interaction must still reach all three girls with family, Master and all cats active.');
 advanceChecked(combined, 14);
 assert.equal(combined.run('state.girls.girls.every(girl=>girl.leftPlayArea)'), true,
   'All three girls must actually leave the play area after their visible reaction.');
@@ -708,7 +708,7 @@ assert.ok(combined.run('roomItemsRemaining(state.girls)<10'),
   'The full mixed cast must still let the girls reach bedrooms and reduce the tidy objective.');
 assert.equal(combined.run('state.family.pa.arrived'), true);
 
-// Reposition only test inputs; Pa still reacts through the same actual B path.
+// Reposition only test inputs; Grandmaster Pa still reacts through the same actual B path.
 combined.run('Object.assign(state.player,state.family.config.playerSpawn,{facing:{...state.family.config.playerFacing},velocity:{x:0,y:0},action:null})');
 advanceChecked(combined, 0.1);
 combined.key('b'); combined.advance(REVEAL_TIME + 0.04); combined.keyUp('b');
@@ -744,7 +744,7 @@ advanceChecked(combined, 0.2);
 combined.keyUp('t');
 const afterSweep = combined.json('({x:state.girls.lego[0].x,y:state.girls.lego[0].y})');
 assert.ok(distance(beforeSweep, afterSweep) > 0,
-  'Physical Lego sweeping must stay active while Pa and James independently tidy.');
+  'Physical Lego sweeping must stay active while Grandmaster Pa and Master independently tidy.');
 assert.ok(combined.run('legoRemaining(state.girls)') > 0,
   'The physical sweep should leave Lego for the Lucy-call prerequisite check.');
 combined.run('state.girls.lego.forEach(piece=>{piece.tidy=true})');
@@ -771,7 +771,7 @@ for (let batch = 0; batch < 150 && combined.run('state.girls.girls.find(girl=>gi
   advanceChecked(combined, 0.1);
 }
 assert.equal(combined.run('state.girls.girls.find(girl=>girl.id==="lucy").catTask?.targetCatId'), selectedCat,
-  'The real held-C call must lock Dusky after Lego clears while family, James and bedroom work coexist.');
+  'The real held-C call must lock Dusky after Lego clears while family, Master and bedroom work coexist.');
 combined.run('Object.assign(state.player,state.family.config.playerSpawn,{velocity:{x:0,y:0},action:null})');
 for (let batch = 0; batch < 25 && !combined.run('state.cats.cats.find(cat=>cat.id==="reading-room-cat").carriedBy'); batch += 1) {
   advanceChecked(combined, 1);
@@ -808,7 +808,7 @@ advanceChecked(combined, 0.1);
 assert.equal(combined.run('state.girls.cuddledBy'), 'elizabeth',
   'The exact same close approach must remain eligible once the attack lock ends.');
 
-console.log('Grandma/Pa combined-config PASS: real F, bedroom progress, T with physical Lego, held-C Lucy pickup, James/Pa item work, live pressure and reciprocal cuddle/hoover locking in one shared update loop.');
+console.log('Grandma/Grandmaster Pa combined-config PASS: real F, bedroom progress, T with physical Lego, held-C Lucy pickup, Master/Grandmaster Pa item work, live pressure and reciprocal cuddle/hoover locking in one shared update loop.');
 
 // Later roaming mess must grow the existing objective safely even when adding
 // one item would meet the old pressure threshold (28 loose/Lego/room tasks,
@@ -845,7 +845,7 @@ for (const [index, id] of ['elizabeth', 'julia', 'lucy'].entries()) {
   assert.ok(growing.run('state.tolerance') < before.tolerance,
     'Live pressure must continue draining after the later drop.');
 }
-console.log('Grandma/Pa later-mess PASS: all three real drop callbacks grow mixed-cast work past the old threshold without a crash, pressure recharge or horizon change.');
+console.log('Grandma/Grandmaster Pa later-mess PASS: all three real drop callbacks grow mixed-cast work past the old threshold without a crash, pressure recharge or horizon change.');
 
 // Static navigation samples may be cached for the crowded house, but Apply
 // must invalidate them. An actually moved solid must change walkability.
@@ -876,7 +876,7 @@ assert.equal(appliedWalkability.before, true);
 assert.equal(appliedWalkability.actualSolid, true, 'The test must genuinely move a solid onto the former clear sample.');
 assert.equal(appliedWalkability.after, false, 'Navigation must reject the newly occupied sample after furniture Apply.');
 assert.equal(appliedWalkability.familyReset, true);
-console.log('Grandma/Pa furniture PASS: applied-rug dependent routes and static navigation cache invalidation after a real sofa move.');
+console.log('Grandma/Grandmaster Pa furniture PASS: applied-rug dependent routes and static navigation cache invalidation after a real sofa move.');
 
 // Pressure-free play must still win on completion. Check the shared ordinary
 // and family QA paths, including work omitted by the visible loose-item count.
@@ -946,7 +946,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(practice.run('state.family.granny.arrived||state.family.grandpa.arrived'), false);
   near(practice.run('state.family.visitorElapsed'), 0, 'Practice must not bank time against a later taxi deadline');
   near(practice.run('state.tolerance'), 100, 'Practice must not drain pressure');
-  assert.equal(practice.run('state.family.hoover.mode'), 'finished', 'Pa still works and hoovers in practice.');
+  assert.equal(practice.run('state.family.hoover.mode'), 'finished', 'Grandmaster Pa still works and hoovers in practice.');
   practice.run('setLornaEnabled(true); state.debugTimerFrozen=true');
   practice.advance(10, fps);
   near(practice.run('state.family.visitorElapsed'), 0, 'The debug timer freeze also freezes the taxi');
@@ -962,7 +962,7 @@ for (const fps of [30, 60, 120]) {
   practice.advance(0.5, fps);
   assert.equal(practice.run('state.status'), 'failure', 'An untidy house still loses when the active taxi deadline actually arrives.');
 }
-console.log('Family practice PASS: pressure-off and debug freeze pause taxi deadlines without stopping Pa, preserving time through toggles and retaining active-pressure loss at 30/60/120 fps.');
+console.log('Family practice PASS: pressure-off and debug freeze pause taxi deadlines without stopping Grandmaster Pa, preserving time through toggles and retaining active-pressure loss at 30/60/120 fps.');
 
 const unfinishedArrival = await gameHarness('?scenario=grandma-pa');
 unfinishedArrival.run(`(() => {
@@ -1002,7 +1002,7 @@ assert.ok(kissCanvas.operations.some(operation => operation.kind === 'text'
   && String(operation.value).includes('KISSES')));
 assert.ok(kissCanvas.operations.filter(operation => operation.kind === 'stroke').length >= 4,
   'The frantic ending needs several visible tongue strokes.');
-console.log('Grandma/Pa ending PASS: untidy taxi arrival fails, early tidying waits, tidy taxi arrival starts the visible kissing ending.');
+console.log('Grandma/Grandmaster Pa ending PASS: untidy taxi arrival fails, early tidying waits, tidy taxi arrival starts the visible kissing ending.');
 
 const entranceDelay = await gameHarness('?scenario=grandma-pa');
 entranceDelay.key('b'); entranceDelay.advance(REVEAL_TIME + 0.05); entranceDelay.keyUp('b');
@@ -1027,4 +1027,4 @@ entranceDelay.until('state.family.granny.arrived&&state.family.grandpa.arrived',
 assert.equal(entranceDelay.run('state.status'), 'failure', 'Untidy guests enter after the single delay.');
 near(entranceDelay.run('state.family.reprieveUsed'), 15,
   'The actual game charges at most one fifteen-second tolerance reprieve.', 1e-6);
-console.log('Grandma/Pa arrival PASS: ordinary mission-triggered parent cue and real kitchen call delay the QA taxi once without pressure drain.');
+console.log('Grandma/Grandmaster Pa arrival PASS: ordinary mission-triggered parent cue and real kitchen call delay the QA taxi once without pressure drain.');

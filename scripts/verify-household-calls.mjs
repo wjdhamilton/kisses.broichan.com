@@ -47,7 +47,7 @@ async function setup(fps, id = 'lucy') {
   // Render the same mission warning as the browser. Another helper can put
   // away an item in this frame and legitimately replace the ambient message.
   game.run('updateHud()');
-  assert.match(game.element('#mission-hint').textContent, /called James! Hide now/);
+  assert.match(game.element('#mission-hint').textContent, /called Master! Hide now/);
   return game;
 }
 
@@ -65,7 +65,7 @@ for (const fps of [30, 60, 120]) {
     assert.ok(game.run('bedroomSightPoints().length') > 0, 'Entering leaves an exposed rear to tuck under the bed.');
     game.key('s'); game.until('bedroomSightPoints().length===0', 2, fps); game.keyUp('s');
     game.advance(2, fps);
-    assert.deepEqual(game.json('({x:state.james.x,y:state.james.y})'), start, 'James gives the full warning before moving.');
+    assert.deepEqual(game.json('({x:state.james.x,y:state.james.y})'), start, 'Master gives the full warning before moving.');
     assert.equal(game.run('state.bedroomStealth.girlCalls'), 1, 'A call cannot stack or restart the warning.');
     assert.equal(game.run(`state.girls.girls.find(g=>g.id==='${id}').speech`), 'Dad! Broichan’s in the bedrooms!');
     const reportPoint = game.json('state.james.bedroomWatch.report.position');
@@ -83,7 +83,7 @@ for (const fps of [30, 60, 120]) {
       assert.equal(game.run('state.player.forcedReturn'), null, 'Staying hidden must defeat the real response.');
     }
     assert.ok(moved > 400); assert.equal(checked, true);
-    assert.equal(game.run('state.james.bedroomWatch.report'), null, 'James eventually resumes his household work.');
+    assert.equal(game.run('state.james.bedroomWatch.report'), null, 'Master eventually resumes his household work.');
     assert.ok(game.run('state.james.bedroomWatch.callQuietRemaining') > 0);
     assert.equal(game.run('state.tolerance'), pressure, 'The challenge runs without pressure or a new failure clock.');
     assert.equal(game.run('state.lorna.mode'), 'cooking');
@@ -93,7 +93,7 @@ for (const fps of [30, 60, 120]) {
     assert.equal(game.run('state.bedroomStealth.girlAlert'), null);
     assert.equal(game.run('state.james.bedroomWatch'), null);
   }
-  // If Broichan stays on the reported floor, the responding real James sees
+  // If Broichan stays on the reported floor, the responding real Master sees
   // him, speaks, and uses the existing physical catch/drop/return machinery.
   const game = await setup(fps);
   game.run(`{const item=state.looseItems.find(i=>i.id===state.bedroomStealth.config.item.id);

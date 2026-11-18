@@ -9,7 +9,7 @@ export const planPoint = (x, y) => ({ x: 80 + (x - 164) * SOURCE_TO_WORLD, y: 80
 export const planRect = (x, y, width, height) => ({ ...planPoint(x, y), width: width * SOURCE_TO_WORLD, height: height * SOURCE_TO_WORLD });
 const r = planRect;
 const p = planPoint;
-// James corrected the trace: use one wall thickness throughout the greybox.
+// Master corrected the trace: use one wall thickness throughout the greybox.
 // Retain the existing thin corridor partition width; this is not a new claim
 // that the thick dimension-line bands on the PDF are physical wall build-ups.
 export const WALL_THICKNESS_SOURCE = 7;
@@ -70,7 +70,7 @@ export const HOUSE_ARCHITECTURE = {
     wall('master-store-ensuite',266,299,6,60),
     wall('master-fixture-south',218,359,92,10),
     wall('elizabeth-ensuite-east',304,369,6,74),
-    // James confirmed the unlabelled bay is the master bathroom shower.
+    // Master confirmed the unlabelled bay is the master bathroom shower.
     wall('master-shower-south',310,409,78,7),
     wall('elizabeth-corridor-north',218,369,7,89.6),
     wall('elizabeth-corridor-south',218,497.6,7,82.4),
@@ -91,7 +91,7 @@ export const HOUSE_ARCHITECTURE = {
     wall('lucy-corridor-south',218,866.2,7,73.8),
     wall('wing-south',218,940,177,7),
     wall('reading-west',157,937,7,236), wall('reading-south',157,1173,214,7),
-    // Shelf front follows James's 114 cm north aisle; the south end was
+    // Shelf front follows Master's 114 cm north aisle; the south end was
     // previously truncated before the end of the wall on the source plan.
     wall('reading-living-divider',357.635,998.3,13.365,92.2),
     // F01–F03 are recessed shelving with walls flanking their ends. Retain
@@ -122,7 +122,7 @@ export const HOUSE_ARCHITECTURE = {
     door('master-corridor-door','Master / corridor',164,293,39,6,164,293,'north'),
     door('master-store-door','Master store',218,321,6,36,218,357,'west'),
     door('master-ensuite-door','Master en-suite',315,293,37,6,315,293,'north'),
-    // James corrected the plan: use v66 door offsets within the corrected rooms.
+    // Master corrected the plan: use v66 door offsets within the corrected rooms.
     // Elizabeth: 26 old world units below her north wall; Lucy: 22 units.
     // Julia's later browser marker moves her door to the wall centre.
     door('elizabeth-bedroom-door','Elizabeth bedroom',218,458.6,7,39,225,497.6,'east'),
@@ -242,7 +242,7 @@ export const SANITARY_FIXTURES = [
   fixture('lucy-ensuite-basin','Lucy basin','sink',319,744,22,19),
   fixture('lucy-ensuite-toilet','Lucy toilet','toilet',350,744,36,23),
   fixture('lucy-ensuite-shower','Lucy shower','shower',312,769,31,36),
-  // James confirmed the main bathroom differs from the architectural PDF.
+  // Master confirmed the main bathroom differs from the architectural PDF.
   // Restore the v66 fixture arrangement inside the correctly scaled room.
   {...fixture('bathroom-toilet-bowl','Bathroom toilet','toilet',1000.594,1090.459,25.819,34.612),cistern:'north'},
   fixture('bathroom-sink','Bathroom basin','sink',1026.974,1116.959,13.471,18.388),

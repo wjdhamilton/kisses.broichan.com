@@ -1,4 +1,4 @@
-// James's complete seven-page returned worksheet, confirmed as centimetres.
+// Master's complete seven-page returned worksheet, confirmed as centimetres.
 // IDs match FURNITURE_AUDIT.md. Missing dimensions keep their existing values;
 // equal measurements do not merge instances or imply identical designs.
 export const FURNITURE_MEASUREMENTS_CM = Object.freeze({
@@ -52,8 +52,8 @@ export const FURNITURE_MEASUREMENTS_CM = Object.freeze({
 });
 
 // Measured pieces use the same centimetre scale as every room in the house.
-export { UNITS_PER_CM } from './house-plan.js';
-import { UNITS_PER_CM } from './house-plan.js';
+export { UNITS_PER_CM } from './house-plan.js?v=125-character-fart';
+import { UNITS_PER_CM } from './house-plan.js?v=125-character-fart';
 
 // Physical width is across the front. Wall-facing pieces and the dining table
 // have that axis running north-south; it is not always the world's x dimension.

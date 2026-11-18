@@ -1,5 +1,5 @@
 import { claimItem, ownsItem, storeItem } from './item-ownership.js?v=4-target-contact';
-import { canJamesSeeReveal } from './james-recruitment.js?v=35-any-target-angle';
+import { canJamesSeeReveal } from './james-recruitment.js?v=36-character-fart';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { isRoutePending, routePoints } from './navigation-result.js?v=1';
@@ -242,7 +242,7 @@ export function reactPaToReveal(family, context) {
   if (family.grandma.arrived && !family.grandma.calledForGuests
       && ['arriving', 'waiting'].includes(family.grandma.mode)) {
     changeMode(family.grandma, 'to-kitchen');
-    say(family.grandma, 'I’ll help Lorna while you get on with that.', context);
+    say(family.grandma, 'I’ll help Mistress while you get on with that.', context);
   }
   const message = family.config.retrieval?.dialogue?.request
     ?? 'Right, I’ll clear that rug and give it a hoover.';
@@ -275,7 +275,7 @@ export function rugItemsRemaining(family, items = []) {
 }
 
 // Delivery uses the ordinary shared item storage transition. A missing or
-// merely carried object cannot release Pa's hoover, and legacy setups without
+// merely carried object cannot release Grandmaster Pa's hoover, and legacy setups without
 // a retrieval retain their existing rug-only prerequisite.
 export function paRetrievalReady(family, items = []) {
   const itemId = family?.config.retrieval?.itemId;
@@ -346,7 +346,7 @@ function updatePa(family, dt, context) {
   if (pa.mode === 'waiting-for-object') {
     if (retrievalReady || workItems.length) changeMode(pa, 'seeking');
     else {
-      // Pa stays a physical, reachable recipient while Broichan is away. A
+      // Grandmaster Pa stays a physical, reachable recipient while Broichan is away. A
       // newly dropped rug prop interrupts this wait through the same work loop.
       const destination = family.config.pa?.waitPoint ?? family.config.pa?.spawn ?? point(pa);
       moveTo(family, pa, destination, dt, context, speed);
@@ -449,7 +449,7 @@ function updateVisitors(family, dt, context) {
       && moveTo(family, grandma, family.config.grandma.kitchenPoint ?? family.config.grandma.waitPoint, dt, context,
         family.config.visitorSpeed ?? FAMILY_PROTOTYPE.visitorSpeed, 8)) {
     changeMode(grandma, 'helping-lorna');
-    say(grandma, 'Lorna, what can I do to help?', context);
+    say(grandma, 'Mistress, what can I do to help?', context);
   }
   const guestsHere = granny.arrived && grandpa.arrived;
   if (grandma.calledForGuests && grandma.mode === 'helping-lorna') changeMode(grandma, 'to-guests');

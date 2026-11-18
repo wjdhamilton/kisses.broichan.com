@@ -1,5 +1,5 @@
-import { LEVEL_DATA } from './level-data.js';
-import { planPoint as p } from './house-plan.js';
+import { LEVEL_DATA } from './level-data.js?v=126-character-fart';
+import { planPoint as p } from './house-plan.js?v=125-character-fart';
 const sofa = LEVEL_DATA.layers.furniture.find(e=>e.id==='living-grey-sofa').rect;
 const sofaCentre = {x:sofa.x+sofa.width/2,y:sofa.y+sofa.height/2};
 const navigation = Object.freeze({ bounds: { x: 0, y: 0, ...LEVEL_DATA.world }, cellSize: 8 });
@@ -12,19 +12,19 @@ const scatteredItems = Object.freeze([
 // They exercise the same behaviour in three deliberately different spaces.
 export const JAMES_SCENARIOS = Object.freeze({
   passage: Object.freeze({
-    id: "passage", label: "Sofa to library passage", instruction: "James is lying on the grey sofa with his feet west. Wake and recruit him with a visible bum-tache.",
+    id: "passage", label: "Sofa to library passage", instruction: "Master is lying on the grey sofa with his feet west. Wake and recruit him with a visible bum-tache.",
     spawn: sofaCentre, standPoint: {x:sofaCentre.x,y:sofa.y+sofa.height+22}, startLying: true, lyingOnSolidId: "living-grey-sofa", facing: { x: 1, y: 0 },
     playerSpawn: {x:sofaCentre.x-120,y:sofaCentre.y}, playerFacing: { x: 1, y: 0 },
     items: scatteredItems, ponderChance: 0.18, distractionChance: 0.4, navigation,
   }),
   open: Object.freeze({
-    id: "open", label: "Open living room", instruction: "James is crossing the living room. Recruit him, then see how he routes around the furniture.",
+    id: "open", label: "Open living room", instruction: "Master is crossing the living room. Recruit him, then see how he routes around the furniture.",
     spawn: p(465,1068), facing: { x: 1, y: 0 },
     playerSpawn: p(510,1068), playerFacing: { x: -1, y: 0 },
     items: scatteredItems, navigation,
   }),
   wall: Object.freeze({
-    id: "wall", label: "Around the wall", instruction: "The living-room divider blocks the first flash. Go north around its end, then approach James in clear view.",
+    id: "wall", label: "Around the wall", instruction: "The living-room divider blocks the first flash. Go north around its end, then approach Master in clear view.",
     spawn: p(574,1017), facing: { x: 1, y: 0 },
     playerSpawn: p(657,1025), playerFacing: { x: -1, y: 0 },
     items: scatteredItems, navigation,

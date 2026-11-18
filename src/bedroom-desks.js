@@ -1,7 +1,7 @@
-import { UNITS_PER_CM as cm } from './house-plan.js';
+import { UNITS_PER_CM as cm } from './house-plan.js?v=125-character-fart';
 import { localPoint } from './collision-geometry.js?v=2-prepared-colliders';
 
-// James's 10 November sketch: straight sides for 54 cm, then a 16 cm
+// Master's 10 November sketch: straight sides for 54 cm, then a 16 cm
 // rounded front. Its corner radius is a greybox interpretation of the drawn curve.
 export const BEDROOM_DESK = Object.freeze({ widthCm: 76, straightCm: 54, depthCm: 70 });
 const beds = [{ id: 'elizabeth-bunk', name: 'Elizabeth', direction: -1 },

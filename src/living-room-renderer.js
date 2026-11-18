@@ -28,7 +28,7 @@ export function drawLivingRoomFurniture(ctx, { set, time = 0 } = {}) {
       const { width, height } = localShape(ctx, entity, 3);
       ctx.strokeStyle = '#cad1ce'; ctx.lineWidth = 1.4; ctx.stroke();
       // A clean upholstered seam/table rim contrasts with the cross-braced
-      // underside seen before James righted the piece.
+      // underside seen before Master righted the piece.
       if (entity.kind === 'ottoman') {
         ctx.beginPath(); ctx.moveTo(-width * 0.27, 0); ctx.lineTo(width * 0.27, 0); ctx.stroke();
       }

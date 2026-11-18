@@ -543,3 +543,33 @@ input('story-plan-notes','Page exit backup');windowEvents.get('pagehide')();
 assert.equal(createStoryPlanStore(automaticStorage).draft.notes,'Page exit backup');
 await settle();automaticUI.closeEditor();unchangedLive();
 console.log('Story UI PASS: accurate persistent/session-only/error save feedback and dirty/reset/retry, idle editor/preview rendering without DOM or focus churn, accessible task tabs and hierarchy context, numbered intro/completion panel selection and previews, safe drag ordering within task/panel groups, preserved playback/focus/pause, promotion/reparenting/reorder, visible targeted deletion with isolated task content removal, independent save/reload/export/import, empty-plan recovery and keyboard isolation.');
+
+// Old saved writing is displayed with the current character names, without
+// migrating or rewriting either the live store or the independent plan.
+const aliasStore=createStoryStore(null);
+const aliasContent=JSON.parse(JSON.stringify(aliasStore.applied));
+aliasContent.tasks[0].label='James and Lorna visit Pa';
+Object.assign(aliasContent.tasks[0].intro[0],{title:'James',speaker:'Lorna',text:'James calls Pa.'});
+aliasStore.apply(aliasContent);
+const aliasPlan=createStoryPlanStore(null,{legacyContent:aliasContent});
+const aliasDraft=JSON.parse(JSON.stringify(aliasPlan.draft));
+aliasDraft.tasks[0].label='James and Lorna visit Pa';
+aliasDraft.tasks[0].intro=[{...aliasContent.tasks[0].intro[0]}];
+aliasPlan.save(aliasDraft);
+const originalWriting=JSON.stringify({live:aliasStore.applied,plan:aliasPlan.draft});
+const aliasProgress=createStoryProgress();
+const aliasUI=mountStoryUI({document,window:{},store:aliasStore,planStore:aliasPlan,
+  getProgress:()=>aliasProgress,getTaskId:()=>aliasProgress.currentTaskId});
+syncStoryTask(aliasProgress,'rug',aliasStore.applied);aliasUI.render();
+assert.equal($('story-panel-title').textContent,'Master');
+assert.equal($('story-panel-speaker').textContent,'Mistress');
+assert.equal($('story-panel-text').textContent,'Master calls Grandmaster Pa.');
+assert.ok($('story-panel-context').textContent.includes('Master and Mistress visit Grandmaster Pa'));
+assert.equal(JSON.stringify({live:aliasStore.applied,plan:aliasPlan.draft}),originalWriting);
+skipStoryPanels(aliasProgress);aliasUI.render();aliasUI.openEditor();
+assert.equal($('story-edit-text').value,'James calls Pa.','Editor retains the actual saved writing.');
+click('story-preview');
+assert.equal($('story-panel-text').textContent,'Master calls Grandmaster Pa.');
+assert.equal(JSON.stringify({live:aliasStore.applied,plan:aliasPlan.draft}),originalWriting);
+aliasUI.closeEditor();
+console.log('Story name aliases PASS: panels, speaker, context and preview update while raw live/plan writing stays byte-for-byte unchanged.');

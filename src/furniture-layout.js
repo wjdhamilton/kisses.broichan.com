@@ -1,7 +1,7 @@
 // Stable instance IDs F01-F73. Supplied centimetre sizes and identical groups
 // are resolved by furniture-measurements.js; blank sizes remain unchanged except
 // the explicitly requested fitted-run corrections recorded in FURNITURE_AUDIT.md.
-// Placements follow the old greybox plus James's additions and later corrections;
+// Placements follow the old greybox plus Master's additions and later corrections;
 // architectural illustrations are not authority to rearrange the furniture.
 // Four architectural cupboard/store bays remain separately flagged provisional fits.
 export const FIXED_FURNITURE = [
@@ -242,7 +242,7 @@ export const FIXED_FURNITURE = [
     "collides": true,
     "planId": "F72",
     "builtIn": true,
-    "placementNote": "Added at James's marked kitchen face of the bathroom west wall. Fitted along the wall; provisional 58 cm depth matches F51, not a separately supplied measurement."
+    "placementNote": "Added at Master's marked kitchen face of the bathroom west wall. Fitted along the wall; provisional 58 cm depth matches F51, not a separately supplied measurement."
   },
   {
     "id": "kitchen-west-hob-run",
@@ -258,7 +258,7 @@ export const FIXED_FURNITURE = [
     "planId": "F73",
     "builtIn": true,
     "worktopFeature": "hob",
-    "placementNote": "Added at James's marked west kitchen wall between F50 island and F51 south sink run. Provisional 58 cm depth matches F51; length fits the existing gap. The hob symbol is schematic."
+    "placementNote": "Added at Master's marked west kitchen wall between F50 island and F51 south sink run. Provisional 58 cm depth matches F51; length fits the existing gap. The hob symbol is schematic."
   },
   {
     "id": "boot-lobby-shoe-shelf",
@@ -279,7 +279,7 @@ export const FIXED_FURNITURE = [
     "label": "Boot lobby coat hooks",
     "kind": "coat-hooks",
     "visible": false,
-    "placementNote": "Above the boot-lobby bench. Removed from view for now at James's request; retain F58 for later photos.",
+    "placementNote": "Above the boot-lobby bench. Removed from view for now at Master's request; retain F58 for later photos.",
     "rect": {
       "x": 1455.4895833333335,
       "y": 1580.5244161358812,
@@ -330,7 +330,7 @@ export const FIXED_FURNITURE = [
     "collides": false,
     "planId": "F66",
     "builtIn": true,
-    "placementNote": "Built into the south wall, confirmed by James; same footprint rotated east-west."
+    "placementNote": "Built into the south wall, confirmed by Master; same footprint rotated east-west."
   },
   {
     "id": "utility-sink-run",
@@ -653,7 +653,7 @@ export const MOVABLE_FURNITURE = [
     "collides": true,
     "planId": "F27",
     "identicalTo": "F06",
-    "placementNote": "Centred on the midpoint of the rug east edge, as marked by James."
+    "placementNote": "Centred on the midpoint of the rug east edge, as marked by Master."
   },
   {
     "id": "living-green-loveseat",

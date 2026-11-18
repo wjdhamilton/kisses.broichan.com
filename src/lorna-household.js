@@ -1,11 +1,11 @@
-import { LEVEL_DATA } from './level-data.js?v=125-bedroom-desks';
+import { LEVEL_DATA } from './level-data.js?v=126-character-fart';
 
 // Provisional, grounded in the design's cooking/preparing-for-visitors activity.
 // The saucepan decorates the applied hob; this module adds no furniture or walls.
 export const LORNA_HOUSEHOLD_TASK = Object.freeze({
   id: 'stirring-soup-for-visitors',
   label: 'Cooking',
-  description: 'Lorna is stirring a saucepan of soup for the arriving visitors.',
+  description: 'Mistress is stirring a saucepan of soup for the arriving visitors.',
   provisional: true,
 });
 
@@ -21,7 +21,7 @@ export function createLornaHousehold({ fixedFixtures = LEVEL_DATA.layers.fixedFi
   const preferredPosition = { x: centre.x + cosine * offset, y: centre.y + sine * offset };
   const saucepanOffset = Math.min(rect.width * 0.22, 8);
   return {
-    id: 'lorna-household', label: 'Lorna', radius: 16,
+    id: 'lorna-household', label: 'Mistress', radius: 16,
     ...preferredPosition, ...position,
     facing: facing ?? { x: -cosine, y: -sine },
     preferredPosition,
@@ -50,7 +50,7 @@ function line(context, points, color, width) {
 }
 
 function drawFurnitureRebuke(context, lorna) {
-  const rebuke = lorna.furnitureRebuke;
+  const rebuke = lorna.fartReaction?.remaining > 0 ? lorna.fartReaction : lorna.furnitureRebuke;
   if (!(rebuke?.remaining > 0) || !rebuke.text) return;
   context.font = '700 10px system-ui, sans-serif';
   const lines = [];
@@ -136,7 +136,7 @@ export function drawLornaHousehold(context, { lorna, time = 0 } = {}) {
   context.font = '800 10px system-ui, sans-serif';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  const label = 'LORNA · COOKING';
+  const label = 'MISTRESS · COOKING';
   const width = context.measureText(label).width + 12;
   context.fillStyle = '#6c452e';
   context.beginPath();

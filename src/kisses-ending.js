@@ -49,7 +49,7 @@ export function drawKissesEnding(ctx, width, height, elapsed = 0) {
   ctx.font = '800 23px system-ui, sans-serif';
   ctx.fillText('HOUSE TIDY — KISSES!', 0, -111);
   ctx.font = '600 14px system-ui, sans-serif';
-  ctx.fillText('Lorna and Broichan cannot stop kissing.', 0, 95);
+  ctx.fillText('Mistress and Broichan cannot stop kissing.', 0, 95);
   ctx.fillText('Press R to play again.', 0, 116);
   ctx.restore();
 }

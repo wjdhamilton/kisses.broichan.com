@@ -199,14 +199,14 @@ for (const position of [{ x: -80, y: 0 }, { x: 80, y: 0 }, { x: 0, y: -80 }, { x
   assert.equal(JSON.stringify(manual), emptyManual, 'An exhausted manual supply emits no extra circular effect.');
 }
 
-for (const fps of [30, 60, 120]) {
+for (const fps of [30, 60, 120]) for (const radial of [false, true]) {
   const seated = encounterFor([{ id: 'elizabeth', label: 'Elizabeth', spawn: { x: 80, y: 0 }, roomItems: 0, messDropCount: 0 }]);
   const girl = seated.girls[0];
   Object.assign(girl, { mode: 'seated-on-furniture', leftPlayArea: true,
     seat: { furnitureId: 'seat', point: { x: 80, y: 0 }, approach: { x: 40, y: 0 },
       approaches: [{ x: 40, y: 0 }], elapsed: 0, remaining: 10 } });
   const seatSolid = { id: 'seat', type: 'rect', x: 65, y: -20, width: 30, height: 40 };
-  const result = emitFart(seated, { origin, radial: true, radius: 100, solids: [seatSolid] });
+  const result = emitFart(seated, { origin, radial, direction: { x: 1, y: 0 }, radius: 100, solids: [seatSolid] });
   assert.deepEqual(result.affected, [girl], 'A seated girl can smell the cloud over her own furniture.');
   assert.deepEqual({ x: girl.x, y: girl.y }, { x: 80, y: 0 }, 'The response never teleports a seated girl onto floor.');
   assert.ok(girl.pendingFartReaction);
@@ -236,7 +236,7 @@ for (const fps of [30, 60, 120]) {
   Object.assign(julia, { mode: 'couch-sitting', leftPlayArea: true,
     acrobatics: { approach: { x: 40, y: 0 }, seated: { x: 80, y: 0 }, stand: { x: 40, y: 0 },
       direction: { x: 1, y: 0 }, elapsed: 0, progress: 1, blockedFor: 0 } });
-  assert.deepEqual(emitFart(couch, { origin, radial: true, radius: 100, solids: [seatSolid] }).affected, [julia]);
+  assert.deepEqual(emitFart(couch, { origin, radial, direction: { x: 1, y: 0 }, radius: 100, solids: [seatSolid] }).affected, [julia]);
   assert.deepEqual({ x: julia.x, y: julia.y }, { x: 80, y: 0 }, 'A couch response uses the existing physical exit, never the old instant stand-point move.');
   for (let frame = 0; frame < fps * 2 && julia.mode !== 'reacting'; frame++) {
     const before = { x: julia.x, y: julia.y };
@@ -252,7 +252,7 @@ for (const fps of [30, 60, 120]) {
   Object.assign(walker, { mode: 'approaching-couch', leftPlayArea: true,
     acrobatics: { approach: { x: 40, y: 0 }, seated: { x: 80, y: 0 }, stand: { x: 40, y: 0 },
       direction: { x: 1, y: 0 }, elapsed: 0, progress: 0, blockedFor: 0 } });
-  assert.deepEqual(emitFart(approaching, { origin, radial: true, radius: 100 }).affected, [walker]);
+  assert.deepEqual(emitFart(approaching, { origin, radial, direction: { x: 1, y: 1 }, radius: 100 }).affected, [walker]);
   assert.equal(walker.mode, 'reacting');
   assert.deepEqual({ x: walker.x, y: walker.y }, { x: 30, y: 60 }, 'A floor-level couch approach reacts in place without jumping to a future exit.');
   assert.equal(walker.acrobatics, null);

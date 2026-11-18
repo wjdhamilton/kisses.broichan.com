@@ -18,7 +18,7 @@ export const LEGO_STILTON_STORY_CONTENT = {
           "id": "lego-complete",
           "title": "Clear the Lego · complete",
           "speaker": "",
-          "text": "[Placeholder: the Lego is packed away. Grandma and Pa arrive at the east lobby.]",
+          "text": "[Placeholder: the Lego is packed away. Grandma and Grandmaster Pa arrive at the east lobby.]",
           "artwork": "lego"
         }
       ]

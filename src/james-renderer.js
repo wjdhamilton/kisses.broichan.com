@@ -1,4 +1,4 @@
-// James is deliberately a simple overhead greybox human. These drawings never
+// Master is deliberately a simple overhead greybox human. These drawings never
 // move props, change ownership or award progress; the encounter owns all state.
 const TAU = Math.PI * 2;
 export const JAMES_PALETTE = Object.freeze({
@@ -244,7 +244,7 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
   }
 
   // A rounded human head, close hair cap and small forward nose distinguish
-  // James from Broichan without suggesting a finished likeness.
+  // Master from Broichan without suggesting a finished likeness.
   skinEllipse(ctx, 7, 0, 7.8, 7);
   ellipse(ctx, 4, 0, 5.6, 6.5, "#66564b");
   skinEllipse(ctx, 14, 0, 2.2, 2.4);
@@ -279,7 +279,7 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
       james.mode === "after-store" && james.lastCompletedWork === "furniture" ? "FURNITURE RIGHTED" :
         james.mode === 'household-task' ? james.bedroomWatch.config.waypoints[james.bedroomWatch.waypointIndex].activity
           : LABELS[james.mode] ?? "HELPING";
-  const label = `JAMES · ${james.mode === 'returning-to-sofa' ? 'BACK TO THE SOFA'
+  const label = `MASTER · ${james.mode === 'returning-to-sofa' ? 'BACK TO THE SOFA'
     : james.mode === 'climbing-onto-sofa' ? 'CLIMBING ON' : activity}`;
   ctx.font = "800 10px system-ui, sans-serif";
   ctx.textAlign = "center";
@@ -292,7 +292,8 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
   ctx.fillStyle = JAMES_PALETTE.labelText;
   ctx.fillText(label, james.x, james.y + 34.5);
   const rebuke = james.furnitureRebuke;
-  speechBubble(ctx, rebuke?.remaining > 0 ? rebuke.text : james.speechRemaining > 0 ? james.speech : "",
+  speechBubble(ctx, james.fartReaction?.remaining > 0 ? james.fartReaction.text
+    : rebuke?.remaining > 0 ? rebuke.text : james.speechRemaining > 0 ? james.speech : "",
     james.x, james.y - 32, reacting);
   ctx.restore();
 }

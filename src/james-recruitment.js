@@ -95,7 +95,7 @@ export function createJames(config = {}) {
 function sofaPose(james) { return james.sofaRest ?? james.opening; }
 
 // Duty is requested by the household mission, not by an invisible second
-// actor. A pending request lets James finish his physical sofa return first.
+// actor. A pending request lets Master finish his physical sofa return first.
 export function requestJamesBedroomWatch(james, config) {
   if (!james || james.bedroomWatch || !config?.waypoints?.length) return false;
   james.bedroomWatch = {
@@ -194,7 +194,7 @@ function householdYieldPoint(james, blocker, duty, context) {
         y: james.y + (point.y - james.y) * step / steps,
       })).every(inRoutineArea)) continue;
       // Backing up in the middle of a narrow passage still blocks the girl.
-      // The bay must also have a clear parallel lane beside James.
+      // The bay must also have a clear parallel lane beside Master.
       if (![1, -1].some(sign => {
         const lane = { x: point.x + side.x * passingGap * sign,
           y: point.y + side.y * passingGap * sign };
@@ -300,7 +300,7 @@ function updateBedroomWatch(james, dt, context) {
   if (james.mode !== travelMode) changeMode(james, travelMode);
   // Use a nearby clear approach if someone occupies the exact task anchor.
   // Routine jobs stay in their reading-room/corridor area; only an actual
-  // sighting or a girl's report can take James into a bedroom.
+  // sighting or a girl's report can take Master into a bedroom.
   const clearance = duty.config.postClearance ?? 36;
   const approachKey = report ? 'girl-report' : duty.waypointIndex;
   if (duty.approachIndex !== approachKey || !duty.approach || !walkable(james, context, duty.approach)) {
@@ -316,7 +316,7 @@ function updateBedroomWatch(james, dt, context) {
       ?? candidates.sort((a, b) => distance(james, a) - distance(james, b))[0];
     duty.approachIndex = approachKey;
   }
-  // Only a nearby walker waiting specifically for James can interrupt a
+  // Only a nearby walker waiting specifically for Master can interrupt a
   // routine search. Slow searches elsewhere keep their incremental progress.
   if (duty.approach && updateHouseholdYield(james, duty, dt, context, speedScale)) return true;
   const hadSearch = james.routePending || Boolean(navigationStates.get(james)?.search);
@@ -343,7 +343,7 @@ function updateBedroomWatch(james, dt, context) {
       changeMode(james, travelMode);
     }
     if (report) {
-      // A reported sighting goes stale if James cannot make physical progress,
+      // A reported sighting goes stale if Master cannot make physical progress,
       // including repeated failed searches. Ordinary household jobs still keep
       // their unbounded incremental-search/retry contract below the same wall.
       report.blockedFor = james.moving ? 0 : (james.routePending || trafficActive(james))
@@ -900,7 +900,7 @@ function hasFurnitureWorkPoint(job) {
     && Number.isFinite(job.focusPoint?.x) && Number.isFinite(job.focusPoint?.y);
 }
 
-// Furniture stays under the world's ownership: James reaches a real work
+// Furniture stays under the world's ownership: Master reaches a real work
 // point, spends time bracing the piece, then asks the world to perform its
 // collision-checked restoration. A blocked job never strands all his work.
 function updateFurnitureWork(james, dt, context) {
@@ -1067,7 +1067,7 @@ function updateSofaReturn(james, dt, context) {
   }
 }
 
-// A short, pressure-free ordinary-play prologue. James uses the same physical
+// A short, pressure-free ordinary-play prologue. Master uses the same physical
 // route planner and the world's collision-checked furniture restoration as
 // his later autonomous work; this does not recruit him or claim an item.
 export function updateJamesOpening(james, dt, context) {

@@ -1,5 +1,5 @@
 // Story and provisional tuning data. Replacing the prop or its joke requires no
-// changes to carrying, ownership, navigation, sight or Pa's hoover machinery.
+// changes to carrying, ownership, navigation, sight or Grandmaster Pa's hoover machinery.
 import { detectionAt, isInRestrictedRegion } from './restricted-wing.js?v=6-desk-returns';
 
 export function bedroomStealthConfig(level) {
@@ -31,7 +31,7 @@ export function bedroomStealthConfig(level) {
       correctStorageId: 'pa-retrieval', playerOnly: true,
     },
     destination: { id: 'pa-retrieval', actorId: 'pa', offset: { x: 0, y: 0 },
-      label: 'Pa', shortLabel: 'PA', accepts: ['vacuum'], radius: 46 },
+      label: 'Grandmaster Pa', shortLabel: 'GRANDMASTER PA', accepts: ['vacuum'], radius: 46 },
     introduction: { panSeconds: 0.65, holdSeconds: 2.2,
       title: 'THE DYSON • ELIZABETH’S BEDROOM',
       instruction: 'Press C to hide Broichan under highlighted furniture. Use WASD to crawl in and out.',
@@ -64,17 +64,17 @@ export function bedroomStealthConfig(level) {
       request: "I'm no usin' some foreign hoover, Broichan! Away and get me the Dyson",
       waiting: 'I still need the Dyson before I can hoover.',
       delivered: 'That’s the Dyson! Now I can finish the rug and hoover.',
-      title: 'Fetch Pa’s Dyson',
+      title: 'Fetch Grandmaster Pa’s Dyson',
       showLocation: 'Show Dyson',
       hidePrompt: 'C • HIDE HERE',
-      inspectionCue: 'Catch Pa’s eye with B to begin the retrieval inspection. James has jobs in the reading room and back corridor. The girls may call him if they see Broichan.',
-      cue: 'The Dyson is in Elizabeth’s bedroom. Avoid James’s yellow sight cone. Press C at highlighted furniture to hide, then use WASD to crawl in and out.',
-      carrying: 'Take the Dyson back to Pa. Keep out of James’s gaze; Q drops it on clear floor.',
-      recover: 'Sneak back to where the Dyson was dropped, pick it up again and bring it to Pa. Avoid James’s yellow sight cone.',
-      caughtWithItem: 'James spotted Broichan! He drops what was in his mouth and runs back through the doorway. Sneak back for it.',
-      returning: 'James has spotted Broichan. He drops anything in his mouth and runs back through the permitted doorway. Sneak back for the Dyson.',
-      completeTitle: 'Dyson delivered to Pa ✓',
-      complete: 'Pa can hoover once the rug is clear. Tidy the other household clutter while he works; Grandma can help with the visitors.',
+      inspectionCue: 'Catch Grandmaster Pa’s eye with B to begin the retrieval inspection. Master has jobs in the reading room and back corridor. The girls may call him if they see Broichan.',
+      cue: 'The Dyson is in Elizabeth’s bedroom. Avoid Master’s yellow sight cone. Press C at highlighted furniture to hide, then use WASD to crawl in and out.',
+      carrying: 'Take the Dyson back to Grandmaster Pa. Keep out of Master’s gaze; Q drops it on clear floor.',
+      recover: 'Sneak back to where the Dyson was dropped, pick it up again and bring it to Grandmaster Pa. Avoid Master’s yellow sight cone.',
+      caughtWithItem: 'Master spotted Broichan! He drops what was in his mouth and runs back through the doorway. Sneak back for it.',
+      returning: 'Master has spotted Broichan. He drops anything in his mouth and runs back through the permitted doorway. Sneak back for the Dyson.',
+      completeTitle: 'Dyson delivered to Grandmaster Pa ✓',
+      complete: 'Grandmaster Pa can hoover once the rug is clear. Tidy the other household clutter while he works; Grandma can help with the visitors.',
     },
     inspection: {
       playerSpawn: { x: 125, y: 1725 }, playerFacing: { x: 0, y: -1 },
@@ -96,7 +96,7 @@ export function createBedroomStealth(config) {
     girlCalls: 0, girlAlert: null, girlCallCooldowns: {} };
 }
 
-// Girls use the same directional, occluded sight as James. A seated girl's
+// Girls use the same directional, occluded sight as Master. A seated girl's
 // supporting furniture does not blind her, but every other solid still does.
 export function bedroomGirlSighting(girls, player, region, solids, sight, hidden = false, cooldowns = {}, visiblePoints = [player]) {
   if (hidden || player.forcedReturn || !isInRestrictedRegion(player, region)) return null;
@@ -128,8 +128,8 @@ export function bedroomMissionText(mission, player) {
   const dialogue = mission.config.dialogue;
   return { title: mission.phase === 'delivered' ? dialogue.completeTitle : dialogue.title,
     hint: player.forcedReturn?.returnData.watcherId === 'james' ? dialogue.returning
-      : mission.girlAlert?.warningRemaining > 0 ? `${mission.girlAlert.girlLabel} called James! Hide now · ${Math.ceil(mission.girlAlert.warningRemaining)}s · C under highlighted furniture.`
-      : mission.girlAlert ? 'James is coming to where Broichan was seen. Keep hidden or slip out of his sight.'
+      : mission.girlAlert?.warningRemaining > 0 ? `${mission.girlAlert.girlLabel} called Master! Hide now · ${Math.ceil(mission.girlAlert.warningRemaining)}s · C under highlighted furniture.`
+      : mission.girlAlert ? 'Master is coming to where Broichan was seen. Keep hidden or slip out of his sight.'
       : mission.phase === 'delivered' ? dialogue.complete
         : player.carryingId === mission.config.item.id ? dialogue.carrying
           : mission.objectDropped ? dialogue.recover : dialogue.cue };

@@ -1,19 +1,19 @@
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=8-diffuse-ribbon';
 import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=8-auto-scent';
-import { bedroomDeskFurniture } from './bedroom-desks.js?v=1';
-import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
+import { bedroomDeskFurniture } from './bedroom-desks.js?v=2-character-fart';
+import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=4-character-fart';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
 import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=34-stilton";
-import { drawJames } from "./james-renderer.js?v=14-rebuke";
-import { isJamesWatchingBedrooms } from './james-recruitment.js?v=35-any-target-angle';
+import { drawJames } from "./james-renderer.js?v=15-character-fart";
+import { isJamesWatchingBedrooms } from './james-recruitment.js?v=36-character-fart';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
-import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=43-cat-fart";
-import { drawCats } from "./cat-renderer.js?v=13-cat-fart";
-import { drawFamily } from "./family-renderer.js?v=5-rebuke";
-import { drawLornaHousehold } from "./lorna-household.js?v=2-rebuke";
-import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=2-opening-sofa";
-import { drawKissesEnding } from "./kisses-ending.js?v=1";
+import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=44-character-fart";
+import { drawCats } from "./cat-renderer.js?v=14-character-fart";
+import { drawFamily } from "./family-renderer.js?v=6-character-fart";
+import { drawLornaHousehold } from "./lorna-household.js?v=3-character-fart";
+import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=3-character-fart";
+import { drawKissesEnding } from "./kisses-ending.js?v=2-character-fart";
 
 const MATERIALS = {
   carpet: "#a9a7a2",
@@ -376,7 +376,7 @@ export function createSceneRenderer(runtime) {
       context.fill();
       context.font = "800 10px system-ui, sans-serif";
       context.textAlign = "left";
-      context.fillText("LORNA • PATROL", watcherState.position.x + 14, watcherState.position.y + 4);
+      context.fillText("MISTRESS • PATROL", watcherState.position.x + 14, watcherState.position.y + 4);
       context.restore();
     }
   }

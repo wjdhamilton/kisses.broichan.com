@@ -11,7 +11,7 @@
 - Module URL versions were updated together so existing browser caches load the shared dependency graph. Other small character/renderer/mission changes are imports only.
 - The shared harness can load a specified real entry point for differential checks. Its DOM fixture now honours native `classList.toggle(name, force)` semantics; a regression verifies repeated HUD updates.
 
-No actor route algorithm, movement sampling, tuning, tolerance, scenario, furniture placement, house geometry, artwork or audio was changed. James's incremental planner and the other actors' sampled planners retain their different contracts. Family traversal still performs both its 2-unit samples and the production callback's 3-unit samples; live actor checks remain live.
+No actor route algorithm, movement sampling, tuning, tolerance, scenario, furniture placement, house geometry, artwork or audio was changed. Master's incremental planner and the other actors' sampled planners retain their different contracts. Family traversal still performs both its 2-unit samples and the production callback's 3-unit samples; live actor checks remain live.
 
 Files changed:
 
@@ -32,7 +32,7 @@ Machine: Apple M5 Max, 18 logical CPUs, macOS arm64, Node v26.8.1. All six basel
 | --- | ---: | ---: | ---: |
 | All 28, 1 worker | 35.114 s (34.725–35.160) | 17.535 s (17.480–17.683) | 50.1% |
 | All 28, 3 workers | 19.992 s (19.854–20.054) | 6.782 s (6.779–6.782) | 66.1% |
-| Grandma/Pa, one worker | 18.878 s | 5.589 s | 70.4% |
+| Grandma/Grandmaster Pa, one worker | 18.878 s | 5.589 s | 70.4% |
 
 Every check passed in every recorded run. A separate final default runner run passed all 28 in 6.753 seconds. Short-check differences include startup/noise; this does not claim every individual check gets faster. Raw repeats and exit codes are in [refactor-timings.json](refactor-timings.json).
 
@@ -71,7 +71,7 @@ Every check passed in every recorded run. A separate final default runner run pa
 
 ## Profiling: setup versus simulation
 
-Node's built-in CPU profiler and a temporary VM-call timing probe ran the unchanged Grandma/Pa script against the archived baseline and final build. These instrumented runs are separate from acceptance timings. Each still creates 17 real games. Grouped phase elapsed times:
+Node's built-in CPU profiler and a temporary VM-call timing probe ran the unchanged Grandma/Grandmaster Pa script against the archived baseline and final build. These instrumented runs are separate from acceptance timings. Each still creates 17 real games. Grouped phase elapsed times:
 
 | Work | Before | After | Calls |
 | --- | ---: | ---: | ---: |
@@ -98,18 +98,18 @@ node --cpu-prof --cpu-prof-dir=/tmp scripts/verify-grandma-pa.mjs
 
 - Every existing `scripts/verify-*.mjs` file is byte-for-byte unchanged against `734730a`; all 28 checks pass sequentially and through the bounded runner. Full journeys, all-actor coexistence and all existing frame-rate checks remain.
 - `collision-world.test.mjs` adds 137,952 exact original-arithmetic comparisons and 1,200 accepted-layout comparisons. It covers tangencies and adjacent floating-point values, rotated/elliptical geometry, ignored IDs, original/duplicate order, invalid inputs, push/pop, replacements and explicit geometry/navigation invalidation.
-- `refactor-equivalence.test.mjs` loads the actual archived `734730a` modules and current modules through isolated real-game harnesses. Across ordinary/girls/cats/Grandma–Pa at 30/60/120 fps, 96 checkpoints compare complete serialisable state, solids/furniture, 26 validated HUD elements and canvas operations after idle, movement, fart, reveal, Space, pause and Restart. Only this differential comparison fixes the planner clock; the original full suite keeps normal production timing and actor checks. Explicit actor seeds and scripted rolls remain authoritative.
+- `refactor-equivalence.test.mjs` loads the actual archived `734730a` modules and current modules through isolated real-game harnesses. Across ordinary/girls/cats/Grandma–Grandmaster Pa at 30/60/120 fps, 96 checkpoints compare complete serialisable state, solids/furniture, 26 validated HUD elements and canvas operations after idle, movement, fart, reveal, Space, pause and Restart. Only this differential comparison fixes the planner clock; the original full suite keeps normal production timing and actor checks. Explicit actor seeds and scripted rolls remain authoritative.
 - `presentation.test.mjs` adds input/HUD contract checks for live state replacement, form focus, Space ownership, held/repeat actions, pause/editor gating, pointer/blur cleanup, settings, carried items and actor telemetry. Existing real-game integration tests remain. Runner and harness regressions pass, including focused selection, intentional failures, continued checks and nonzero status.
 - Independent source review confirmed 56 extracted function bodies unchanged after normalising bindings/formatting, and unchanged girls public exports. The complete diff was reviewed and `git diff --check` passes.
 - Accepted layout JSON and embedded default, furniture/level/house data, styles, artwork and audio files have no diff.
 
-Browser smoke used a new background internal-browser tab at `http://127.0.0.1:4173/`. The served HTML and game source hashes matched local files before inspection; the loaded module URL was `game.js?v=181-runtime-refactor`. Ordinary movement/actions/Controls/Restart rendered correctly; all girls reacted and began their real room routes; held-Space selected Columbo and sent Lucy to him; Pa recruited, completed his rug work and finished hoovering while Grandma travelled to help Lorna. All three cats and household actors retained their normal coexistence setup. No browser errors/warnings were reported. Safari, existing play sessions, saved furniture drafts and settings were left intact; only agent-created tabs were used and closed. These are smoke checks, not a full manual end-to-end completion or browser FPS benchmark.
+Browser smoke used a new background internal-browser tab at `http://127.0.0.1:4173/`. The served HTML and game source hashes matched local files before inspection; the loaded module URL was `game.js?v=181-runtime-refactor`. Ordinary movement/actions/Controls/Restart rendered correctly; all girls reacted and began their real room routes; held-Space selected Columbo and sent Lucy to him; Grandmaster Pa recruited, completed his rug work and finished hoovering while Grandma travelled to help Mistress. All three cats and household actors retained their normal coexistence setup. No browser errors/warnings were reported. Safari, existing play sessions, saved furniture drafts and settings were left intact; only agent-created tabs were used and closed. These are smoke checks, not a full manual end-to-end completion or browser FPS benchmark.
 
 ## Invalidation and remaining limits
 
 The index owns immutable static snapshots. Restart, Apply and mission repairs explicitly rebuild it and clear navigation results. Array replacement and push/pop are detected automatically. Future in-place edits or same-length replacement/reordering must call `rebuild()`; the public raw shape query still reads moved fields immediately. Live actors are never included in a stale static cache. Candidate caches are bounded.
 
-Grandma/Pa remains the longest check. Live actor enumeration/avoidance, floor checks and repeated path sampling now account for much of its cost; safely caching those needs separate evidence about membership changes during updates. The simulation coordinator and James's planner remain substantial modules. This refactor keeps their timing and collision contracts rather than pursuing a broader behaviour rewrite. Browser/GPU frame-rate improvements were not measured.
+Grandma/Grandmaster Pa remains the longest check. Live actor enumeration/avoidance, floor checks and repeated path sampling now account for much of its cost; safely caching those needs separate evidence about membership changes during updates. The simulation coordinator and Master's planner remain substantial modules. This refactor keeps their timing and collision contracts rather than pursuing a broader behaviour rewrite. Browser/GPU frame-rate improvements were not measured.
 
 Validation commands:
 

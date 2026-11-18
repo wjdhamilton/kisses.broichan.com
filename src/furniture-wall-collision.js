@@ -1,4 +1,4 @@
-import { furnitureOrigin, positionedFurniture } from './furniture-placements.js';
+import { furnitureOrigin, positionedFurniture } from './furniture-placements.js?v=115-character-fart';
 
 const EPSILON = 1e-8;
 const dot = (a, b) => a.x * b.x + a.y * b.y;

@@ -1,7 +1,7 @@
 import { entityCollider, circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
-import { furnitureBounds, furnitureOrigin, positionedFurniture } from './furniture-placements.js';
+import { furnitureBounds, furnitureOrigin, positionedFurniture } from './furniture-placements.js?v=115-character-fart';
 
-// These pieces have no crawl spaces. Cats avoid damaged pieces until James
+// These pieces have no crawl spaces. Cats avoid damaged pieces until Master
 // restores them. Homes come from the applied layout; the aftermath is per-run.
 export const LIVING_ROOM_FURNITURE_IDS = Object.freeze([
   'living-ottoman', 'living-nesting-table-large', 'living-nesting-table-small',
@@ -172,12 +172,12 @@ export function createLivingRoomFurniture({ furniture, solids = [], isFloorClear
     if (sofa) {
       // The accepted sofa footprint and its crawl-space geometry stay put.
       // Its visible underside is righted in the pre-play moment, not counted
-      // as one of the six furniture jobs left for the player and James.
+      // as one of the six furniture jobs left for the player and Master.
       const obstacles = otherSolids(set.runtimeFurniture, solids, sofa.id);
       const sofaCentre = centre(sofa);
       const side = point => point.x > sofaCentre.x + 30 ? 0
         : point.x < sofaCentre.x - 30 ? 1 : point.y < sofaCentre.y ? 2 : 3;
-      // James will use one of these points to right the sofa, climb on, and
+      // Master will use one of these points to right the sofa, climb on, and
       // later descend when recruited. Keep the crawl entrance and exit clear.
       const approaches = workPoints(sofa, sofa, obstacles, isFloorClear)
         .filter(point => !openingCrawlZone || !circleTouchesSolid(point.x, point.y, WORK_RADIUS + 12,

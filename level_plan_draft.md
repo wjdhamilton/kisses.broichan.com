@@ -198,7 +198,7 @@ Draft structure from south to north:
 
 ## Gameplay / Camera Priorities
 
-- Broichan is the playable character; Lorna is a non-player character represented through the pressure system described in `game_design.md`.
+- Broichan is the playable character; Mistress is a non-player character represented through the pressure system described in `game_design.md`.
 - Use a directly overhead camera and preserve clear WASD navigation routes for Broichan.
 - Broichan's bed should be readable from the main living/dining approach and suitable as a named spawn/rest location.
 - Floor transitions should help orientation: wood corridor to brick, brick to dark glazed brick, wood corridor to carpeted bedrooms.

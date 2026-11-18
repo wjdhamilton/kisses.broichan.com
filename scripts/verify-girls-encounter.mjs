@@ -1205,7 +1205,8 @@ assert.equal(canCallLucy(catEncounter, compactCats, callingPlayer), true);
 assert.equal(beginLucyCall(catEncounter, compactCats, callingPlayer), true);
 updateGirls(catEncounter, CAT_PROTOTYPE.lucyCallHold / 2,
   { cats: compactCats, player: callingPlayer, callHeld: true, solids: [], isWalkable: () => true });
-assert.equal(catEncounter.girls.find(girl => girl.id === 'lucy').mode, 'tidying');
+assert.equal(catEncounter.girls.find(girl => girl.id === 'lucy').mode, 'reacting',
+  'A tidying girl also reacts before a later Lucy call commits.');
 updateGirls(catEncounter, 0.01,
   { cats: compactCats, player: callingPlayer, callHeld: false, solids: [], isWalkable: () => true });
 assert.equal(catEncounter.lucyCall, null, 'Releasing C early must cancel the appeal.');

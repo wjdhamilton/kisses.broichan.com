@@ -1,9 +1,9 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=60-cat-fart';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=62-character-fart';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
-import { addFurniturePath } from './cat-renderer.js?v=13-cat-fart';
-import { furnitureVisualLayer } from './cat-occlusion.js?v=8-cat-fart';
-import { furnitureBounds } from './furniture-placements.js?v=114-bedroom-desks';
+import { addFurniturePath } from './cat-renderer.js?v=14-character-fart';
+import { furnitureVisualLayer } from './cat-occlusion.js?v=9-character-fart';
+import { furnitureBounds } from './furniture-placements.js?v=115-character-fart';
 
 export const GIRL_PALETTES = Object.freeze({
   elizabeth: Object.freeze({ clothing: '#6f8fd8', accent: '#d9e3ff', hair: '#8b5a3c' }),

@@ -1,9 +1,9 @@
 # Kisses — greybox layout refresh instruction
 
-> Historical v66 record. The 11 September architectural-plan correction supersedes its geometry/source assumptions. Current authority: `floor_plan.pdf` with James's bedroom-door, main-bathroom and kitchen exceptions in `FURNITURE_AUDIT.md`; current implementation and review: `src/house-plan.js` and `FURNITURE_AUDIT.md`.
+> Historical v66 record. The 11 September architectural-plan correction supersedes its geometry/source assumptions. Current authority: `floor_plan.pdf` with Master's bedroom-door, main-bathroom and kitchen exceptions in `FURNITURE_AUDIT.md`; current implementation and review: `src/house-plan.js` and `FURNITURE_AUDIT.md`.
 
 
-Copy the following into the separate layout-refresh task. Intended task setting: Ultra reasoning, normal speed, as requested by James. This document does not change task settings itself.
+Copy the following into the separate layout-refresh task. Intended task setting: Ultra reasoning, normal speed, as requested by Master. This document does not change task settings itself.
 
 ---
 

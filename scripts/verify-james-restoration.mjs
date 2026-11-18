@@ -22,7 +22,7 @@ function fixture(jobs, config = {}) {
     restoreFurniture(piece, actor) {
       assert.ok(Math.hypot(actor.x - piece.position.x, actor.y - piece.position.y) <= 3.0001,
         'Restoration must occur only at the physical work point.');
-      assert.equal(piece.progress, 1, 'James must spend the requested work time first.');
+      assert.equal(piece.progress, 1, 'Master must spend the requested work time first.');
       calls.push(piece.id);
       piece.restored = true;
       return true;
@@ -32,15 +32,15 @@ function fixture(jobs, config = {}) {
     const before = point(james.x, james.y);
     updateJames(james, 1 / 60, context);
     assert.ok(Math.hypot(james.x - before.x, james.y - before.y) <= 105 / 60 + 0.001,
-      'Working James must never teleport.');
+      'Working Master must never teleport.');
     for (const solid of context.solids) {
       if (james.onSofaPhone && solid.id === james.sofaRest?.sofaId) continue;
       assert.equal(circleTouchesSolid(james.x, james.y, james.radius - 0.001, solid), false,
-        'Working James must not pass through furniture or walls.');
+        'Working Master must not pass through furniture or walls.');
     }
     for (const actor of [context.player, ...context.dynamicActors]) {
       assert.ok(Math.hypot(james.x - actor.x, james.y - actor.y) >= james.radius + actor.radius - 0.001,
-        'Working James must not pass through living actors.');
+        'Working Master must not pass through living actors.');
     }
   };
   const until = (predicate, seconds = 30) => {
@@ -81,7 +81,7 @@ function fixture(jobs, config = {}) {
   assert.equal(f.james.completedCount, 1);
   assert.equal(f.james.distractionCount, 1);
 }
-console.log('James furniture sequence PASS: physical timed work, nearest-first priority, one configured phone interruption and item work afterwards.');
+console.log('Master furniture sequence PASS: physical timed work, nearest-first priority, one configured phone interruption and item work afterwards.');
 
 // A worst-case phone roll must still let Broichan leave: three uninterrupted
 // repairs, at most one interruption, then independent completion after B.
@@ -106,10 +106,10 @@ for (const roll of [0, 0.119, 0.12, 0.999]) {
     'Even a continually bad roll cannot cause a second work interruption.');
   assert.equal(f.james.distractionCount, 1 + f.james.workDistractionCount);
 }
-console.log('James focus PASS: three uninterrupted repairs, 12% roll boundary, one work pause maximum, B recovery and independent completion away from Broichan.');
+console.log('Master focus PASS: three uninterrupted repairs, 12% roll boundary, one work pause maximum, B recovery and independent completion away from Broichan.');
 
 // A moving actor and wall both participate in the existing navigation, and
-// another helper can claim a loose object while James is occupied elsewhere.
+// another helper can claim a loose object while Master is occupied elsewhere.
 {
   const piece = job('Chair', 360, 100);
   const f = fixture([piece]);
@@ -124,7 +124,7 @@ console.log('James focus PASS: three uninterrupted repairs, 12% roll boundary, o
   assert.equal(f.james.carryingId, null);
   assert.ok(f.james.travelledDistance > 300, 'Furniture work must route around the wall.');
 }
-console.log('James furniture collision/ownership PASS: detours clear walls and actors while another helper retains its claimed item.');
+console.log('Master furniture collision/ownership PASS: detours clear walls and actors while another helper retains its claimed item.');
 
 // No completion credit is given until the world accepts the placement. A
 // blocked final pose gets a bounded retry, then another job, then a later retry.
@@ -151,11 +151,11 @@ console.log('James furniture collision/ownership PASS: detours clear walls and a
   assert.equal(f.james.restoredFurnitureCount, 2);
   assert.deepEqual(f.calls, [next.id, blocked.id]);
 }
-console.log('James furniture placement PASS: rejected geometry receives no credit, asks for space, works elsewhere and retries.');
+console.log('Master furniture placement PASS: rejected geometry receives no credit, asks for space, works elsewhere and retries.');
 
-// Two rejected furniture moves must lead James to clear a real loose object.
+// Two rejected furniture moves must lead Master to clear a real loose object.
 // Otherwise their cooldowns can alternate indefinitely while the blocker
-// remains where it fell, even though James is meant to be useful help.
+// remains where it fell, even though Master is meant to be useful help.
 {
   const first = job('Ottoman', 145, 100);
   const second = job('Small table', 260, 100);
@@ -169,7 +169,7 @@ console.log('James furniture placement PASS: rejected geometry receives no credi
   assert.equal(f.james.restoredFurnitureCount, 0);
   assert.equal(first.restored || second.restored, false);
 }
-console.log('James blocked-cycle PASS: multiple rejected moves lead to a useful loose-item delivery.');
+console.log('Master blocked-cycle PASS: multiple rejected moves lead to a useful loose-item delivery.');
 
 // A furniture-focused mission keeps an unrelated distant item from turning
 // a temporary blocked chair into a whole-house detour.
@@ -184,14 +184,14 @@ console.log('James blocked-cycle PASS: multiple rejected moves lead to a useful 
   f.flash();
   f.until(() => f.james.furnitureDeferredSinceItem.has(chair.id));
   for (let frame = 0; frame < 180; frame += 1) f.step();
-  assert.equal(f.items[0].state, 'loose', 'James must stay with the chair instead of chasing a distant item.');
+  assert.equal(f.items[0].state, 'loose', 'Master must stay with the chair instead of chasing a distant item.');
   blocked = false;
   f.until(() => chair.restored);
 }
-console.log('James local retry PASS: furniture work waits for a temporary block instead of sending him across the house.');
+console.log('Master local retry PASS: furniture work waits for a temporary block instead of sending him across the house.');
 
 // A genuinely unreachable work point is skipped. Changing the house geometry
-// lets the same job recover without recreating James or discarding the mission.
+// lets the same job recover without recreating Master or discarding the mission.
 {
   const sealed = job('Table', 165, 100);
   const reachable = job('Chair', 100, 280);
@@ -204,7 +204,7 @@ console.log('James local retry PASS: furniture work waits for a temporary block 
   f.context.geometryRevision = 1;
   f.until(() => sealed.restored);
 }
-console.log('James furniture recovery PASS: unreachable jobs are deferred and recover after geometry changes.');
+console.log('Master furniture recovery PASS: unreachable jobs are deferred and recover after geometry changes.');
 
 // A custom house layout may leave no approach at all. That is pending work,
 // not a NaN route or a reason to stop collecting reachable loose objects.
@@ -225,7 +225,7 @@ console.log('James furniture recovery PASS: unreachable jobs are deferred and re
   f.until(() => missing.restored);
   assert.equal(invalid.restored, false);
 }
-console.log('James missing-approach PASS: inaccessible custom jobs stay pending while loose items are stored, then recover when a work point exists.');
+console.log('Master missing-approach PASS: inaccessible custom jobs stay pending while loose items are stored, then recover when a work point exists.');
 
 // Even an externally recovered seeking mode cannot take a furniture job with
 // an owned item in his hands; it must finish the delivery first.
@@ -245,7 +245,7 @@ console.log('James missing-approach PASS: inaccessible custom jobs stay pending 
   assert.equal(f.james.carryingId, null);
   assert.equal(f.james.completedCount, 1);
 }
-console.log('James occupied-hands PASS: recovery preserves item ownership and delivery before restoration.');
+console.log('Master occupied-hands PASS: recovery preserves item ownership and delivery before restoration.');
 
 // The renderer must visibly distinguish working hands/stance from item pickup.
 {
@@ -260,11 +260,11 @@ console.log('James occupied-hands PASS: recovery preserves item ownership and de
   james.mode = 'restoring';
   james.speechRemaining = 0;
   drawJames(ctx, { james, time: 0 });
-  assert.ok(texts.includes('JAMES · RIGHTING FURNITURE'));
+  assert.ok(texts.includes('MASTER · RIGHTING FURNITURE'));
   assert.ok(hands.some(hand => hand.x === 23 && hand.y === -10));
   assert.ok(hands.some(hand => hand.x === 23 && hand.y === 10));
 }
-console.log('James furniture drawing PASS: braced hands and furniture-specific activity label.');
+console.log('Master furniture drawing PASS: braced hands and furniture-specific activity label.');
 
 {
   const done = { ...job('Done', 145, 100), restored: true };
@@ -279,7 +279,7 @@ console.log('James furniture drawing PASS: braced hands and furniture-specific a
   assert.equal(f.james.completedCount, 1, 'A final furniture change cannot abandon an already-owned delivery.');
   f.context.dynamicActors = sofa.exitCandidates.map((point,index)=>({ ...point,id:`block-${index}`,radius:17 }));
   for(let frame=0;frame<120;frame++) f.step();
-  assert.equal(f.james.sofaRest.complete, false, 'Blocked sofa approaches must not teleport James into his seat.');
+  assert.equal(f.james.sofaRest.complete, false, 'Blocked sofa approaches must not teleport Master into his seat.');
   assert.equal(f.james.waitingForPath, true);
   f.context.dynamicActors = [];
   f.until(() => f.james.sofaRest.complete);
@@ -288,7 +288,7 @@ console.log('James furniture drawing PASS: braced hands and furniture-specific a
   assert.deepEqual(point(f.james.x,f.james.y), sofa.seatPoint);
   f.items.push({ ...f.items[0],id:'later',state:'loose',ownerId:null,position:point(420,300) });
   for(let frame=0;frame<180;frame++) f.step();
-  assert.equal(f.items[1].state, 'loose', 'Later clutter must not restart James’s item fallback.');
+  assert.equal(f.items[1].state, 'loose', 'Later clutter must not restart Master’s item fallback.');
   assert.equal(f.james.completedCount, 1);
 }
-console.log('James sofa return PASS: finish owned delivery, wait at blocked approaches, recover physically, climb onto the sofa and leave later clutter for Broichan.');
+console.log('Master sofa return PASS: finish owned delivery, wait at blocked approaches, recover physically, climb onto the sofa and leave later clutter for Broichan.');

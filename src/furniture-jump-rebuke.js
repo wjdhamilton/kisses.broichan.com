@@ -1,6 +1,6 @@
-import { containsFurniturePoint } from './furniture-placements.js';
+import { containsFurniturePoint } from './furniture-placements.js?v=115-character-fart';
 import { entityCollider, localPoint } from './collision-geometry.js?v=3-swept-circles';
-import { furnitureVisualLayer } from './cat-occlusion.js';
+import { furnitureVisualLayer } from './cat-occlusion.js?v=9-character-fart';
 import { isSightBlocked } from './visibility.js?v=1';
 
 // Greybox height and witness tuning remain provisional, independently of the

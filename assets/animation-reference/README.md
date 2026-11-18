@@ -31,7 +31,7 @@ version of the Walk cycle with a broad, splayed bent-leg stance. Sitting is stil
 remains active under furniture even at rest. The existing custom B/T actions
 take priority over ordinary sitting and locomotion. Sprint release decelerates actual movement using surface physics; Walk/Gallop blending follows the falling speed.
 
-The game character's likeness is based on James's photos of Broichan, rather
+The game character's likeness is based on Master's photos of Broichan, rather
 than the husky mesh. The first appearance pass is recorded in `CHARACTER_DESIGN.md`; the photo-based silhouette and details retain these gaits.
 
 The same extractor records the Tail1–Tail6 chain proportions in `src/canine-tail-data.js`, using each child joint’s translation length. The bum-tache pose retains these five link-length ratios, rotates them into a gradual lift with a side curve, and projects a smooth tapered outline. The last link points vertically at full lift. The source has no anatomical joint-limit metadata, so the raised angles are authored rather than verified canine limits. Sniffing is also authored: a short head dip and nose oscillation, not an extracted source clip.

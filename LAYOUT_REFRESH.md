@@ -1,13 +1,13 @@
 # Kisses — v66 greybox refresh
 
-> Historical v66 record. The 11 September architectural-plan correction supersedes its geometry/source assumptions. Current authority: `floor_plan.pdf` with James's bedroom-door, main-bathroom and kitchen exceptions in `FURNITURE_AUDIT.md`; current implementation and review: `src/house-plan.js` and `FURNITURE_AUDIT.md`.
+> Historical v66 record. The 11 September architectural-plan correction supersedes its geometry/source assumptions. Current authority: `floor_plan.pdf` with Master's bedroom-door, main-bathroom and kitchen exceptions in `FURNITURE_AUDIT.md`; current implementation and review: `src/house-plan.js` and `FURNITURE_AUDIT.md`.
 
 
 4 September 2026. Scope: reconcile the playable greybox with the accepted house drawing; preserve existing mechanics and leave subsequent character work to `CHARACTER_DESIGN.md`.
 
 ## Source authority established before editing
 
-The latest completed layout turn in **Create draft floor plan** (task `019df838-8b6d-75b1-8117-3a78cfe26152`, final turn `01a0668d-10bc-7173-8e04-077494e91de4`, 3 September) follows James's “OK, go ahead” and records the v66 enlarged girls' beds. The active `level_layout_draft.svg` in this checkout and both registered worktrees (`2c74`, `ac75`) had the same SHA-256:
+The latest completed layout turn in **Create draft floor plan** (task `019df838-8b6d-75b1-8117-3a78cfe26152`, final turn `01a0668d-10bc-7173-8e04-077494e91de4`, 3 September) follows Master's “OK, go ahead” and records the v66 enlarged girls' beds. The active `level_layout_draft.svg` in this checkout and both registered worktrees (`2c74`, `ac75`) had the same SHA-256:
 
 `d5dba0ef039244be8309567f0f154980a0d0bb95e6c4bc18cca4e1ed265cd1e1`
 
@@ -22,7 +22,7 @@ The accepted master was already v66 here. Its architecture, bed sizes, principal
 | Reading chair | Axis-aligned rectangle | The same `(118,1765,54,70)` rectangle, rotated 45 degrees around `(145,1800)`, in rendering, collision and sight occlusion |
 | Kitchen/boot-lobby north passage | Dark brick began at x1182 | Brick continues to x1205, where the master starts dark brick |
 | Doorway floor finishes | Room finishes changed at their boundaries | Authored carpet thresholds for the eight bedroom/en-suite doors, oak at the corridor exit, and slate at the two service doors |
-| Lorna's patrol | Diagonal bedroom/corridor leg clipped the south jamb | Added `(270,758)` approach on both legs through the existing doorway |
+| Mistress's patrol | Diagonal bedroom/corridor leg clipped the south jamb | Added `(270,758)` approach on both legs through the existing doorway |
 | Lucy hiding exit | Release occurred two units inside the bed collider | Entry at `(365,1421)`; tunnel overlaps the north entry strip and releases on clear floor with two units of clearance |
 | Sofa crawl exit | A finite keyboard tap could overshoot the short volume before release | Tunnel extends onto the existing clear north floor; both forward and backward exits remain available |
 | Keyboard taps at narrow passages | A blocked 24-unit endpoint rejected the whole tap | Use the same at-most-five-unit collision steps as held movement; preserve the full tap distance on clear floor |

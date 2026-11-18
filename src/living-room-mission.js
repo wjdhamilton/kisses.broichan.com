@@ -3,7 +3,7 @@ import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-collide
 // Real stored work advances the sequence. Hint timers only choose wording.
 export const LIVING_ROOM_GUIDANCE = Object.freeze({ attentionSeconds: 14, clueSeconds: 30, completionSeconds: 7 });
 // First-pass pacing only: two brief, visible reminders during six repairs.
-// These use James's shared phone/reveal recovery, not a separate minigame.
+// These use Master's shared phone/reveal recovery, not a separate minigame.
 export const LIVING_ROOM_CHAPTER_CONFIG = Object.freeze({
   jamesWork: Object.freeze({ furniturePhoneMilestones: Object.freeze([2, 4]),
     distractionChance: 0, distractionLimit: 2 }),
@@ -65,7 +65,7 @@ function updateChapterEvents(mission, james, remainingItems, remainingFurniture)
   }
   if (remainingItems === 0) {
     // The stored predicate is authoritative, including a route that never
-    // asked James while the rug was messy. No refusal is invented for it.
+    // asked Master while the rug was messy. No refusal is invented for it.
     recordChapterEvent(mission, 'rug', 'complete');
   }
   const next = remainingFurniture + remainingItems === 0 ? null
@@ -122,28 +122,28 @@ export function updateLivingRoomMission(mission, dt, { james, player, jobs, item
     if (mission.hintLevel >= 1) mission.hint = 'Walk over a loose object to pick it up, then carry it to its highlighted storage.';
     if (mission.hintLevel >= 2) mission.hint = 'Books go on the library shelves, shoes on the lobby shelf, and mugs in the kitchen. Put them away; dropping them elsewhere leaves the job unfinished.';
   } else if (phase === 'notice') {
-    // The opening explains the cause and goal. The clue grows only while James
+    // The opening explains the cause and goal. The clue grows only while Master
     // is nearby, so crossing the house does not consume a discovery opportunity.
     if (james && Math.hypot(james.x - player.x, james.y - player.y) < 230) mission.attentionSeconds += dt;
     mission.hint = mission.elapsed < LIVING_ROOM_GUIDANCE.attentionSeconds
-      ? 'The rug is clear. James could fix the furniture if Broichan catches his eye.'
-      : 'James could put this right… if you can get his attention.';
+      ? 'The rug is clear. Master could fix the furniture if Broichan catches his eye.'
+      : 'Master could put this right… if you can get his attention.';
     if (mission.attentionSeconds >= LIVING_ROOM_GUIDANCE.clueSeconds || mission.hintLevel >= 1) {
-      mission.hint = 'Broichan has a glorious side James hasn’t seen yet.';
+      mission.hint = 'Broichan has a glorious side Master hasn’t seen yet.';
     }
     // The exact action is an optional second Hint request, never a timed order.
-    if (mission.hintLevel >= 2) mission.hint = 'Face James in clear view and press B. Stay still until he sees the bum-tache.';
+    if (mission.hintLevel >= 2) mission.hint = 'Face Master in clear view and press B. Stay still until he sees the bum-tache.';
   } else if (phase === 'phone' || phase === 'ponder') {
     mission.distractionSeconds += dt;
     mission.hint = phase === 'phone' ? james.recruited
-      ? 'James has found his phone. You’ve caught his attention before…'
-      : 'James has righted the sofa, then found his phone. Could Broichan catch his eye?'
-      : 'James has stopped to ponder. He could use another reminder.';
-    if (mission.hintLevel >= 1) mission.hint = 'Show James the glorious rear view again, where he can see it.';
-    if (mission.hintLevel >= 2) mission.hint = 'Face James and press B again. Let the reveal finish.';
+      ? 'Master has found his phone. You’ve caught his attention before…'
+      : 'Master has righted the sofa, then found his phone. Could Broichan catch his eye?'
+      : 'Master has stopped to ponder. He could use another reminder.';
+    if (mission.hintLevel >= 1) mission.hint = 'Show Master the glorious rear view again, where he can see it.';
+    if (mission.hintLevel >= 2) mission.hint = 'Face Master and press B again. Let the reveal finish.';
   } else {
     mission.hint = remainingFurniture > 0
-      ? 'James is putting the furniture right. You can carry the loose things home.'
+      ? 'Master is putting the furniture right. You can carry the loose things home.'
       : 'The furniture is righted. Put the remaining living-room clutter away.';
     if (mission.hintLevel >= 1) mission.hint = 'Walk over loose objects to pick them up; carry each to its highlighted storage.';
   }
@@ -188,8 +188,8 @@ export function householdMissionText(sequence, { legoRemaining, playingGirls, pa
         : HOUSEHOLD_SEQUENCE.libraryPrompt,
   };
   if (sequence?.phase === 'family') return {
-    title: parentsArrived ? 'Grandma and Pa are here' : 'Grandma and Pa are coming',
-    hint: 'Meet them at the east lobby. Catch Pa’s eye so he can hoover the rug; Grandma will go to help Lorna in the kitchen.',
+    title: parentsArrived ? 'Grandma and Grandmaster Pa are here' : 'Grandma and Grandmaster Pa are coming',
+    hint: 'Meet them at the east lobby. Catch Grandmaster Pa’s eye so he can hoover the rug; Grandma will go to help Mistress in the kitchen.',
   };
   return null;
 }

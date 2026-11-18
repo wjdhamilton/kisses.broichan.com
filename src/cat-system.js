@@ -1003,8 +1003,6 @@ export function shooCatsFromFurniture(system, furnitureId, context = {}) {
 export function reactCatsToFart(system, { origin, touches = () => false } = {}) {
   const affected = [];
   for (const cat of system?.cats ?? []) {
-    if (isCatBusyInBedroom(cat) || cat.reservedByLucy || cat.callAttention
-      || ['being-collected', 'carried', 'cuddling-in-room', 'waiting-lucy'].includes(cat.mode)) continue;
     const spot = activeCatFurnitureSpot(cat);
     if (!touches({ ...catRenderPoint(cat), radius: cat.radius }, spot?.furnitureId)) continue;
     cat.fartAvoid = { origin: { ...origin }, furnitureId: spot?.furnitureId ?? null,
@@ -1038,19 +1036,19 @@ function beginFartEscape(cat, system, context) {
 export function updateCats(system, dt, context = {}) {
   if (!system) return;
   for (const cat of [...system.cats].sort((left, right) => left.id.localeCompare(right.id))) {
+    cat.speechRemaining = Math.max(0, cat.speechRemaining - dt);
     if (isCatBusyInBedroom(cat)) continue;
     cat.moving = false;
     cat.warningRemaining = Math.max(0, cat.warningRemaining - dt);
     cat.reactionRemaining = Math.max(0, cat.reactionRemaining - dt);
     cat.reactionCooldownRemaining = Math.max(0, cat.reactionCooldownRemaining - dt);
-    cat.speechRemaining = Math.max(0, cat.speechRemaining - dt);
     cat.replanRemaining = Math.max(0, cat.replanRemaining - dt);
     if (cat.fartAvoid && !cat.pendingFartEscape) {
       cat.fartAvoid.remaining = Math.max(0, cat.fartAvoid.remaining - dt);
       if (!cat.fartAvoid.remaining) cat.fartAvoid = null;
     }
     if (['being-collected', 'carried', 'cuddling-in-room', 'waiting-lucy'].includes(cat.mode)
-      || cat.callAttention || cat.reservedByLucy) { cat.pendingFartEscape = false; continue; }
+      || cat.callAttention || cat.reservedByLucy) continue;
     if (cat.pendingFartEscape && !beginFartEscape(cat, system, context)) continue;
     if (reactToPlayer(cat, system, context, dt)) continue;
     if (cat.mode === 'resting' || (cat.mode === 'socialising' && !cat.routeTarget)) {

@@ -9,7 +9,7 @@ export const MAX_STORY_BYTES = 2_000_000;
 export const STORY_ARTWORK = Object.freeze([
   { id: 'house', label: 'House' }, { id: 'rug', label: 'Rug clutter' },
   { id: 'furniture', label: 'Furniture' }, { id: 'lego', label: 'Lego' },
-  { id: 'family', label: 'Grandma and Pa' }, { id: 'dyson', label: 'Dyson' },
+  { id: 'family', label: 'Grandma and Grandmaster Pa' }, { id: 'dyson', label: 'Dyson' },
   { id: 'hoover', label: 'Hoovering' }, { id: 'kisses', label: 'Kisses' },
 ].map(Object.freeze));
 
@@ -28,43 +28,43 @@ export const DEFAULT_STORY_CONTENT = freeze({ version: 1, tasks: [
     'Walk over an object to carry it. Its matching storage circle lights up.',
     'Carry books to BOOKS, shoes to SHOES and cups to MUGS. Touch the correct circle with the item.',
   ], 'rug', '[Placeholder: the cats have left a mess. Broichan starts with the loose things on the rug.]',
-  '[Placeholder: the rug is clear. James could help with the overturned furniture.]'),
-  task('furniture', 'James and the furniture', 'Help James put the living-room furniture right.', [
-    'James can fix the furniture once Broichan catches his attention.',
-    'Broichan has a glorious side James has not seen yet. Remind him if his phone distracts him.',
-    'Face James in clear view and press B. Let the bum-tache reveal finish; use it again if he stops working.',
-  ], 'furniture', '[Placeholder: Broichan recruits James to put the furniture right.]',
-  '[Placeholder: James has finished. The girls are getting the Lego out.]'),
+  '[Placeholder: the rug is clear. Master could help with the overturned furniture.]'),
+  task('furniture', 'Master and the furniture', 'Help Master put the living-room furniture right.', [
+    'Master can fix the furniture once Broichan catches his attention.',
+    'Broichan has a glorious side Master has not seen yet. Remind him if his phone distracts him.',
+    'Face Master in clear view and press B. Let the bum-tache reveal finish; use it again if he stops working.',
+  ], 'furniture', '[Placeholder: Broichan recruits Master to put the furniture right.]',
+  '[Placeholder: Master has finished. The girls are getting the Lego out.]'),
   task('lego', 'Clear the Lego', 'Send the girls away, then sweep every Lego block into its tub.', [
     'The girls are in the way. Broichan can persuade them to play elsewhere.',
     'A nasty smell clears the play circle. His tail can sweep the blocks into the tub.',
     'Face the girls and press F. Then hold T with WASD to back up tail-first, touching each block with the wagging tail.',
   ], 'lego', '[Placeholder: the girls tip out the Lego. Broichan has another mess to clear.]',
-  '[Placeholder: the Lego is packed away. Grandma and Pa arrive at the east lobby.]'),
-  task('family', 'Meet Grandma and Pa', 'Meet Grandma and Pa at the east lobby and recruit Pa.', [
-    'Grandma will help Lorna. Pa needs Broichan to catch his eye.',
-    'Find Pa in the east lobby and show him Broichan’s glorious side.',
-    'Face Pa in clear view and press B. Stay still until he sees the bum-tache.',
-  ], 'family', '[Placeholder: Grandma and Pa have arrived. Pa can help with the rug.]',
-  '[Placeholder: Pa asks Broichan to fetch his Dyson before he starts hoovering.]'),
-  task('dyson', 'Fetch Pa’s Dyson', 'Fetch the Dyson from Elizabeth’s bedroom and bring it to Pa.', [
-    'The Dyson is in Elizabeth’s room. James keeps dogs out of the bedrooms.',
-    'Avoid James’s yellow sight cone. Press C at a highlighted hiding entrance, then move fully under cover.',
-    'Use Show Dyson to see its current location. Walk over it to pick it up, then carry it to Pa’s highlighted circle.',
-  ], 'dyson', '[Placeholder: Pa requests the Dyson. Broichan must slip into the bedroom wing without being seen.]',
-  '[Placeholder: Broichan has delivered the Dyson. Pa can hoover once the rug is clear.]'),
-  task('hoover', 'Pa and the hoover', 'Let Pa clear and hoover the rug while finishing other household clutter.', [
-    'Pa needs a clear rug before he can switch on the Dyson.',
-    'Put away remaining clutter while Pa works. Grandma can keep the visitors talking once; find her helping Lorna in the kitchen.',
-    'Face Grandma in clear view and press B before the visitors enter to ask for her bounded delay. Let Pa finish his passes and keep clear of the Dyson: getting close currently triggers an automatic bark/bite attack.',
-  ], 'hoover', '[Placeholder: Pa starts on the rug. Broichan can finish the other household jobs while he works.]',
+  '[Placeholder: the Lego is packed away. Grandma and Grandmaster Pa arrive at the east lobby.]'),
+  task('family', 'Meet Grandma and Grandmaster Pa', 'Meet Grandma and Grandmaster Pa at the east lobby and recruit Grandmaster Pa.', [
+    'Grandma will help Mistress. Grandmaster Pa needs Broichan to catch his eye.',
+    'Find Grandmaster Pa in the east lobby and show him Broichan’s glorious side.',
+    'Face Grandmaster Pa in clear view and press B. Stay still until he sees the bum-tache.',
+  ], 'family', '[Placeholder: Grandma and Grandmaster Pa have arrived. Grandmaster Pa can help with the rug.]',
+  '[Placeholder: Grandmaster Pa asks Broichan to fetch his Dyson before he starts hoovering.]'),
+  task('dyson', 'Fetch Grandmaster Pa’s Dyson', 'Fetch the Dyson from Elizabeth’s bedroom and bring it to Grandmaster Pa.', [
+    'The Dyson is in Elizabeth’s room. Master keeps dogs out of the bedrooms.',
+    'Avoid Master’s yellow sight cone. Press C at a highlighted hiding entrance, then move fully under cover.',
+    'Use Show Dyson to see its current location. Walk over it to pick it up, then carry it to Grandmaster Pa’s highlighted circle.',
+  ], 'dyson', '[Placeholder: Grandmaster Pa requests the Dyson. Broichan must slip into the bedroom wing without being seen.]',
+  '[Placeholder: Broichan has delivered the Dyson. Grandmaster Pa can hoover once the rug is clear.]'),
+  task('hoover', 'Grandmaster Pa and the hoover', 'Let Grandmaster Pa clear and hoover the rug while finishing other household clutter.', [
+    'Grandmaster Pa needs a clear rug before he can switch on the Dyson.',
+    'Put away remaining clutter while Grandmaster Pa works. Grandma can keep the visitors talking once; find her helping Mistress in the kitchen.',
+    'Face Grandma in clear view and press B before the visitors enter to ask for her bounded delay. Let Grandmaster Pa finish his passes and keep clear of the Dyson: getting close currently triggers an automatic bark/bite attack.',
+  ], 'hoover', '[Placeholder: Grandmaster Pa starts on the rug. Broichan can finish the other household jobs while he works.]',
   '[Placeholder: the rug is hoovered. Check the house for anything still left out.]'),
   task('finish', 'Finish the house', 'Finish putting the house in order before the visitors arrive.', [
     'Check the remaining tidy count and put away anything still left out.',
     'Hidden items may need a sniff beneath furniture. Grandma can delay the visitors once.',
     'Press C at highlighted furniture to sniff or crawl. Face Grandma in the kitchen and press B for her bounded delay. With pressure on, a tidy house still waits for the visitors.',
   ], 'house', '[Placeholder: finish the remaining household clutter before Granny and Grandpa arrive.]',
-  '[Placeholder: the house is ready. Lorna and Broichan celebrate with kisses.]'),
+  '[Placeholder: the house is ready. Mistress and Broichan celebrate with kisses.]'),
 ] });
 
 const taskIds = DEFAULT_STORY_CONTENT.tasks.map(task => task.id);

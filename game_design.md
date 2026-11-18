@@ -6,9 +6,9 @@ Layout-refresh instruction retained for reference: [GREYBOX_REFRESH_INSTRUCTION.
 
 ## Premise
 
-Each level begins with the house in a mess and particular guests due to arrive soon. Lorna finds the situation increasingly stressful. Broichan, her dog, is the playable character and must help his mistress tidy the house before the guests arrive.
+Each level begins with the house in a mess and particular guests due to arrive soon. Mistress finds the situation increasingly stressful. Broichan, her dog, is the playable character and must help his mistress tidy the house before the guests arrive.
 
-The tone is domestic comedy under time pressure. The exact action Lorna takes when her window of tolerance reaches zero is still to be decided.
+The tone is domestic comedy under time pressure. The exact action Mistress takes when her window of tolerance reaches zero is still to be decided.
 
 ## Core Objective
 
@@ -25,7 +25,7 @@ Each loose-item type therefore needs a defined home destination. Levels may use 
 
 ## Pressure And Failure
 
-Lorna's window of tolerance is the single player-facing pressure system. It begins draining immediately. Its drain rate is proportional to the fraction of required items still loose: putting an item away slows the continuing drain, but does not refill any tolerance already lost. Completing the tidy stops the drain and wins the level.
+Mistress's window of tolerance is the single player-facing pressure system. It begins draining immediately. Its drain rate is proportional to the fraction of required items still loose: putting an item away slows the continuing drain, but does not refill any tolerance already lost. Completing the tidy stops the drain and wins the level.
 
 Each level retains an internal horizon and a level-specific pressure threshold as tuning inputs. Together they set how long a completely untidied level takes to empty the window; progress stretches that time by reducing the live drain rate. The clock and rate are not separate player-facing failure conditions. The greybox begins with four items and uses a provisional threshold of eight.
 
@@ -49,9 +49,9 @@ Broichan is the sole directly controlled playable character. He collects loose o
 
 One example special move is the **bum tash**: Broichan flashes the twirly moustache-shaped hair around his bottom at the girls to provoke a useful reaction. Its precise effect, targeting rules, cooldown, and unlock point are still to be designed.
 
-### Lorna
+### Mistress
 
-Lorna is Broichan's mistress and is not the playable character. Her stress is represented by the window-of-tolerance system. Events in the house can shrink that window, and Broichan's progress or later abilities may potentially protect or restore it.
+Mistress is Broichan's mistress and is not the playable character. Her stress is represented by the window-of-tolerance system. Events in the house can shrink that window, and Broichan's progress or later abilities may potentially protect or restore it.
 
 ### The Girls
 
@@ -61,17 +61,17 @@ The girls continue making the house messy and act as active complications rather
 
 Cats intimidate Broichan and prevent him from passing them. Their positions create route-planning problems, and the player must discover ways to avoid, move, distract, or otherwise get around them.
 
-### James
+### Master
 
-James is available relatively early. He can help but is unreliable and difficult to train, making his orders less predictable or less consistently successful than those given to advanced helpers.
+Master is available relatively early. He can help but is unreliable and difficult to train, making his orders less predictable or less consistently successful than those given to advanced helpers.
 
 ### Grandma
 
 Grandma is very chatty. She can delay arriving guests at the front door, effectively buying Broichan more tidying time.
 
-### Pa
+### Grandmaster Pa
 
-Pa is an advanced supporting character. He is capable of performing most tidying tasks reliably and should require meaningful progression before recruitment.
+Grandmaster Pa is an advanced supporting character. He is capable of performing most tidying tasks reliably and should require meaningful progression before recruitment.
 
 ## Controls
 
@@ -83,7 +83,7 @@ Pa is an advanced supporting character. He is capable of performing most tidying
 - `Space` makes Broichan sniff for nearby concealed items. Once an item is revealed, the same button lets him enter a designated furniture crawl opening. Under furniture, normal WASD controls remain unchanged; he cannot sprint, and movement falls continuously with depth. He can reverse out or accept the increasing time cost and squeeze through the far side.
 - `Q` drops the carried item so Broichan can change items.
 - The permanent held-item slot at the top-left shows the same recognisable icon as the carried world object, with its name underneath.
-- Opening the controls panel pauses movement and Lorna's internal pressure clock.
+- Opening the controls panel pauses movement and Mistress's internal pressure clock.
 - Walking collisions retain a forgiving edge slide. Sprint collisions respond to impact angle: glancing hits deflect Broichan while preserving tangent movement, especially on wood. A high-speed impact within ±45 degrees of the obstacle normal rebounds him, makes him drop any carried item, briefly leaves him sitting, and shows spinning stars. More oblique or sideways contacts do not stun him.
 - Movement traction is anisotropic: Broichan has strong longitudinal grip for accelerating, braking, and about-turns, but weaker lateral grip when changing direction. Wood retains more lateral skid than brick without making straight-line reversals excessively long.
 - Additional keyboard controls for special moves.
@@ -115,10 +115,10 @@ Supporting characters, cats, girls, experience spending, and special moves can t
 
 ## Open Design Questions
 
-- What does Lorna do when her window of tolerance reaches zero?
+- What does Mistress do when her window of tolerance reaches zero?
 - Which events reduce tolerance, and can Broichan restore it?
 - Does depositing every item award experience, or only completing objectives and levels?
 - What is the bum tash's first concrete gameplay effect?
 - Which character, obstacle, and special move should each level introduce?
-- What makes James unreliable in a way that is funny and tactically legible rather than arbitrary?
+- What makes Master unreliable in a way that is funny and tactically legible rather than arbitrary?
 - How are support-character commands presented when using keyboard-only controls?

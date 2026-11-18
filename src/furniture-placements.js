@@ -1,5 +1,5 @@
-import { bedroomDeskFurniture, bedroomDeskZones } from './bedroom-desks.js?v=1';
-import { UNITS_PER_CM, WIDTH_ALONG_Y, measurementFor } from './furniture-measurements.js';
+import { bedroomDeskFurniture, bedroomDeskZones } from './bedroom-desks.js?v=2-character-fart';
+import { UNITS_PER_CM, WIDTH_ALONG_Y, measurementFor } from './furniture-measurements.js?v=1-character-fart';
 
 export const PLACEMENT_STORAGE_KEY = 'kisses-furniture-editor-v1';
 export const PLACEMENT_BASELINE = 'c01de628c83964ad9a981193c2f952053a3be95e';

@@ -1,13 +1,15 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
-import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=3-any-target-angle';
-import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=1';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=38-auto-scent';
-import { createGameHud } from './game-hud.js?v=30-cat-fart';
+import { reactHouseholdToFart } from './household-fart.js?v=2-character-fart';
+import { characterNames } from './character-names.js?v=1';
+import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=4-character-fart';
+import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=39-character-fart';
+import { createGameHud } from './game-hud.js?v=32-character-fart';
 import { mountGameInput } from './game-input.js?v=6-scent-repeat';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
-import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=114-bedroom-desks";
-import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=114-exact-accepted-export";
-import { mountFurnitureEditor } from "./furniture-editor.js?v=113-cat-preferences";
+import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=115-character-fart";
+import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=115-character-fart";
+import { mountFurnitureEditor } from "./furniture-editor.js?v=114-character-fart";
 import { entityCollider, circleTouchesSolid, sweptCircleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=3-swept-circles";
 import { createCollisionWorld } from './collision-world.js?v=1';
 import { createNavigationQueue } from './navigation-queue.js?v=1';
@@ -17,42 +19,42 @@ import { isRoutePending, routePoints } from './navigation-result.js?v=1';
 import { createTrafficCoordinator } from './traffic-coordinator.js?v=1';
 import { advanceLocomotion } from "./broichan-locomotion.js?v=9-jump";
 import { JUMP_CONFIG, planJump, advanceJump } from './broichan-jump.js?v=3-two-metres';
-import { furnitureLandingAt, furnitureOutsideDistance, rebukeFurnitureLanding } from './furniture-jump-rebuke.js?v=2-edge-distance';
+import { furnitureLandingAt, furnitureOutsideDistance, rebukeFurnitureLanding } from './furniture-jump-rebuke.js?v=3-character-fart';
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=13-surfaces";
 import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=34-stilton";
-import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=35-any-target-angle";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=36-character-fart";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
-import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=5-source-plan";
-import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=60-cat-fart";
-import { girlsScenario } from "./girls-scenario.js?v=26-cat-fart";
-import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=19-fart-flight";
-import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=10-black-cats";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=16-any-target-angle";
-import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=6-pa-pace";
-import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=10-c-search';
+import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=6-character-fart";
+import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=62-character-fart";
+import { girlsScenario } from "./girls-scenario.js?v=27-character-fart";
+import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=20-character-fart";
+import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=11-character-fart";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=18-character-fart";
+import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=7-character-fart";
+import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=11-character-fart';
 import { isSightBlocked } from './visibility.js?v=1';
-import { createStoryStore } from './story-content.js?v=3-c-search';
-import { createStoryPlanStore } from './story-plan.js?v=3-file-sync';
+import { createStoryStore } from './story-content.js?v=4-character-fart';
+import { createStoryPlanStore } from './story-plan.js?v=4-character-fart';
 import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryTask, completeStoryTask, advanceStoryPanel,
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=3-optional-task';
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
-  catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=5-cat-fart';
+  catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=6-character-fart';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
 import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=8-auto-scent';
-import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=6-auto-scent';
+import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=7-character-fart';
 import { createStiltonAudio } from './stilton-audio.js?v=4-cat-meow';
-import { mountStoryUI } from './story-ui.js?v=11-file-sync';
-import { createLornaHousehold } from "./lorna-household.js?v=2-rebuke";
-import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=5-shared-geometry";
-import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=7-stilton";
-import { seededCatRandom } from "./cat-system.js?v=19-fart-flight";
+import { mountStoryUI } from './story-ui.js?v=12-character-fart';
+import { createLornaHousehold } from "./lorna-household.js?v=3-character-fart";
+import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=6-character-fart";
+import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=8-character-fart";
+import { seededCatRandom } from "./cat-system.js?v=20-character-fart";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=5-short-yip";
 import { createCircusMusic } from './circus-music.js?v=8-entry-autoplay';
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
-import { LEVEL_DATA } from "./level-data.js?v=125-bedroom-desks";
+import { LEVEL_DATA } from "./level-data.js?v=126-character-fart";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
 import { toleranceForState } from "./pressure-model.js?v=3-bounded-reprieve";
 import { DIRECT_IMPACT_BOUNCE_SECONDS, DIRECT_IMPACT_RECOVERY_SECONDS, IMPACT_RESPONSE_MIN_SPEED, collisionResponse,  } from "./collision-response.js?v=65-impact-1";
@@ -290,7 +292,7 @@ function buildCatsConfig(restoration = null) {
   const overturned = restoration?.jobs.filter(job => !job.restored) ?? [];
   return base ? placeCatsScenario(base, catFurnitureById, {
     preferredFurnitureIds: placementStore.appliedCatFurnitureIds,
-    // Keep James's sightline clear while this room needs work. Every chosen
+    // Keep Master's sightline clear while this room needs work. Every chosen
     // perch, including his sofa, returns when the room is righted.
     unavailableFurnitureIds: [...overturned.map(job => job.id), ...(overturned.length ? ['living-grey-sofa'] : [])],
     isAccessClear: point => hasFloorAt(
@@ -870,7 +872,7 @@ function scenarioConfig() {
     return { time: 90, threshold: pressure.tolerancePressureThreshold, label: "Impact QA scenario." };
   }
   if (scenario === "tolerance") {
-    return { time: 90, threshold: 4.12, label: "Tolerance QA scenario: Lorna's pressure threshold is deliberately tight." };
+    return { time: 90, threshold: 4.12, label: "Tolerance QA scenario: Mistress's pressure threshold is deliberately tight." };
   }
   if (scenario === "completion") {
     return { time: 90, threshold: pressure.tolerancePressureThreshold, label: "Completion QA scenario: only the hidden shoe remains." };
@@ -879,7 +881,7 @@ function scenarioConfig() {
     return { time: 180, threshold: pressure.tolerancePressureThreshold, label: "Restricted-wing QA scenario: Broichan starts unseen in the lower bedroom corridor." };
   }
   if (scenario === "hide") {
-    return { time: 180, threshold: pressure.tolerancePressureThreshold, label: "Hide QA scenario: Broichan starts beside Lucy's bed before Lorna enters the corridor." };
+    return { time: 180, threshold: pressure.tolerancePressureThreshold, label: "Hide QA scenario: Broichan starts beside Lucy's bed before Mistress enters the corridor." };
   }
   if (scenario === "hide-carry") {
     return { time: 180, threshold: pressure.tolerancePressureThreshold, label: "Hide-with-item QA scenario: Broichan starts beside Lucy's bed with the loose shoe in his mouth." };
@@ -984,7 +986,7 @@ function newState() {
   }
   if (bedroomStealth) looseItems.push(createRetrievalItem(bedroomStealth.config));
   if (scenario === 'stealth') {
-    // Start after the earlier chores, retaining one rug prop for Pa's gate.
+    // Start after the earlier chores, retaining one rug prop for Grandmaster Pa's gate.
     for (const item of looseItems) {
       if (item.id !== bedroomStealth.config.item.id && item.id !== 'loose-paperback') {
         item.state = 'stored'; item.ownerId = null;
@@ -1075,7 +1077,7 @@ function newState() {
   if (openingSofaJob) {
     // An applied sofa move can put a loose opening prop under its footprint.
     // Keep the actual item and objective, but place it on nearby clear floor
-    // before the non-interactive sofa repair so James cannot stall forever.
+    // before the non-interactive sofa repair so Master cannot stall forever.
     const sofaSolid = entityCollider(sofa);
     const crawlEntry = layers.concealmentZones.find(zone => zone.furnitureId === sofa.id)?.entryPoint;
     const moved = [];
@@ -1151,7 +1153,7 @@ function newState() {
     const clear = point => hasFloorAt(point.x, point.y, 12) && !hitsSolid(point.x, point.y, lorna.radius)
       && occupied.every(actor => Math.hypot(point.x - actor.x, point.y - actor.y) >= lorna.radius + actor.radius);
     const spawn = nearbyClearPoint(lorna, clear);
-    if (!spawn) throw new Error('No clear kitchen position for Lorna.');
+    if (!spawn) throw new Error('No clear kitchen position for Mistress.');
     Object.assign(lorna, spawn);
   }
   const cats = activeCatsConfig ? createCatSystem(activeCatsConfig,
@@ -1554,8 +1556,8 @@ function requestMissionHint() {
 }
 
 function setMessage(message) {
-  state.message = message;
-  statusText.textContent = message;
+  state.message = characterNames(message);
+  statusText.textContent = state.message;
 }
 
 function addGirlMess(girl, serial) {
@@ -1693,10 +1695,10 @@ function startSelectedMission() {
     originalTime: state.originalTime, failureThreshold: state.toleranceThreshold,
     fullLoadSeconds: state.toleranceFullLoadSeconds, currentTolerance: state.tolerance, elapsedSeconds: 0 });
   state.toleranceDrainRate = pressure.drainRate;
-  setMessage(['', 'Clear the rug.', 'The rug is clear. Catch James’s eye to get the furniture sorted.',
+  setMessage(['', 'Clear the rug.', 'The rug is clear. Catch Master’s eye to get the furniture sorted.',
     'The girls have got the Lego out. Clear the play area and sweep it into its tub.',
-    'Grandma and Pa are here. Catch Pa’s eye to begin the bedroom retrieval.',
-    'The Dyson is delivered. Pa can clear the rug and hoover while Broichan finishes the other clutter.'][missionStartRank]);
+    'Grandma and Grandmaster Pa are here. Catch Grandmaster Pa’s eye to begin the bedroom retrieval.',
+    'The Dyson is delivered. Grandmaster Pa can clear the rug and hoover while Broichan finishes the other clutter.'][missionStartRank]);
 }
 
 function resetGame() {
@@ -1909,7 +1911,11 @@ function updatePlayer(dt) {
       onMessage: setMessage,
       onCatMeow: cats => stiltonAudio.meow(cats.length),
     });
-    if (fart.emitted) stiltonAudio.toot();
+    if (fart.emitted) {
+      stiltonAudio.toot();
+      reactHouseholdToFart(state, { origin: anchors.bum, direction: anchors.bumDirection,
+        solids, onMessage: setMessage });
+    }
   }
   if (actionStep.reveal) {
     const sounded = choir.play(BUMTACHE_DISPLAY_DURATION);
@@ -1930,8 +1936,8 @@ function updatePlayer(dt) {
     });
     setMessage(lucyReaction || paReaction || grandmaReaction || reaction || (state.james
       ? ["lounging", "getting-up", "obstruct", "pondering", "distracted"].includes(state.james.mode)
-        ? "Aim towards James from a few steps away, with a clear path for the light."
-        : "James is already helping."
+        ? "Aim towards Master from a few steps away, with a clear path for the light."
+        : "Master is already helping."
       : sounded ? "Aaaah! The magnificent bum-tache." : "The magnificent bum-tache!"));
   }
   if (state.player.action && state.player.action.kind !== "sniff" && state.player.action.release === null && !heldSweep) return;
@@ -2109,7 +2115,7 @@ function beginBedroomWingReturn(watcher, region) {
     ...region.forcedReturn, route: [], watcherId: watcher.id,
   }));
   // A blocked exit costs time and retries; it never discards the sighting or
-  // teleports the dog. James's catch has already released mouth ownership.
+  // teleports the dog. Master's catch has already released mouth ownership.
   requestPlayerReturnRoute();
   if (watcher.id === 'james') {
     reactJamesToBedroomSighting(state.james, state.player);
@@ -2246,7 +2252,7 @@ function checkRestrictedDetection() {
   const stealth = state.bedroomStealth;
   if (stealth && isJamesWatchingBedrooms(state.james)) {
     const region = restrictedRegions.find(candidate => candidate.id === stealth.config.regionId);
-    const watcher = { id: 'james', label: 'James', regionId: region.id, sight: stealth.config.watch.sight };
+    const watcher = { id: 'james', label: 'Master', regionId: region.id, sight: stealth.config.watch.sight };
     const detection = isInRestrictedRegion(state.player, region) && visiblePoints.some(point => detectionAt(point, region, [watcher], {
       james: { position: state.james, facing: state.james.facing },
     }, solids));
@@ -2279,7 +2285,7 @@ function updateBedroomGirlCalls(dt) {
     mission.girlCallCooldowns[girl.id] = config.cooldownSeconds;
     mission.girlCalls += 1;
     mission.girlAlert = state.james.bedroomWatch.report;
-    setMessage(`${girl.label} calls: “${config.call}” Hide before James arrives!`);
+    setMessage(`${girl.label} calls: “${config.call}” Hide before Master arrives!`);
   }
 }
 
@@ -2673,6 +2679,8 @@ function updateLegoGameplay(dt) {
       const result = emitFart(state.girls, { automatic: true, origin: clonePoint(state.player),
         direction: { x: 1, y: 0 }, radius: LEGO_STILTON_CONFIG.fartRadius, solids, cats: state.cats,
         onCatMeow: cats => stiltonAudio.meow(cats.length) });
+      reactHouseholdToFart(state, { origin: clonePoint(state.player), radial: true,
+        radius: LEGO_STILTON_CONFIG.fartRadius, solids, onMessage: setMessage });
       // Every girl reached by the blast reacts, including a partial group.
       // An actual hit on a Lego girl earns subsequent F; any remaining girls
       // can then be cleared with subsequent smaller directed F presses.
@@ -2764,7 +2772,7 @@ function checkCompletion() {
     state.player.action = null;
     choir.stop();
     broichanCall.stop();
-    setMessage(scenario === "james" ? "Everything put away! Press R to replay James’s encounter."
+    setMessage(scenario === "james" ? "Everything put away! Press R to replay Master’s encounter."
       : "House ready! Every required item is put away and the rug is clean.");
     return true;
   }
@@ -2786,8 +2794,8 @@ function startKissesEnding(guestsArrived = true) {
   choir.stop();
   broichanCall.stop();
   setMessage(guestsArrived
-    ? 'The house is tidy as Granny and Grandpa arrive! Lorna and Broichan exchange a wild flurry of kisses.'
-    : 'The house is tidy! Lorna and Broichan exchange a wild flurry of kisses.');
+    ? 'The house is tidy as Granny and Grandpa arrive! Mistress and Broichan exchange a wild flurry of kisses.'
+    : 'The house is tidy! Mistress and Broichan exchange a wild flurry of kisses.');
 }
 
 function fail(reason) {
@@ -2843,6 +2851,7 @@ function update(dt) {
   state.sniffPulse = Math.max(0, state.sniffPulse - dt);
   for (const actor of humanActors()) {
     if (actor.furnitureRebuke) actor.furnitureRebuke.remaining = Math.max(0, actor.furnitureRebuke.remaining - dt);
+    if (actor.fartReaction) actor.fartReaction.remaining = Math.max(0, actor.fartReaction.remaining - dt);
   }
   updateWatchers(dt);
   const animationStart = { x:state.player.x, y:state.player.y };
@@ -2971,14 +2980,14 @@ function update(dt) {
       furnitureJobs: state.furnitureRestoration?.jobs, restoreFurniture: restoreMissionFurniture,
       sofaAvailable: jamesSofaAvailable,
       clearSofa: id => shooCatsFromFurniture(state.cats, id, { solids, canStand: canAutonomousStand,
-        onShoo: cat => setMessage(`James shoos ${cat.label} off the sofa before sitting down.`) }),
+        onShoo: cat => setMessage(`Master shoos ${cat.label} off the sofa before sitting down.`) }),
       solids, bounds: jamesConfig.navigation.bounds, config: jamesConfig,
       dynamicActors: floorActors().filter(actor => actor.id !== 'james' && actor.id !== 'player'),
       planRoute: requestActorRoute,
       trafficStep,
       // Floor-region overlaps are authored with Broichan's padding. Reusing
       // that admission keeps real door bridges connected for a larger actor;
-      // James's full radius is still swept against every wall and fixture.
+      // Master's full radius is still swept against every wall and fixture.
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       onMessage: setMessage,
     });
@@ -3040,7 +3049,7 @@ function update(dt) {
   state.tolerance = toleranceState.tolerance;
 
   if (timerRunning && toleranceState.failed) {
-    fail("Lorna’s pressure exceeded her window of tolerance. Level failed.");
+    fail("Mistress’s pressure exceeded her window of tolerance. Level failed.");
   }
 }
 
@@ -3216,7 +3225,7 @@ function toggleDebugTimer() {
   setMessage(
     resumed
       ? "Debug timer resumed. Returning to play."
-      : "Debug timer frozen. Lorna can still spot Broichan and force a return.",
+      : "Debug timer frozen. Mistress can still spot Broichan and force a return.",
   );
   if (resumed) {
     setControlsOpen(false);
@@ -3238,8 +3247,8 @@ function setLornaEnabled(enabled) {
   if (!enabled && state.status === "failure") state.status = "playing";
   saveTuning();
   setMessage(state.family
-    ? enabled ? 'Tolerance pressure and the taxi deadline resume. Lorna remains busy cooking.' : 'Practice: tolerance pressure and the taxi deadline are paused. Lorna remains busy cooking.'
-    : enabled ? "Lorna enabled. Patrol and tolerance rules restored." : "Lorna off. Free practice — adjust wood friction in Controls.");
+    ? enabled ? 'Tolerance pressure and the taxi deadline resume. Mistress remains busy cooking.' : 'Practice: tolerance pressure and the taxi deadline are paused. Mistress remains busy cooking.'
+    : enabled ? "Mistress enabled. Patrol and tolerance rules restored." : "Mistress off. Free practice — adjust wood friction in Controls.");
   updateHud();
 }
 

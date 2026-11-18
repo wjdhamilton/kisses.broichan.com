@@ -18,7 +18,7 @@ Prepared 17 November 2026. This is preparation for the next chapter; no Stilton 
 4. Finding the hamper starts a playable challenge in which Broichan eats the Stilton despite struggling to keep it down. The plan proposes a small stomach meter at the top right, filling with green-blue liquid, accompanied by gurgles.
 5. Completing the eating challenge starts the timed return to the Reading Room. If he arrives early, he waits there wagging his tail. The first fart happens automatically when its timer expires. Pressing F does not trigger this first fart.
 6. The successful automatic fart sends the girls away. F becomes available afterwards for later uses.
-7. Broichan sweeps every remaining Lego block into the tub using the existing T and movement controls. Real completion releases the existing Grandma/Pa sequence.
+7. Broichan sweeps every remaining Lego block into the tub using the existing T and movement controls. Real completion releases the existing Grandma/Grandmaster Pa sequence.
 
 The plan's relevant subtask IDs are `subtask-1` (try the Lego), `subtask-2` (find the hamper), `subtask-4` (eat Stilton), `subtask-6` (move the girls), and `subtask-7` (sweep). Treat these as authored intent, then implement explicit gameplay events and completion predicates.
 
@@ -45,7 +45,7 @@ Start with `src/game.js`, `src/living-room-mission.js`, `src/girls-play-circle.j
 ## Verification and delivery
 
 - Reuse `scripts/lib/game-harness.mjs` and retain relevant 30/60/120 fps coverage and existing scenario contracts.
-- Exercise the ordinary chapter, blocked girl approaches/recovery, discovery and ownership, eating success/retry, early/late return and automatic fart, F gating, genuine sweep completion, early/out-of-order actions, and the Grandma/Pa handoff.
+- Exercise the ordinary chapter, blocked girl approaches/recovery, discovery and ownership, eating success/retry, early/late return and automatic fart, F gating, genuine sweep completion, early/out-of-order actions, and the Grandma/Grandmaster Pa handoff.
 - Check story/pause/skip/replay/restart, input repeat/release, pressure-free play, optional cat collection and saved-writing isolation.
 - Run `git diff --check`, `node scripts/run-verification.mjs` and relevant supplemental checks. Investigate any recurring `verify-hoover-attack` failure; retain assertions and report the failure rather than hiding it through repeated reruns.
 - Browser-test through `http://127.0.0.1:4173/` in a separate tab, confirm the loaded build, keep music off, and preserve existing play and writing. A QA scenario alone does not establish the ordinary chapter works.

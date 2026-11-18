@@ -260,7 +260,7 @@ function hudFixture() {
   assert.equal(runtime.progressValue.textContent, '2 / 7');
   assert.equal(runtime.toleranceValue.textContent, '43%'); assert.equal(runtime.toleranceFill.style.width, '42.2%');
   assert.equal(runtime.cameraZoomOutput.textContent, '125%'); assert.equal(runtime.statusText.textContent, 'First state');
-  assert.equal(runtime.missionStrip.hidden, false); assert.equal(runtime.missionHint.textContent, 'Find James');
+  assert.equal(runtime.missionStrip.hidden, false); assert.equal(runtime.missionHint.textContent, 'Find Master');
   assert.equal(runtime.girlsReadout.dataset.droppedItemsRemaining, '3');
   assert.equal(runtime.catsReadout.dataset.groundedCats, '1');
   assert.match(runtime.jamesReadout.textContent, /First practice start/);

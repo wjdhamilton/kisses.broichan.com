@@ -52,7 +52,8 @@ function label(context, text, x, y, fill, size = 10) {
 }
 
 function speech(context, actor) {
-  const text = actor.furnitureRebuke?.remaining > 0 ? actor.furnitureRebuke.text
+  const text = actor.fartReaction?.remaining > 0 ? actor.fartReaction.text
+    : actor.furnitureRebuke?.remaining > 0 ? actor.furnitureRebuke.text
     : actor.speechRemaining > 0 ? actor.speech : '';
   if (!text) return;
   context.font = '700 10px system-ui, sans-serif';
@@ -177,8 +178,8 @@ function drawPerson(context, actor, { time, items, drawItem }) {
   }
   context.restore();
   const suffix = pa ? PA_LABELS[actor.mode] ?? 'HELPING'
-    : grandma ? ({ waiting: 'IN THE LOBBY', 'to-kitchen': 'TO LORNA',
-      'helping-lorna': 'HELPING LORNA', 'to-guests': 'TO THE GUESTS',
+    : grandma ? ({ waiting: 'IN THE LOBBY', 'to-kitchen': 'TO MISTRESS',
+      'helping-lorna': 'HELPING MISTRESS', 'to-guests': 'TO THE GUESTS',
       chatting: 'BUYING TIME', finished: 'GUESTS WELCOMED' }[actor.mode] ?? 'AT THE ENTRANCE')
       : '';
   label(context, `${(actor.label ?? actor.id).toUpperCase()}${suffix ? ` · ${suffix}` : ''}`,

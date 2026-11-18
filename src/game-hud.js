@@ -1,9 +1,10 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
-import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=60-cat-fart';
-import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=19-fart-flight';
-import { familyActors, rugItemsRemaining } from './family-system.js?v=16-any-target-angle';
-import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=7-stilton';
-import { bedroomMissionText } from './bedroom-stealth.js?v=10-c-search';
+import { characterNames } from './character-names.js?v=1';
+import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=62-character-fart';
+import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=20-character-fart';
+import { familyActors, rugItemsRemaining } from './family-system.js?v=18-character-fart';
+import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=8-character-fart';
+import { bedroomMissionText } from './bedroom-stealth.js?v=11-character-fart';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
 // Presentation reads the current game; it never owns simulation state.
@@ -33,8 +34,8 @@ export function createGameHud(runtime) {
     missionStrip.hidden = (!mission && !displayMission && !storyGuidance) || editingFurniture || !['playing', 'mission-cue'].includes(state.status)
       || (!storyGuidance && !displayMission && mission?.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
     if (mission || displayMission || storyGuidance) {
-      const title = storyGuidance?.title ?? displayMission?.title ?? livingRoomMissionText(mission, state.furnitureRestoration.jobs);
-      const hint = storyGuidance?.hint ?? displayMission?.hint ?? mission.hint;
+      const title = characterNames(storyGuidance?.title ?? displayMission?.title ?? livingRoomMissionText(mission, state.furnitureRestoration.jobs));
+      const hint = characterNames(storyGuidance?.hint ?? displayMission?.hint ?? mission.hint);
       if (missionTitle.textContent !== title) missionTitle.textContent = title;
       if (missionHint.textContent !== hint) missionHint.textContent = hint;
       const retrievalHint = state.bedroomStealth?.phase === 'retrieving';
@@ -71,10 +72,10 @@ export function createGameHud(runtime) {
         else if (task === 'recruit-master') context = state.james?.recruited
           ? 'Master is putting his phone away and getting up.' : 'The original rug clutter is stored. Ask Master again.';
         else if (task === 'furniture' || task === 'kitty-interference') context = ['phone', 'ponder'].includes(mission?.phase)
-          ? 'James has stopped. Catch his eye again to get him working.'
+          ? 'Master has stopped. Catch his eye again to get him working.'
           : `${furnitureRemaining()} pieces of furniture still need righting.`;
         else if (task === 'lego') context = `${legoRemaining(state.girls)} Lego blocks remain outside the tub.`;
-        else if (task === 'family' && !state.family?.pa.arrived) context = 'Grandma and Pa are on their way to the east lobby.';
+        else if (task === 'family' && !state.family?.pa.arrived) context = 'Grandma and Grandmaster Pa are on their way to the east lobby.';
         else if (task === 'dyson' && nextMission && (state.player.carryingId || state.player.forcedReturn
           || state.bedroomStealth.girlAlert || state.bedroomStealth.objectDropped)) context = nextMission.hint;
       }
@@ -119,7 +120,7 @@ export function createGameHud(runtime) {
     const complete = catQa ? (state.cats?.handledCatIds.length ?? 0)
       : total - girlsRemainingItems();
     toleranceValue.textContent = tuning.lornaEnabled ? `${Math.ceil(state.tolerance)}%` : "OFF";
-    toleranceTitle.textContent = tuning.lornaEnabled ? "Lorna’s window of tolerance" : `Practice · wood friction ${tuning.woodFriction.toFixed(2)}×`;
+    toleranceTitle.textContent = tuning.lornaEnabled ? "Mistress’s window of tolerance" : `Practice · wood friction ${tuning.woodFriction.toFixed(2)}×`;
     woodFrictionValue.textContent = `${tuning.woodFriction.toFixed(2)}×`;
     woodFrictionInput.setAttribute("aria-valuetext", `${tuning.woodFriction.toFixed(2)} times original wood friction`);
     toleranceFill.style.width = `${Math.max(0, state.tolerance)}%`;
@@ -127,8 +128,8 @@ export function createGameHud(runtime) {
     if (state.family) toleranceNote.textContent += ` · rug ${state.family.hoover.mode === 'finished' ? 'clean' : 'needs hoovering'}`;
     if (state.family?.grandma.mode === 'chatting') toleranceNote.textContent += ' · Grandma is keeping the visitors talking';
     if (!tuning.lornaEnabled) toleranceNote.textContent = state.family
-      ? 'Practice — tolerance drain and the taxi deadline are paused. Lorna is busy cooking; the household keeps moving.'
-      : 'Lorna off — free practice. Patrol, forced returns and tolerance countdown are disabled.';
+      ? 'Practice — tolerance drain and the taxi deadline are paused. Mistress is busy cooking; the household keeps moving.'
+      : 'Mistress off — free practice. Patrol, forced returns and tolerance countdown are disabled.';
     debugTimerToggle.disabled = !tuning.lornaEnabled;
     debugTimerToggle.classList.toggle("is-frozen", state.debugTimerFrozen);
     debugTimerToggle.setAttribute("aria-pressed", String(state.debugTimerFrozen));
@@ -168,9 +169,9 @@ export function createGameHud(runtime) {
     if (!family) return;
     const { pa, grandma, hoover } = family;
     const rugCount = rugItemsRemaining(family, state.looseItems).length;
-    familyReadout.textContent = `GRANDMA & PA · Lorna’s parents\n${pa.arrived
-      ? `Pa: ${pa.waitingForRoute ? 'waiting for a clear route' : pa.mode}${pa.recruited ? '' : ' — face him and press B'}`
-      : 'Grandma and Pa are in the lobby'} · rug: ${rugCount} loose items · hoover: ${hoover.mode}\nGrandma: ${grandma.mode}${grandma.mode === 'helping-lorna' && !grandma.calledForGuests ? ' — face her in the kitchen and press B' : ''} · ${family.granny.arrived ? 'Granny and Grandpa have arrived by airport taxi' : 'Granny and Grandpa are coming by airport taxi'}\nLorna is stirring a saucepan for the visitors. ${family.attackRemaining > 0 ? 'Broichan is attacking the hoover — useful time is being lost!' : hoover.mode === 'warning' || hoover.mode === 'operating' ? 'Keep Broichan away from the operating hoover!' : ''}`;
+    familyReadout.textContent = `GRANDMA & GRANDMASTER PA · Mistress’s parents\n${pa.arrived
+      ? `Grandmaster Pa: ${pa.waitingForRoute ? 'waiting for a clear route' : pa.mode}${pa.recruited ? '' : ' — face him and press B'}`
+      : 'Grandma and Grandmaster Pa are in the lobby'} · rug: ${rugCount} loose items · hoover: ${hoover.mode}\nGrandma: ${grandma.mode}${grandma.mode === 'helping-lorna' && !grandma.calledForGuests ? ' — face her in the kitchen and press B' : ''} · ${family.granny.arrived ? 'Granny and Grandpa have arrived by airport taxi' : 'Granny and Grandpa are coming by airport taxi'}\nMistress is stirring a saucepan for the visitors. ${family.attackRemaining > 0 ? 'Broichan is attacking the hoover — useful time is being lost!' : hoover.mode === 'warning' || hoover.mode === 'operating' ? 'Keep Broichan away from the operating hoover!' : ''}`;
     familyReadout.dataset.paMode = pa.mode;
     familyReadout.dataset.paRecruited = String(pa.recruited);
     familyReadout.dataset.grandmaMode = grandma.mode;
@@ -291,31 +292,31 @@ export function createGameHud(runtime) {
     jamesReadout.hidden = !james;
     if (!james) return;
     const hints = {
-      lounging: "James is lying on the sofa, feet to the west. Face him and flash B to activate him.",
+      lounging: "Master is lying on the sofa, feet to the west. Face him and flash B to activate him.",
       "getting-up": james.waitingToStand
-        ? "James is waiting for Broichan to move before getting off the sofa."
-        : "The bum-tache worked. James is getting off the sofa to help.",
-      obstruct: "James is in the way. Face him, press B, and wait for the light.",
+        ? "Master is waiting for Broichan to move before getting off the sofa."
+        : "The bum-tache worked. Master is getting off the sofa to help.",
+      obstruct: "Master is in the way. Face him, press B, and wait for the light.",
       reaction: james.speech,
-      seeking: "James is choosing something to put away. Don't block his route.",
-      pondering: "James is stuck pondering. Approach, face him and flash B to get him moving.",
+      seeking: "Master is choosing something to put away. Don't block his route.",
+      pondering: "Master is stuck pondering. Approach, face him and flash B to get him moving.",
       storing: "He’s putting it away. Leave the passage clear.",
-      "after-store": "That item is away. James pauses before choosing what to do next.",
+      "after-store": "That item is away. Master pauses before choosing what to do next.",
       distracted: "He’s stopped to look at his phone! Face him and flash B again.",
-      'household-roaming': 'James has jobs in the reading/music room and back corridor. Slip past while he is occupied.',
-      'household-task': 'James is occupied with a household job. His sight follows where he actually faces.',
-      'hearing-girl-call': 'A girl called James. Hide under highlighted furniture with C, or get clear!',
-      'answering-girl-call': 'James is going to where the girl saw Broichan.',
-      'checking-girl-report': 'James is checking the reported spot. Stay out of his sight.',
-      'intervening-bedroom-wing': 'James is sending Broichan back through the permitted doorway.',
-      idle: "James is looking for more loose items to put away.",
+      'household-roaming': 'Master has jobs in the reading/music room and back corridor. Slip past while he is occupied.',
+      'household-task': 'Master is occupied with a household job. His sight follows where he actually faces.',
+      'hearing-girl-call': 'A girl called Master. Hide under highlighted furniture with C, or get clear!',
+      'answering-girl-call': 'Master is going to where the girl saw Broichan.',
+      'checking-girl-report': 'Master is checking the reported spot. Stay out of his sight.',
+      'intervening-bedroom-wing': 'Master is sending Broichan back through the permitted doorway.',
+      idle: "Master is looking for more loose items to put away.",
     };
-    jamesReadout.textContent = `JAMES · ${james.completedCount} put away\n${hints[james.mode] ?? james.speech}`;
+    jamesReadout.textContent = `MASTER · ${james.completedCount} put away\n${hints[james.mode] ?? james.speech}`;
     if (scenario === "james") {
       jamesReadout.textContent += `\n${jamesEncounter.label}${jamesPressureMode ? " · TIME PRESSURE" : ""} · Recruit → leave him working → watch for stuck pondering or phone use`;
     }
     if (state.status === "success") {
-      jamesReadout.textContent = `JAMES · ${james.completedCount} put away\nEverything is stored. Press R to play again.`;
+      jamesReadout.textContent = `MASTER · ${james.completedCount} put away\nEverything is stored. Press R to play again.`;
     }
     // Read-only, DOM-visible encounter telemetry for the dedicated play check.
     jamesReadout.dataset.mode = james.mode;

@@ -1,5 +1,5 @@
 import { broichanCrawlSightPoints } from './broichan-renderer.js?v=33-any-target-angle';
-import { insideCrawlRect } from './bedroom-desks.js?v=1';
+import { insideCrawlRect } from './bedroom-desks.js?v=2-character-fart';
 
 // The same covered footprint drives the player's ghosted drawing and sight.
 // At an entrance, the exposed rear is still a legitimate sight target. Walls

@@ -57,8 +57,13 @@ for(const options of [
 }
 for(const state of [{reservedByLucy:true},{callAttention:true},{mode:'being-collected'},
   {mode:'carried',carriedBy:'lucy',surface:'carried'},{mode:'cuddling-in-room'},{mode:'busy-in-room',busy:true}]) {
-  const f=fixture();Object.assign(f.cat,state);const before=JSON.stringify(f.cat);hit(f,{automatic:true});
-  assert.equal(JSON.stringify(f.cat),before,'The fart preserves Lucy ownership and delivered cats.');
+  const f=fixture();Object.assign(f.cat,state);const before={mode:f.cat.mode,carriedBy:f.cat.carriedBy,busy:f.cat.busy,reservedByLucy:f.cat.reservedByLucy};
+  let meows=0;hit(f,{automatic:true,onCatMeow:cats=>meows+=cats.length});
+  assert.equal(meows,1,'Owned and delivered cats still miaow when reached.');
+  assert.equal(f.cat.speech,'MIAOW!');assert.equal(f.cat.pendingFartEscape,true);
+  updateCats(f.cats,1/60,{});
+  assert.deepEqual({mode:f.cat.mode,carriedBy:f.cat.carriedBy,busy:f.cat.busy,reservedByLucy:f.cat.reservedByLucy},before,
+    'The immediate protest must preserve Lucy ownership and delivered-cat work; escape waits for safe release.');
 }
 {
   const f=fixture();f.girls.fartUnlocked=false;assert.equal(hit(f).emitted,false);

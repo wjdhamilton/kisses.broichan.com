@@ -63,7 +63,7 @@ available; Sound mutes both.
 
 `dog-stun-yelp.wav` is a short **“little dog small yip” by renprowler**.
 The author describes a recording of their own dog. The 0.25-second yip replaces
-the previous longer unfa recording, which James found too much like a squeal.
+the previous longer unfa recording, which Master found too much like a squeal.
 
 - Source: https://freesound.org/people/renprowler/sounds/865966/
 - Licence: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)

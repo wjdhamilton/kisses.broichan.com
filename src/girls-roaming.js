@@ -2,7 +2,7 @@
 // mess created during real travel. Mandatory route completion stays in the
 // encounter coordinator so its state-transition order remains explicit.
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
-import { activeCatFurnitureSpot, releaseCatReservation } from './cat-system.js?v=19-fart-flight';
+import { activeCatFurnitureSpot, releaseCatReservation } from './cat-system.js?v=20-character-fart';
 import { GIRLS_PROTOTYPE, distance, normalise, startRoute, plannedRoute, canGirlStand,
   isRoutePending, waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation }
   from './girls-behaviour-core.js?v=7-fast-lego';

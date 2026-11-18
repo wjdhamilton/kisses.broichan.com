@@ -1,6 +1,6 @@
-import { LEVEL_DATA } from './level-data.js';
-import { planPoint as p } from './house-plan.js';
-import { furnitureLocalPoint } from './furniture-placements.js';
+import { LEVEL_DATA } from './level-data.js?v=126-character-fart';
+import { planPoint as p } from './house-plan.js?v=125-character-fart';
+import { furnitureLocalPoint } from './furniture-placements.js?v=115-character-fart';
 
 // Arrival and work placements are provisional configuration, never changes to
 // the accepted architecture. The inspection route runs the ordinary actors.
@@ -8,17 +8,17 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
   const qa = kind === 'grandma-pa' || kind === 'qa';
   const missionArrival = kind === 'ordinary' || kind === 'normal';
   const rug = appliedLevel.layers.furniture.find(item => item.id === 'living-rug');
-  if (!rug) throw new Error('Grandma and Pa need the applied living-room rug.');
+  if (!rug) throw new Error('Grandma and Grandmaster Pa need the applied living-room rug.');
   const onRug = (u, v) => furnitureLocalPoint(rug, { u, v });
   return {
     id: qa ? 'grandma-pa' : 'ordinary',
     fullLoadSeconds: qa ? 150 : 180,
     endsOnGuestArrival: true,
-    label: qa ? 'Grandma and Pa inspection' : 'Family visiting',
-    instruction: 'Call Pa with B in the east lobby. He clears the rug and hoovers; keep Broichan clear. Grandma goes to Lorna in the kitchen: call her there with B before the taxi arrives to delay the guests briefly. Tidy before Granny and Grandpa enter.',
+    label: qa ? 'Grandma and Grandmaster Pa inspection' : 'Family visiting',
+    instruction: 'Call Grandmaster Pa with B in the east lobby. He clears the rug and hoovers; keep Broichan clear. Grandma goes to Mistress in the kitchen: call her there with B before the taxi arrives to delay the guests briefly. Tidy before Granny and Grandpa enter.',
     rug: { ...rug.rect, rotationDegrees: rug.rotationDegrees ?? 0 },
     pa: {
-      id: 'pa', label: 'Pa', relation: "Lorna’s father", arrivalSeconds: qa || missionArrival ? 0 : 40,
+      id: 'pa', label: 'Grandmaster Pa', relation: "Mistress’s father", arrivalSeconds: qa || missionArrival ? 0 : 40,
       arrivalTrigger: missionArrival ? 'library-cleared' : null,
       spawn: p(1171, 971),
       spawnFallbacks: [p(1150, 972), p(1130, 989)],
@@ -26,7 +26,7 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
       waitPoint: p(1171, 971), facing: { x: -1, y: 0 },
     },
     grandma: {
-      id: 'grandma', label: 'Grandma', relation: "Lorna’s mother", arrivalSeconds: qa || missionArrival ? 0 : 40,
+      id: 'grandma', label: 'Grandma', relation: "Mistress’s mother", arrivalSeconds: qa || missionArrival ? 0 : 40,
       arrivalTrigger: missionArrival ? 'library-cleared' : null,
       spawn: p(1152, 992), spawnFallbacks: [p(1127, 990), p(1147, 966)],
       // The west side of the lobby stays reachable after the taxi guests
@@ -35,12 +35,12 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
       kitchenPoint: p(850, 1100),
     },
     granny: {
-      id: 'granny', label: 'Granny', relation: "James’s mother", arrivalSeconds: qa ? 85 : 180,
+      id: 'granny', label: 'Granny', relation: "Master’s mother", arrivalSeconds: qa ? 85 : 180,
       spawn: p(1174, 969), spawnFallbacks: [p(1155, 967), p(1138, 967)],
       waitPoint: p(1142, 970.8), facing: { x: 1, y: 0 },
     },
     grandpa: {
-      id: 'grandpa', label: 'Grandpa', relation: "James’s father", arrivalSeconds: qa ? 85.8 : 180.8,
+      id: 'grandpa', label: 'Grandpa', relation: "Master’s father", arrivalSeconds: qa ? 85.8 : 180.8,
       spawn: p(1174, 996), spawnFallbacks: [p(1156, 995), p(1141, 995)],
       waitPoint: p(1157, 990), facing: { x: 0, y: -1 },
     },

@@ -80,8 +80,8 @@
         </aside>
 
         <div class="top-hud" aria-label="Level status">
-          <span id="tolerance-title" class="meter-title">Lorna’s window of tolerance</span>
-          <div class="meter" aria-label="Lorna's window of tolerance">
+          <span id="tolerance-title" class="meter-title">Mistress’s window of tolerance</span>
+          <div class="meter" aria-label="Mistress's window of tolerance">
             <div id="tolerance-fill" class="meter-fill"></div>
           </div>
           <strong id="tolerance-value">100%</strong>
@@ -106,9 +106,9 @@
 
         <p id="status-text" class="status-toast" aria-live="polite">Starting at Broichan’s Bed.</p>
         <p id="character-readout" class="character-readout" hidden></p>
-        <p id="james-readout" class="james-readout" aria-label="James encounter" hidden></p>
+        <p id="james-readout" class="james-readout" aria-label="Master encounter" hidden></p>
         <p id="girls-readout" class="girls-readout" aria-label="Girls encounter" hidden></p>
-        <p id="family-readout" class="cats-readout family-readout" aria-label="Grandma and Pa household" hidden></p>
+        <p id="family-readout" class="cats-readout family-readout" aria-label="Grandma and Grandmaster Pa household" hidden></p>
         <p id="cats-readout" class="cats-readout" aria-label="Cat characters" hidden></p>
         <output id="camera-zoom" class="camera-zoom" aria-label="Camera zoom" aria-live="polite">100%</output>
         <nav class="dog-actions" aria-label="Broichan's actions">
@@ -143,10 +143,10 @@
             <h2>Jump to a level</h2>
             <p>Start a fresh run at the part you choose. Earlier tasks will be completed.</p>
             <a href="?stage=rug">1 · Clear the rug</a>
-            <a href="?stage=furniture">2 · James and the furniture</a>
+            <a href="?stage=furniture">2 · Master and the furniture</a>
             <a href="?stage=lego">3 · Clear the Lego</a>
             <a href="?stage=stealth">4 · Bedroom retrieval</a>
-            <a href="?stage=hoover">5 · Pa and the hoover</a>
+            <a href="?stage=hoover">5 · Grandmaster Pa and the hoover</a>
             <a href="./">Start from the beginning</a>
           </nav>
           <h2>Controls</h2>
@@ -155,10 +155,10 @@
             <label for="wood-friction">Wood friction <output id="wood-friction-value" for="wood-friction">3.35×</output></label>
             <input id="wood-friction" type="range" min="0.25" max="6" step="0.05" value="3.35" aria-describedby="wood-friction-help" />
             <p id="wood-friction-help">Higher = faster braking and less sideways skid. Default: 3.35×; 1.00× is the original grip. Applies to both wooden floors; saved automatically.</p>
-            <label for="james-tolerance-seconds">James full-mess time (seconds)</label>
+            <label for="james-tolerance-seconds">Master full-mess time (seconds)</label>
             <input id="james-tolerance-seconds" type="number" min="5" max="600" step="5" value="30" inputmode="numeric" aria-describedby="james-tolerance-help" />
             <p id="james-tolerance-help">How many seconds the full eight-item workload takes to empty the window. Stored items slow the drain without refilling it. Saved automatically.</p>
-            <label class="lorna-switch"><input id="lorna-enabled" type="checkbox" role="switch" /> Lorna’s pressure enabled</label>
+            <label class="lorna-switch"><input id="lorna-enabled" type="checkbox" role="switch" /> Mistress’s pressure enabled</label>
             <p>Switch off for free practice: no patrol, forced returns or tolerance countdown.</p>
           </section>
           <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to jump up to 2 metres in your movement direction (or the direction Broichan faces). He can leap over girls and furniture, except Elizabeth’s and Julia’s beds. If he cannot clear a piece, he lands on it and anyone who sees him tells him off. Walk or jump down to the floor. Press <kbd>C</kbd> to sniff, search or crawl at a revealed opening, <strong>or hide under highlighted furniture</strong>, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. Near a cat, hold <kbd>C</kbd>: Broichan snorts and whines for Lucy. She carries one cat at a time; call her again to release it before asking for another. If she was playing Lego, she brings the cat back there. Releasing C early cancels the call. Space jumps immediately; holding it does not change its action. Slide two fingers up or down over the map to zoom in or out, centred on Broichan. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
@@ -166,8 +166,8 @@
           <p>Julia’s and Elizabeth’s pull-out desks are at the window ends of their beds. Press <kbd>C</kbd> at either marked side and use <kbd>WASD</kbd> to crawl into the shaded space under the desk and bed. Move back out through either side. The curved front and unshaded bed section stay closed.</p>
           <p>The girls roam first: avoid their three-second cuddles while clearing the rug and furniture. After a cuddle ends, every girl leaves Broichan alone for seven seconds if Elizabeth released him, five for Julia or three for Lucy. A small shrinking ring shows the time until automatic release; an F badge marks a cuddle that needs a fart to escape. After the living room, try tidying the Reading Room Lego. After a girl pushes Broichan away, a blue scent ribbon appears automatically. Follow it to Grandpa’s Christmas hamper in the boot lobby, then press <kbd>C</kbd> beside it to sniff and start eating. Holding C as you arrive also works. Hold <kbd>E</kbd> to eat the Stinky Stilton and release it to settle his stomach. Fill the stomach without filling the queasiness bar, then get back beside the girls before the automatic fart. Arrive early and he waits wagging. <kbd>F</kbd> unlocks only after that automatic fart sends the girls away; it cannot trigger the first fart. Failed eating or a missed return can be retried with <kbd>C</kbd> at the hamper, preserving household work. Once the girls have left, back up with <kbd>T</kbd> + <kbd>WASD</kbd> so the visible tail touches every Lego block and sweeps it into the tub. The <a href="?scenario=girls">focused girls’ setup</a> also exercises bedroom tidying and the separate <a href="?scenario=girls&amp;position=cuddle">cuddle start</a>. Press <kbd>I</kbd> to show or hide the detailed character readouts.</p>
           <p>Floor cats flee to furniture when Broichan approaches. Perched Dusky, Columbo and Momo make him slow down and glance nervously as he passes. Once the Lego is cleared, hold <kbd>C</kbd> near a cat to call Lucy for that specific cat. The deterministic <a href="?scenario=cats">cats character scenario</a> places all three nearby for inspection.</p>
-          <p>The cats’ fight with the yako has left the living area messy. Grandma and Pa are Lorna’s parents and appear in the east lobby after the living-room and library tasks. Call Pa with the bum-tache (<kbd>B</kbd>); he clears the living-room rug while waiting for a misplaced object. Fetch it from Elizabeth’s bedroom and bring it to Pa before he hoovers. James patrols up and down the corridor and into Elizabeth’s bedroom: avoid his yellow sight cone and press C to hide under Lucy’s bed. Being spotted makes Broichan drop what he is carrying in the wing before running back through the doorway. Grandma goes to help Lorna in the kitchen. Call her there with <kbd>B</kbd> before James’s parents arrive by airport taxi: she can delay their entry for 15 seconds without draining Lorna’s tolerance. With pressure enabled, tidy everything, including the Lego and rug, before Granny and Grandpa enter or the game ends. Pressure OFF or a frozen timer pauses their taxi deadline while the household keeps moving. If the house is ready when they arrive, Lorna and Broichan celebrate with kisses. Keep Broichan away from Pa’s running hoover. Try the <a href="?scenario=grandma-pa">Grandma and Pa QA setup</a>.</p>
-          <p>James notices a correctly aimed bum-tache within range, with a clear path for its light, whichever way he is facing. He usually gets on with tidying by himself, but may become stuck pondering an item or stop to look at his phone. Flash again to get his attention and recover useful help. Try: <a href="?scenario=james&amp;position=passage">sofa start</a>, <a href="?scenario=james&amp;position=passage&amp;pressure=1">sofa start under time pressure</a>, <a href="?scenario=james&amp;position=open">open room</a>, or <a href="?scenario=james&amp;position=wall">around a wall</a>. Each scatters eight items around the shared house; practice starts frozen and the pressure link starts Lorna and the clock.</p>
+          <p>The cats’ fight with the yako has left the living area messy. Grandma and Grandmaster Pa are Mistress’s parents and appear in the east lobby after the living-room and library tasks. Call Grandmaster Pa with the bum-tache (<kbd>B</kbd>); he clears the living-room rug while waiting for a misplaced object. Fetch it from Elizabeth’s bedroom and bring it to Grandmaster Pa before he hoovers. Master patrols up and down the corridor and into Elizabeth’s bedroom: avoid his yellow sight cone and press C to hide under Lucy’s bed. Being spotted makes Broichan drop what he is carrying in the wing before running back through the doorway. Grandma goes to help Mistress in the kitchen. Call her there with <kbd>B</kbd> before Master’s parents arrive by airport taxi: she can delay their entry for 15 seconds without draining Mistress’s tolerance. With pressure enabled, tidy everything, including the Lego and rug, before Granny and Grandpa enter or the game ends. Pressure OFF or a frozen timer pauses their taxi deadline while the household keeps moving. If the house is ready when they arrive, Mistress and Broichan celebrate with kisses. Keep Broichan away from Grandmaster Pa’s running hoover. Try the <a href="?scenario=grandma-pa">Grandma and Grandmaster Pa QA setup</a>.</p>
+          <p>Master notices a correctly aimed bum-tache within range, with a clear path for its light, whichever way he is facing. He usually gets on with tidying by himself, but may become stuck pondering an item or stop to look at his phone. Flash again to get his attention and recover useful help. Try: <a href="?scenario=james&amp;position=passage">sofa start</a>, <a href="?scenario=james&amp;position=passage&amp;pressure=1">sofa start under time pressure</a>, <a href="?scenario=james&amp;position=open">open room</a>, or <a href="?scenario=james&amp;position=wall">around a wall</a>. Each scatters eight items around the shared house; practice starts frozen and the pressure link starts Mistress and the clock.</p>
           <div class="d-pad" aria-label="Direction controls">
             <button class="move-button up" type="button" data-key="w" aria-label="Move up">▲</button>
             <button class="move-button left" type="button" data-key="a" aria-label="Move left">◀</button>
@@ -180,7 +180,7 @@
           <button id="restart-button" class="restart-button" type="button">Restart level <kbd>R</kbd></button>
           <details class="qa-details">
             <summary>Prototype QA scenarios</summary>
-            <p>Bedroom retrieval: <a href="?scenario=stealth">James’s watch and Pa’s object</a>. Grandma and Pa: <a href="?scenario=grandma-pa">arrival, tidying, hoover and reprieve</a>. Cats: <a href="?scenario=cats">three distinct cats and Lucy</a>. Girls: <a href="?scenario=girls">reading-room Lego</a> · <a href="?scenario=girls&amp;position=cuddle">cuddle escape</a>. James recruitment: <a href="?scenario=james&amp;position=passage">passage</a> · <a href="?scenario=james&amp;position=passage&amp;pressure=1">passage under pressure</a> · <a href="?scenario=james&amp;position=open">open room</a> · <a href="?scenario=james&amp;position=wall">wall</a>. <a href="?scenario=character">Character practice</a> freezes tolerance while you try poses. <a href="?scenario=completion">Completion</a> starts at 3/4 with only the hidden shoe remaining. <a href="?scenario=tolerance">Tolerance failure</a> uses a deliberately tight pressure threshold. <a href="?scenario=restricted">Restricted wing</a> starts unseen in the lower bedroom corridor. <a href="?scenario=hide">Hide</a> starts beside Lucy's bed. <a href="?scenario=carry">Carry</a> starts with the shoe held.</p>
+            <p>Bedroom retrieval: <a href="?scenario=stealth">Master’s watch and Grandmaster Pa’s object</a>. Grandma and Grandmaster Pa: <a href="?scenario=grandma-pa">arrival, tidying, hoover and reprieve</a>. Cats: <a href="?scenario=cats">three distinct cats and Lucy</a>. Girls: <a href="?scenario=girls">reading-room Lego</a> · <a href="?scenario=girls&amp;position=cuddle">cuddle escape</a>. Master recruitment: <a href="?scenario=james&amp;position=passage">passage</a> · <a href="?scenario=james&amp;position=passage&amp;pressure=1">passage under pressure</a> · <a href="?scenario=james&amp;position=open">open room</a> · <a href="?scenario=james&amp;position=wall">wall</a>. <a href="?scenario=character">Character practice</a> freezes tolerance while you try poses. <a href="?scenario=completion">Completion</a> starts at 3/4 with only the hidden shoe remaining. <a href="?scenario=tolerance">Tolerance failure</a> uses a deliberately tight pressure threshold. <a href="?scenario=restricted">Restricted wing</a> starts unseen in the lower bedroom corridor. <a href="?scenario=hide">Hide</a> starts beside Lucy's bed. <a href="?scenario=carry">Carry</a> starts with the shoe held.</p>
           </details>
         </aside>
         <section id="story-panel" class="story-overlay" role="dialog" aria-modal="true" aria-labelledby="story-panel-title" hidden>
@@ -323,6 +323,6 @@
         </section>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=256-fixed-scent-path"></script>
+    <script type="module" src="src/game.js?v=258-character-fart"></script>
   </body>
 </html>

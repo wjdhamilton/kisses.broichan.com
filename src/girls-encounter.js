@@ -19,7 +19,7 @@ import {
   isCatBusyInBedroom,
   settleBusyCatInBedroom,
   syncCarriedCat,
-} from './cat-system.js?v=19-fart-flight';
+} from './cat-system.js?v=20-character-fart';
 
 import {
   GIRLS_PROTOTYPE, GIRL_FUTURE_TRAITS, normalise, distance, girlById,
@@ -30,7 +30,7 @@ import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } fro
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
-} from './girls-roaming.js?v=12-cat-fart';
+} from './girls-roaming.js?v=13-character-fart';
 import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=8-fast-lego';
 
 // Keep the established encounter API for the game, renderer and verification
@@ -527,18 +527,21 @@ function beginReaction(encounter, girl, message) {
   }
 }
 
+function girlFartOccluders(girl, encounter, solids) {
+  const host = girl.seat && ['climbing-onto-seat', 'seated-on-furniture', 'climbing-off-seat'].includes(girl.mode)
+    ? girl.seat.furnitureId : girl.acrobatics
+      && ['couch-flipping', 'couch-sitting', 'couch-standing-up'].includes(girl.mode)
+      ? encounter.config.couchAcrobatics?.furnitureId : null;
+  return host ? solids.filter(solid => solid.id !== host) : solids;
+}
+
 export function girlsInFartRange(encounter, { origin, radius = 240, solids = [] } = {}) {
   if (!origin) return [];
   return encounter?.girls.filter(girl => {
-    if (girl.pendingFartReaction || ['reacting', 'going-to-room'].includes(girl.mode)
-      || distance(origin, girl) > radius + girl.radius) return false;
+    if (distance(origin, girl) > radius + girl.radius) return false;
     // A perched girl can smell the cloud over her own seat. Other furniture
     // and walls still occlude it, just as they do for actors standing on floor.
-    const host = girl.seat && ['climbing-onto-seat', 'seated-on-furniture', 'climbing-off-seat'].includes(girl.mode)
-      ? girl.seat.furnitureId : girl.acrobatics
-        && ['couch-flipping', 'couch-sitting', 'couch-standing-up'].includes(girl.mode)
-        ? encounter.config.couchAcrobatics?.furnitureId : null;
-    return !isSightBlocked(origin, girl, host ? solids.filter(solid => solid.id !== host) : solids);
+    return !isSightBlocked(origin, girl, girlFartOccluders(girl, encounter, solids));
   }) ?? [];
 }
 
@@ -549,7 +552,7 @@ function protectedFartActivity(girl, encounter) {
     || (girl.id === 'lucy' && encounter.lucyCall?.committed));
 }
 
-function reactToFart(encounter, girl, message, cats, radial) {
+function reactToFart(encounter, girl, message, cats) {
   if (girl.id === 'lucy' && encounter.config.lucyLegoDestination) {
     const cat = catWithLucy(cats);
     if (cat && (cat.carriedBy === girl.id || pickUpCuddledCatWithLucy(cats, cat.id, girl))) {
@@ -557,12 +560,12 @@ function reactToFart(encounter, girl, message, cats, radial) {
       // The optional collector can adopt this newly owned cat on the next
       // update. Keep the received smell until that physical delivery finishes
       // if it pre-empts this initial reaction.
-      if (radial) girl.pendingFartReaction = { message };
+      girl.pendingFartReaction = { message };
     }
   }
   // An actor still approaching a couch is already on checked floor. Cancelling
   // that optional approach must not move her to the routine's distant exit.
-  if (radial && girl.mode === 'approaching-couch') girl.acrobatics = null;
+  if (girl.mode === 'approaching-couch') girl.acrobatics = null;
   beginReaction(encounter, girl, message);
 }
 
@@ -580,7 +583,7 @@ function updatePendingFartReaction(girl, encounter, context) {
     return;
   }
   girl.pendingFartReaction = null;
-  reactToFart(encounter, girl, pending.message, context.cats, true);
+  reactToFart(encounter, girl, pending.message, context.cats);
 }
 
 export function emitFart(encounter, {
@@ -615,17 +618,16 @@ export function emitFart(encounter, {
     ...(radial ? { radial: true, radius } : {}),
   });
   const affected = radial ? girlsInFartRange(encounter, { origin, radius, solids }) : encounter.girls.filter(girl =>
-    girl.id === encounter.cuddledBy || (!girl.leftPlayArea
-      && !['reacting', 'going-to-room'].includes(girl.mode)
-      && gasTouchesGirl(origin, facing, girl, solids)));
+    girl.id === encounter.cuddledBy
+      || gasTouchesGirl(origin, facing, girl, girlFartOccluders(girl, encounter, solids)));
   const reactions = { elizabeth: 'That’s disgusting!', julia: 'Urgh!', lucy: 'Broichan!' };
   for (const girl of affected) {
     const message = reactions[girl.id] ?? 'Disgusting!';
-    if (radial && protectedFartActivity(girl, encounter)) {
+    if (protectedFartActivity(girl, encounter)) {
       girl.pendingFartReaction = { message };
       updatePendingFartReaction(girl, encounter, { cats });
     } else {
-      reactToFart(encounter, girl, message, cats, radial);
+      reactToFart(encounter, girl, message, cats);
     }
   }
   onMessage?.(affected.length
