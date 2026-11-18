@@ -1,10 +1,10 @@
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=8-diffuse-ribbon';
-import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=8-auto-scent';
+import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=10-scent-follow';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=2-character-fart';
-import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=4-character-fart';
+import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=5-scent-follow';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
-import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=34-stilton";
+import { drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=35-scent-follow";
 import { drawJames } from "./james-renderer.js?v=15-character-fart";
 import { isJamesWatchingBedrooms } from './james-recruitment.js?v=36-character-fart';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
@@ -727,7 +727,7 @@ export function createSceneRenderer(runtime) {
     drawRestrictedWing();
     drawJamesSight();
     drawLabels(view);
-    drawStiltonScent(context, { route: state.legoChapter?.scentTrail, time: state.animationTime });
+    drawStiltonScent(context, { route: runtime.visibleStiltonScent?.() ?? [], time: state.animationTime });
     for (const destination of runtime.activeStorageDestinations?.() ?? layers.storageDestinations) drawStorageDestination(destination);
     for (const item of state.looseItems) drawLooseItem(item);
     if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime,

@@ -270,6 +270,12 @@ for (const fps of [30, 60, 120]) {
   returnToGirls(game,{outside:true}); game.advance(.1, fps);
   assert.equal(game.run(`${chapter}.waiting`), true, 'Early arrival waits for the same automatic deadline: '
     + game.run('JSON.stringify({player:state.player,girls:state.girls.girls,chapter:state.legoChapter,reachable:girlsInFartRange(state.girls,{origin:state.player,radius:LEGO_STILTON_CONFIG.fartRadius,solids}).map(g=>g.id),blockers:girlsBlockingLegoSweep(state.girls)})'));
+  assert.equal(game.run('playerVisualPose().kind'),'anticipate','Early waiting uses an eager standing pose, not seated idle.');
+  game.advance(.2,fps);
+  assert.equal(game.run('state.player.locomotion.state'),'stand');
+  assert.ok(game.run('state.player.locomotion.sit')<.01,'His haunches stay up while waiting.');
+  const wag=game.run('playerVisualPose().wag');game.advance(.1,fps);
+  assert.notEqual(game.run('playerVisualPose().wag'),wag,'The eager raised tail keeps wagging.');
   const origin = game.json('({x:state.player.x,y:state.player.y})');
   const timer = game.run(`${chapter}.returnRemaining`);
   game.run('setControlsOpen(true)');

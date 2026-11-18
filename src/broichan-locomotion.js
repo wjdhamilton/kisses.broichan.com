@@ -8,6 +8,7 @@ export function locomotionState(player, pose = {}, speed = Math.hypot(player.vel
   if (player.jump) return 'jump';
   if (player.crawlSpaceId) return "crouch";
   if (player.impactRecovery > 0) return "sit";
+  if (pose.kind === 'anticipate') return 'stand';
   if (pose.kind === "bumtache" || pose.kind === "fart" || (pose.kind === "sweep" && !(pose.held && speed > 0.5))) return "stand";
   if (player.stepPhase != null || speed > 0.5) return player.sprinting || player.forcedReturn || speed > 241 ? "run" : "walk";
   if (pose.kind === "sniff") return "stand";
@@ -50,7 +51,7 @@ export function locomotionPose(player, pose = {}, time = 0) {
   const state = locomotionState(player, pose);
   const moving = speed > 0.5 || player.stepPhase != null;
   const saved = player.locomotion;
-  const action = pose.kind === "bumtache" || pose.kind === "fart" || (pose.kind === "sweep" && !pose.held) || (pose.kind === "sniff" && !moving);
+  const action = pose.kind === 'anticipate' || pose.kind === "bumtache" || pose.kind === "fart" || (pose.kind === "sweep" && !pose.held) || (pose.kind === "sniff" && !moving);
   return {
     state: saved?.state ?? state,
     sit: action || pose.kind === "sniff" ? 0 : saved?.sit ?? Number(state === "sit"),

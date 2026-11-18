@@ -1,4 +1,4 @@
-import { locomotionPose, legChain, torsoMotion } from "./broichan-locomotion.js?v=9-jump";
+import { locomotionPose, legChain, torsoMotion } from "./broichan-locomotion.js?v=10-scent-follow";
 import { TAIL_SEGMENT_WEIGHTS } from "./canine-tail-data.js?v=1";
 
 // Canvas character rig. Coordinates are visual only: the player's collision
@@ -71,6 +71,8 @@ function rig(player, pose = {}, time = 0) {
   const crawling = Boolean(player.crawlSpaceId);
   const motion = locomotionPose(player, pose, time);
   const attacking = pose.kind === 'hoover-attack';
+  const anticipating = pose.kind === 'anticipate';
+  if (anticipating) Object.assign(motion, { state: 'stand', sit: 0, crouch: 0, moving: false, action: true });
   if (attacking) Object.assign(motion, { state: 'stand', sit: 0, crouch: 0.2, moving: false, action: true });
   const sitting = motion.sit > 0.99;
   const sitAmount = motion.sit;
@@ -91,7 +93,8 @@ function rig(player, pose = {}, time = 0) {
   // Mirror ordinary left-facing poses instead of turning the top of the
   // drawing upside down. The directional actions keep their target-relative geometry.
   const handedness = !["bumtache", "fart", "sweep"].includes(pose.kind) && Math.cos(facing) < -0.000001 ? -1 : 1;
-  const torso = torsoMotion(motion);
+  const torso = anticipating ? { sway: Math.sin(time*18)*0.75, bob: (1+Math.sin(time*12))*0.4,
+    yaw: Math.sin(time*18)*0.025 } : torsoMotion(motion);
   // Height projects vertically on screen; sway remains across the dog's back.
   const bodyOffset = {x:-Math.sin(facing)*torso.bob, y:torso.sway-handedness*Math.cos(facing)*torso.bob};
   const bend = pose.kind === "sweep" ? amount * 0.65 : 0;
@@ -114,6 +117,7 @@ function rig(player, pose = {}, time = 0) {
   // not translations of the whole dog. Lower height projects screen-down.
   head.x += sniff * 2 + Math.sin(facing) * noseDip + (attacking ? pose.headReach * 3 : 0);
   head.mouthOpen = attacking ? pose.mouthOpen : 0;
+  if (anticipating) { head.x += 2; head.angle += Math.sin(time*9)*0.035; head.mouthOpen=0.12+Math.sin(time*14)*0.03; }
   head.y += handedness * Math.cos(facing) * noseDip;
   const rear = mix(-7, 0, sitAmount);
   const bum = {
@@ -341,7 +345,7 @@ function drawLeg(ctx, hipX, hipY, chain, side) {
 }
 
 function tailShape(r, pose) {
-  const lift = pose.kind === "bumtache" || pose.kind === "fart" ? r.amount : 0;
+  const lift = pose.kind === "bumtache" || pose.kind === "fart" ? r.amount : clamp(pose.tailLift ?? 0);
   const sweeping = pose.kind === "sweep" ? r.amount : 0;
   const sweep = clamp(pose.sweep ?? 0, -1, 1);
   const wag = pose.wag ?? (r.motion.moving ? Math.sin(r.motion.phase * TAU) * mix(3, 1, r.motion.run) : 0);

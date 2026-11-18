@@ -25,12 +25,12 @@ for (const clip of Object.values(CANINE_MOTION)) {
 }
 
 // A complete drawn sitting pose, including ears/tail, must remain motionless.
-function drawing(player,time) {
+function drawing(player,time,pose={}) {
   const commands=[];
   const ctx=new Proxy({}, {get(target,key){return target[key] ?? ((...args)=>commands.push([key,...args]));},
     set(target,key,value){target[key]=value;commands.push([key,value]);return true;}});
-  const anchors=drawBroichanBody(ctx,{player,time});
-  assert.deepEqual(anchors,broichanAnchors(player,{},time), "Carried items must use the same mouth as the drawn dog.");
+  const anchors=drawBroichanBody(ctx,{player,pose,time});
+  assert.deepEqual(anchors,broichanAnchors(player,pose,time), "Carried items must use the same mouth as the drawn dog.");
   for (const command of commands) for(const value of command) if(typeof value === "number") assert.ok(Number.isFinite(value));
   return commands;
 }
@@ -99,3 +99,12 @@ for(let i=0;i<8;i++) {
   assert.equal(motion.state,"run");assert.equal(motion.run,1);
   drawing({...player,locomotion:motion},1);
 }
+
+const eager={kind:'anticipate',amount:1,wag:10,tailLift:.18};
+assert.equal(locomotionState(base,eager),'stand');
+assert.equal(locomotionPose({...base,locomotion:{state:'sit',sit:1}},eager).sit,0,
+  'Anticipation overrides a previously seated idle without moving the collision body.');
+const eagerBefore=JSON.stringify(base);
+assert.notDeepEqual(drawing(base,0,eager),drawing(base,.1,{...eager,wag:-10}),
+  'Eager standing has a visible wag/haunch shimmy and head animation.');
+assert.equal(JSON.stringify(base),eagerBefore);

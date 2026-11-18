@@ -1,9 +1,9 @@
 import { hooverAttackPose } from './hoover-attack.js?v=1';
 import { reactHouseholdToFart } from './household-fart.js?v=2-character-fart';
 import { characterNames } from './character-names.js?v=1';
-import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=4-character-fart';
+import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=5-scent-follow';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=39-character-fart';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=41-scent-follow';
 import { createGameHud } from './game-hud.js?v=32-character-fart';
 import { mountGameInput } from './game-input.js?v=6-scent-repeat';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -17,12 +17,12 @@ import { createRouteSearch } from './navigation-search.js?v=2-adaptive-passages'
 import { createNavigationPortals, createGapRefinementRegions } from './navigation-portals.js?v=1';
 import { isRoutePending, routePoints } from './navigation-result.js?v=1';
 import { createTrafficCoordinator } from './traffic-coordinator.js?v=1';
-import { advanceLocomotion } from "./broichan-locomotion.js?v=9-jump";
+import { advanceLocomotion } from "./broichan-locomotion.js?v=10-scent-follow";
 import { JUMP_CONFIG, planJump, advanceJump } from './broichan-jump.js?v=3-two-metres';
 import { furnitureLandingAt, furnitureOutsideDistance, rebukeFurnitureLanding } from './furniture-jump-rebuke.js?v=3-character-fart';
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=13-surfaces";
-import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=34-stilton";
+import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=35-scent-follow";
 import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=36-character-fart";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=6-character-fart";
@@ -41,8 +41,8 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=6-character-fart';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
-import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=8-auto-scent';
-import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=7-character-fart';
+import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=10-scent-follow';
+import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=9-scent-follow';
 import { createStiltonAudio } from './stilton-audio.js?v=4-cat-meow';
 import { mountStoryUI } from './story-ui.js?v=12-character-fart';
 import { createLornaHousehold } from "./lorna-household.js?v=3-character-fart";
@@ -1253,6 +1253,7 @@ function clearMovementKeys() {
 }
 
 function cancelDogActionPress() {
+  cancelStiltonFollowing();
   if (cancelPendingLucyCall(state.girls, state.cats)) broichanCall.stop();
 }
 
@@ -1777,6 +1778,7 @@ function movePlayer(dx, dy) {
 
 function beginMovementPress(key) {
   if (heldKeys.has(key)) return;
+  cancelStiltonFollowing();
   const singleDirection = !["w", "a", "s", "d"].some((other) => heldKeys.has(other));
   cancelTapSteps();
   movementPresses.set(key, {
@@ -1850,8 +1852,17 @@ function updateTapStep(dt) {
 
 function updatePlayer(dt) {
   state.player.sprinting = false;
+  if (state.legoChapter?.scentFollow && !stiltonScentAvailable()) cancelStiltonFollowing();
   if (state.legoChapter?.phase === 'eat' || state.legoChapter?.waiting) {
     state.player.velocity = { x: 0, y: 0 }; state.player.action = null;
+    if (state.legoChapter.waiting) {
+      const nearest = state.girls.girls.filter(girl => !girl.leftPlayArea)
+        .sort((a, b) => Math.hypot(a.x-state.player.x,a.y-state.player.y)-Math.hypot(b.x-state.player.x,b.y-state.player.y))[0];
+      if (nearest) {
+        const dx=nearest.x-state.player.x, dy=nearest.y-state.player.y, length=Math.hypot(dx,dy)||1;
+        state.player.facing={x:dx/length,y:dy/length};
+      }
+    }
     cancelTapSteps(); return;
   }
   if (state.player.jump) {
@@ -1968,6 +1979,8 @@ function updatePlayer(dt) {
     state.player.velocity = { x: 0, y: 0 };
     return;
   }
+
+  if (updateStiltonFollowing(dt)) return;
 
   if (moving || heldKeys.has("shift")) {
     state.player.tapStep = null;
@@ -2405,7 +2418,7 @@ function useDogAction() {
   if (tryStiltonHamper()) return;
   if (stiltonScentAvailable()) {
     cancelTapSteps(); cancelCharacterAction(); startSniffAnimation();
-    setMessage('Follow the blue scent to Grandpa’s hamper in the boot lobby. Press C beside it to sniff.');
+    setMessage('Keep holding C to follow the scent to Grandpa’s boot-lobby hamper. Release C to stop; WASD takes over.');
     return;
   }
   if (state.player.furnitureSurface) { setMessage('Press Space to jump down before sniffing or crawling.'); return; }
@@ -2570,7 +2583,8 @@ function playerVisualPose() {
   if (state.legoChapter?.phase === 'eat') return { kind: 'sniff', amount: 1,
     sniff: heldKeys.has(LEGO_STILTON_CONFIG.eatKey) ? Math.sin(state.animationTime * 18) : 0,
     eating: heldKeys.has(LEGO_STILTON_CONFIG.eatKey) };
-  if (state.legoChapter?.waiting) return { kind: 'idle', amount: 0, wag: Math.sin(state.animationTime * 15) * 9 };
+  if (state.legoChapter?.waiting) return { kind: 'anticipate', amount: 1,
+    wag: Math.sin(state.animationTime * 18) * 13, tailLift: 0.18 };
   return hooverAttackPose(state.family, state.player, hooverPosition(state.family)) ?? actionPose(state.player.action);
 }
 
@@ -2601,9 +2615,85 @@ function stiltonScentAvailable() {
     && !(player.impactRecovery > 0) && !state.girls?.cuddledBy && !girlsRestrainingPlayer(state.girls));
 }
 
+function visibleStiltonScent() {
+  return heldKeys.has('c') && stiltonScentAvailable() ? state.legoChapter.scentTrail : [];
+}
+
+function cancelStiltonFollowing() {
+  if (state.legoChapter) state.legoChapter.scentFollowRetry = 0;
+  if (!state.legoChapter?.scentFollow) return;
+  state.legoChapter.scentFollow = null;
+  if (!state.player.forcedReturn) navigationQueue.cancel(state.player);
+  if (canPerformAction(state.player)) state.player.velocity = { x: 0, y: 0 };
+}
+
+function updateStiltonFollowing(dt) {
+  if (!(dt > 0)) return false;
+  const chapter=state.legoChapter, player=state.player;
+  if (!heldKeys.has('c') || !stiltonScentAvailable()
+    || ['w','a','s','d','t'].some(key=>heldKeys.has(key))) {
+    cancelStiltonFollowing(); return false;
+  }
+  // Keep the normal sniff braking before taking over a running dog's route.
+  if (player.wasSprinting && Math.hypot(player.velocity.x,player.velocity.y)>WALK_SPEED) return false;
+  cancelTapSteps(); player.wasSprinting=false; player.velocity={x:0,y:0};
+  if (player.action?.kind !== 'sniff') startSniffAnimation();
+  chapter.scentFollowRetry=Math.max(0,chapter.scentFollowRetry-dt);
+  if(chapter.scentFollowRetry>0)return true;
+  if (chapter.scentPath.length<2) return true;
+  if (!chapter.scentFollow) {
+    // Rejoin the nearest part of the fixed ribbon, using checked navigation
+    // from his real position if he has wandered away between sniffs.
+    let join=null;
+    for(let i=1;i<chapter.scentPath.length;i++) {
+      const a=chapter.scentPath[i-1],b=chapter.scentPath[i],dx=b.x-a.x,dy=b.y-a.y;
+      const t=Math.max(0,Math.min(1,((player.x-a.x)*dx+(player.y-a.y)*dy)/(dx*dx+dy*dy||1)));
+      const point={x:a.x+t*dx,y:a.y+t*dy},distance=Math.hypot(point.x-player.x,point.y-player.y);
+      if(!join||distance<join.distance) join={point,distance,index:i};
+    }
+    chapter.scentFollow={join:join.point,index:join.index,step:null,retry:0};
+  }
+  const follow=chapter.scentFollow;
+  follow.retry=Math.max(0,follow.retry-dt);
+  if(!follow.step) {
+    if(follow.retry>0)return true;
+    const result=requestActorRoute(player,follow.join,{priority:80,trafficKey:'stilton-follow',
+      isAllowed:point=>!state.girls.playCircle || Math.hypot(point.x-state.girls.playCircle.centre.x,
+        point.y-state.girls.playCircle.centre.y)+1e-8>=state.girls.playCircle.radius+player.radius,
+      isCurrent:()=>state.legoChapter===chapter&&chapter.scentFollow===follow&&heldKeys.has('c')&&stiltonScentAvailable()});
+    if(isRoutePending(result))return true;
+    navigationQueue.cancel(player);
+    const connector=routePoints(result);
+    if(!connector){follow.retry=LEGO_STILTON_CONFIG.scentFollowRetrySeconds;return true;}
+    const route=[...connector,follow.join,...chapter.scentPath.slice(follow.index)];
+    follow.step={routeIndex:0,returnData:{route,runSpeed:SNIFF_SPEED}};
+  }
+  const before=clonePoint(player);
+  let remaining=dt;
+  while(follow.step&&remaining>1e-8) {
+    const speed=SNIFF_SPEED*(nervousCatNearPlayer(state.cats,player)?.pace??1);
+    const step=nextForcedReturnStep({position:player,forcedReturn:follow.step,dt:remaining*speed/SNIFF_SPEED});
+    const bend={x:step.position.x,y:player.y};
+    if(!canTraverseReturnRoute(player,bend)||!canTraverseReturnRoute(bend,step.position)) {
+      // Wait/rejoin through the same planner when a live actor blocks him;
+      // never shove a body, slide through furniture or discard inventory.
+      chapter.scentFollow=null;chapter.scentFollowRetry=LEGO_STILTON_CONFIG.scentFollowRetrySeconds;
+      navigationQueue.cancel(player);
+      break;
+    }
+    const travel=Math.hypot(step.position.x-player.x,step.position.y-player.y);
+    movePlayer(step.position.x-player.x,step.position.y-player.y);
+    if(travel>1e-8)player.facing=step.facing;
+    remaining-=travel/speed;follow.step=step.forcedReturn;
+  }
+  player.velocity={x:(player.x-before.x)/dt,y:(player.y-before.y)/dt};
+  return true;
+}
+
 function clearStiltonScent() {
   const chapter = state.legoChapter;
   if (!chapter) return;
+  cancelStiltonFollowing();
   if (chapter.scentGuide) navigationQueue.cancel(chapter.scentGuide);
   stiltonScentGeometry.delete(chapter);
   chapter.scentGuide = null; chapter.scentPath = []; chapter.scentTrail = []; chapter.scentRetry = 0;
@@ -2612,8 +2702,8 @@ function clearStiltonScent() {
 function updateStiltonScent(dt) {
   const chapter = state.legoChapter;
   if (!chapter || !['find', 'retry'].includes(chapter.phase)) { clearStiltonScent(); return; }
-  // The ribbon is automatic; a real C sniff still discovers the hamper.
-  // Holding C on arrival retains the existing search interaction.
+  // Prepare one fixed path in the background; only a held C sniff reveals it.
+  // Releasing C hides the marker without clearing/replanning its geometry.
   if (heldKeys.has('c') && stiltonScentAvailable() && tryStiltonHamper()) return;
   const player = state.player;
   if (chapter.scentPath.length && stiltonScentGeometry.get(chapter) !== solids) clearStiltonScent();
@@ -2913,7 +3003,8 @@ function update(dt) {
       && !(state.player.impactRecovery > 0)
       && Math.hypot(state.player.x - animationStart.x, state.player.y - animationStart.y) > 0.0001,
   });
-  state.player.locomotion = advanceLocomotion(state.player.locomotion, state.player, actionPose(state.player.action), dt,
+  state.player.locomotion = advanceLocomotion(state.player.locomotion, state.player,
+    state.legoChapter?.waiting ? playerVisualPose() : actionPose(state.player.action), dt,
     Math.hypot(state.player.x - animationStart.x, state.player.y - animationStart.y));
   checkRestrictedDetection();
   if (state.legoChapter?.phase !== 'eat' && !state.player.jump && !state.player.furnitureSurface && !state.player.forcedReturn && !girlsRestrainingPlayer(state.girls) && !(state.family?.attackRemaining > 0)) {
@@ -3169,6 +3260,7 @@ const {
   context, carriedIcon, carriedIconContext, performance, scenario, tuning,
   restrictedRegions, watchers, placementStore, canvasMetrics, viewFor,
   concealedItemsIn, playerCarriedItemPose, playerVisualPose, activeStorageDestinations, nearbyHidingZone,
+  visibleStiltonScent,
   get state() { return state; },
   get layers() { return layers; },
   get furniture() { return furniture; },

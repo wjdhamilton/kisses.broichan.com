@@ -107,7 +107,10 @@ const harness = {
   nervousCatNearPlayer,
   movePlayer(dx,dy) { state.player.x += dx; state.player.y += dy; return {movedX:true,movedY:true,collisionNormals:[]}; },
 };
-runInNewContext(gameSource.slice(gameSource.indexOf("function beginMovementPress("),
+// Include the real optional scent guard/cancellation helpers used by movement;
+// this fixture has no chapter, so ordinary taps must remain unaffected.
+runInNewContext(gameSource.slice(gameSource.indexOf('function stiltonScentAvailable('),
+  gameSource.indexOf('function clearStiltonScent(')) + gameSource.slice(gameSource.indexOf("function beginMovementPress("),
   gameSource.indexOf("function beginBedroomWingReturn(")), harness);
 harness.beginMovementPress("d");
 assert.equal(state.player.tapQueue.length, 0, "Key-down must not queue a tap animation.");

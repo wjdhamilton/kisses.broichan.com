@@ -10,7 +10,7 @@ export const LEGO_STILTON_STORY_CONTENT = {
       "hints": [
         "The girls are in the way. Broichan can persuade them to play elsewhere.",
         "A nasty smell clears the play circle. His tail can sweep the blocks into the tub.",
-        "Try T + WASD at the Lego first. After the girls push Broichan away, follow the blue scent to the boot-lobby hamper and press C beside it. Eat the Stilton, return for the automatic fart, then sweep. F unlocks afterwards."
+        "Try T + WASD at the Lego first. After the girls push Broichan away, hold C to sniff and follow the blue scent to the boot-lobby hamper. Eat the Stilton, return for the automatic fart, then sweep. F unlocks afterwards."
       ],
       "intro": [],
       "completion": [
@@ -53,18 +53,18 @@ export const LEGO_STILTON_STORY_CONTENT = {
     {
       "id": "lego-find",
       "label": "Find something disgusting to eat",
-      "objective": "Find Grandpa's Christmas hamper in the boot lobby. Follow the blue scent.",
+      "objective": "Find Grandpa's Christmas hamper in the boot lobby. Hold C to follow the blue scent.",
       "hints": [
         "Perhaps your digestive tract could provide a solution?",
-        "The blue scent appears after the girls push Broichan away. Follow it to Grandpa’s hamper in the boot lobby.",
-        "Follow the blue waft into the boot lobby, then press C beside the hamper to sniff. Holding C on arrival also works."
+        "After the girls push Broichan away, hold C to reveal the blue scent to Grandpa’s hamper in the boot lobby.",
+        "Hold C and Broichan follows the blue scent into the boot lobby. Release C to stop; WASD lets you steer. Keep holding C at the hamper to find it."
       ],
       "intro": [
         {
           "id": "intro-3",
           "title": "Need to move the girls",
           "speaker": "",
-          "text": "Well, that was rude! You'll need to find another way to move the girls. Perhaps your digestive tract could assist? Follow the blue scent to the boot-lobby hamper. Press C beside it to sniff",
+          "text": "Well, that was rude! You'll need to find another way to move the girls. Perhaps your digestive tract could assist? Hold C to sniff and follow the blue scent to the boot-lobby hamper. Keep sniffing beside it to find it",
           "artwork": "house"
         }
       ],
