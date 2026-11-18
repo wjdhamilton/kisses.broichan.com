@@ -1,4 +1,4 @@
-import { gasTouchesGirl } from './girls-encounter.js?v=63-billow-reset';
+import { gasTouchesGirl } from './girls-encounter.js?v=64-fart-fright';
 import { familyActors } from './family-system.js?v=18-character-fart';
 import { isSightBlocked } from './visibility.js?v=1';
 

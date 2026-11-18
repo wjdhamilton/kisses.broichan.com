@@ -1,4 +1,5 @@
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=63-billow-reset';
+import { drawGasTexture } from './gas-texture.js?v=1';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=64-fart-fright';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { addFurniturePath } from './cat-renderer.js?v=14-character-fart';
@@ -191,15 +192,14 @@ export function drawGirlsEncounter(context, { encounter, time = 0, solids = [], 
     const progress = cloud.age / cloud.duration;
     const length = Math.min(GIRLS_PROTOTYPE.fartRange, cloud.maxDistance ?? GIRLS_PROTOTYPE.fartRange)
       * Math.min(1, cloud.age / 0.45);
-    const alpha = 0.34 * (1 - progress);
+    const alpha = 0.65 * (1 - progress);
     const angle = Math.atan2(cloud.direction.y, cloud.direction.x);
     context.save();
     context.translate(cloud.origin.x, cloud.origin.y);
     context.rotate(angle);
-    context.fillStyle = `rgba(109, 190, 78, ${alpha})`;
     for (let index = 0; index < 7; index += 1) {
       const fraction = (index + 1) / 7;
-      const wobble = Math.sin(time * 5 + index * 2.2) * 12 * fraction;
+      const wobble = Math.sin(cloud.age * 5 + index * 2.2) * 12 * fraction;
       const radius = 13 + fraction * 24;
       const centre = {
         x: cloud.origin.x + cloud.direction.x * length * fraction - cloud.direction.y * wobble,
@@ -207,9 +207,10 @@ export function drawGirlsEncounter(context, { encounter, time = 0, solids = [], 
       };
       if (isSightBlocked(cloud.origin, centre, solids)
         || solids.some(solid => circleTouchesSolid(centre.x, centre.y, radius, solid))) continue;
-      context.beginPath();
-      context.arc(length * fraction, wobble, radius, 0, Math.PI * 2);
-      context.fill();
+      context.save(); context.translate(length * fraction, wobble);
+      context.beginPath(); context.arc(0, 0, radius, 0, Math.PI * 2); context.clip();
+      drawGasTexture(context, { size: radius, age: cloud.age, fade: alpha, billows: 12, seed: index * 1.7 });
+      context.restore();
     }
     context.restore();
   }

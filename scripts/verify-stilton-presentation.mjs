@@ -406,8 +406,9 @@ try {
   assert.equal(game.run('state.legoChapter.fog.length'), 0, 'Later F cannot create another circular mega cloud.');
   assert.equal(fixture.calls.filter(call=>call[0]==='fillText').map(call=>call[1]).join('').includes('KABOOM!'),false,
     'A later small toot cannot trigger the mega-fart comic burst.');
-  assert.ok(fixture.calls.some(call=>call[0]==='set'&&call[1]==='fillStyle'&&String(call[2]).startsWith('rgba(109, 190, 78')),
-    'The main scene renders the original directed green plume after the mega-fart.');
+  assert.ok(fixture.calls.some(call=>call[0]==='createRadialGradient')
+    && fixture.calls.some(call=>call[0]==='clip'),
+    'The smaller directed plume uses feathered gas volumes within its checked footprint.');
   game.run('setSoundMuted(true)'); assert.equal(game.run('stiltonAudio.muted'), true);
   game.run('resetGame()'); assert.equal(game.run('stiltonAudio.muted'), true, 'Restart retains the master mute preference.');
   assert.equal(game.run('state.legoChapter.fog.length'), 0, 'Restart discards transient smoke.');

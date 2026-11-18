@@ -634,7 +634,7 @@ export function emitFart(encounter, {
     ? `${affected.map(girl => girl.label).join(', ')} ${affected.length === 1 ? 'is' : 'are'} going to tidy ${affected.length === 1 ? 'her room' : 'their rooms'}.`
     : affectedCats.length ? `${affectedCats.map(cat => cat.label).join(', ')} ${affectedCats.length === 1 ? 'meows and runs' : 'meow and run'} away from the smell!`
       : 'A green cloud drifts out, but it does not reach any of the girls.');
-  return { emitted: true, affected };
+  return { emitted: true, affected, affectedCats };
 }
 
 export function tryStartCuddle(encounter, player, girlId = encounter?.config.cuddleGirlId, context = {}) {

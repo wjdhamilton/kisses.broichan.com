@@ -57,6 +57,7 @@ for(const fps of [30,60,120]) {
     Object.assign(state.james,{x:1840,y:1500,mode:'obstruct',recruited:false,onSofaPhone:false,bedroomWatch:null});`);
   game.key('f'); game.advance(.4,fps); game.keyUp('f');
   assert.equal(game.run('state.james.fartReaction?.text'),"Oh, Broichan, that's foul!");
+  assert.equal(game.run('state.player.fartFright'),null,'Reaching an adult is a target, so there is no self-fright.');
   assert.equal(game.run('state.james.recruited'),false);
   game.run('setControlsOpen(true)'); const remaining=game.run('state.james.fartReaction.remaining');
   game.advance(2,fps);assert.equal(game.run('state.james.fartReaction.remaining'),remaining);

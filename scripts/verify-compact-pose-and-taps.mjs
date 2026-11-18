@@ -1,3 +1,4 @@
+import { cancelFartFright } from '../src/fart-fright.js';
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
@@ -104,7 +105,7 @@ const harness = {
   canPerformAction:()=>true, cancelCharacterAction:()=>{}, advanceAction:()=>({action:null,reveal:false}),
   floorMaterialAt:()=>"brick", updateCrawlState:()=>{}, IMPACT_RESPONSE_MIN_SPEED:300,
   heldMovement, releasedTapDistance, beginTapStep, advanceTapStep, nextVelocity, nextMovementFacing, TAP_STEP_SECONDS, WALK_SPEED,
-  nervousCatNearPlayer,
+  nervousCatNearPlayer, cancelFartFright,
   movePlayer(dx,dy) { state.player.x += dx; state.player.y += dy; return {movedX:true,movedY:true,collisionNormals:[]}; },
 };
 // Include the real optional scent guard/cancellation helpers used by movement;

@@ -1,6 +1,6 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
 import { characterNames } from './character-names.js?v=1';
-import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=63-billow-reset';
+import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=64-fart-fright';
 import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=20-character-fart';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=18-character-fart';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=8-character-fart';
@@ -96,7 +96,7 @@ export function createGameHud(runtime) {
     }
     if (state.legoChapter) missionStrip.dataset.legoChapter = JSON.stringify(state.legoChapter);
     missionStrip.dataset.legoPhase = state.legoChapter?.phase ?? '';
-    const actionBlocked = state.legoChapter?.phase === 'eat' || runtime.storyPaused || editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
+    const actionBlocked = state.legoChapter?.phase === 'eat' || state.player.fartFright || runtime.storyPaused || editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
     const fartEnabled = girlsFartAvailable(state.girls);
     for (const button of actionButtons) {
       const fartUnavailable = button.dataset.dogAction === "fart" && (!fartEnabled || state.girls.fartSupply <= 0);
@@ -143,7 +143,8 @@ export function createGameHud(runtime) {
     const cuddlingGirl = state.girls?.girls.find(girl => girl.id === state.girls.cuddledBy);
     const cuddleMessage = cuddlingGirl ? Number.isFinite(state.girls.cuddleRemaining)
       ? `${cuddlingGirl.label} is cuddling Broichan. Released in ${Math.ceil(Math.max(0, state.girls.cuddleRemaining - 1e-8))}s.`
-      : `${cuddlingGirl.label} is cuddling Broichan. Press F to escape.` : state.message;
+      : `${cuddlingGirl.label} is cuddling Broichan. Press F to escape.` : state.player.fartFright
+        ? 'His own fart startled Broichan! WASD settles him while he chases his tail.' : state.message;
     if (statusText.textContent !== cuddleMessage) statusText.textContent = cuddleMessage;
     const carriedItem = state.looseItems.find((item) => item.id === state.player.carryingId);
     carriedIndicator.classList.toggle("is-empty", !carriedItem);
@@ -320,6 +321,7 @@ export function createGameHud(runtime) {
     }
     // Read-only, DOM-visible encounter telemetry for the dedicated play check.
     jamesReadout.dataset.mode = james.mode;
+    jamesReadout.dataset.fartFright = JSON.stringify(state.player.fartFright ?? null);
     jamesReadout.dataset.facing = JSON.stringify(james.facing);
     jamesReadout.dataset.bedroomWatch = JSON.stringify(james.bedroomWatch ?? null);
     jamesReadout.dataset.completed = String(james.completedCount);

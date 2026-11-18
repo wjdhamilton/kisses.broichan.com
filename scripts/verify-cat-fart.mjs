@@ -91,6 +91,7 @@ for(const fps of [30,60,120]) {
   game.key('f');game.advance(.4,fps);game.keyUp('f');
   assert.ok(game.run('meowCount')>0,`Real ordinary F emits a cat meow at ${fps} fps: `+game.run('JSON.stringify({player:state.player,gas:state.girls.gasClouds,cat:catFartTarget,phase:state.legoChapter?.phase})'));
   assert.ok(game.run('catFartTarget.fartReactionCount')>0);
+  assert.equal(game.run('state.player.fartFright'),null,'A cat reached by the gas counts as a target.');
   game.run('setControlsOpen(true)');const paused=game.json('catFartTarget');game.advance(2,fps);
   assert.deepEqual(game.json('catFartTarget'),paused,'Controls freezes the flee and avoided-perch timer.');
   game.run('setControlsOpen(false)');
