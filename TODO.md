@@ -24,6 +24,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Content and pressure design
 
+- [ ] Correct human dialogue so humans refer to one another by name, rather than calling each other “Master” or “Mistress”. James and Lorna should remain their names in human speech; “Master” and “Mistress” are Broichan’s terms. The blanket replacement in human dialogue was an error — clarified 18 November 2026.
+
 - [ ] Add a Christmas tree to reflect the game’s Christmas setting; decide its placement and appearance — requested 18 November 2026.
 
 - [x] Implement approved living-room Task 1 as explicit major/subtask gameplay events, preserving the Master prologue, real refusal → rug storage → fresh B → actual furniture work, authored Task 1 copy, empty sequences, current-subtask hints and rug-and-furniture completion before the existing Lego transition. Early storage preserves work/ownership and skips obsolete requests; panels/skip/replay/editor cannot grant progress. Use two configurable shared phone reminders after repairs 2 and 4, retaining the focused QA contracts and independent saved writing — implemented 15 November 2026 on `codex/living-room-story-flow`.
