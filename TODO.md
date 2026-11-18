@@ -1,5 +1,7 @@
 # Kisses — project TODO
 
+- [x] Speed up the complete verification workflow while preserving every check/assertion/frame rate: adaptive isolated workers (up to six), lazy failure snapshots and measured 27–29-second full runs versus 46.6 seconds with three workers on this Mac. Gameplay and the existing scenario scripts remain unchanged; explicit --jobs overrides remain available — completed 18 November 2026.
+
 - [x] Replace the mega-fart’s ring of flat green circles with soft, overlapping billowing smoke: irregular interior/edge volumes, rolling shadows/highlights and age-driven curls, retaining the rising curved KABOOM text and existing gameplay — implemented 18 November 2026.
 - [x] Require Shift+R for keyboard restart; ignore plain R/Caps Lock/repeat, preserve explicit button clicks and paused editing/browser shortcuts, update control hints and keep existing restart verification on the actual new chord — implemented 18 November 2026.
 

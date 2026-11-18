@@ -122,7 +122,9 @@ export async function gameHarness(search = '', {
       }
       return Boolean(${predicate});
     })()`);
-    assert.ok(reached, `Game did not reach ${predicate}; `
+    // Build the potentially large failure snapshot only when the wait fails.
+    // Passing assertions must not serialize actor/route state on every wait.
+    if (!reached) assert.ok(reached, `Game did not reach ${predicate}; `
       + run('JSON.stringify({family:state.family,status:state.status,tolerance:state.tolerance})'));
   };
   return {

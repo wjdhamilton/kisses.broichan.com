@@ -142,7 +142,7 @@ The reading chair retains its 45-degree orientation in both rendering and collis
 
 When enabled, Mistress patrols the restricted bedroom wing. A sighting returns Broichan physically to the reading-room side of the corridor doorway while retaining a carried item. Holding Space at Lucy's north bed edge allows hiding; the same world-relative WASD controls apply underneath. Use `?scenario=restricted`, `?scenario=hide`, or `?scenario=hide-carry` for focused checks. The Help panel's **Debug: freeze tolerance timer** pauses only tolerance countdown/failure, leaving patrols and returns active.
 
-Run all regression checks with the dependency-free runner. It discovers every `scripts/verify-*.mjs` file and runs up to three separate Node processes:
+Run all regression checks with the dependency-free runner. It discovers every `scripts/verify-*.mjs` file and uses an adaptive default of up to six separate Node processes, reserving CPU headroom for the desktop:
 
 ```sh
 node scripts/run-verification.mjs
@@ -156,7 +156,9 @@ node scripts/run-verification.mjs girls-encounter cats grandma-pa
 node scripts/run-verification.mjs scripts/verify-runtime-layout.mjs
 ```
 
-Focused names are exact; repeated names run once and unknown names fail. `--jobs N` sets the concurrency bound. Each check reports elapsed time including process startup; the summary distinguishes wall time from the sum of overlapping check times. Failures show grouped output, other selected checks still finish, and any failed check gives exit status 1 (invalid arguments give 2). Direct `node scripts/verify-…mjs` commands still work.
+Focused names are exact; repeated names run once and unknown names fail. `--jobs N` overrides the concurrency bound (`--jobs 3` keeps the previous default). Every selected check still runs fresh; there is no cached pass/fail result or reduced frame-rate coverage. Each check reports elapsed time including process startup; the summary distinguishes wall time from the sum of overlapping check times. Failures show grouped output, other selected checks still finish, and any failed check gives exit status 1 (invalid arguments give 2). Direct `node scripts/verify-…mjs` commands still work.
+
+Current 81-check measurements and profiling are recorded in [Verification efficiency — 18 November 2026](docs/verification-efficiency-2026-11-18.md).
 
 The checks use isolated process state and read repository files without writing shared artifacts. The shared real-game harness caches immutable compilation while constructing fresh games, DOM fixtures and actor random streams. Explicit QA seeds and scripted random rolls remain authoritative. Supplemental runner, harness and refactor regressions can be checked separately:
 

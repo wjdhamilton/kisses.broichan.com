@@ -1,5 +1,7 @@
 # Verification performance — 12 October 2026
 
+This is the historical October report. See [the current 81-check measurements](verification-efficiency-2026-11-18.md) for the adaptive worker default and November results.
+
 The full suite still discovers and executes all 28 `scripts/verify-*.mjs` checks. On this machine, the successful-run median improved by **45.4% sequentially** and **44.0% with three workers**. The shared harness executes the actual production entry point, imported modules and update loop. No production, accepted-layout, geometry, artwork or audio files changed.
 
 ## Measurement method

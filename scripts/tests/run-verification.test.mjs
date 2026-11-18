@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { discoverChecks, parseArguments, runChecks, selectChecks } from '../run-verification.mjs';
+import { DEFAULT_JOBS, discoverChecks, parseArguments, runChecks, selectChecks } from '../run-verification.mjs';
 
 const directory = await mkdtemp(join(tmpdir(), 'kisses-verification-runner-'));
 const scriptsDirectory = join(directory, 'scripts');
@@ -58,7 +58,9 @@ try {
   assert.throws(() => parseArguments(['--jobs']), /positive safe integer/);
   assert.throws(() => parseArguments(['--unknown']), /Unknown option/);
   assert.throws(() => parseArguments(['']), /cannot be empty/);
-  assert.equal(parseArguments([]).jobs, 3);
+  assert.ok(Number.isInteger(DEFAULT_JOBS) && DEFAULT_JOBS >= 1 && DEFAULT_JOBS <= 6);
+  assert.equal(parseArguments([]).jobs, DEFAULT_JOBS);
+  assert.equal(parseArguments(['--jobs=3']).jobs, 3, 'An explicit worker count overrides the adaptive default.');
   assert.equal(parseArguments(['--jobs=2']).jobs, 2);
 
   for (const jobs of [1, 2, Number.MAX_SAFE_INTEGER]) {

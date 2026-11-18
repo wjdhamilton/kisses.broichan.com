@@ -1,14 +1,19 @@
 import { spawn } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { availableParallelism } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const defaultScriptsDirectory = fileURLToPath(new URL('./', import.meta.url));
+// Keep desktop capacity available while using otherwise idle cores. Explicit
+// --jobs values still override this cap, including sequential verification.
+export const DEFAULT_JOBS = Math.max(1, Math.min(6, availableParallelism() - 2));
 
 const usage = `Usage: node scripts/run-verification.mjs [--jobs N] [CHECK ...]
 
-Run every scripts/verify-*.mjs check in a separate Node process (3 workers by default).
+Run every scripts/verify-*.mjs check in a separate Node process (${DEFAULT_JOBS} workers by default).
+The default adapts to available CPUs, caps at 6, and leaves desktop headroom.
 Select exact checks by short name or filename, for example:
   node scripts/run-verification.mjs --jobs 1
   node scripts/run-verification.mjs girls-encounter cats grandma-pa
@@ -25,7 +30,7 @@ function validateJobs(jobs) {
 }
 
 export function parseArguments(args) {
-  const options = { jobs: 3, selections: [], help: false };
+  const options = { jobs: DEFAULT_JOBS, selections: [], help: false };
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === '--help' || argument === '-h') {
@@ -87,7 +92,7 @@ function runCheck(check, cwd) {
   });
 }
 
-export async function runChecks(checks, { jobs = 3, cwd = dirname(defaultScriptsDirectory),
+export async function runChecks(checks, { jobs = DEFAULT_JOBS, cwd = dirname(defaultScriptsDirectory),
   onStart = () => {}, onResult = () => {} } = {}) {
   validateJobs(jobs);
   if (!checks.length) throw new Error('No verification checks were selected.');

@@ -59,3 +59,11 @@ assert.equal(restartShortcut.run('state.player===playerBeforeShortcut'),true,'He
 restartShortcut.key('Shift');restartShortcut.key('R',{shiftKey:true});restartShortcut.keyUp('R');restartShortcut.keyUp('Shift');
 assert.equal(restartShortcut.run('state.player===playerBeforeShortcut'),false,'Actual Shift+R starts a fresh selected-stage run.');
 assert.equal(restartShortcut.run('heldKeys.size'),0,'Restart cannot leave Shift/sprint held.');
+
+restartShortcut.run(`globalThis.diagnosticSnapshots=0;
+  state.family.toJSON=()=>{diagnosticSnapshots++;return {diagnostic:'actual failure snapshot'}};`);
+restartShortcut.until('true',0);
+assert.equal(restartShortcut.run('diagnosticSnapshots'),0,'Successful waits do not serialize failure diagnostics.');
+assert.throws(()=>restartShortcut.until('false',0),/Game did not reach false;.*actual failure snapshot/,
+  'A failed wait still fails with its predicate and real state snapshot.');
+assert.equal(restartShortcut.run('diagnosticSnapshots'),1,'A failed wait takes its diagnostic snapshot exactly once.');
