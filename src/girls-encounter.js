@@ -26,7 +26,7 @@ import {
   canGirlStand, canGirlTraverse, startRoute, plannedRoute, isRoutePending,
   waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation, ROUTE_PENDING,
 } from './girls-behaviour-core.js?v=9-stilton-followups';
-import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=14-stilton-followups';
+import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=15-lego-side-push';
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,

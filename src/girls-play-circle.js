@@ -2,6 +2,7 @@
 import { GIRLS_PROTOTYPE, distance, normalise, girlById, startRoute, plannedRoute, canGirlTraverse,
   isRoutePending, waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation }
   from './girls-behaviour-core.js?v=9-stilton-followups';
+import { sweptCircleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 
 const PLAY_CIRCLE_PROTESTS = Object.freeze({
   elizabeth: 'Go away, Broichan!',
@@ -34,25 +35,65 @@ function contactPointFor(player, direction, contactDistance) {
     y: player.y - direction.y * contactDistance };
 }
 
+function* alternateAngles(steps) {
+  yield 0;
+  for (let step = 1; step <= steps; step++) {
+    yield step * Math.PI / 36;
+    yield -step * Math.PI / 36;
+  }
+}
+
 // Near a wall, a clear exit may be only a few degrees wide. Trace rays from
 // the dog to the first point where his entire body clears the play circle.
-function* narrowPushTargets(circle, player) {
+function* narrowPushTargets(circle, player, alignToWalls = false) {
   const x = player.x - circle.centre.x, y = player.y - circle.centre.y;
   const radius = circle.radius + (player.radius ?? 14) + 0.02;
   const outward = Math.atan2(y, x);
-  for (let step = 0; step < 72; step++) {
-    const offset = Math.ceil(step / 2) * (step % 2 ? 1 : -1) * Math.PI / 36;
-    const dx = Math.cos(outward + offset), dy = Math.sin(outward + offset);
+  const start = alignToWalls ? Math.round(outward * 36 / Math.PI) * Math.PI / 36 : outward;
+  for (const offset of alternateAngles(36)) {
+    const dx = Math.cos(start + offset), dy = Math.sin(start + offset);
     const projection = x * dx + y * dy;
     const travel = Math.sqrt(projection ** 2 + radius ** 2 - x ** 2 - y ** 2) - projection;
     yield { x: player.x + dx * travel, y: player.y + dy * travel };
   }
 }
 
+function solidPathClear(from, to, radius, solids = []) {
+  return !solids.some(solid => sweptCircleTouchesSolid(from, to, radius, solid));
+}
+
+function playerPathClear(player, target, girl, { canPlayerStand, solids }) {
+  if (!canPlayerStand) return true;
+  if (!solidPathClear(player, target, player.radius ?? 14, solids)) return false;
+  const samples = Math.max(1, Math.ceil(distance(player, target) / 3));
+  for (let i = 1; i <= samples; i++) {
+    const amount = i / samples;
+    if (!canPlayerStand({ x: player.x + (target.x - player.x) * amount,
+      y: player.y + (target.y - player.y) * amount }, player.radius ?? 14, girl.id)) return false;
+  }
+  return true;
+}
+
+function* pushGrips(direction, distance, sideways) {
+  if (!sideways) {
+    yield { direction, distance };
+    return;
+  }
+  const heading = Math.atan2(direction.y, direction.x);
+  // At the wall a girl can lean in from the dog's flank and sidestep with
+  // him. His movement can follow the wall even when her body cannot fit behind him.
+  for (const reach of [0, 6, 12, 18]) {
+    for (const angle of alternateAngles(24)) {
+      yield { direction: { x: Math.cos(heading + angle), y: Math.sin(heading + angle) },
+        distance: distance + reach };
+    }
+  }
+}
+
 // Prefer a pushing side the girl can actually reach, rather than choosing
 // only Broichan's exit and then searching the whole house for a boxed-in handhold.
 // The original outward direction wins whenever both actors have a clear path.
-function choosePushApproach(encounter, player, girl, context) {
+function choosePushApproach(encounter, player, girl, context, { sideways = false, avoided = [] } = {}) {
   const circle = encounter.playCircle;
   const radius = player.radius ?? 14;
   const contactDistance = girl.radius + radius - GIRLS_PROTOTYPE.playCircleContactOverlap;
@@ -60,30 +101,28 @@ function choosePushApproach(encounter, player, girl, context) {
   const pairContext = { ...context, ignorePlayerForGirlId: girl.id };
   let routed = null;
   function* targets() {
-    yield* clearPushTargets(circle.centre, circle.radius, player, canStand);
-    yield* narrowPushTargets(circle, player);
+    if (!sideways) yield* clearPushTargets(circle.centre, circle.radius, player, canStand);
+    yield* narrowPushTargets(circle, player, sideways);
   }
   for (const target of targets()) {
-    if (!canStand(target)) continue;
+    if (!canStand(target) || avoided.some(failed => failed.target && distance(target, failed.target) < 4)) continue;
     const direction = normalise({ x: target.x - player.x, y: target.y - player.y });
-    const contact = contactPointFor(player, direction, contactDistance);
-    if (!canGirlTraverse(girl, contact, contact, encounter, context)) continue;
-    const direct = canGirlTraverse(girl, girl, contact, encounter, context);
-    if (!direct && routed) continue;
-    const travel = distance(player, target);
-    const samples = Math.max(1, Math.ceil(travel / 3));
-    const playerClear = Array.from({ length: samples }, (_, index) => {
-      const amount = (index + 1) / samples;
-      return !context.canPlayerStand || context.canPlayerStand({
-        x: player.x + (target.x - player.x) * amount,
-        y: player.y + (target.y - player.y) * amount,
-      }, player.radius ?? 14, girl.id);
-    }).every(Boolean);
-    const girlTarget = contactPointFor(target, direction, contactDistance);
-    if (!playerClear || !canGirlTraverse(girl, contact, girlTarget, encounter, pairContext)) continue;
-    const plan = { target, direction };
-    if (direct) return plan;
-    routed = plan;
+    if (!playerPathClear(player, target, girl, context)) continue;
+    for (const grip of pushGrips(direction, contactDistance, sideways)) {
+      const contact = contactPointFor(player, grip.direction, grip.distance);
+      if (avoided.some(failed => distance(contact, failed.contact) < 4)
+        || !canGirlTraverse(girl, contact, contact, encounter, context)) continue;
+      const direct = canGirlTraverse(girl, girl, contact, encounter, context);
+      if (!direct && routed) continue;
+      const girlTarget = contactPointFor(target, grip.direction, grip.distance);
+      if (!solidPathClear(contact, girlTarget, girl.radius, context.solids)
+        || !canGirlTraverse(girl, contact, girlTarget, encounter, pairContext)
+        || (context.gripClear && (!context.gripClear(contact, player)
+          || !context.gripClear(girlTarget, target)))) continue;
+      const plan = { target, direction, grip };
+      if (direct) return plan;
+      routed = plan;
+    }
   }
   return routed;
 }
@@ -113,23 +152,28 @@ export function beginPlayCirclePush(encounter, player, context = {}) {
     || playingGirls.length === 0) return { started: false };
 
   const failures = encounter.playCircleFailures;
-  const tried = failures && distance(player, failures.position) < 2 ? failures.girlIds : [];
+  const samePosition = failures && distance(player, failures.position) < 2;
+  const tried = samePosition ? failures.girlIds : [];
   const ordered = [...playingGirls].sort((left, right) =>
     Number(tried.includes(left.id)) - Number(tried.includes(right.id)) || distance(left, player) - distance(right, player));
   let girl = ordered[0], plan = null;
   if (context.canPlayerStand) {
-    for (const candidate of ordered) {
-      const approach = choosePushApproach(encounter, player, candidate, context);
-      if (!approach) continue;
-      girl = candidate;
-      plan = approach;
-      break;
+    for (const sideways of [false, true]) {
+      for (const candidate of ordered) {
+        const avoided = samePosition ? failures.grips?.[candidate.id] : [];
+        const approach = choosePushApproach(encounter, player, candidate, context, { sideways, avoided });
+        if (!approach) continue;
+        girl = candidate;
+        plan = approach;
+        break;
+      }
+      if (plan) break;
     }
-    // The pair currently cannot fit. Leave the controls free and recheck
-    // once the dog or surrounding bodies have had time to move.
     if (!plan) {
+      // A live blocker may clear and old grips are then worth trying again.
+      // The girls retry independently of Broichan's input.
+      encounter.playCircleFailures = null;
       encounter.playCircleReleaseRemaining = GIRLS_PROTOTYPE.routeReplanDelay;
-      onMessage?.('Move a little to give the girls room to push Broichan out.');
       return { started: false };
     }
   }
@@ -144,6 +188,7 @@ export function beginPlayCirclePush(encounter, player, context = {}) {
     phase: 'approaching',
     target,
     direction,
+    grip: plan?.grip,
     returnPosition: { x: girl.x, y: girl.y },
     returnFacing: { ...girl.facing },
     blockedFor: 0,
@@ -200,17 +245,22 @@ function abortBlockedPlayCirclePush(encounter, player, girl, push, context) {
   encounter.playCircleReleaseRemaining = GIRLS_PROTOTYPE.playCircleReleaseGrace;
   encounter.playCircleMustExit = true;
   const previous = encounter.playCircleFailures;
-  const girlIds = previous && distance(player, previous.position) < 2 ? previous.girlIds : [];
+  const samePosition = previous && distance(player, previous.position) < 2;
+  const girlIds = samePosition ? previous.girlIds : [];
+  const grips = samePosition ? previous.grips ?? {} : {};
   const exhausted = encounter.girls.filter(candidate => !candidate.leftPlayArea)
     .every(candidate => girlIds.includes(candidate.id) || candidate.id === girl.id);
+  const failedGrip = { contact: contactPointFor(player, push.grip.direction, push.grip.distance),
+    target: push.phase === 'pushing' ? push.target : null };
   encounter.playCircleFailures = { position: { x: player.x, y: player.y },
-    girlIds: exhausted ? [girl.id] : [...new Set([...girlIds, girl.id])] };
+    girlIds: exhausted ? [girl.id] : [...new Set([...girlIds, girl.id])],
+    grips: { ...grips, [girl.id]: [...(grips[girl.id] ?? []), failedGrip].slice(-6) } };
   player.velocity = { x: 0, y: 0 };
   girl.playReturnFacing = push.returnFacing;
-  girl.speech = 'The way is blocked — go!';
+  girl.speech = 'I’ll try the other side.';
   girl.speechRemaining = 1.8;
   startRoute(girl, 'returning-from-push', [push.returnPosition]);
-  context.onMessage?.(`${girl.label} lets go because the way out is blocked. The girls will try again if Broichan stays in the Lego.`);
+  context.onMessage?.(`${girl.label} lets go because the way out is blocked. The girls will try another angle.`);
   return recordPlayCircleRelease(encounter, player, girl, push, false, context);
 }
 
@@ -240,6 +290,7 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
   if (!push || !player || !girl || girl.mode !== 'restraining') return { active: false, moved: 0 };
 
   const contactDistance = girl.radius + (player.radius ?? 14) - GIRLS_PROTOTYPE.playCircleContactOverlap;
+  push.grip ??= { direction: push.direction, distance: contactDistance };
   player.velocity = { x: 0, y: 0 };
 
   if (push.phase === 'approaching') {
@@ -248,6 +299,7 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
       if (plan) {
         push.target = plan.target;
         push.direction = plan.direction;
+        push.grip = plan.grip;
       }
       push.approachSelected = true;
     }
@@ -256,7 +308,7 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
       const released = abortBlockedPlayCirclePush(encounter, player, girl, push, context);
       return { active: false, moved: 0, waiting: false, aborted: true, released };
     }
-    let contactPoint = contactPointFor(player, push.direction, contactDistance);
+    let contactPoint = contactPointFor(player, push.grip.direction, push.grip.distance);
     if (push.approachPendingPoint) {
       if (distance(push.approachPendingPoint, contactPoint) > 1) {
         girl.navigationGeneration = (girl.navigationGeneration ?? 0) + 1;
@@ -283,7 +335,7 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
     if (push.approachRoute?.length === 0 && distance(girl, contactPoint) <= 0.001) {
       push.phase = 'pushing';
       push.contacted = true;
-      girl.facing = { ...push.direction };
+      girl.facing = { ...push.grip.direction };
       return { active: true, moved: 0 };
     }
     const waypoint = push.approachRoute?.[push.approachIndex];
@@ -304,7 +356,7 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
       if (distance(girl, contactPoint) <= 0.001) {
         push.phase = 'pushing';
         push.contacted = true;
-        girl.facing = { ...push.direction };
+        girl.facing = { ...push.grip.direction };
         context.onMessage?.(`${girl.label} has hold of Broichan and is pushing him out.`);
       }
       return { active: true, moved: 0 };
@@ -322,18 +374,10 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
   const direction = normalise(delta);
   const step = Math.min(remaining, GIRLS_PROTOTYPE.playCirclePushSpeed * dt);
   const nextPlayer = { x: player.x + direction.x * step, y: player.y + direction.y * step };
-  const nextGirl = {
-    x: nextPlayer.x - direction.x * contactDistance,
-    y: nextPlayer.y - direction.y * contactDistance,
-  };
-  const samples = Math.max(1, Math.ceil(step / 3));
-  const playerClear = Array.from({ length: samples }, (_, index) => {
-    const t = (index + 1) / samples;
-    const point = { x: player.x + (nextPlayer.x - player.x) * t, y: player.y + (nextPlayer.y - player.y) * t };
-    return !context.canPlayerStand || context.canPlayerStand(point, player.radius ?? 14, girl.id);
-  }).every(Boolean);
+  const nextGirl = contactPointFor(nextPlayer, push.grip.direction, push.grip.distance);
+  const playerClear = playerPathClear(player, nextPlayer, girl, context);
   const girlClear = canGirlTraverse(girl, girl, nextGirl, encounter, { ...context, ignorePlayerForGirlId: girl.id });
-  if (!playerClear || !girlClear) {
+  if (!playerClear || !girlClear || (context.gripClear && !context.gripClear(nextGirl, nextPlayer))) {
     return waitForBlockedPlayCirclePush(encounter, player, girl, push, dt, context);
   }
 
@@ -347,7 +391,7 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
     y: direction.y * GIRLS_PROTOTYPE.playCirclePushSpeed };
   girl.x = nextGirl.x;
   girl.y = nextGirl.y;
-  girl.facing = { ...direction };
+  girl.facing = { ...push.grip.direction };
   if (pushedClearOfPlayCircle(encounter, player, push) || remaining <= step + 0.001) {
     const released = finishPlayCirclePush(encounter, player, girl, push, context);
     return { active: false, moved: step, finished: true, released };

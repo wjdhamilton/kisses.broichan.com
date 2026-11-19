@@ -57,6 +57,37 @@ for (const fps of [30,60,120]) {
       'Held C follows the hamper scent from the actual narrow release point, without manual steering.');
   }
 
+  for (const position of [{ x: 118, y: 1803 }, { x: 151, y: 1883 }, { x: 208, y: 1856 }]) {
+    const corner = await libraryGame(position);
+    const seats = corner.json('state.girls.girls.map(({id,x,y})=>({id,x,y}))');
+    let approached = false, shovedFromSide = false, previous = position;
+    for (let frame = 0; frame < fps * 5 && corner.run("state.legoChapter.phase==='try'"); frame++) {
+      corner.advance(1/fps, fps);
+      previous = checkBodies(corner, previous, fps);
+      const push = corner.json(`state.girls.playCirclePush && (() => {
+        const {girlId,phase,grip,direction}=state.girls.playCirclePush;
+        const girl=state.girls.girls.find(girl=>girl.id===girlId);
+        return {girlId,phase,grip,direction,x:girl.x,y:girl.y};
+      })()`);
+      if (push?.phase === 'approaching') {
+        const seat = seats.find(seat => seat.id === push.girlId);
+        approached ||= Math.hypot(push.x-seat.x, push.y-seat.y) > 1;
+        assert.deepEqual(previous, position, 'The girl walks to her grip while Broichan stays still.');
+      }
+      if (push?.phase === 'pushing') {
+        shovedFromSide ||= Math.abs(push.grip.direction.x*push.direction.y - push.grip.direction.y*push.direction.x) > 0.05;
+      }
+      assert.ok(corner.run(`canStandAt(state.player.x,state.player.y,state.player.radius,
+        {ignoredGirlId:state.girls.playCirclePush?.girlId ?? state.girls.lastPlayCircleRelease?.girlId})`),
+        'Every corner shove step fits the accepted layout.');
+    }
+    const release = corner.json('state.girls.lastPlayCircleRelease');
+    assert.equal(corner.run('state.legoChapter.phase'), 'find', `No-input recovery at ${position.x},${position.y}`);
+    assert.ok(approached && release?.contacted && release.moved > 0 && release.finished);
+    if (position.x !== 208) assert.ok(shovedFromSide, 'The girl uses a grip beside the dog’s line of travel.');
+    assert.equal(corner.run('state.girls.playCircleIntrusions'), 1, 'The corner does not cause an abort-and-reclaim loop.');
+  }
+
   const centre = await libraryGame({x:163.33333333333334,y:1818.3333333333335});
   centre.advance(1/fps,fps);
   assert.ok(centre.run('state.girls.playCirclePush'), 'Standing in the centre of the Lego is an intrusion.');
@@ -217,4 +248,4 @@ for (const fps of [30,60,120]) {
     'A failed handhold cannot immediately reclaim him inside the circle.');
 }
 
-console.log('Lego push approach PASS: prompt physical oblique contact, bounded pending release, pause, held-input recovery, no overlap/teleport, carried-item and busy-cat ownership at 30/60/120 fps.');
+console.log('Lego push approach PASS: stationary wall and chair recovery, oblique contact, bounded pending release, pause, held-input recovery, no overlap/teleport, carried-item and busy-cat ownership at 30/60/120 fps.');

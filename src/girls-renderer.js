@@ -1,5 +1,5 @@
 import { drawGasTexture } from './gas-texture.js?v=1';
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=66-stilton-followups';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=67-lego-side-push';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { addFurniturePath } from './cat-renderer.js?v=14-character-fart';
@@ -59,7 +59,7 @@ export function drawCuddleCountdown(context, { encounter, player, scale = 1 } = 
   return true;
 }
 
-export function drawGirl(context, { girl, time = 0 } = {}) {
+export function drawGirl(context, { girl, time = 0, grip } = {}) {
   const palette = GIRL_PALETTES[girl.id] ?? { clothing: girl.colour, accent: '#fff', hair: '#765' };
   const floorSitting = girl.mode === 'playing';
   const walking = ['going-to-room', 'returning-to-play', 'mischief', 'going-to-cat', 'carrying-cat', 'restraining',
@@ -125,13 +125,14 @@ export function drawGirl(context, { girl, time = 0 } = {}) {
     context.lineTo(reach, 11);
     context.stroke();
   } else if (girl.mode === 'restraining') {
+    const reach = grip ? Math.max(18, grip.distance - 9) : 18;
     context.strokeStyle = palette.accent;
     context.lineWidth = 3;
     context.beginPath();
     context.moveTo(-2, -6);
-    context.lineTo(18, -10);
+    context.lineTo(reach, grip ? -5 : -10);
     context.moveTo(-2, 6);
-    context.lineTo(18, 10);
+    context.lineTo(reach, grip ? 5 : 10);
     context.stroke();
   } else if (girl.mode === 'couch-flipping') {
     context.strokeStyle = palette.accent;
@@ -232,7 +233,9 @@ export function drawGirlsEncounter(context, { encounter, time = 0, solids = [], 
         context.clip('evenodd');
       }
     }
-    drawGirl(context, { girl, time });
+    const push = encounter.playCirclePush;
+    drawGirl(context, { girl, time,
+      grip: push?.girlId === girl.id && push.phase === 'pushing' ? push.grip : null });
     context.restore();
   }
   context.restore();

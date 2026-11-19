@@ -9,7 +9,7 @@ import { broichanAnchors, drawBroichanBody, drawBroichanGlory } from "./broichan
 import { drawJames } from "./james-renderer.js?v=15-character-fart";
 import { isJamesWatchingBedrooms } from './james-recruitment.js?v=36-character-fart';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
-import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=48-stilton-followups";
+import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=49-lego-side-push";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
 import { drawFamily } from "./family-renderer.js?v=6-character-fart";
 import { drawLornaHousehold } from "./lorna-household.js?v=3-character-fart";
