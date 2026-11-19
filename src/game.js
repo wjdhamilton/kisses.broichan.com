@@ -38,14 +38,14 @@ import { isSightBlocked } from './visibility.js?v=1';
 import { createStoryStore } from './story-content.js?v=4-character-fart';
 import { createStoryPlanStore } from './story-plan.js?v=4-character-fart';
 import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryTask, completeStoryTask, advanceStoryPanel,
-  skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance } from './story-progress.js?v=3-optional-task';
+  skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance, updateStoryDelay } from './story-progress.js?v=4-story-delay';
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=8-stilton-followups';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
 import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=14-stilton-followups';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=9-scent-follow';
 import { createStiltonAudio } from './stilton-audio.js?v=4-cat-meow';
-import { mountStoryUI } from './story-ui.js?v=14-stilton-followups';
+import { mountStoryUI } from './story-ui.js?v=15-story-delay';
 import { createLornaHousehold } from "./lorna-household.js?v=4-f05-collision";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=6-character-fart";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=8-character-fart";
@@ -1214,7 +1214,7 @@ function newState() {
     fartFog: [],
     bedroomStealth,
     householdSequence: !scenario ? createHouseholdSequence() : null,
-    story: createStoryProgress(),
+    story: createStoryProgress({ delaySeconds: 1 }),
     introMusicComplete: Boolean(scenario || missionStartRank),
     cameraCue: null,
     camera: clonePoint(openingCamera ?? playerSpawn),
@@ -1356,8 +1356,12 @@ function playableStoryContent() {
   return state.catChallenge ? { tasks: [...tasks, CAT_CHALLENGE_STORY] } : { tasks };
 }
 
+function storyPanelsPending() {
+  return Boolean(state.story.active || state.story.queue.length);
+}
+
 function storyOverlayPaused() {
-  return Boolean(state.story.active || storyUI?.paused);
+  return storyPanelsPending() || Boolean(storyUI?.paused);
 }
 
 function pauseForStory() {
@@ -1375,7 +1379,7 @@ function resumeFromStory() {
 function syncStoryGuidance() {
   if (!storyEnabled || state.status === 'failure') return;
   if (state.status === 'opening' && state.livingRoomMission?.chapterFlow) return;
-  const activeBefore = Boolean(state.story.active);
+  const pendingBefore = storyPanelsPending();
   const content = playableStoryContent();
   if (state.livingRoomMission?.chapterFlow || state.legoChapter) syncStoryEvents(state.story,
     [...(state.livingRoomMission?.chapterFlow ? state.livingRoomMission.events : []),
@@ -1389,11 +1393,11 @@ function syncStoryGuidance() {
     complete: state.catChallenge.complete,
   });
   if (state.status === 'success') completeStoryTask(state.story, content);
-  if (!activeBefore && state.story.active) pauseForStory();
+  if (!pendingBefore && storyPanelsPending()) pauseForStory();
 }
 
 function advanceStory(direction = 1) {
-  advanceStoryPanel(state.story, playableStoryContent(), direction);
+  if (!advanceStoryPanel(state.story, playableStoryContent(), direction)) return;
   syncMusic();
   if (!state.story.active) resumeFromStory();
   storyUI?.render(); updateHud();
@@ -1405,8 +1409,9 @@ function skipStory() {
 }
 
 function replayCurrentStory(requestedTaskId = currentStoryTaskId()) {
-  if (editingFurniture || state.story.active) return false;
+  if (editingFurniture) return false;
   if (!state.story.currentTaskId) syncStoryGuidance();
+  if (storyPanelsPending()) return false;
   if (!state.story.seen.includes(`${requestedTaskId}:intro`)) return false;
   const replayed = replayStoryTask(state.story, requestedTaskId, playableStoryContent());
   if (replayed) pauseForStory();
@@ -3149,7 +3154,11 @@ function fail(reason) {
 }
 
 function update(dt) {
-  if (document.hidden || editingFurniture || !controlsPanel.hidden || storyOverlayPaused()) return;
+  if (document.hidden || editingFurniture || !controlsPanel.hidden || storyUI?.paused) return;
+  if (storyPanelsPending()) {
+    updateStoryDelay(state.story, dt);
+    return;
+  }
   if (['playing', 'opening'].includes(state.status)) {
     advanceTraffic(dt);
     navigationQueue.advance();
@@ -3303,6 +3312,7 @@ function update(dt) {
       state.player.velocity = { x: 0, y: 0 };
     }
     updateLegoGameplay(dt);
+    if (storyPanelsPending()) return;
     const movedLego = !state.legoChapter || ['sweep', 'complete'].includes(state.legoChapter.phase) ? sweepLego(state.girls, {
       player: state.player,
       pose: actionPose(state.player.action),

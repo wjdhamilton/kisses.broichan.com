@@ -348,6 +348,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.legoChapter.phase'), 'complete');
   assert.equal(game.run('state.girls.catHelpUnlocked'), true);
   assert.equal(game.run('state.catChallenge.slowdownCount'), 3, 'Previously observed slowdowns count after the gate opens.');
+  game.until('state.story.active', 1.1, fps);
   game.run(`for(let panel=0;panel<12&&state.story.active&&state.story.active.taskId!=='subtask-5';panel++)advanceStory()`);
   assert.equal(game.run('state.catChallenge.available'), true);
   assert.equal(game.run('state.story.active.taskId'), 'subtask-5');

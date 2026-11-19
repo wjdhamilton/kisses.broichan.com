@@ -1,6 +1,6 @@
 import { STORY_ARTWORK } from './story-content.js?v=4-character-fart';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
-import { currentStoryPanel } from './story-progress.js?v=3-optional-task';
+import { currentStoryPanel } from './story-progress.js?v=4-story-delay';
 import { createStoryPlanStore, validateStoryPlan, listPlanTasks, findPlanTask,
   DEFAULT_STORY_PLAN, GAME_TASK_REFERENCES, MAX_STORY_PLAN_BYTES, exportStoryPlanBrief } from './story-plan.js?v=4-character-fart';
 import { createStoryPlanFileSync, STORY_AUTOSAVE_MS } from './story-plan-file-sync.js?v=2-character-fart';

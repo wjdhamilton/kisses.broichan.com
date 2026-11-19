@@ -38,8 +38,10 @@ for (const fps of [30, 60, 120]) {
 
   // Reading/editing remains a true pause; authoring state is independent of
   // the world's per-run story acknowledgement and actual tidy gates.
+  game.until('state.story.active', 1.1, fps);
+  const reading = game.json(world);
   game.advance(2, fps);
-  assert.deepEqual(game.json(world), before);
+  assert.deepEqual(game.json(world), reading);
   game.run('skipStory();storyUI={paused:true,editing:true,render(){}}');
   const paused = game.json(world);
   for (const key of ['w', 'b', 't', 'f', 'c', ' ', 'q', 'r', 'h']) {

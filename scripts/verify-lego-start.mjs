@@ -34,8 +34,9 @@ assert.match(runtimeTask('lego').hints[2], /After the girls push Broichan away.*
 assert.doesNotMatch(runtimeTask('lego').hints[2], /Face the girls and press F/);
 
 const press = (game, key, modifiers) => { game.key(key, modifiers); game.keyUp(key); };
-function readEveryPanel(game) {
+function readEveryPanel(game, fps) {
   const panels = [];
+  if (game.run('state.story.queue.length')) game.until('state.story.active', 1.1, fps);
   for (let count = 0; game.run('Boolean(state.story.active)') && count < 30; count++) {
     panels.push(game.json('({...state.story.active.panels[state.story.active.index],taskId:state.story.active.taskId,beat:state.story.active.beat})'));
     game.run('advanceStory()');
@@ -134,7 +135,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.family.pa.arrived'), false);
   if (game.run("state.legoChapter.phase==='waiting'")) game.advance(1 / fps, fps);
   assert.equal(game.run('state.legoChapter.phase'), 'try');
-  const intro = readEveryPanel(game);
+  const intro = readEveryPanel(game, fps);
   assert.equal(intro.filter(panel => panel.taskId === 'lego' && panel.beat === 'intro').length, 0);
   assert.deepEqual(intro.filter(panel => panel.taskId === 'lego-try' && panel.beat === 'intro'),
     expectedIntros['lego-try'].map(panel => ({ ...panel, taskId: 'lego-try', beat: 'intro' })));
@@ -166,15 +167,17 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.girls.lastPlayCircleRelease.finished'), true);
   assert.equal(game.run('state.girls.lastPlayCircleRelease.contacted'), true);
   assert.ok(game.run('state.girls.lastPlayCircleRelease.moved') > 0);
+  assert.equal(game.run('state.story.active'), null, 'The real push queues the search panel before it appears.');
+  game.until('state.story.active', 1.1, fps);
   assert.equal(game.run('state.story.active.taskId'), 'lego-find',
-    'The same real push release immediately opens the hamper-search panels.');
+    'The same real push release triggers the hamper-search panels.');
   const refusalState = game.json('state.legoChapter');
   game.advance(2, fps);
   assert.deepEqual(game.json('state.legoChapter'), refusalState, 'Reading the search panel pauses gameplay.');
-  const searchPanels = readEveryPanel(game);
+  const searchPanels = readEveryPanel(game, fps);
   assert.deepEqual(searchPanels, expectedIntros['lego-find'].map(panel => ({
     ...panel, taskId: 'lego-find', beat: 'intro',
-  })), 'The real refusal immediately plays the revised authored hamper-search sequence.');
+  })), 'The real refusal plays the revised authored hamper-search sequence.');
   assert.equal(game.run('state.legoChapter.phase'), 'find');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
   assert.equal(game.run('currentStoryGuidance().title'), "Find Grandpa's Christmas hamper in the boot lobby. Hold C to follow the blue scent.");
@@ -244,7 +247,7 @@ for (const fps of [30, 60, 120]) {
   game.key('c');game.run("replayCurrentStory('lego-find')");
   assert.deepEqual(game.json('visibleStiltonScent()'),[],'A story panel releases C and hides the trail.');
   assert.deepEqual(game.json('state.legoChapter.scentTrail'),checkedRibbon,'Story reading freezes the current route and its animation.');
-  readEveryPanel(game);
+  readEveryPanel(game, fps);
   assert.equal(game.run('state.legoChapter.discovered'), false, 'Replaying the scent instruction cannot find the hamper.');
   waitForScent(game, fps);
   game.run('pauseForStory()');
@@ -268,7 +271,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`state.looseItems.find(item=>item.id===${JSON.stringify(carried)}).ownerId`), 'player');
   assert.equal(game.run('state.girls.lucyCall'), null, 'Automatic scent search does not recruit Lucy to move a cat.');
   assert.equal(game.run('state.legoChapter.phase'), 'eat');
-  const hamperPanels = readEveryPanel(game);
+  const hamperPanels = readEveryPanel(game, fps);
   assert.ok(hamperPanels.some(panel => panel.taskId === 'lego-find' && panel.beat === 'completion'));
   assert.equal(hamperPanels.some(panel => panel.taskId === 'lego-eat' && panel.beat === 'intro'), false,
     'The authored empty eating introduction adds no panel after real hamper discovery.');
@@ -287,11 +290,13 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('LEGO_STILTON_CONFIG.returnSeconds'), 10);
   assert.equal(game.run('state.legoChapter.returnRemaining'), 10, 'Eating starts the requested ten-second return countdown.');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'Eating completion alone cannot unlock F.');
+  assert.equal(game.run('state.story.active'), null, 'Eating completion queues the return panel before it appears.');
   const returnPanelState = game.json('state.legoChapter');
   press(game, 'f'); game.advance(12, fps);
+  assert.equal(game.run('state.story.active.taskId'), 'lego-move');
   assert.deepEqual(game.json('state.legoChapter'), returnPanelState,
-    'Reading the return panel pauses the entire ten-second countdown and rejects F.');
-  readEveryPanel(game);
+    'The story lead-in and reading pause preserve the entire ten-second countdown and reject F.');
+  readEveryPanel(game, fps);
   press(game, 'f'); game.advance(.2, fps);
   assert.equal(game.run('state.legoChapter.automaticFarts'), 0, 'F cannot trigger the automatic first fart.');
   assert.equal(game.run('state.girls.gasClouds.length'), 0);
@@ -312,7 +317,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('legoRemaining(state.girls)'), 12);
   assert.equal(game.run('state.family.pa.arrived'), false);
   game.until("state.legoChapter.phase==='sweep'", 20, fps);
-  readEveryPanel(game);
+  readEveryPanel(game, fps);
 
   // Subsequent ordinary F returns to the original smaller directed plume. Return the
   // original girls to their real clear Lego seats to inspect this later action;

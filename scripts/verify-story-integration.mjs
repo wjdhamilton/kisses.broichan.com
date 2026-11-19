@@ -3,7 +3,7 @@ import { gameHarness } from './lib/game-harness.mjs';
 
 const simulation = `({status:state.status,player:state.player,james:state.james,
   family:state.family,girls:state.girls,cats:state.cats,lorna:state.lorna,
-  items:state.looseItems,camera:state.camera,cameraCue:state.cameraCue,
+  items:state.looseItems,camera:state.camera,cameraCue:state.cameraCue,legoChapter:state.legoChapter,
   tolerance:state.tolerance,timeLeft:state.timeLeft,animationTime:state.animationTime})`;
 const dismiss = game => game.run('skipStory()');
 function arrangement(game, expected, message) {
@@ -23,12 +23,36 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.james.opening.complete'), true);
   assert.equal(game.run('state.tolerance'), openingTolerance, 'The prologue spends no active-play pressure.');
   assert.equal(game.run('currentStoryTaskId()'), 'ask-master');
-  assert.equal(game.run('state.story.active.taskId'), 'living-room', 'The major introduction precedes its empty first subtask sequence.');
   assert.equal(game.run('storyOverlayPaused()'), true);
+  assert.equal(game.run('state.story.active'), null, 'The trigger freezes play before it opens the story panel.');
   assert.ok(game.run("state.story.seen.includes('living-room:intro')"),
     'The presentation records an introduction as seen when it is queued, before it is dismissed.');
-  arrangement(game, 'bass', 'An acknowledged but still visible initial instruction keeps the bass arrangement.');
   const initial = game.json(simulation);
+  game.advance(.5, fps);
+  arrangement(game, 'bass', 'The opening arrangement continues through the lead-in.');
+  game.run('globalThis.leadInPlayer=state.player');
+  for (const key of ['w', 'b', ' ', 'r']) {
+    game.key(key, { shiftKey: key === 'r' }); game.keyUp(key);
+  }
+  assert.equal(game.run('state.player===leadInPlayer && heldKeys.size===0'), true,
+    'The lead-in accepts no movement, jump, action or restart input.');
+  for (const [pause, resume] of [
+    ['document.hidden=true', 'document.hidden=false'],
+    ['setControlsOpen(true)', 'setControlsOpen(false)'],
+    ['setFurnitureEditing(true)', 'setFurnitureEditing(false)'],
+    ['storyUI={paused:true,editing:true,render(){}}', 'storyUI=null'],
+  ]) {
+    game.run(pause);
+    game.advance(2, fps);
+    assert.equal(game.run('state.story.active'), null, `An interrupted lead-in stays pending during ${pause}.`);
+    game.run(resume);
+  }
+  game.advance(.5 - 1 / fps, fps);
+  assert.equal(game.run('state.story.active'), null, 'The panel is still pending one frame before one second.');
+  game.advance(1 / fps, fps);
+  assert.equal(game.run('state.story.active.taskId'), 'living-room', 'The major introduction appears at one second.');
+  assert.deepEqual(game.json(simulation), initial, 'The lead-in spends no gameplay time before the panel opens.');
+  arrangement(game, 'bass', 'An acknowledged but still visible initial instruction keeps the bass arrangement.');
   game.advance(5, fps);
   assert.deepEqual(game.json(simulation), initial,
     'Reading freezes actors, pressure, visitor time, camera cues and animation.');
@@ -46,6 +70,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('remainingObjectives()>0'), true, 'Skipping text earns no objective credit.');
   const afterOpening = game.json(simulation);
   game.run("replayCurrentStory('living-room')");
+  assert.equal(game.run('state.story.active.replay'), true, 'Manual replay opens immediately.');
   arrangement(game, 'full', 'Replaying the introduction does not return the soundtrack to bass.');
   game.advance(2, fps);
   assert.deepEqual(game.json(simulation), afterOpening, 'Replay pauses the existing world without replaying its prologue.');
@@ -73,6 +98,8 @@ for (const fps of [30, 60, 120]) {
   dismiss(game);
   game.run('Object.assign(state.player,activeLevel.qaSpawns.kitchen,{action:null,velocity:{x:0,y:0}})');
   game.until("state.legoChapter.phase==='try'", 120, fps);
+  assert.equal(game.run('state.story.active'), null, 'The real Lego tip triggers the lead-in before the window opens.');
+  game.advance(1, fps);
   assert.equal(game.run('state.story.active.taskId'), 'lego-try',
     'The authored major intro is empty, so the real tip opens the try-Lego subtask panels.');
   assert.equal(game.run('state.story.seen.includes("lego:intro")'), true);
@@ -109,6 +136,12 @@ for (const fps of [30, 60, 120]) {
   assert.equal(retrieval.run('currentStoryTaskId()'), 'dyson');
   assert.equal(retrieval.run('storyOverlayPaused()'), true);
   const cue = retrieval.json('state.cameraCue');
+  assert.equal(retrieval.run('state.story.active'), null, 'Pa’s actual recruitment starts the lead-in.');
+  retrieval.advance(1, fps);
+  assert.equal(retrieval.run('state.story.active.taskId'), 'family');
+  assert.equal(retrieval.run('state.story.active.beat'), 'completion');
+  retrieval.run('advanceStory()');
+  assert.equal(retrieval.run('state.story.active.taskId'), 'dyson', 'The same trigger’s queued introduction opens without a second delay.');
   retrieval.advance(4, fps);
   assert.deepEqual(retrieval.json('state.cameraCue'), cue, 'Story reading must not consume the bounded Dyson camera tour.');
   dismiss(retrieval);
@@ -137,11 +170,31 @@ for (const fps of [30, 60, 120]) {
     for(const girl of state.girls.girls)girl.roomItemsRemaining=0;
     state.player.carryingId=null;checkCompletion();syncStoryGuidance();`);
   assert.equal(retrieval.run('state.status'), 'success', 'The existing tidy rule still starts the real Kisses ending.');
+  assert.equal(retrieval.run('state.story.active'), null, 'The final completion panel also has a lead-in.');
+  retrieval.advance(1, fps);
   assert.equal(retrieval.run('state.story.active.beat'), 'completion');
   retrieval.run('frame(100);frame(1100)');
   assert.equal(retrieval.run('state.ending.elapsed'), 0, 'Reading the final response pauses the real ending animation.');
   retrieval.run('skipStory();frame(1200)');
   assert.ok(retrieval.run('state.ending.elapsed>0'), 'The existing ending resumes after the final panel.');
+
+  const stilton = await gameHarness('?stage=lego', { storyPanels: true });
+  dismiss(stilton);
+  stilton.run(`Object.assign(state.legoChapter,{phase:'eat',currentSubtaskId:'lego-eat',progress:.999})`);
+  stilton.key('e');
+  stilton.advance(1 / fps, fps);
+  stilton.keyUp('e');
+  assert.equal(stilton.run('state.legoChapter.phase'), 'return');
+  assert.equal(stilton.run('state.story.active'), null, 'Finishing the last bite triggers a lead-in.');
+  stilton.advance(1, fps);
+  assert.equal(stilton.run('state.story.active.taskId'), 'lego-move');
+  stilton.advance(2, fps);
+  assert.equal(stilton.run('state.legoChapter.returnRemaining'), 10,
+    'Both the lead-in and the story panel preserve the full Stilton countdown.');
+  dismiss(stilton);
+  stilton.advance(.25, fps);
+  assert.ok(Math.abs(stilton.run('state.legoChapter.returnRemaining') - 9.75) < 1e-9,
+    'The countdown starts spending time after the story is dismissed.');
 }
 
 // Level starts show only their current task, and restart preserves applied
@@ -152,6 +205,8 @@ for (const [stage, task] of [['rug','rug'],['furniture','recruit-master'],['lego
   assert.equal(game.run('currentStoryTaskId()'), task);
   assert.equal(game.run('state.story.currentTaskId'), task);
   if (['lego', 'stealth', 'hoover'].includes(stage)) {
+    assert.equal(game.run('state.story.active'), null, 'A stage shortcut schedules its introduction before showing it.');
+    game.advance(1);
     assert.equal(game.run('state.story.active.taskId'), task,
       'Starts show the authored current introduction, acknowledging empty sequences without fictional completion.');
   }
@@ -160,6 +215,7 @@ for (const [stage, task] of [['rug','rug'],['furniture','recruit-master'],['lego
   assert.deepEqual(game.json('({items:state.looseItems,jobs:state.furnitureRestoration.jobs,phase:state.householdSequence.phase})'), before);
   game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('storyOverlayPaused()'), true, 'Restart begins the selected task story afresh.');
+  assert.equal(game.run('state.story.active'), null, 'Restart starts a fresh lead-in.');
   assert.equal(game.run('currentStoryTaskId()'), task);
   arrangement(game, 'full', 'Restarting a level shortcut retains its full arrangement.');
 }
@@ -169,6 +225,15 @@ arrangement(oldFixture, 'full', 'An uninterrupted QA scenario uses the full arra
 const explicit = await gameHarness('?scenario=stealth&story=on');
 assert.equal(explicit.run('storyOverlayPaused()'), true, 'Explicit QA opt-in uses the same story gate.');
 arrangement(explicit, 'full', 'A QA instruction panel does not create a new bass introduction.');
+
+const pending = await gameHarness('?stage=lego', { storyPanels: true });
+pending.advance(.75);
+pending.run('resetGame()');
+pending.advance(.25);
+assert.equal(pending.run('state.story.active'), null, 'Restart discards elapsed lead-in time.');
+dismiss(pending);
+pending.advance(1);
+assert.equal(pending.run('storyOverlayPaused()'), false, 'Skipping a queued batch cancels its lead-in.');
 
 // Exercise both manual paging and empty authored introductions without changing
 // the frozen production copy or any independently saved authoring content.
@@ -188,8 +253,10 @@ for (const panels of [0, 3]) {
   game.run('syncMusic()');
   if (panels === 0) {
     assert.equal(game.run('state.story.active'), null);
+    assert.equal(game.run('storyOverlayPaused()'), false, 'An empty beat adds no lead-in.');
     arrangement(game, 'full', 'An empty introduction starts full music at the real prologue handoff.');
   } else {
+    game.advance(1);
     arrangement(game, 'bass', 'All pages in the initial instruction series share the bass arrangement.');
     for (let index = 0; index < panels - 1; index++) {
       game.run('advanceStory()');
@@ -281,4 +348,4 @@ for (const fps of [30, 60, 120]) {
   assert.ok(backdrop.run('state.animationTime') - before.animationTime < .02,
     'Closing the editor must not apply its reading/scrolling time to gameplay.');
 }
-console.log('Story integration PASS: bass/full introduction gate and paging/replay/reset, ordinary prologue and mission order, actual Pa recruitment/Dyson gate, one-shot/replay/skip, full simulation pause, idle editor backdrop, guarded input, no objective credit, stage starts and restart at 30/60/120 fps; legacy QA and explicit story inspection.');
+console.log('Story integration PASS: one-second gameplay lead-in, hidden/Controls/editor pause, bass/full introduction gate and paging/replay/reset, ordinary prologue and mission order, actual Pa recruitment/Dyson gate, one-shot/replay/skip, full simulation pause, idle editor backdrop, guarded input, no objective credit, stage starts and restart at 30/60/120 fps; legacy QA and explicit story inspection.');

@@ -391,6 +391,7 @@ for (const fps of [30, 60, 120]) {
     game.advance(1 / 60, 60);
   }
   assert.equal(game.run(`${chapter}.phase`), 'try');
+  game.until('state.story.active', 1.1, 60);
   assert.equal(game.run('state.story.active.taskId'), 'lego-try',
     'The empty major introduction acknowledges itself and opens the actual two-panel try subtask.');
   assert.equal(game.run('state.story.active.index'), 0);

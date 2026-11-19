@@ -90,6 +90,7 @@ for (const fps of [30, 60, 120]) for (const early of [false, true]) {
   assert.equal(game.run('state.status'), 'opening');
   assert.equal(game.run('state.story.active'), null, 'Opening remains uninterrupted.');
   game.until("state.status==='playing'", 30, fps);
+  game.until('state.story.active', 1.1, fps);
   assert.equal(game.run('state.story.active.taskId'), 'living-room');
   assert.equal(game.run('currentStoryTaskId()'), 'ask-master');
   assert.equal(game.run('state.james.onSofaPhone'), true);
@@ -134,6 +135,7 @@ for (const fps of [30, 60, 120]) for (const early of [false, true]) {
   // The shared furniture verifier performs all six physical repairs. Here
   // probe the real predicate independently of later whole-house objectives.
   game.run('for(const job of state.furnitureRestoration.jobs)job.restored=true;updateMission(0);');
+  game.until('state.story.active', 1.1, fps);
   assert.equal(game.run('state.story.active.taskId'), 'living-room');
   assert.equal(game.run('state.story.active.beat'), 'completion');
   assert.equal(game.run('state.livingRoomMission.complete'), true);
@@ -146,6 +148,7 @@ for (const fps of [30, 60, 120]) for (const early of [false, true]) {
   assert.equal(game.run('state.story.active'), null,
     'The Lego introduction waits for the girls to physically gather and tip it out.');
   game.until("state.legoChapter.phase==='try'", 120, fps);
+  game.until('state.story.active', 1.1, fps);
   assert.equal(game.run('state.story.active.taskId'), 'lego-try');
   assert.equal(game.run('state.story.seen.includes("lego:intro")'), true,
     'The authored empty major introduction is acknowledged only after the real tip.');

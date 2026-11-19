@@ -72,7 +72,7 @@ for (const fps of [30,60,120]) {
   assert.equal(player.carryingId,'owned-book');
 
   const game=await gameHarness('?stage=stealth&story=on');
-  game.run(`while(state.story.active)skipStory();
+  game.run(`skipStory();
     globalThis.frightYelps=0;globalThis.frightAudio=[];
     broichanCall.yelp=()=>{frightYelps++;frightAudio.push(['yip',state.animationTime]);return true;};
     stiltonAudio.toot=()=>{frightAudio.push(['short fart',state.animationTime]);return true;};

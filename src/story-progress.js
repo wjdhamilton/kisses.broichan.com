@@ -1,24 +1,37 @@
 // Story presentation observes real mission progress. None of these transitions
 // changes a world objective, inventory owner, timer or actor.
-export function createStoryProgress() {
-  return { currentTaskId: null, seen: [], queue: [], active: null, hintLevels: {}, gameplayEventCount: 0 };
+export function createStoryProgress({ delaySeconds = 0 } = {}) {
+  return { currentTaskId: null, seen: [], queue: [], active: null, hintLevels: {}, gameplayEventCount: 0,
+    delaySeconds, delayRemaining: 0 };
 }
 
 const taskFor = (content, id) => content.tasks.find(task => task.id === id);
 const clone = value => JSON.parse(JSON.stringify(value));
 const activate = progress => {
-  if (!progress.active) progress.active = progress.queue.shift() ?? null;
+  if (!progress.active && progress.delayRemaining === 0) progress.active = progress.queue.shift() ?? null;
 };
 function enqueue(progress, task, beat, { silent = false, replay = false } = {}) {
   if (!task) return false;
   const key = `${task.id}:${beat}`;
   if (!replay && progress.seen.includes(key)) return false;
   if (!replay) progress.seen.push(key);
-  if (!silent && task[beat].length) progress.queue.push({
-    taskId: task.id, beat, panels: clone(task[beat]), index: 0, replay,
-  });
+  if (!silent && task[beat].length) {
+    // Completion and introduction can share a trigger. Give the batch one
+    // lead-in, then keep its pages together while the player reads.
+    if (!progress.active && !progress.queue.length && !replay) progress.delayRemaining = progress.delaySeconds;
+    progress.queue.push({ taskId: task.id, beat, panels: clone(task[beat]), index: 0, replay });
+  }
   activate(progress);
   return true;
+}
+
+export function updateStoryDelay(progress, dt) {
+  if (progress.delayRemaining <= 0) return;
+  progress.delayRemaining = Math.max(0, progress.delayRemaining - dt);
+  if (progress.delayRemaining < 1e-9) {
+    progress.delayRemaining = 0;
+    activate(progress);
+  }
 }
 
 export function syncStoryTask(progress, taskId, content, { silent = false } = {}) {
@@ -86,13 +99,14 @@ export function advanceStoryPanel(progress, _content, direction = 1) {
 export function skipStoryPanels(progress) {
   const hadPanels = Boolean(progress.active || progress.queue.length);
   progress.active = null; progress.queue = [];
+  progress.delayRemaining = 0;
   return hadPanels;
 }
 
 export function replayStoryTask(progress, taskId, content) {
   const task = taskFor(content, taskId);
   if (!task) return false;
-  progress.active = null; progress.queue = [];
+  skipStoryPanels(progress);
   enqueue(progress, task, 'intro', { replay: true });
   // Only completed beats are available for replay. Asking to replay a story
   // while working cannot prematurely reveal its completion panel.
