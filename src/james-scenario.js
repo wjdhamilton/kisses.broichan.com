@@ -1,4 +1,4 @@
-import { LEVEL_DATA } from './level-data.js?v=126-character-fart';
+import { LEVEL_DATA } from './level-data.js?v=127-f05-collision';
 import { planPoint as p } from './house-plan.js?v=125-character-fart';
 const sofa = LEVEL_DATA.layers.furniture.find(e=>e.id==='living-grey-sofa').rect;
 const sofaCentre = {x:sofa.x+sofa.width/2,y:sofa.y+sofa.height/2};

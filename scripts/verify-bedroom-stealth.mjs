@@ -340,9 +340,14 @@ for (const fps of [30, 60, 120]) {
   // blocks the return, then removal allows the same physical route to recover.
   game.run(`{
     const post=state.bedroomStealth.config.watch.waypoints[0];
-    Object.assign(state.james,post.position,{mode:'watching-bedroom-wing',facing:{...post.facing},route:[]});
-    Object.assign(state.james.bedroomWatch,{waypointIndex:0,dwellRemaining:30,lastSeen:null});
     Object.assign(state.player,{x:125,y:1350,action:null,velocity:{x:0,y:0},crawlSpaceId:null});
+    // Allow for a roaming girl passing the post as the preceding chores end.
+    const starts=[0,-8,8,-16,16,-24,24,-32,32].map(offset=>({x:post.position.x+offset,y:post.position.y}));
+    const start=starts.find(point=>canAutonomousStand(state.james,point)
+      && canAutonomousTraverse(state.james,point,{x:(point.x+state.player.x)/2,y:(point.y+state.player.y)/2}));
+    if (!start) throw new Error('Master needs a clear approach to the sighting.');
+    Object.assign(state.james,start,{mode:'watching-bedroom-wing',facing:{...post.facing},route:[]});
+    Object.assign(state.james.bedroomWatch,{waypointIndex:0,dwellRemaining:30,lastSeen:null});
     solids.push({id:'qa-return-barrier',type:'rect',x:80,y:1480,width:90,height:14});
     state.family.config.pa.waitPoint={x:125,y:1645};
     state.debugTimerFrozen=false;setLornaEnabled(true);checkRestrictedDetection();
@@ -419,17 +424,28 @@ for (const fps of [30, 60, 120]) {
 
   // The Pa marker follows his actual actor. Facing and walking toward him
   // enters the entire mouth-item bound without overlapping either body.
-  game.run(`{const pa=state.family.pa;Object.assign(state.player,{x:pa.x,y:pa.y+55,facing:{x:0,y:-1},velocity:{x:0,y:0},action:null});}`);
+  const delivery = game.json(`(() => {
+    const pa=state.family.pa;
+    for (const [x,y,key] of [[0,1,'w'],[0,-1,'s'],[1,0,'a'],[-1,0,'d']]) {
+      const point={x:pa.x+x*55,y:pa.y+y*55};
+      if (!canStandAt(point.x,point.y,state.player.radius) || isSightBlocked(point,pa,solids)) continue;
+      Object.assign(state.player,point,{facing:{x:-x,y:-y},velocity:{x:0,y:0},action:null});
+      const screen={id:'qa-delivery-screen',type:'rect',x:pa.x+x*15-(y?30:1),y:pa.y+y*15-(x?30:1),
+        width:y?60:2,height:x?60:2};
+      return {key,screen};
+    }
+    throw new Error('Pa needs a clear delivery approach.');
+  })()`);
   const marker = game.json("activeStorageDestinations().find(destination=>destination.id==='pa-retrieval')");
   close(marker.position.x, game.run('state.family.pa.x'), 'Delivery marker follows Pa');
   assert.equal(game.run('state.family.hoover.mode'), 'off');
   assert.equal(game.run(`Math.hypot(playerCarriedItemPose().position.x-state.family.pa.x,playerCarriedItemPose().position.y-state.family.pa.y)+${itemExpr}.radius<=state.bedroomStealth.config.destination.radius`), true, 'Occluded-delivery control must be within the marker bounds.');
-  game.run(`{const pa=state.family.pa;solids.push({id:'qa-delivery-screen',type:'rect',x:pa.x-30,y:pa.y+15,width:60,height:2});}`);
+  game.run(`solids.push(${JSON.stringify(delivery.screen)})`);
   game.run('maybeStore()');
   assert.equal(game.run(`${itemExpr}.state`), 'carried', 'A delivery marker must not accept the object through a solid.');
   assert.equal(game.run(`${itemExpr}.ownerId`), 'player');
   game.run("solids.splice(solids.findIndex(solid=>solid.id==='qa-delivery-screen'),1)");
-  game.key('w'); game.advance(.15, fps); game.keyUp('w');
+  game.key(delivery.key); game.advance(.15, fps); game.keyUp(delivery.key);
   assert.equal(game.run(`${itemExpr}.state`), 'stored'); assert.equal(game.run(`${itemExpr}.ownerId`), null);
   assert.equal(game.run('state.player.carryingId'), null); assert.equal(game.run('state.bedroomStealth.phase'), 'delivered');
   assert.equal(game.run('state.bedroomStealth.deliveries'), 1);

@@ -11,6 +11,10 @@ export function bedroomStealthConfig(level) {
   const corridorX = corridor.x + corridor.width - 25;
   const reading = level.layers.architecture.floorZones.find(zone => zone.id === 'reading-room').rect;
   const region = level.layers.restrictedRegions.find(candidate => candidate.id === 'bedroom-wing');
+  const inspectionPa = { x: 125, y: 1660 };
+  // Start beside the piano stool so the inspection's first reveal can reach Pa.
+  const inspectionPlayer = { x: 160, y: 1725 };
+  const inspectionDistance = Math.hypot(inspectionPa.x - inspectionPlayer.x, inspectionPa.y - inspectionPlayer.y);
   return {
     provisional: true,
     item: {
@@ -77,7 +81,10 @@ export function bedroomStealthConfig(level) {
       complete: 'Grandmaster Pa can hoover once the rug is clear. Tidy the other household clutter while he works; Grandma can help with the visitors.',
     },
     inspection: {
-      playerSpawn: { x: 125, y: 1725 }, playerFacing: { x: 0, y: -1 },
+      playerSpawn: inspectionPlayer, playerFacing: {
+        x: (inspectionPa.x - inspectionPlayer.x) / inspectionDistance,
+        y: (inspectionPa.y - inspectionPlayer.y) / inspectionDistance,
+      },
       // A short ordinary wander pause exposes a real girl's sight/call on the
       // first trip. Afterwards all three resume their shared household roaming.
       girls: {
@@ -85,8 +92,8 @@ export function bedroomStealthConfig(level) {
         julia: { position: { x: juliaDoor.x + juliaDoor.width + 90, y: juliaDoor.y + juliaDoor.height / 2 + 35 }, facing: { x: 1, y: 0 } },
         elizabeth: { position: { x: elizabethDoor.x + elizabethDoor.width + 90, y: elizabethDoor.y + elizabethDoor.height / 2 - 35 }, facing: { x: 1, y: 0 } },
       }, girlPauseSeconds: 20,
-      pa: { spawn: { x: 125, y: 1660 }, spawnFallbacks: [{ x: 145, y: 1660 }],
-        waitPoint: { x: 125, y: 1660 }, facing: { x: 0, y: 1 }, arrivalTrigger: null, arrivalSeconds: 0 },
+      pa: { spawn: inspectionPa, spawnFallbacks: [{ x: 145, y: 1660 }],
+        waitPoint: { ...inspectionPa }, facing: { x: 0, y: 1 }, arrivalTrigger: null, arrivalSeconds: 0 },
     },
   };
 }

@@ -4,7 +4,7 @@ import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, leg
 import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=20-character-fart';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=20-stilton-followups';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=8-character-fart';
-import { bedroomMissionText } from './bedroom-stealth.js?v=11-character-fart';
+import { bedroomMissionText } from './bedroom-stealth.js?v=12-f05-collision';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
 // Presentation reads the current game; it never owns simulation state.

@@ -12,7 +12,7 @@ import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=49-lego-side-push";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
 import { drawFamily } from "./family-renderer.js?v=6-character-fart";
-import { drawLornaHousehold } from "./lorna-household.js?v=3-character-fart";
+import { drawLornaHousehold } from "./lorna-household.js?v=4-f05-collision";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=3-character-fart";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
 

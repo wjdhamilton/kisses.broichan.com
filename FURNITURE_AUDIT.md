@@ -60,7 +60,7 @@ F01 is the passage bookcase; its west end now reaches the west stair foot, as Ma
 | ID | Applied measurement | Placement/detail |
 | --- | --- | --- |
 | F04 | 133 × 23 cm | Keyboard width runs north-south along the west side. |
-| F05 | 28 cm diameter | Piano stool beside the keyboard; still passable. |
+| F05 | 28 cm diameter | Solid circular piano stool beside the keyboard. |
 | F06 | 75 × 75 cm | Reading chair remains rotated 45 degrees, fully inside the room. |
 
 No height, photograph, scan or identical-design relationship has been invented.

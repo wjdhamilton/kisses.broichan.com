@@ -53,6 +53,21 @@ run(`state.player.x=${kitchenFloor.x+20}; state.player.y=${kitchenFloor.y+28}; f
 assert.ok(run('state.player.x')>lobbyFloor.x,`kitchen passage ended at ${run('state.player.x')}, ${run('state.player.y')}; needed > ${lobbyFloor.x}`);
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
 
+for (const fps of [30, 60, 120]) {
+  const readingRoom = await gameHarness('?stage=furniture');
+  const edge = readingRoom.run(`(() => {
+    const stool = furnitureById.get('reading-stool').circle;
+    const contactX = stool.x + stool.radius + state.player.radius;
+    Object.assign(state.player, {x: contactX + 14, y: stool.y, velocity: {x: 0, y: 0}});
+    return contactX;
+  })()`);
+  readingRoom.key('a');
+  readingRoom.advance(1, fps);
+  readingRoom.keyUp('a');
+  const x = readingRoom.run('state.player.x');
+  assert.ok(x >= edge - 1e-6 && x <= edge + 4, `WASD must stop at the piano stool at ${fps} fps`);
+}
+
 const sofa=LEVEL_DATA.layers.concealmentZones.find(zone=>zone.id==='living-grey-sofa-under');
 run('resetGame(); state.cats=null; finishOpening()');
 run(`Object.assign(state.player,${JSON.stringify(sofa.entryPoint)});`);

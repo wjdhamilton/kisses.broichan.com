@@ -1,4 +1,4 @@
-import { LEVEL_DATA } from './level-data.js?v=126-character-fart';
+import { LEVEL_DATA } from './level-data.js?v=127-f05-collision';
 import { planPoint as p } from './house-plan.js?v=125-character-fart';
 import { furnitureLocalPoint } from './furniture-placements.js?v=115-character-fart';
 

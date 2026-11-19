@@ -1,4 +1,4 @@
-import { LEVEL_DATA } from './level-data.js?v=126-character-fart';
+import { LEVEL_DATA } from './level-data.js?v=127-f05-collision';
 
 // Provisional, grounded in the design's cooking/preparing-for-visitors activity.
 // The saucepan decorates the applied hob; this module adds no furniture or walls.

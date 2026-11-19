@@ -373,7 +373,8 @@ for (const alternating of [false, true]) {
 {
   const game = await bodySnapshotFixture({ alternating: true, phaseMoves: true });
   const result = game.json(`(() => {
-    const goals=[{x:315,y:1830},{x:132,y:1675.3333333333335}],terminal=new Map();
+    // Keep the Reading Room goal clear of the piano stool.
+    const goals=[{x:315,y:1830},{x:132,y:1660}],terminal=new Map();
     if (!goals.every(goal=>staticActorStand(snapshotActor,goal))) return { invalidGoal: true };
     const before=navigationQueue.stats().cancelled;
     let peak=0;

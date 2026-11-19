@@ -595,7 +595,7 @@ export const MOVABLE_FURNITURE = [
       "y": 1690.7083333333335,
       "radius": 10.5
     },
-    "collides": false,
+    "collides": true,
     "planId": "F05"
   },
   {

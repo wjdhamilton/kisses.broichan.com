@@ -1,6 +1,6 @@
 // Exact accepted browser export supplied 28 September 2026.
 // Keep layouts/accepted-furniture.json as the exact portable handoff.
-import { LEVEL_DATA } from './level-data.js?v=126-character-fart';
+import { LEVEL_DATA } from './level-data.js?v=127-f05-collision';
 import { parsePlacementDocument, applyFurniturePlacements } from './furniture-placements.js?v=115-character-fart';
 
 export const DEFAULT_PLACEMENT_DOCUMENT = {
