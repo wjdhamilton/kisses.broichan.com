@@ -45,11 +45,15 @@ for(const fps of [30,60,120]) {
       {id:'elizabeth',label:'Elizabeth',spawn:{x:70,y:0},roomItems:20,messDropCount:0}],
       roomRoutes:{elizabeth:[{x:170,y:0}]},lego:[]});
     Object.assign(girls.girls[0],{mode,leftPlayArea:mode!=='playing'});
+    girls.cuddleReleaseRemaining=1;
     assert.equal(emitFart(girls,options).affected.length,1,`Unengaged ${mode} girl must react.`);
     assert.equal(girls.girls[0].mode,'reacting');
-    for(let frame=0;frame<fps*4;frame++) updateGirls(girls,1/fps,{solids:[],
-      canActorStand:()=>true,canActorTraverse:()=>true,planRoute:(_actor,target)=>[{...target}]});
-    assert.ok(girls.girls[0].x>70,'She physically departs on the shared checked route.');
+    assert.equal(girls.cuddleReleaseRemaining,7,'A pre-emptive fart restarts the reached girl’s full escape grace.');
+    assert.equal(girls.cuddleReleasedCount,0,'A pre-emptive hit must not invent an interrupted cuddle.');
+    const step = () => updateGirls(girls,1/fps,{solids:[],canActorStand:()=>true,
+      canActorTraverse:()=>true,planRoute:(_actor,target)=>[{...target}]});
+    for(let frame=0;frame<fps;frame++) step();
+    assert.ok(girls.girls[0].x>125,'She physically runs away on the checked route.');
   }
   // Exercise the actual ordinary input and pause/restart paths, rather than only the helper.
   const game=await gameHarness('?stage=stealth&story=off');
@@ -62,6 +66,21 @@ for(const fps of [30,60,120]) {
   game.run('setControlsOpen(true)'); const remaining=game.run('state.james.fartReaction.remaining');
   game.advance(2,fps);assert.equal(game.run('state.james.fartReaction.remaining'),remaining);
   game.run('setControlsOpen(false);resetGame()');assert.equal(game.run('state.james.fartReaction'),undefined);
+}
+
+{
+  const encounter = createGirlsEncounter({ fartSupply: Infinity, lego: [], girls: [
+    {id:'lucy',label:'Lucy',spawn:{x:70,y:0}},
+    {id:'julia',label:'Julia',spawn:{x:90,y:0}},
+  ] });
+  assert.equal(emitFart(encounter,options).affected.length,2);
+  assert.equal(encounter.cuddleReleaseRemaining,5,'Two simultaneous hits apply the longest reached grace.');
+  const miss = emitFart(encounter,{...options,direction:{x:-1,y:0}});
+  assert.equal(miss.affected.length,0);
+  assert.equal(encounter.cuddleReleaseRemaining,5,'A missed fart cannot change the existing protection.');
+  encounter.girls[1].y=300;
+  assert.equal(emitFart(encounter,options).affected.length,1);
+  assert.equal(encounter.cuddleReleaseRemaining,5,'A shorter refresh never reduces protection already earned.');
 }
 for(const fps of [30,60,120]) {
   const game=await gameHarness('?stage=lego&story=off');

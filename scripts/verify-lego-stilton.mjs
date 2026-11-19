@@ -63,6 +63,40 @@ function startEating(game) {
   approachHamper(game); press(game, 'c'); dismiss(game);
 }
 
+function cleanSpill(game, fps, checkPause = false) {
+  assert.equal(game.run(`${chapter}.phase`), 'cleanup');
+  assert.equal(game.run(`${chapter}.scentTrail.length`), 0, 'A failed attempt cannot offer a new helping before cleanup.');
+  assert.ok(game.run(`${chapter}.spill.lickRemaining`) > 0);
+  assert.equal(game.run(`${chapter}.spill.retchRemaining`) > 0, true, 'The retch happens before licking can begin.');
+  assert.equal(game.run(`hasFloorAt(${chapter}.spill.x,${chapter}.spill.y,6) && !hitsSolid(${chapter}.spill.x,${chapter}.spill.y,6)`), true,
+    'The puddle appears on reachable floor by the failed eating attempt.');
+  const spill = game.json(`${chapter}.spill`);
+  game.advance(.8, fps);
+  assert.equal(game.run(`${chapter}.spill.lickRemaining`), spill.lickRemaining, 'Waiting cannot remove the puddle.');
+  if (checkPause) {
+    const nearby = game.json('({x:state.player.x,y:state.player.y})');
+    game.run(`Object.assign(state.player,activeLevel.qaSpawns.library)`);
+    game.key('c'); game.advance(.3, fps); game.keyUp('c');
+    assert.equal(game.run(`${chapter}.spill.lickRemaining`), spill.lickRemaining, 'Remote C cannot clean a floor puddle.');
+    game.run(`Object.assign(state.player,${JSON.stringify(nearby)})`);
+  }
+  game.key('c'); game.advance(.5, fps);
+  assert.ok(game.run(`${chapter}.spill.lickRemaining`) < spill.lickRemaining, 'Holding C by the puddle consumes active time licking it up.');
+  if (checkPause) {
+    game.run('setControlsOpen(true)');
+    const paused = game.json(`${chapter}.spill`);
+    game.advance(4, fps);
+    game.run('setControlsOpen(false)');
+    game.advance(.5, fps);
+    assert.deepEqual(game.json(`${chapter}.spill`), paused, 'Paused licking stops and requires a fresh held C on resume.');
+    game.key('c');
+  }
+  game.until(`${chapter}.phase==='retry'`, 4, fps);
+  assert.equal(game.run(`${chapter}.spill`), null, 'Completing the timed lick removes the puddle.');
+  assert.equal(game.run("heldKeys.has('c')"), false, 'Cleanup consumes the held input so retry requires a fresh C.');
+  game.keyUp('c');
+}
+
 function eatSuccessfully(game, fps) {
   assert.equal(game.run(`${chapter}.phase`), 'eat');
   let eating = false;
@@ -201,15 +235,17 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`${chapter}.progress`), bite, 'An OS repeat cannot start eating without a fresh press.');
   game.key('e');
   game.until(`${chapter}.phase!=='eat'`, 6, fps); game.keyUp('e');
-  assert.notEqual(game.run(`${chapter}.phase`), 'return', 'Eating without settling must have a real failure.');
+  assert.equal(game.run(`${chapter}.lastResult`), 'eating-nausea', 'Eating without settling must have a real failure.');
+  cleanSpill(game, fps, true);
   game.until(`${chapter}.scentTrail.length>1`,3,fps);
   assert.equal(game.run("heldKeys.has('c')"),false,'A failed eating attempt restores the local retry ribbon automatically.');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
   assert.equal(game.run("state.looseItems.find(item=>item.id==='loose-hand-towel').ownerId"), 'player');
   assert.deepEqual(game.json('state.livingRoomMission.itemIds.map(id=>[id,state.looseItems.find(item=>item.id===id).state])'), household);
   startEating(game);
-  game.until(`${chapter}.phase==='retry'`, 36, fps);
-  assert.equal(game.run(`${chapter}.lastResult`), 'eating-timeout', 'An abandoned eating attempt has the same local retry route.');
+  game.until(`${chapter}.phase==='cleanup'`, 36, fps);
+  assert.equal(game.run(`${chapter}.lastResult`), 'eating-timeout', 'An abandoned eating attempt requires the same cleanup.');
+  cleanSpill(game, fps);
   assert.equal(game.run(`${chapter}.progress`), 0);
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'An eating timeout cannot award F.');
   assert.equal(game.run('state.player.carryingId'), 'loose-hand-towel');
@@ -256,17 +292,35 @@ for (const fps of [30, 60, 120]) {
     'Entering the Reading Room within the whole group blast radius must not stop Broichan at its far end.');
   const farReturn = approachGame.json('({x:state.player.x,y:state.player.y})');
   const approachTimer = approachGame.run(`${chapter}.returnRemaining`);
-  approachGame.key('a');
   approachGame.until(`${chapter}.waiting`, 3, fps);
   assert.ok(approachGame.run('state.player.x') < farReturn.x - 20,
-    'Real movement remains available until Broichan reaches the girls.');
+    'Broichan walks beside the girls automatically when he reaches their room.');
   assert.ok(approachGame.run('Math.min(...state.girls.girls.filter(g=>!g.leftPlayArea).map(g=>Math.hypot(state.player.x-g.x,state.player.y-g.y)))')
     <= approachGame.run('LEGO_STILTON_CONFIG.waitDistance'), 'Waiting starts beside a remaining girl, not merely within fart range.');
   assert.ok(approachGame.run(`${chapter}.returnRemaining`) < approachTimer, 'The approach spends the same ten-second deadline.');
   const besideGirls = approachGame.json('({x:state.player.x,y:state.player.y})');
-  approachGame.advance(.1, fps); approachGame.keyUp('a');
+  approachGame.key('a'); approachGame.advance(.1, fps); approachGame.keyUp('a');
   assert.deepEqual(approachGame.json('({x:state.player.x,y:state.player.y})'), besideGirls,
     'Once beside the girls Broichan stays and wags even if movement remains held.');
+  approachGame.run(`state.legoChapter.waiting=false;state.legoChapter.returnRemaining=.15;
+    Object.assign(state.player,${JSON.stringify(farReturn)},{velocity:{x:0,y:0}})`);
+  approachGame.advance(.15, fps);
+  assert.equal(approachGame.run(`${chapter}.automaticFarts`), 1,
+    'The timed fart still fires if the final approach runs out of time.');
+  const shortFart = approachGame.json(`({x:${chapter}.fog.at(-1).x,y:${chapter}.fog.at(-1).y})`);
+  assert.ok(Math.hypot(shortFart.x - farReturn.x, shortFart.y - farReturn.y) <= 215 * .15 + 1e-8,
+    'Expiry uses the actual approach position without a late dash or teleport.');
+
+  const northEntry = await gameHarness('?stage=lego&story=off');
+  northEntry.run(`Object.assign(state.player,{x:398.5,y:1566});
+    Object.assign(state.legoChapter,{phase:'return',returnRemaining:7,progress:1})`);
+  assert.equal(northEntry.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
+  northEntry.until(`${chapter}.waiting`, 3, fps);
+  assert.ok(northEntry.run('state.player.y') > 1730,
+    'From the actual north approach the dog goes around the shelving to reach the girls.');
+  assert.ok(northEntry.run(`${chapter}.returnRemaining`) > 4,
+    'A reachable target beyond the shelving must not use up the countdown searching within the room rectangle.');
+
   returnToGirls(game,{outside:true}); game.advance(.1, fps);
   assert.equal(game.run(`${chapter}.waiting`), true, 'Early arrival waits for the same automatic deadline: '
     + game.run('JSON.stringify({player:state.player,girls:state.girls.girls,chapter:state.legoChapter,reachable:girlsInFartRange(state.girls,{origin:state.player,radius:LEGO_STILTON_CONFIG.fartRadius,solids}).map(g=>g.id),blockers:girlsBlockingLegoSweep(state.girls)})'));

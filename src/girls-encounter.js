@@ -25,13 +25,13 @@ import {
   GIRLS_PROTOTYPE, GIRL_FUTURE_TRAITS, normalise, distance, girlById,
   canGirlStand, canGirlTraverse, startRoute, plannedRoute, isRoutePending,
   waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation, ROUTE_PENDING,
-} from './girls-behaviour-core.js?v=7-fast-lego';
-import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=12-fast-lego';
+} from './girls-behaviour-core.js?v=9-stilton-followups';
+import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=14-stilton-followups';
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
-} from './girls-roaming.js?v=13-character-fart';
-import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=8-fast-lego';
+} from './girls-roaming.js?v=15-stilton-followups';
+import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=10-stilton-followups';
 
 // Keep the established encounter API for the game, renderer and verification
 // scripts. Behaviour modules share helpers without importing this facade.
@@ -71,6 +71,7 @@ export function createGirlsEncounter(config) {
       speech: 'Playing with Lego…',
       speechRemaining: 0,
       reactionRemaining: 0,
+      fartFleeing: false,
       pendingFartReaction: null,
       routeIndex: 0,
       routeTarget: null,
@@ -246,7 +247,7 @@ export function lucyCallAvailability(encounter, cats, player,
   const lucy = girlById(encounter, 'lucy');
   const allowedIds = encounter?.config.requiredCatIds ?? null;
   const heldCat = catWithLucy(cats);
-  if (encounter?.catChallenge?.recruited) {
+  if (encounter?.catHelpUnlocked !== false && encounter?.catChallenge?.recruited) {
     const nearbyCat = nearestCallableCat(cats, player, { allowedIds, targetCatId });
     const heldNearby = heldCat && lucy && player
       && (!targetCatId || targetCatId === heldCat.id)
@@ -259,7 +260,7 @@ export function lucyCallAvailability(encounter, cats, player,
     return { status: encounter.catChallenge.complete ? 'complete' : 'busy',
       cat, lucy };
   }
-  if (legoRemaining(encounter) > 0) {
+  if (encounter?.catHelpUnlocked === false || legoRemaining(encounter) > 0) {
     const cat = heldCat ?? nearestCallableCat(cats, player, { allowedIds, targetCatId });
     const status = ['packed', 'gathering'].includes(encounter.legoStage) ? 'lego-pending' : 'lego-first';
     return { status: cat && lucy ? status : 'unavailable', cat, lucy };
@@ -400,7 +401,7 @@ function cancelOptionalCatApproach(lucy, context) {
 // approach, pickup, carry and collision-aware route machinery below.
 function updateOptionalCatCollection(lucy, encounter, dt, context) {
   const challenge = context.catChallenge;
-  if (lucy.id !== 'lucy' || !challenge?.recruited || challenge.complete) return false;
+  if (lucy.id !== 'lucy' || encounter.catHelpUnlocked === false || !challenge?.recruited || challenge.complete) return false;
   stopGirlCuddleChase(lucy, encounter);
   lucy.optionalCatRetryRemaining = Math.max(0, (lucy.optionalCatRetryRemaining ?? 0) - dt);
   if (encounter.lucyCall) {
@@ -523,7 +524,6 @@ function beginReaction(encounter, girl, message) {
     encounter.cuddleDuration = null;
     encounter.cuddleResumeMode = null;
     encounter.cuddleReleasedCount += 1;
-    encounter.cuddleReleaseRemaining = girl.cuddleReleaseGrace ?? GIRLS_PROTOTYPE.cuddleReleaseGrace;
   }
 }
 
@@ -622,6 +622,10 @@ export function emitFart(encounter, {
       || gasTouchesGirl(origin, facing, girl, girlFartOccluders(girl, encounter, solids)));
   const reactions = { elizabeth: 'That’s disgusting!', julia: 'Urgh!', lucy: 'Broichan!' };
   for (const girl of affected) {
+    // A pre-emptive hit starts the same shared grace as escaping her cuddle.
+    // If several girls are reached, keep the longest applicable protection.
+    encounter.cuddleReleaseRemaining = Math.max(encounter.cuddleReleaseRemaining,
+      girl.cuddleReleaseGrace ?? GIRLS_PROTOTYPE.cuddleReleaseGrace);
     const message = reactions[girl.id] ?? 'Disgusting!';
     if (protectedFartActivity(girl, encounter)) {
       girl.pendingFartReaction = { message };
@@ -654,7 +658,7 @@ export function tryStartCuddle(encounter, player, girlId = encounter?.config.cud
     || isSightBlocked(player, girl, context.solids ?? [])) return false;
   cancelGirlNavigation(girl);
   encounter.cuddleResumeMode = girl.mode === 'chasing-cuddle' ? 'mischief' : girl.mode;
-  encounter.cuddleRemaining = timedCuddle ? encounter.config.preLegoCuddleSeconds : null;
+  encounter.cuddleRemaining = GIRLS_PROTOTYPE.cuddleSeconds;
   encounter.cuddleDuration = encounter.cuddleRemaining;
   girl.mode = 'cuddling';
   girl.speech = 'Cuddle time!';
@@ -676,6 +680,7 @@ function finishGirlRoute(girl, encounter, context) {
     girl.speech = 'Ready for Lego.';
     girl.speechRemaining = 1.5;
   } else if (girl.mode === 'going-to-room') {
+    girl.fartFleeing = false;
     if (girl.carriedToRoomCatId) {
       const cat = catById(context.cats, girl.carriedToRoomCatId);
       if (cat?.mode === 'carried' && !settleCatWithLucy(context.cats, cat.id, null, {
@@ -844,8 +849,10 @@ function canGirlFollowSegment(girl, from, to, encounter, context) {
 }
 
 function advanceGirlRoute(girl, encounter, dt, context) {
-  const speed = encounter.legoStage === 'gathering' ? GIRLS_PROTOTYPE.legoGatherSpeed : girl.mode === 'chasing-cuddle'
-    ? girl.cuddleChase?.speed ?? GIRLS_CUDDLE_CHASE.speed : GIRLS_PROTOTYPE.girlSpeed;
+  const speed = girl.mode === 'going-to-room' && girl.fartFleeing && !girl.carriedToRoomCatId
+    ? GIRLS_PROTOTYPE.fartFleeSpeed
+    : encounter.legoStage === 'gathering' ? GIRLS_PROTOTYPE.legoGatherSpeed
+      : girl.mode === 'chasing-cuddle' ? girl.cuddleChase?.speed ?? GIRLS_CUDDLE_CHASE.speed : GIRLS_PROTOTYPE.girlSpeed;
   let trafficTarget = girl.routeTarget ?? girl.pendingLegoReturn;
   for (let index = girl.routeIndex; index < (girl.route?.length ?? 0); index++) {
     if (distance(girl, girl.route[index]) > 0.0000001) { trafficTarget = girl.route[index]; break; }
@@ -1002,6 +1009,7 @@ export function updateGirls(encounter, dt, context = {}) {
         // Lucy has safely completed that job.
         girl.pendingFartReaction = null;
         girl.leftPlayArea = true;
+        girl.fartFleeing = true;
         startRoute(girl, 'going-to-room', girl.roomRoute ?? encounter.config.roomRoutes?.[girl.id] ?? []);
       }
     }

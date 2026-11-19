@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gameHarness } from './lib/game-harness.mjs';
-import { drawStiltonHamper, drawStiltonFog, drawStiltonScent, drawStiltonKaboom, drawStiltonMeter } from '../src/stilton-presentation.js';
+import { drawStiltonHamper, drawStiltonFog, drawStiltonScent, drawStiltonSpill, drawStiltonFinalCountdown,
+  drawStiltonKaboom, drawStiltonMeter } from '../src/stilton-presentation.js';
 import { createStiltonAudio, STILTON_SOUND } from '../src/stilton-audio.js';
 
 // Inspect native canvas commands rather than substituting another renderer.
@@ -79,6 +80,26 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
   }
   calls.length = 0; drawStiltonMeter(context, { width, height, visible: false });
   assert.equal(calls.length, 0, 'An inactive stomach meter draws nothing.');
+  for (const [remaining, digit] of [[3.1, null], [3, '3'], [2.01, '3'], [2, '2'], [1, '1'], [0, null]]) {
+    const countdown = drawingFixture();
+    drawStiltonFinalCountdown(countdown.context, { width, height, remaining });
+    if (digit === null) assert.equal(countdown.calls.length, 0, 'Only the last 3–2–1 is centred.');
+    else {
+      const label = countdown.textDraws[0];
+      assert.deepEqual([label.text, label.x, label.y, label.alignment, label.baseline],
+        [digit, width / 2, height / 2, 'center', 'middle'], 'The timer draws a centred final digit on desktop and portrait.');
+      assert.ok(Number(label.font.match(/([\d.]+)px/)[1]) >= 90, 'The final countdown remains prominent.');
+    }
+  }
+}
+
+{
+  const puddle = drawingFixture();
+  drawStiltonSpill(puddle.context, { x: 30, y: 40, progress: 0.5, retchProgress: 1 });
+  assert.ok(puddle.calls.some(call => call[0] === 'translate' && call[1] === 30 && call[2] === 40),
+    'The failed attempt displays a puddle on the actual floor position.');
+  assert.ok(puddle.textDraws.some(draw => draw.text === 'HOLD C · LICK UP'));
+  assert.ok(puddle.calls.some(call => call[0] === 'fillRect' && call[3] === 17), 'The lick-up progress is visible beside the puddle.');
 }
 
 {
@@ -410,8 +431,17 @@ try {
   assert.ok(fixture.textDraws.some(draw => draw.text === 'Farting in…'), 'The actual return scene names the automatic countdown.');
   assert.ok(fixture.textDraws.some(draw => draw.text === '10' && Number(draw.font.match(/([\d.]+)px/)[1]) >= 36),
     'The actual scene displays the ten-second deadline prominently.');
+  fixture.textDraws.length = 0;
+  game.run('state.legoChapter.returnRemaining=2.2;draw()');
+  const centre = game.json('({x:canvasMetrics().width/2,y:canvasMetrics().height/2})');
+  assert.ok(fixture.textDraws.some(draw => draw.text === '3' && draw.x === centre.x && draw.y === centre.y),
+    'The actual scene draws the final timer at the viewport centre.');
+  fixture.textDraws.length = 0;
+  game.run("state.legoChapter.phase='cleanup';state.legoChapter.spill={x:320,y:620,retchRemaining:.3,lickRemaining:2};draw()");
+  assert.ok(fixture.textDraws.some(draw => draw.text === 'STILTON PUDDLE' && draw.x === 320),
+    'The actual scene shows retching and the puddle at its gameplay position.');
   fixture.calls.length=0;
-  game.run(`state.legoChapter.phase='complete';state.legoChapter.fog=[];state.girls.gasClouds=[];
+  game.run(`state.legoChapter.phase='complete';state.legoChapter.fog=[];state.legoChapter.spill=null;state.girls.gasClouds=[];
     state.girls.fartUnlocked=true;state.girls.legoStage='out';state.status='playing';clearMovementKeys();
     Object.assign(state.player,activeLevel.qaSpawns.library,{action:null,velocity:{x:0,y:0}});
     globalThis.stiltonToots=0;stiltonAudio.toot=()=>{stiltonToots++;return true};

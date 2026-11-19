@@ -83,7 +83,7 @@ function traverseClear(family, actor, from, to, context) {
 function say(actor, message, context, seconds = 4) {
   actor.speech = message;
   actor.speechRemaining = seconds;
-  context.onMessage?.(message);
+  context.onMessage?.(message, { speaker: actor.id });
 }
 
 function changeMode(actor, mode) {
@@ -242,7 +242,7 @@ export function reactPaToReveal(family, context) {
   if (family.grandma.arrived && !family.grandma.calledForGuests
       && ['arriving', 'waiting'].includes(family.grandma.mode)) {
     changeMode(family.grandma, 'to-kitchen');
-    say(family.grandma, 'I’ll help Mistress while you get on with that.', context);
+    say(family.grandma, 'I’ll help Lorna while you get on with that.', context);
   }
   const message = family.config.retrieval?.dialogue?.request
     ?? 'Right, I’ll clear that rug and give it a hoover.';
@@ -449,7 +449,7 @@ function updateVisitors(family, dt, context) {
       && moveTo(family, grandma, family.config.grandma.kitchenPoint ?? family.config.grandma.waitPoint, dt, context,
         family.config.visitorSpeed ?? FAMILY_PROTOTYPE.visitorSpeed, 8)) {
     changeMode(grandma, 'helping-lorna');
-    say(grandma, 'Mistress, what can I do to help?', context);
+    say(grandma, 'Lorna, what can I do to help?', context);
   }
   const guestsHere = granny.arrived && grandpa.arrived;
   if (grandma.calledForGuests && grandma.mode === 'helping-lorna') changeMode(grandma, 'to-guests');

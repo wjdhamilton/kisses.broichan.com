@@ -73,7 +73,9 @@ for (const fps of [30,60,120]) {
 
   const game=await gameHarness('?stage=stealth&story=on');
   game.run(`while(state.story.active)skipStory();
-    globalThis.frightYelps=0;broichanCall.yelp=()=>{frightYelps++;return true;};
+    globalThis.frightYelps=0;globalThis.frightAudio=[];
+    broichanCall.yelp=()=>{frightYelps++;frightAudio.push(['yip',state.animationTime]);return true;};
+    stiltonAudio.toot=()=>{frightAudio.push(['short fart',state.animationTime]);return true;};
     globalThis.frightTargets=[...humanActors(),...state.cats.cats];
     globalThis.clearance=p=>Math.min(...frightTargets.map(actor=>Math.hypot(actor.x-p.x,actor.y-p.y)));
     globalThis.frightFloor=layers.architecture.floorZones.flatMap(zone=>{
@@ -89,6 +91,9 @@ for (const fps of [30,60,120]) {
   game.key('f');game.advance(.4,fps);game.keyUp('f');
   assert.equal(game.run('state.player.fartFrightCount'),1,'A real untargeted F starts one reaction.');
   assert.equal(game.run('frightYelps'),1,'The real untargeted F starts one short yelp.');
+  const sounds = game.json('frightAudio');
+  assert.deepEqual(sounds.map(([name]) => name), ['short fart', 'yip'], 'The untargeted manual fart plays both recordings once.');
+  assert.equal(sounds[0][1], sounds[1][1], 'The short fart and startled yip start on the same simulation frame.');
   const fartHeading=game.json('state.girls.gasClouds.at(-1).direction');
   assert.equal(game.run('playerVisualPose().kind'),'fright');
   const pause=()=>game.json('({player:state.player,time:state.animationTime,chapter:state.legoChapter})');
@@ -116,6 +121,7 @@ for (const fps of [30,60,120]) {
     'After the real directed fart he lands facing the same way as its plume, rather than away from it.');
   assert.equal(game.run('state.player.fartFright'),null);
   assert.equal(game.run('frightYelps'),1,'Pause, replay, input repeats and landing cannot repeat the yelp.');
+  assert.deepEqual(game.json('frightAudio'), sounds, 'Pause and replay do not reschedule either paired recording.');
   assert.deepEqual(game.json('state.looseItems.map(item=>[item.id,item.state,item.ownerId])'),ownership,
     'The reaction cannot drop, scatter, pick up or store household items.');
   game.key('f');game.advance(.4,fps);game.keyUp('f');

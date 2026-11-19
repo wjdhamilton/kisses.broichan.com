@@ -42,14 +42,15 @@ export function createCatChallenge(cats) {
 
 // Count a fresh interval of genuinely slowed floor movement. Standing near a
 // cat, changing the nearest cat, jumping or sliding against a wall earns none.
-export function updateCatChallenge(challenge, { nervous, moving = false, cats = null } = {}) {
+export function updateCatChallenge(challenge, { nervous, moving = false, cats = null, unlocked = true } = {}) {
   if (!challenge) return;
   if (nervous === null) challenge.encounterActive = false;
   else if (nervous && nervous.pace < 1 && moving && !challenge.encounterActive) {
     challenge.encounterActive = true;
     challenge.slowdownCount += 1;
-    if (challenge.slowdownCount >= CAT_CHALLENGE_CONFIG.slowdownEncounters) challenge.available = true;
   }
+  challenge.available = unlocked && (challenge.available
+    || challenge.slowdownCount >= CAT_CHALLENGE_CONFIG.slowdownEncounters);
   challenge.deliveredIds = challenge.catIds.filter(id => isCatBusyInBedroom(cats?.cats.find(cat => cat.id === id)));
   challenge.complete = challenge.recruited && challenge.catIds.length > 0
     && challenge.deliveredIds.length === challenge.catIds.length;
@@ -59,7 +60,7 @@ export function updateCatChallenge(challenge, { nervous, moving = false, cats = 
 
 export function reactLucyToCatChallengeReveal(challenge, encounter, { origin, direction, player, solids = [] } = {}) {
   const lucy = encounter?.girls.find(girl => girl.id === 'lucy');
-  if (!challenge?.available || !lucy || !origin || !direction || player?.crawlSpaceId
+  if (!challenge?.available || encounter.catHelpUnlocked === false || !lucy || !origin || !direction || player?.crawlSpaceId
     || player?.jump || player?.furnitureSurface
     || ['cuddling', 'restraining', 'climbing-onto-seat', 'climbing-off-seat',
       'couch-flipping', 'couch-standing-up'].includes(lucy.mode)) return null;

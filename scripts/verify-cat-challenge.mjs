@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { gameHarness } from './lib/game-harness.mjs';
 import { CAT_CHALLENGE_STORY, createCatChallenge, updateCatChallenge,
   reactLucyToCatChallengeReveal, catChallengeGuidance } from '../src/cat-challenge.js';
-import { REVEAL_TIME, FART_EMIT_TIME, actionPose, startAction } from '../src/broichan-actions.js';
+import { REVEAL_TIME, actionPose, startAction } from '../src/broichan-actions.js';
 import { broichanAnchors } from '../src/broichan-renderer.js';
 import { createCatSystem, reserveCatForLucy, beginCatCollection, carryCat, settleCatWithLucy } from '../src/cat-system.js';
 import { createGirlsEncounter, requestGirlsLego, updateGirls } from '../src/girls-encounter.js';
@@ -203,7 +203,7 @@ function installEncounterHelpers(game) {
   }`);
 }
 
-function revealToLucy(game, fps) {
+function revealToLucy(game, fps, expectRecruitment = true) {
   const scene = game.json('({lucy:state.girls.girls.find(girl=>girl.id==="lucy"),player:state.player,solids,time:state.animationTime})');
   const points = game.json(`(() => {
     const lucy=state.girls.girls.find(girl=>girl.id==='lucy'), points=[];
@@ -225,10 +225,15 @@ function revealToLucy(game, fps) {
   });
   assert.ok(point, 'Lucy needs a real visible B audience approach.');
   game.run(`Object.assign(state.player,${JSON.stringify(point)},{action:null,velocity:{x:0,y:0}})`);
-  game.key('b'); game.advance(REVEAL_TIME - .04, fps);
+  game.key('b');
+  const frames = Math.ceil(REVEAL_TIME * fps - 1e-9);
+  // Isolate the aimed reveal from incidental pursuits. Input and the reveal
+  // itself still run through the actual player action, using live geometry.
+  for (let frame = 1; frame < frames; frame++) game.run(`updatePlayer(${1 / fps})`);
   assert.equal(game.run('state.catChallenge.recruited'), false, 'Key-down alone cannot recruit Lucy.');
-  game.advance(.1, fps); game.keyUp('b');
-  assert.equal(game.run('state.catChallenge.recruited'), true, 'The real visible B reveal recruits Lucy.');
+  game.run(`updatePlayer(${1 / fps})`); game.keyUp('b');
+  assert.equal(game.run('state.catChallenge.recruited'), expectRecruitment,
+    expectRecruitment ? 'The real visible B reveal recruits Lucy.' : 'A real visible B reveal cannot recruit Lucy during Lego.');
 }
 
 const world = `({player:state.player,cats:state.cats,girls:state.girls,family:state.family,
@@ -299,8 +304,7 @@ for (const fps of [30, 60, 120]) {
   game.run(`skipStory();
     for(const cat of state.cats.cats)cat.activityTimer=Infinity;
     for(const girl of state.girls.girls){girl.roamActivityRemaining=60;girl.wanderPause=60;}`);
-  const mainTask = game.run('currentStoryTaskId()');
-  const objectives = game.run('remainingObjectives()');
+  const earlyMainTask = game.run('currentStoryTaskId()');
   game.run('placeForNervousWalk()'); game.advance(.2, fps);
   assert.equal(game.run('state.catChallenge.slowdownCount'), 0, 'Runtime proximity while stationary does not unlock the challenge.');
   for (const expected of [1, 2, 3]) {
@@ -311,12 +315,44 @@ for (const fps of [30, 60, 120]) {
     assert.ok(game.run(`Math.hypot(state.player.x-${before.x},state.player.y-${before.y})`) > 0,
       'Each encounter includes real collision-checked movement at the cat-reduced pace.');
     assert.equal(game.run('state.catChallenge.slowdownCount'), expected);
-    if (expected < 3) {
-      assert.equal(game.run('state.catChallenge.available'), false);
-      assert.equal(game.run('state.story.active'), null);
-    }
+    assert.equal(game.run('state.catChallenge.available'), false);
+    assert.equal(game.run('state.story.active'), null);
   }
+  assert.equal(game.run('currentStoryTaskId()'), earlyMainTask);
+  revealToLucy(game, fps, false);
+  assert.equal(game.element('#cat-challenge-strip').hidden, true);
+  assert.equal(game.run('state.cats.cats.some(cat=>cat.carriedBy==="lucy"||cat.reservedByLucy)'), false);
+  // Seed prior household work and all but one legally swept block. The real
+  // chapter update still decides when the optional help becomes available.
+  game.run(`leaveCatEncounter();
+    for(const item of state.looseItems)if(state.livingRoomMission.itemIds.includes(item.id)) {
+      if(item.ownerId)throw new Error('A prior-work fixture must never steal an owned prop');
+      item.state='stored';item.ownerId=null;
+    }
+    for(const job of state.furnitureRestoration.jobs)job.restored=true;
+    state.livingRoomMission.complete=true;
+    state.livingRoomMission.chapterFlow=false;
+    state.girls.legoStage='out';
+    for(const girl of state.girls.girls)Object.assign(girl,{mode:girl.id==='lucy'?'mischief':'tidying',leftPlayArea:true});
+    const remaining=state.girls.lego.at(-1);
+    for(const block of state.girls.lego)block.tidy=block!==remaining;
+    Object.assign(state.legoChapter,{phase:'sweep',currentSubtaskId:'lego-sweep',fartUnlocked:true});
+    state.girls.fartUnlocked=true;updateMission(0);`);
+  assert.equal(game.run('legoRemaining(state.girls)'), 1);
+  assert.equal(game.run('state.catChallenge.available'), false, 'Unlocking F alone cannot release Lucy.');
+  revealToLucy(game, fps, false);
+  game.run(`state.girls.lego.at(-1).tidy=true;
+    updateMission(0);
+    if(state.girls.catHelpUnlocked)throw new Error('Only the chapter completion may release Lucy');
+    updateLegoGameplay(0);updateMission(0);`);
+  assert.equal(game.run('state.legoChapter.phase'), 'complete');
+  assert.equal(game.run('state.girls.catHelpUnlocked'), true);
+  assert.equal(game.run('state.catChallenge.slowdownCount'), 3, 'Previously observed slowdowns count after the gate opens.');
+  game.run(`for(let panel=0;panel<12&&state.story.active&&state.story.active.taskId!=='subtask-5';panel++)advanceStory()`);
+  assert.equal(game.run('state.catChallenge.available'), true);
   assert.equal(game.run('state.story.active.taskId'), 'subtask-5');
+  const mainTask = game.run('currentStoryTaskId()');
+  const objectives = game.run('remainingObjectives()');
   assert.equal(game.run('state.story.currentTaskId'), mainTask, 'The optional introduction does not replace the current main subtask.');
   assert.equal(game.run('currentStoryTaskId()'), mainTask);
   const reading = game.json(world); game.advance(3, fps);
@@ -366,7 +402,7 @@ for (const fps of [30, 60, 120]) {
     assert.deepEqual(game.json('state.cats.cats.map(cat=>({id:cat.id,x:cat.x,y:cat.y,mode:cat.mode}))'), delivered,
       'Delivered cats remain busy instead of roaming back or being released by the old one-cat loop.');
     assert.equal(game.run('currentStoryTaskId()'), mainTask);
-    assert.equal(game.run('state.livingRoomMission.complete'), false, 'Optional completion cannot finish the living room.');
+    assert.equal(game.run('state.livingRoomMission.complete'), true, 'Optional completion preserves the completed living-room work.');
     assert.equal(game.run('state.status'), 'playing');
     assert.equal(game.run(`(() => {
       const challenge=state.catChallenge,before=remainingObjectives();state.catChallenge=null;
@@ -391,52 +427,4 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.cats.cats.some(cat=>cat.mode==="busy-in-room")'), false);
 }
 
-// Recruitment can predate the mandatory Lego transition. A cat already in
-// Lucy's hands reaches the bedroom first, then she joins the real gathering;
-// collection waits until her mandatory play activity has released her.
-for (const fps of [30, 120]) {
-  const game = await gameHarness('?stage=rug');
-  installEncounterHelpers(game);
-  game.run(`state.catChallenge.available=true;
-    for(const cat of state.cats.cats)cat.activityTimer=Infinity;
-    for(const girl of state.girls.girls){girl.roamActivityRemaining=60;girl.wanderPause=60;}`);
-  revealToLucy(game, fps); game.run('leaveCatEncounter()');
-  game.until('state.cats.cats.some(cat=>cat.carriedBy==="lucy")', 90, fps);
-  const held = game.run('state.cats.cats.find(cat=>cat.carriedBy==="lucy").id');
-  const carriedAtTransition = game.json(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(held)})`);
-  game.run(`for(const item of state.looseItems)if(state.livingRoomMission.itemIds.includes(item.id)) {
-      if(state.player.carryingId===item.id)state.player.carryingId=null;
-      item.state='stored';item.ownerId=null;
-    }
-    for(const job of state.furnitureRestoration.jobs)job.restored=true;
-    updateMission(0);`);
-  assert.equal(game.run('state.girls.legoStage'), 'gathering');
-  assert.equal(game.run(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(held)}).carriedBy`), 'lucy',
-    'Mandatory transition preserves the cat already in Lucy’s hands.');
-  assert.deepEqual(game.json(`({x:state.cats.cats.find(cat=>cat.id===${JSON.stringify(held)}).x,
-    y:state.cats.cats.find(cat=>cat.id===${JSON.stringify(held)}).y})`),
-  { x: carriedAtTransition.x, y: carriedAtTransition.y }, 'Requesting Lego cannot teleport or drop the cat.');
-  game.until('state.status==="playing" && state.girls.legoStage==="out"', 120, fps);
-  assert.equal(game.run(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(held)}).mode`), 'busy-in-room');
-  assert.equal(game.run('state.girls.girls.every(girl=>girl.mode==="playing")'), true);
-  assert.equal(game.run('state.catChallenge.phase'), 'waiting-for-lego');
-  const delivered = game.json('state.catChallenge.deliveredIds');
-  game.advance(3, fps);
-  assert.deepEqual(game.json('state.catChallenge.deliveredIds'), delivered, 'Lucy does not abandon the mandatory Lego play to collect another cat.');
-  assert.equal(game.run('state.cats.cats.some(cat=>cat.carriedBy==="lucy")'), false);
-  game.run(`Object.assign(state.player,state.girls.config.playerSpawn,{
-    facing:{...state.girls.config.playerFacing},action:null,velocity:{x:0,y:0}});
-    // The optional-job fixture resumes after Stilton's automatic gate. Keep
-    // its active girls to exercise subsequent real F and Lucy cat transport.
-    Object.assign(state.legoChapter,{phase:'sweep',currentSubtaskId:'lego-sweep',fartUnlocked:true});
-    state.girls.fartUnlocked=true`);
-  game.key('f'); game.advance(FART_EMIT_TIME + .04, fps); game.keyUp('f');
-  game.until('state.girls.girls.find(girl=>girl.id==="lucy").leftPlayArea', 20, fps);
-  game.run('leaveCatEncounter()');
-  game.until('state.catChallenge.complete', 240, fps);
-  assert.equal(game.run('state.catChallenge.deliveredIds.length'), 3);
-  assert.equal(game.run('state.cats.cats.every(cat=>cat.mode==="busy-in-room" && !cat.carriedBy)'), true);
-  assert.equal(game.run('state.catChallenge.recruitmentCount'), 1, 'Mandatory work resumes the existing optional collection without a second B.');
-}
-
-console.log('Optional cat challenge PASS: three distinct real slowdown encounters, finite visible B, optional panel/hints and main-task isolation, physical collection and persistent busy ownership, mandatory Lego handoff/resume, pressure-free completion and restart at 30/60/120 fps.');
+console.log('Optional cat challenge PASS: three distinct real slowdown encounters, Lego-complete recruitment gate, finite visible B, optional panel/hints and main-task isolation, physical collection and persistent busy ownership, pre-existing task handoff, pressure-free completion and restart at 30/60/120 fps.');

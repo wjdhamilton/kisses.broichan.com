@@ -360,6 +360,8 @@ for (const otherId of ['james', 'player']) {
   assert.equal(test.family.grandma.arrived, true);
   assert.equal(test.family.grandma.mode, 'helping-lorna',
     'A delayed Grandma still goes to help Mistress after Grandmaster Pa has already been called.');
+  assert.equal(test.family.grandma.speech, 'Lorna, what can I do to help?',
+    'Grandma addresses Lorna by name when she reaches the kitchen.');
 }
 
 {
@@ -605,6 +607,7 @@ qa.advance(REVEAL_TIME / 2);
 assert.equal(qa.run('state.family.pa.recruited'), false, 'B cannot recruit before its visible reveal.');
 qa.advance(REVEAL_TIME / 2 + 0.02);
 assert.equal(qa.run('state.family.pa.recruited'), true, 'The real correctly aimed B input must recruit Grandmaster Pa.');
+assert.equal(qa.run('state.family.grandma.speech'), 'I’ll help Lorna while you get on with that.');
 qa.keyUp('b');
 advanceChecked(qa, 37);
 assert.ok(qa.run('state.family.pa.completedCount>=1'), 'Grandmaster Pa must genuinely deliver rug items through the real shared inventory.');

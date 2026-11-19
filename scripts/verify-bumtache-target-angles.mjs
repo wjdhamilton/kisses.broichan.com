@@ -51,7 +51,7 @@ for (const context of [
 // Drive real B input and the production player/reveal update. Holding the
 // surrounding actors still proves the actual reveal works without a preliminary
 // target gaze turn. Autonomous actors remain covered in the encounter verifiers.
-const routes = { James: '?scenario=james&position=open', Lucy: '?stage=rug', Pa: '?scenario=grandma-pa', Grandma:'?scenario=grandma-pa' };
+const routes = { James: '?scenario=james&position=open', Lucy: '?stage=stealth&story=off', Pa: '?scenario=grandma-pa', Grandma:'?scenario=grandma-pa' };
 const counter = {
   James: 'state.james.recruitmentCount', Lucy: 'state.catChallenge.recruitmentCount', Pa: 'state.family.pa.recruitmentCount',
   Grandma:'Number(state.family.grandma.calledForGuests)',

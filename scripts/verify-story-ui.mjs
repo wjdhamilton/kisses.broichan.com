@@ -549,12 +549,17 @@ console.log('Story UI PASS: accurate persistent/session-only/error save feedback
 const aliasStore=createStoryStore(null);
 const aliasContent=JSON.parse(JSON.stringify(aliasStore.applied));
 aliasContent.tasks[0].label='James and Lorna visit Pa';
-Object.assign(aliasContent.tasks[0].intro[0],{title:'James',speaker:'Lorna',text:'James calls Pa.'});
+const aliasPanel=aliasContent.tasks[0].intro[0];
+aliasContent.tasks[0].intro=[
+  {...aliasPanel,title:'James',speaker:'Grandma',text:'Master, I’ll help Mistress while you speak to Pa.'},
+  {...aliasPanel,id:'girl-dialogue',speaker:'Lucy',text:'James, can you call Mistress?'},
+  {...aliasPanel,id:'broichan-narration',speaker:'',text:'James calls Pa.'},
+];
 aliasStore.apply(aliasContent);
 const aliasPlan=createStoryPlanStore(null,{legacyContent:aliasContent});
 const aliasDraft=JSON.parse(JSON.stringify(aliasPlan.draft));
 aliasDraft.tasks[0].label='James and Lorna visit Pa';
-aliasDraft.tasks[0].intro=[{...aliasContent.tasks[0].intro[0]}];
+aliasDraft.tasks[0].intro=aliasContent.tasks[0].intro.map(panel=>({...panel}));
 aliasPlan.save(aliasDraft);
 const originalWriting=JSON.stringify({live:aliasStore.applied,plan:aliasPlan.draft});
 const aliasProgress=createStoryProgress();
@@ -562,13 +567,22 @@ const aliasUI=mountStoryUI({document,window:{},store:aliasStore,planStore:aliasP
   getProgress:()=>aliasProgress,getTaskId:()=>aliasProgress.currentTaskId});
 syncStoryTask(aliasProgress,'rug',aliasStore.applied);aliasUI.render();
 assert.equal($('story-panel-title').textContent,'Master');
-assert.equal($('story-panel-speaker').textContent,'Mistress');
-assert.equal($('story-panel-text').textContent,'Master calls Grandmaster Pa.');
+assert.equal($('story-panel-speaker').textContent,'Grandma');
+assert.equal($('story-panel-text').textContent,'James, I’ll help Lorna while you speak to Grandmaster Pa.');
 assert.ok($('story-panel-context').textContent.includes('Master and Mistress visit Grandmaster Pa'));
+advanceStoryPanel(aliasProgress);aliasUI.render();
+assert.equal($('story-panel-speaker').textContent,'Lucy');
+assert.equal($('story-panel-text').textContent,'Dad, can you call Mum?');
+advanceStoryPanel(aliasProgress);aliasUI.render();
+assert.equal($('story-panel-text').textContent,'Master calls Grandmaster Pa.');
 assert.equal(JSON.stringify({live:aliasStore.applied,plan:aliasPlan.draft}),originalWriting);
 skipStoryPanels(aliasProgress);aliasUI.render();aliasUI.openEditor();
-assert.equal($('story-edit-text').value,'James calls Pa.','Editor retains the actual saved writing.');
+assert.equal($('story-edit-text').value,'Master, I’ll help Mistress while you speak to Pa.','Editor retains the actual saved writing.');
 click('story-preview');
+assert.equal($('story-panel-text').textContent,'James, I’ll help Lorna while you speak to Grandmaster Pa.');
+click('story-panel-next');
+assert.equal($('story-panel-text').textContent,'Dad, can you call Mum?');
+click('story-panel-next');
 assert.equal($('story-panel-text').textContent,'Master calls Grandmaster Pa.');
 assert.equal(JSON.stringify({live:aliasStore.applied,plan:aliasPlan.draft}),originalWriting);
 aliasUI.closeEditor();

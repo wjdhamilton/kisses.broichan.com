@@ -1,5 +1,5 @@
 import { STORY_ARTWORK } from './story-content.js?v=4-character-fart';
-import { characterNames } from './character-names.js?v=1';
+import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { currentStoryPanel } from './story-progress.js?v=3-optional-task';
 import { createStoryPlanStore, validateStoryPlan, listPlanTasks, findPlanTask,
   DEFAULT_STORY_PLAN, GAME_TASK_REFERENCES, MAX_STORY_PLAN_BYTES, exportStoryPlanBrief } from './story-plan.js?v=4-character-fart';
@@ -251,7 +251,7 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
       setText($('story-panel-count'), `${shown.index + 1} / ${shown.count}`);
       setText($('story-panel-title'), characterNames(shown.title || shownTask?.label || 'Story'));
       setText($('story-panel-speaker'), characterNames(shown.speaker)); setProperty($('story-panel-speaker'), 'hidden', !shown.speaker);
-      setText($('story-panel-text'), characterNames(shown.text));
+      setText($('story-panel-text'), characterNames(shown.text, { speaker: shown.speaker }));
       setProperty($('story-panel-back'), 'disabled', shown.index === 0);
       setText($('story-panel-next'), shown.index + 1 < shown.count ? 'Next' : preview ? 'Back to editor' : 'Continue');
       setText($('story-panel-skip'), preview ? 'Close preview' : 'Skip story');

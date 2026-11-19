@@ -1,5 +1,5 @@
 import { drawGasTexture } from './gas-texture.js?v=1';
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=64-fart-fright';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=66-stilton-followups';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { addFurniturePath } from './cat-renderer.js?v=14-character-fart';
@@ -65,7 +65,9 @@ export function drawGirl(context, { girl, time = 0 } = {}) {
   const walking = ['going-to-room', 'returning-to-play', 'mischief', 'going-to-cat', 'carrying-cat', 'restraining',
     'returning-from-push', 'roaming-to-destination', 'approaching-couch', 'approaching-seat', 'going-to-lego', 'chasing-cuddle'].includes(girl.mode);
   const reacting = girl.mode === 'reacting';
-  const bounce = walking ? Math.sin(time * 12 + girl.x * 0.02) * 1.5 : reacting ? Math.sin(time * 18) * 2 : 0;
+  const fleeing = girl.mode === 'going-to-room' && girl.fartFleeing && !girl.carriedToRoomCatId;
+  const bounce = fleeing ? Math.sin(time * 22 + girl.x * 0.02) * 2.5
+    : walking ? Math.sin(time * 12 + girl.x * 0.02) * 1.5 : reacting ? Math.sin(time * 18) * 2 : 0;
   const angle = Math.atan2(girl.facing.y, girl.facing.x);
   context.save();
   context.translate(girl.x, girl.y + bounce);

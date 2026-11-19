@@ -156,6 +156,64 @@ export function drawStiltonScent(context, { route = [], time = 0, from } = {}) {
   context.restore();
 }
 
+export function drawStiltonSpill(context, { x, y, progress, retchProgress, mouth }) {
+  if (mouth && retchProgress < 1) {
+    context.save();
+    for (let index = 0; index < 5; index++) {
+      const travel = retchProgress * 5 - index * 0.33;
+      if (travel <= 0 || travel >= 1) continue;
+      const height = Math.sin(travel * Math.PI) * (5 + index);
+      context.fillStyle = index % 2 ? '#a8a64c' : '#787d3c';
+      context.beginPath();
+      context.arc(mouth.x + (x - mouth.x) * travel, mouth.y + (y - mouth.y) * travel - height,
+        2.8 - travel, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+  context.save();
+  context.translate(x, y);
+
+  const size = (0.55 + 0.45 * clamp(retchProgress)) * Math.sqrt(1 - clamp(progress));
+  const contents = [
+    [-5, 1, 12, 7, '#555027'], [7, -2, 12, 8, '#676130'],
+    [0, 2, 15, 7, '#6f7034'], [-8, 1, 4, 3, '#a8a64c'],
+    [5, 0, 5, 3, '#9fa348'], [9, -4, 3, 2, '#c2b95f'],
+  ];
+  context.scale(size, size);
+  for (const [offsetX, offsetY, rx, ry, colour] of contents) {
+    context.fillStyle = colour;
+    context.beginPath(); context.ellipse(offsetX, offsetY, rx, ry, 0, 0, Math.PI * 2); context.fill();
+  }
+  context.restore();
+
+  context.save();
+  context.textAlign = 'center'; context.textBaseline = 'alphabetic';
+  context.font = '800 10px system-ui, sans-serif'; context.lineWidth = 3;
+  context.strokeStyle = 'rgba(35,30,18,0.95)'; context.fillStyle = '#fff0b0';
+  const label = retchProgress < 1 ? 'STILTON PUDDLE' : 'HOLD C · LICK UP';
+  context.strokeText(label, x, y - 13); context.fillText(label, x, y - 13);
+  if (progress > 0) {
+    context.fillStyle = '#493f21'; context.fillRect(x - 17, y + 12, 34, 4);
+    context.fillStyle = '#dfcd80'; context.fillRect(x - 17, y + 12, 34 * clamp(progress), 4);
+  }
+  context.restore();
+}
+
+export function drawStiltonFinalCountdown(context, { width, height, remaining }) {
+  const digit = Math.ceil(remaining - 1e-8);
+  if (!Number.isFinite(digit) || digit < 1 || digit > 3 || remaining > 3 + 1e-8) return;
+  const x = width / 2, y = height / 2;
+  const size = Math.min(124, Math.min(width, height) * 0.29);
+  context.save();
+  context.font = `900 ${size}px system-ui, sans-serif`;
+  context.textAlign = 'center'; context.textBaseline = 'middle';
+  context.lineJoin = 'round'; context.lineWidth = size * 0.095;
+  context.strokeStyle = '#202a22'; context.fillStyle = '#ffdc8c';
+  context.strokeText(String(digit), x, y); context.fillText(String(digit), x, y);
+  context.restore();
+}
+
 export function drawStiltonKaboom(context, { x, y, age = 0, duration = 3.2, radius = 190 }) {
   const style = STILTON_BLAST_STYLE;
   const seconds = Math.min(style.textSeconds, duration);

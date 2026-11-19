@@ -227,8 +227,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(summoned.encounter.lucyCall.targetCatId, 'reserved-cat');
 }
 
-// Once Lego is out, a free girl can still pursue and use the existing
-// F-to-escape cuddle. Pursuit must not silently turn this into a timed hold.
+// Once F unlocks, automatic release and the quicker fart escape coexist.
 for (const fps of [30, 60, 120]) for (const id of ids) {
   const f = fixture(id);
   f.encounter.legoStage = 'out';
@@ -238,9 +237,14 @@ for (const fps of [30, 60, 120]) for (const id of ids) {
   assert.equal(f.girl.mode, 'chasing-cuddle', `${id} must pursue after Lego is out.`);
   f.until(() => f.encounter.cuddledBy !== null, 3, fps);
   assert.equal(f.encounter.cuddledBy, id);
-  assert.equal(f.encounter.cuddleDuration, null, 'Post-Lego catches retain the existing F escape.');
-  f.advance(3, fps);
-  assert.equal(f.encounter.cuddledBy, id, 'Waiting alone must not change a post-Lego cuddle.');
+  assert.equal(f.encounter.cuddleDuration, 3, 'Later catches still offer a finite three-second hold.');
+  f.advance(3 - 1 / fps, fps);
+  assert.equal(f.encounter.cuddledBy, id, 'Release cannot lose a frame at this simulation rate.');
+  f.step(1 / fps);
+  assert.equal(f.encounter.cuddledBy, null, 'Waiting three active seconds releases a post-Lego cuddle.');
+  assert.equal(f.encounter.cuddleReleaseRemaining, GIRLS_PROTOTYPE.cuddleReleaseGraceByGirl[id]);
+  f.encounter.cuddleReleaseRemaining = 0;
+  assert.equal(tryStartCuddle(f.encounter, f.player, id, f.context), true);
   const released = emitFart(f.encounter, {
     origin: f.player,
     direction: { x: f.girl.x - f.player.x, y: f.girl.y - f.player.y },
@@ -447,7 +451,7 @@ for (const fps of [30, 60, 120]) for (const stage of ['rug', 'furniture', 'lego'
   assert.equal(game.run('state.girls.cuddledBy'), 'lucy', `${stage} at ${fps} fps must use the visible pursuing girl.`);
   assert.equal(game.run('canAutonomousStand(state.girls.girls.find(girl=>girl.id==="lucy"),state.girls.girls.find(girl=>girl.id==="lucy"))'), true,
     'A real-stage catch must leave the girl clear of Broichan, furniture and other actors.');
-  assert.equal(game.run('state.girls.cuddleDuration'), before.lego === 'packed' ? 3 : null);
+  assert.equal(game.run('state.girls.cuddleDuration'), 3);
   if (before.lego === 'out') {
     if (['stealth', 'hoover'].includes(stage)) {
       assert.equal(game.run('state.girls.girls.find(girl=>girl.id==="lucy").leftPlayArea'), true,

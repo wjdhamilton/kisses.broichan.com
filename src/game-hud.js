@@ -1,8 +1,8 @@
 import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
-import { characterNames } from './character-names.js?v=1';
-import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=64-fart-fright';
+import { characterNames } from './character-names.js?v=3-stilton-followups';
+import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=66-stilton-followups';
 import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=20-character-fart';
-import { familyActors, rugItemsRemaining } from './family-system.js?v=18-character-fart';
+import { familyActors, rugItemsRemaining } from './family-system.js?v=20-stilton-followups';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=8-character-fart';
 import { bedroomMissionText } from './bedroom-stealth.js?v=11-character-fart';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
@@ -96,7 +96,7 @@ export function createGameHud(runtime) {
     }
     if (state.legoChapter) missionStrip.dataset.legoChapter = JSON.stringify(state.legoChapter);
     missionStrip.dataset.legoPhase = state.legoChapter?.phase ?? '';
-    const actionBlocked = state.legoChapter?.phase === 'eat' || state.player.fartFright || runtime.storyPaused || editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
+    const actionBlocked = ['eat', 'cleanup'].includes(state.legoChapter?.phase) || state.player.fartFright || runtime.storyPaused || editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
     const fartEnabled = girlsFartAvailable(state.girls);
     for (const button of actionButtons) {
       const fartUnavailable = button.dataset.dogAction === "fart" && (!fartEnabled || state.girls.fartSupply <= 0);
@@ -142,7 +142,7 @@ export function createGameHud(runtime) {
     cameraZoomOutput.textContent = cameraZoomOutput.value;
     const cuddlingGirl = state.girls?.girls.find(girl => girl.id === state.girls.cuddledBy);
     const cuddleMessage = cuddlingGirl ? Number.isFinite(state.girls.cuddleRemaining)
-      ? `${cuddlingGirl.label} is cuddling Broichan. Released in ${Math.ceil(Math.max(0, state.girls.cuddleRemaining - 1e-8))}s.`
+      ? `${cuddlingGirl.label} is cuddling Broichan. Released in ${Math.ceil(Math.max(0, state.girls.cuddleRemaining - 1e-8))}s.${fartEnabled && state.girls.fartSupply > 0 ? ' Press F to escape sooner.' : ''}`
       : `${cuddlingGirl.label} is cuddling Broichan. Press F to escape.` : state.player.fartFright
         ? 'His own fart startled Broichan! He spins round to investigate.' : state.message;
     if (statusText.textContent !== cuddleMessage) statusText.textContent = cuddleMessage;
@@ -263,7 +263,7 @@ export function createGameHud(runtime) {
       ? `\nLucy: ${lucyActivity}${targetCatLabel ? ` · helping ${targetCatLabel}` : ''} · ${optionalGuidance.hint}`
       : houseCatHelper
       ? `\nLucy: ${lucyActivity}${targetCatLabel ? ` · helping ${targetCatLabel}` : ''}${targetCatId ? '' : unsettledCats
-        ? legoRemaining(state.girls) > 0
+        ? state.girls.catHelpUnlocked === false || legoRemaining(state.girls) > 0
           ? ['packed', 'gathering'].includes(state.girls.legoStage)
             ? ' · Lucy will help with cats after the library task.'
             : ' · Lucy is with the Lego; clear it before calling her to a cat.'

@@ -1,7 +1,7 @@
 // Physical play-circle restraint: approach, paired movement and release.
 import { GIRLS_PROTOTYPE, distance, normalise, girlById, startRoute, plannedRoute, canGirlTraverse,
   isRoutePending, waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation }
-  from './girls-behaviour-core.js?v=7-fast-lego';
+  from './girls-behaviour-core.js?v=9-stilton-followups';
 
 const PLAY_CIRCLE_PROTESTS = Object.freeze({
   elizabeth: 'Go away, Broichan!',
@@ -34,17 +34,42 @@ function contactPointFor(player, direction, contactDistance) {
     y: player.y - direction.y * contactDistance };
 }
 
+// Near a wall, a clear exit may be only a few degrees wide. Trace rays from
+// the dog to the first point where his entire body clears the play circle.
+function* narrowPushTargets(circle, player) {
+  const x = player.x - circle.centre.x, y = player.y - circle.centre.y;
+  const radius = circle.radius + (player.radius ?? 14) + 0.02;
+  const outward = Math.atan2(y, x);
+  for (let step = 0; step < 72; step++) {
+    const offset = Math.ceil(step / 2) * (step % 2 ? 1 : -1) * Math.PI / 36;
+    const dx = Math.cos(outward + offset), dy = Math.sin(outward + offset);
+    const projection = x * dx + y * dy;
+    const travel = Math.sqrt(projection ** 2 + radius ** 2 - x ** 2 - y ** 2) - projection;
+    yield { x: player.x + dx * travel, y: player.y + dy * travel };
+  }
+}
+
 // Prefer a pushing side the girl can actually reach, rather than choosing
 // only Broichan's exit and then searching the whole house for a boxed-in handhold.
 // The original outward direction wins whenever both actors have a clear path.
-function chooseDirectPushApproach(encounter, player, girl, push, contactDistance, context) {
+function choosePushApproach(encounter, player, girl, context) {
   const circle = encounter.playCircle;
-  const targets = clearPushTargets(circle.centre, circle.radius, player,
-    (point, radius) => !context.canPlayerStand || context.canPlayerStand(point, radius, girl.id));
-  for (const target of targets) {
+  const radius = player.radius ?? 14;
+  const contactDistance = girl.radius + radius - GIRLS_PROTOTYPE.playCircleContactOverlap;
+  const canStand = point => !context.canPlayerStand || context.canPlayerStand(point, radius, girl.id);
+  const pairContext = { ...context, ignorePlayerForGirlId: girl.id };
+  let routed = null;
+  function* targets() {
+    yield* clearPushTargets(circle.centre, circle.radius, player, canStand);
+    yield* narrowPushTargets(circle, player);
+  }
+  for (const target of targets()) {
+    if (!canStand(target)) continue;
     const direction = normalise({ x: target.x - player.x, y: target.y - player.y });
     const contact = contactPointFor(player, direction, contactDistance);
-    if (!canGirlTraverse(girl, girl, contact, encounter, context)) continue;
+    if (!canGirlTraverse(girl, contact, contact, encounter, context)) continue;
+    const direct = canGirlTraverse(girl, girl, contact, encounter, context);
+    if (!direct && routed) continue;
     const travel = distance(player, target);
     const samples = Math.max(1, Math.ceil(travel / 3));
     const playerClear = Array.from({ length: samples }, (_, index) => {
@@ -55,21 +80,20 @@ function chooseDirectPushApproach(encounter, player, girl, push, contactDistance
       }, player.radius ?? 14, girl.id);
     }).every(Boolean);
     const girlTarget = contactPointFor(target, direction, contactDistance);
-    if (!playerClear || !canGirlTraverse(girl, contact, girlTarget, encounter,
-      { ...context, ignorePlayerForGirlId: girl.id })) continue;
-    push.target = target;
-    push.direction = direction;
-    return;
+    if (!playerClear || !canGirlTraverse(girl, contact, girlTarget, encounter, pairContext)) continue;
+    const plan = { target, direction };
+    if (direct) return plan;
+    routed = plan;
   }
-  // A real walk-around route may still be valid. Keep the ordinary shared
-  // planner as the fallback, without ignoring Broichan or any other body.
+  return routed;
 }
 
 /**
  * Before the opening fart, an available girl claims an intruding Broichan and
  * approaches him. Actual paired motion is advanced by updatePlayCirclePush().
  */
-export function beginPlayCirclePush(encounter, player, { canStand, onMessage, movementHeld = false } = {}) {
+export function beginPlayCirclePush(encounter, player, context = {}) {
+  const { canStand, onMessage, movementHeld = false } = context;
   if (player?.jump || player?.furnitureSurface) return { started: false };
   const circle = encounter?.playCircle;
   if (circle && player && encounter.playCircleMustExit) {
@@ -84,17 +108,36 @@ export function beginPlayCirclePush(encounter, player, { canStand, onMessage, mo
     if (outside) return { started: false };
   }
   const playingGirls = encounter?.girls.filter(girl => !girl.leftPlayArea && girl.mode === 'playing') ?? [];
-  if (!circle || !player || encounter.playCirclePush || encounter.playCircleReleaseRemaining > 0
+  if (!circle || !player || distance(player, circle.centre) + 1e-8 >= circle.radius + (player.radius ?? 14)
+    || encounter.playCirclePush || encounter.playCircleReleaseRemaining > 0
     || playingGirls.length === 0) return { started: false };
 
-  const failedGirl = encounter.lastPlayCircleRelease?.aborted ? encounter.lastPlayCircleRelease.girlId : null;
-  const girl = [...playingGirls].sort((left, right) =>
-    Number(left.id === failedGirl) - Number(right.id === failedGirl) || distance(left, player) - distance(right, player))[0];
-  const target = clearPushTargets(circle.centre, circle.radius, player,
+  const failures = encounter.playCircleFailures;
+  const tried = failures && distance(player, failures.position) < 2 ? failures.girlIds : [];
+  const ordered = [...playingGirls].sort((left, right) =>
+    Number(tried.includes(left.id)) - Number(tried.includes(right.id)) || distance(left, player) - distance(right, player));
+  let girl = ordered[0], plan = null;
+  if (context.canPlayerStand) {
+    for (const candidate of ordered) {
+      const approach = choosePushApproach(encounter, player, candidate, context);
+      if (!approach) continue;
+      girl = candidate;
+      plan = approach;
+      break;
+    }
+    // The pair currently cannot fit. Leave the controls free and recheck
+    // once the dog or surrounding bodies have had time to move.
+    if (!plan) {
+      encounter.playCircleReleaseRemaining = GIRLS_PROTOTYPE.routeReplanDelay;
+      onMessage?.('Move a little to give the girls room to push Broichan out.');
+      return { started: false };
+    }
+  }
+  const target = plan?.target ?? clearPushTargets(circle.centre, circle.radius, player,
     (point, radius) => !canStand || canStand(point, radius, girl.id)).next().value;
   if (!target) return { started: false };
 
-  const direction = normalise({ x: target.x - player.x, y: target.y - player.y });
+  const direction = plan?.direction ?? normalise({ x: target.x - player.x, y: target.y - player.y });
   const speech = PLAY_CIRCLE_PROTESTS[girl.id] ?? 'Go away, Broichan!';
   encounter.playCirclePush = {
     girlId: girl.id,
@@ -107,7 +150,7 @@ export function beginPlayCirclePush(encounter, player, { canStand, onMessage, mo
     approachRoute: null,
     approachIndex: 0,
     approachReplanRemaining: 0,
-    approachSelected: false,
+    approachSelected: Boolean(plan),
     approachIdleFor: 0,
     contacted: false,
     moved: 0,
@@ -142,6 +185,7 @@ function recordPlayCircleRelease(encounter, player, girl, push, finished, contex
 
 function finishPlayCirclePush(encounter, player, girl, push, context) {
   encounter.playCirclePush = null;
+  encounter.playCircleFailures = null;
   player.velocity = { x: 0, y: 0 };
   girl.playReturnFacing = push.returnFacing;
   girl.speech = 'Stay out of our game!';
@@ -155,6 +199,12 @@ function abortBlockedPlayCirclePush(encounter, player, girl, push, context) {
   encounter.playCirclePush = null;
   encounter.playCircleReleaseRemaining = GIRLS_PROTOTYPE.playCircleReleaseGrace;
   encounter.playCircleMustExit = true;
+  const previous = encounter.playCircleFailures;
+  const girlIds = previous && distance(player, previous.position) < 2 ? previous.girlIds : [];
+  const exhausted = encounter.girls.filter(candidate => !candidate.leftPlayArea)
+    .every(candidate => girlIds.includes(candidate.id) || candidate.id === girl.id);
+  encounter.playCircleFailures = { position: { x: player.x, y: player.y },
+    girlIds: exhausted ? [girl.id] : [...new Set([...girlIds, girl.id])] };
   player.velocity = { x: 0, y: 0 };
   girl.playReturnFacing = push.returnFacing;
   girl.speech = 'The way is blocked — go!';
@@ -194,7 +244,11 @@ export function updatePlayCirclePush(encounter, dt, context = {}) {
 
   if (push.phase === 'approaching') {
     if (!push.approachSelected) {
-      chooseDirectPushApproach(encounter, player, girl, push, contactDistance, context);
+      const plan = choosePushApproach(encounter, player, girl, context);
+      if (plan) {
+        push.target = plan.target;
+        push.direction = plan.direction;
+      }
       push.approachSelected = true;
     }
     push.approachIdleFor = (push.approachIdleFor ?? 0) + dt;

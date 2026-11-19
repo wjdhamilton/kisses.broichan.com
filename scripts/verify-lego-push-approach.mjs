@@ -34,6 +34,29 @@ function checkBodies(game, previous, fps) {
 }
 
 for (const fps of [30,60,120]) {
+  // Both edges reproduced the alternating blocked-push loop in the applied
+  // layout. The south point is just inside the wall's clearance (the HUD
+  // rounds it to y1853). Nearby angular openings must result in a real shove.
+  for (const position of [{ x: 213, y: 1770 }, { x: 213, y: 1852.5 }]) {
+    const edge = await libraryGame(position);
+    let previous = position;
+    for (let frame = 0; frame < fps * 5 && edge.run("state.legoChapter.phase==='try'"); frame++) {
+      edge.advance(1/fps, fps);
+      previous = checkBodies(edge, previous, fps);
+      assert.equal(edge.run('solids.some(solid=>circleTouchesSolid(state.player.x,state.player.y,state.player.radius,solid))'),
+        false, 'The shove clears the accepted wall and furniture footprints.');
+    }
+    assert.equal(edge.run('state.girls.lastPlayCircleRelease?.finished'), true,
+      'A clear narrow exit needs a completed physical push even with no player input.');
+    assert.equal(edge.run('state.legoChapter.phase'), 'find');
+    edge.run('skipStory()');
+    edge.key('c');
+    edge.advance(4, fps);
+    edge.keyUp('c');
+    assert.ok(edge.run('state.player.x') > previous.x + 40,
+      'Held C follows the hamper scent from the actual narrow release point, without manual steering.');
+  }
+
   const centre = await libraryGame({x:163.33333333333334,y:1818.3333333333335});
   centre.advance(1/fps,fps);
   assert.ok(centre.run('state.girls.playCirclePush'), 'Standing in the centre of the Lego is an intrusion.');
@@ -146,9 +169,10 @@ for (const fps of [30,60,120]) {
   // that keep returning it before a blocked leg must not renew the lock.
   const duplicates = await libraryGame({x:162,y:1794});
   duplicates.run(`globalThis.regressionReplans=0;
-    navigationQueue.request=(actor,key)=>{
-      const [,x,y]=JSON.parse(key);
-      regressionReplans++;return {status:'found',route:[{x:actor.x,y:actor.y},{x,y}]};
+    navigationQueue.request=(actor)=>{
+      // A stale route still ends inside the dog's occupied floor space.
+      // The new handhold selector may legitimately make the old goal usable.
+      regressionReplans++;return {status:'found',route:[{x:actor.x,y:actor.y},{x:state.player.x,y:state.player.y}]};
     }`);
   duplicates.advance(1/fps,fps);
   const duplicateStart=duplicates.json('({x:state.player.x,y:state.player.y})');

@@ -1,5 +1,5 @@
-import { gasTouchesGirl } from './girls-encounter.js?v=64-fart-fright';
-import { familyActors } from './family-system.js?v=18-character-fart';
+import { gasTouchesGirl } from './girls-encounter.js?v=66-stilton-followups';
+import { familyActors } from './family-system.js?v=20-stilton-followups';
 import { isSightBlocked } from './visibility.js?v=1';
 
 export const HOUSEHOLD_FART = Object.freeze({ seconds: 3, reactions: Object.freeze({

@@ -112,6 +112,9 @@ for (const fps of [30, 60, 120]) for (const timed of [true, false]) for (const r
   if (timed) {
     for (let frame = 0; frame < fps * 3; frame++) updateGirls(encounter, 1 / fps, { playerBusy: true });
   } else {
+    // Isolate the releasing girl's duration from additional characters whom
+    // the same directed fart could now give their own protection.
+    for (const candidate of encounter.girls) if (candidate !== girl) candidate.y += 500;
     assert.ok(emitFart(encounter, { origin: player, direction: { x: -1, y: 0 }, solids: [] }).affected
       .some(candidate => candidate.id === girl.id));
   }
@@ -181,8 +184,8 @@ for (const fps of [30, 60, 120]) {
   const player = { x: girl.x - 29, y: girl.y, radius: 14 };
   assert.equal(tryStartCuddle(encounter, player, girl.id), true);
   const cue = countdownDrawing(encounter, player);
-  assert.deepEqual(cue.text, ['F', 'ESCAPE']);
-  assert.equal(cue.arcs.length, 1, 'An untimed cuddle has no countdown arc.');
+  assert.deepEqual(cue.text, ['3', 'RELEASE']);
+  assert.equal(cue.arcs.length, 2, 'An F-enabled cuddle shows its automatic release countdown too.');
   emitFart(encounter, { origin: player, direction: { x: -1, y: 0 } });
   assert.equal(countdownDrawing(encounter, player).drawn, false);
 }
@@ -1463,6 +1466,11 @@ normalGame.run('for(let frame=0;frame<60*60&&state.girls.legoStage!=="out";frame
 assert.equal(normalGame.run('state.girls.legoStage'), 'out', 'The shared girls must physically gather and tip out their Lego.');
 normalGame.run('state.girls.lego.forEach(piece=>{piece.tidy=true})');
 assert.equal(placeNormalCaller(normalCatIds[0]), true, 'Dusky needs a clear normal-game calling point.');
+assert.equal(normalGame.run('lucyCallAvailability(state.girls,state.cats,state.player).status'), 'lego-first',
+  'A zero block tally alone does not open the call before the chapter completion event.');
+normalGame.key('c'); normalGame.keyUp('c');
+assert.equal(normalGame.run('state.girls.lucyCall'), null, 'No early request or cat reservation is queued.');
+normalGame.run("state.legoChapter.phase='complete';updateMission(0);skipStory()");
 assert.equal(normalGame.run('lucyCallAvailability(state.girls,state.cats,state.player).status'), 'available');
 normalGame.key('c');
 assert.equal(normalGame.run(`state.cats.cats.find(cat=>cat.id===${JSON.stringify(normalCatIds[0])}).callAttention`), true,

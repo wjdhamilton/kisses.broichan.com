@@ -5,7 +5,7 @@ import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-collide
 import { activeCatFurnitureSpot, releaseCatReservation } from './cat-system.js?v=20-character-fart';
 import { GIRLS_PROTOTYPE, distance, normalise, startRoute, plannedRoute, canGirlStand,
   isRoutePending, waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation }
-  from './girls-behaviour-core.js?v=7-fast-lego';
+  from './girls-behaviour-core.js?v=9-stilton-followups';
 
 function randomUnit(encounter) {
   const value = Number(encounter.random());

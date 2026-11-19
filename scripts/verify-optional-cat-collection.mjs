@@ -43,11 +43,15 @@ function fixture(fps, { recruited = true, initiallyPacked = true } = {}) {
     for (const girl of encounter.girls) {
       girl.wanderPause = Infinity; girl.roamActivityRemaining = Infinity;
     }
-    const before = { x: lucy.x, y: lucy.y, seat: Boolean(lucy.seat), gathering: encounter.legoStage==='gathering' };
+    const before = { x: lucy.x, y: lucy.y, seat: Boolean(lucy.seat), gathering: encounter.legoStage==='gathering',
+      fleeing: lucy.fartFleeing && !lucy.carriedToRoomCatId };
     const priorCats = new Map(cats.cats.map(cat => [cat.id, { mode: cat.mode, x: cat.x, y: cat.y }]));
     updateGirls(encounter, 1 / fps, context);
-    assert.ok(before.seat || Math.hypot(lucy.x - before.x, lucy.y - before.y) <= (before.gathering ? GIRLS_PROTOTYPE.legoGatherSpeed : GIRLS_PROTOTYPE.girlSpeed) / fps + 0.00001,
-      'Cat work stays within shared walking speed, or the full sprint during the mandatory Lego gathering.');
+    const speed = before.gathering ? GIRLS_PROTOTYPE.legoGatherSpeed
+      : before.fleeing || (lucy.fartFleeing && !lucy.carriedToRoomCatId) ? GIRLS_PROTOTYPE.fartFleeSpeed
+        : GIRLS_PROTOTYPE.girlSpeed;
+    assert.ok(before.seat || Math.hypot(lucy.x - before.x, lucy.y - before.y) <= speed / fps + 0.00001,
+      'Lucy keeps the checked walk or sprint budget for the activity moving her that frame.');
     assert.ok(cats.cats.filter(cat => cat.carriedBy === 'lucy').length <= 1, 'Lucy holds only one cat.');
     for (const cat of cats.cats) {
       const prior = priorCats.get(cat.id);
