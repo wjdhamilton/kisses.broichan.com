@@ -25,6 +25,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 ## Content and pressure design
 
 - [ ] Correct human dialogue so humans refer to one another by name, rather than calling each other “Master” or “Mistress”. James and Lorna should remain their names in human speech; “Master” and “Mistress” are Broichan’s terms. The blanket replacement in human dialogue was an error — clarified 18 November 2026.
+- [ ] In the girls’ dialogue, refer to James as “Dad” and Lorna as “Mum”, rather than using their names. This refines the human-dialogue naming rule above; keep “Master” and “Mistress” as Broichan’s terms — clarified 19 November 2026.
 
 - [ ] Add a Christmas tree to reflect the game’s Christmas setting; decide its placement and appearance — requested 18 November 2026.
 
