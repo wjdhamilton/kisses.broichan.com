@@ -215,67 +215,6 @@ export function createSceneRenderer(runtime) {
     context.restore();
   }
 
-  function drawChristmasTree(sideboard) {
-    if (!sideboard?.rect || sideboard.visible === false) return;
-    // A tabletop tree on the existing sideboard needs no floor footprint.
-    const { x, y, width, height } = sideboard.rect;
-    const scale = Math.min(width / 38, height / 110);
-    context.save();
-    context.translate(x + width / 2, y + height / 2);
-    context.rotate((sideboard.rotationDegrees ?? 0) * Math.PI / 180);
-    context.translate(0, -height * 0.20);
-    context.scale(scale, scale);
-
-    context.fillStyle = '#69422d';
-    context.fillRect(-3, 15, 6, 10);
-    const branches = [
-      { top: -10, bottom: 19, radius: 17, fill: '#1b5139' },
-      { top: -19, bottom: 9, radius: 13, fill: '#246b48' },
-      { top: -27, bottom: -2, radius: 9, fill: '#34805a' },
-    ];
-    for (const { top, bottom, radius, fill } of branches) {
-      context.beginPath();
-      context.moveTo(0, top);
-      context.lineTo(radius, bottom);
-      context.lineTo(0, bottom - 2);
-      context.lineTo(-radius, bottom);
-      context.closePath();
-      context.fillStyle = fill;
-      context.fill();
-    }
-    context.strokeStyle = '#ebce81';
-    context.lineWidth = 1;
-    context.beginPath();
-    context.moveTo(-6, -8);
-    context.quadraticCurveTo(2, -4, 8, -4);
-    context.moveTo(-9, 2);
-    context.quadraticCurveTo(1, 8, 11, 7);
-    context.moveTo(-12, 10);
-    context.quadraticCurveTo(1, 17, 14, 15);
-    context.stroke();
-    for (const [lightX, lightY, color] of [
-      [-3, -15, '#edb83d'], [4, -9, '#f67167'], [-7, -1, '#f67167'],
-      [5, 1, '#9be3d7'], [-11, 10, '#9be3d7'], [0, 12, '#f67167'], [10, 13, '#edb83d'],
-    ]) {
-      context.beginPath();
-      context.arc(lightX, lightY, 1.9, 0, Math.PI * 2);
-      context.fillStyle = color;
-      context.fill();
-    }
-    context.beginPath();
-    for (let point = 0; point < 10; point += 1) {
-      const angle = point * Math.PI / 5 - Math.PI / 2;
-      const radius = point % 2 ? 2.4 : 5.7;
-      const starX = Math.cos(angle) * radius, starY = -27 + Math.sin(angle) * radius;
-      if (point === 0) context.moveTo(starX, starY);
-      else context.lineTo(starX, starY);
-    }
-    context.closePath();
-    context.fillStyle = '#ffe4a0';
-    context.fill();
-    context.restore();
-  }
-
   function drawStaticEntities(renderFurniture = runtime.furniture, renderFixtures = runtime.fixedFixtures) {
     for (const item of renderFurniture.filter(e=>e.kind==="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
     for (const fixture of renderFixtures.filter(e=>e.visible!==false).sort((a,b)=>(a.kind==="shower"?-1:0)-(b.kind==="shower"?-1:0))) {
@@ -301,7 +240,6 @@ export function createSceneRenderer(runtime) {
       }
     }
     for (const item of (renderFurniture === runtime.furniture ? renderFurniture : bedroomDeskFurniture(renderFurniture)).filter(e=>e.kind!=="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
-    drawChristmasTree(renderFixtures.find(fixture => fixture.id === 'living-media-sideboard'));
   }
 
   function drawConcealmentZones() {

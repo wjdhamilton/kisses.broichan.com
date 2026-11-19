@@ -27,7 +27,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [x] Use James and Lorna in adult dialogue and Master and Mistress in Broichan’s perspective. Display story dialogue according to its speaker — implemented 19 November 2026.
 - [x] Use Dad and Mum in the girls’ dialogue — implemented 19 November 2026.
 
-- [x] Add a decorated tabletop Christmas tree on the living-room media sideboard — implemented 19 November 2026.
+- [ ] Add a Christmas tree for the game’s Christmas setting. Decide its placement and appearance.
 
 - [x] Implement approved living-room Task 1 as explicit major/subtask gameplay events, preserving the Master prologue, real refusal → rug storage → fresh B → actual furniture work, authored Task 1 copy, empty sequences, current-subtask hints and rug-and-furniture completion before the existing Lego transition. Early storage preserves work/ownership and skips obsolete requests; panels/skip/replay/editor cannot grant progress. Use two configurable shared phone reminders after repairs 2 and 4, retaining the focused QA contracts and independent saved writing — implemented 15 November 2026 on `codex/living-room-story-flow`.
 - [ ] Playtest the revised Task 1 as a complete ordinary human turn, including early tidying, practical loose-item work while Master repairs, and the two B re-engagements. The milestones/limit in `LIVING_ROOM_CHAPTER_CONFIG`, extended refusal dialogue and supplemental hints in `LIVING_ROOM_STORY_FALLBACKS` are provisional. Decide whether two or three reminders feel right; cat/Lucy interference and different attention tricks are still tentative and are not implemented. Preserve the explicit stored-rug-plus-restored-furniture major completion scope.
