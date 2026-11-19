@@ -1052,6 +1052,7 @@ export function updateCats(system, dt, context = {}) {
     if (cat.pendingFartEscape && !beginFartEscape(cat, system, context)) continue;
     if (reactToPlayer(cat, system, context, dt)) continue;
     if (cat.mode === 'resting' || (cat.mode === 'socialising' && !cat.routeTarget)) {
+      if (cat.surface === 'furniture' && context.holdPerch?.(cat)) continue;
       cat.activityTimer = Math.max(0, cat.activityTimer - dt);
       if (cat.activityTimer === 0) {
         if (cat.surface === 'floor') beginFurnitureReturn(cat, system, context);

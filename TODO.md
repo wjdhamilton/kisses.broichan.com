@@ -185,6 +185,8 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 - [x] Let either the automatic mega-fart or a later directed toot make every reached free cat meow loudly, get down through a clear furniture access and flee at the shared 360-unit/second escape speed. Respect walls, direction/range, blocked landings and Lucy’s ownership/busy cats; avoid the vacated furniture for six active seconds, without optional-collection credit or an early F unlock. Use a real 1.325-second CC0 cat meow, with shared mute/pause/reset handling. Inspect with `?scenario=girls&position=cat-fart` — implemented 17 November 2026; flee avoidance and sound gain remain provisional.
 
+- [x] Keep Dusky on the enabled Red reading chair through the Lego chapter until the mega-fart, with a real meow and checked escape when it reaches him — implemented 19 November 2026.
+
 - [ ] Add the bedroom cat party/dancing: once all three cats have arrived, show them dancing together while Broichan runs around the house. Optional collection and persistent busy bedroom cats are now implemented with resting placeholders; the party animation and detailed behaviour remain to design — recorded 12 October 2026, collection implemented 16 November 2026.
 
 - [x] Lucy carries only one cat at a time; Broichan can call her only after clearing every Lego block. Called from Lego play, she returns the cat to Lego; from later activity, she takes it to her room. A second completed C call releases her current cat through a collision-clear point before she can collect another. The focused cats check records cats handled across releases.

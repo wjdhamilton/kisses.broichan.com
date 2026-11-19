@@ -34,6 +34,29 @@ assert.match(runtimeTask('lego').hints[2], /After the girls push Broichan away.*
 assert.doesNotMatch(runtimeTask('lego').hints[2], /Face the girls and press F/);
 
 const press = (game, key, modifiers) => { game.key(key, modifiers); game.keyUp(key); };
+const readingChairCats = `state.cats.cats.filter(cat=>activeCatFurnitureSpot(cat)?.furnitureId==='reading-chair')`;
+const dusky = `state.cats.cats.find(cat=>cat.id==='reading-room-cat')`;
+
+{
+  const opening = await gameHarness('');
+  assert.deepEqual(opening.json(`${readingChairCats}.map(cat=>cat.id)`), ['reading-room-cat'],
+    'The ordinary opening has Dusky on the Reading Room chair ready for Lego.');
+
+  const optedOut = await gameHarness('?stage=lego');
+  optedOut.run(`placementStore.setCatFurniturePreferred('reading-chair',false);applyFurnitureLayout(placementStore.apply());`);
+  assert.equal(optedOut.run(`${readingChairCats}.length`), 0, 'The actual applied chair preference still takes effect.');
+  assert.equal(optedOut.run('state.legoChapter.phase'), 'try', 'An opted-out chair does not block the chapter.');
+
+  const missed = await gameHarness('?stage=lego');
+  missed.run(`Object.assign(state.player,activeLevel.qaSpawns.kitchen,{action:null,velocity:{x:0,y:0}});
+    Object.assign(state.legoChapter,{phase:'return',returnRemaining:1/60});`);
+  missed.advance(1 / 60);
+  assert.equal(missed.run('state.legoChapter.phase'), 'retry');
+  missed.advance(12);
+  assert.deepEqual(missed.json(`${readingChairCats}.map(cat=>cat.id)`), ['reading-room-cat'],
+    'A missed blast elsewhere leaves the chair cat in place for a successful retry.');
+}
+
 function readEveryPanel(game, fps) {
   const panels = [];
   if (game.run('state.story.queue.length')) game.until('state.story.active', 1.1, fps);
@@ -135,6 +158,8 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.family.pa.arrived'), false);
   if (game.run("state.legoChapter.phase==='waiting'")) game.advance(1 / fps, fps);
   assert.equal(game.run('state.legoChapter.phase'), 'try');
+  assert.deepEqual(game.json(`${readingChairCats}.map(cat=>cat.id)`), ['reading-room-cat'],
+    'One real cat is perched on the Reading Room chair as the Lego chapter starts.');
   const intro = readEveryPanel(game, fps);
   assert.equal(intro.filter(panel => panel.taskId === 'lego' && panel.beat === 'intro').length, 0);
   assert.deepEqual(intro.filter(panel => panel.taskId === 'lego-try' && panel.beat === 'intro'),
@@ -196,7 +221,8 @@ for (const fps of [30, 60, 120]) {
   assert.deepEqual(game.json('visibleStiltonScent()'),checkedRibbon,'Holding C reveals the prepared route from his present position.');
   game.key('w');game.advance(.15,fps);game.keyUp('w');
   assertScentOrigin(game,'Manual steering moves the scent origin with Broichan.');
-  game.key('s');game.advance(.15,fps);game.keyUp('s');
+  // Allow for the nearby cat changing sniff pace without re-entering the guarded circle.
+  game.key('s');game.advance(.1,fps);game.keyUp('s');
   assertScentOrigin(game,'Sniff-walking keeps a route from the current position to the hamper.');
   checkedRibbon=game.json('state.legoChapter.scentTrail');
   game.keyUp('c');
@@ -306,6 +332,10 @@ for (const fps of [30, 60, 120]) {
   game.advance(beforeExpiry - 1 / fps, fps);
   assert.equal(game.run('state.legoChapter.automaticFarts'), 0, 'The first fart waits through the penultimate countdown frame.');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
+  assert.deepEqual(game.json(`${readingChairCats}.map(cat=>cat.id)`), ['reading-room-cat'],
+    'The same cat stays on the chair through the search, cheese challenge and return.');
+  const beforeFart = game.json(`(({x,y,fartReactionCount})=>({x,y,fartReactionCount}))(${dusky})`);
+  game.run('globalThis.legoMeowCalls=[];stiltonAudio.meow=count=>legoMeowCalls.push(count)');
   game.advance(1 / fps, fps);
   assert.equal(game.run('state.legoChapter.automaticFarts'), 1, 'The automatic fart fires on the ten-second deadline.');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), true);
@@ -314,6 +344,15 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.element('#test-fart-button').disabled, false);
   assert.equal(game.run('state.girls.girls.every(girl=>girl.mode==="reacting")'), true,
     'The automatic circular blast reaches girls on every side without aiming.');
+  assert.equal(game.run(`${dusky}.fartReactionCount`), beforeFart.fartReactionCount + 1);
+  assert.equal(game.run(`${dusky}.speech`), 'MIAOW!', 'The same blast startles the perched cat.');
+  const meows = game.json('legoMeowCalls');
+  assert.ok(meows.length === 1 && meows[0] >= 1, 'The timed blast plays the existing startled-cat sound.');
+  game.until(`activeCatFurnitureSpot(${dusky})?.furnitureId!=='reading-chair'
+    && Math.hypot(${dusky}.x-${beforeFart.x},${dusky}.y-${beforeFart.y})>20`, 2, fps);
+  assert.equal(game.run(`${dusky}.fartReactionCount`), beforeFart.fartReactionCount + 1,
+    'The cat runs away without retriggering the sound as the cloud expands.');
+  assert.equal(game.run('legoMeowCalls.length'), 1);
   assert.equal(game.run('legoRemaining(state.girls)'), 12);
   assert.equal(game.run('state.family.pa.arrived'), false);
   game.until("state.legoChapter.phase==='sweep'", 20, fps);
@@ -345,6 +384,8 @@ for (const fps of [30, 60, 120]) {
   press(game, 'r', { shiftKey: true });
   assert.ok(game.run('state.legoChapter'));
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'Restarting the Lego menu start restores the first-fart gate.');
+  assert.deepEqual(game.json(`${readingChairCats}.map(cat=>cat.id)`), ['reading-room-cat'],
+    'Restart restores the chapter’s perched cat.');
   assert.equal(game.run('legoRemaining(state.girls)'), 12);
 }
 

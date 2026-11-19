@@ -29,7 +29,7 @@ import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./ite
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=7-f05-collision";
 import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=67-lego-side-push";
 import { girlsScenario } from "./girls-scenario.js?v=27-character-fart";
-import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats } from "./cat-system.js?v=20-character-fart";
+import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats, seededCatRandom } from "./cat-system.js?v=21-lego-chair-cat";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=11-character-fart";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=20-stilton-followups";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=8-f05-collision";
@@ -49,7 +49,6 @@ import { mountStoryUI } from './story-ui.js?v=15-story-delay';
 import { createLornaHousehold } from "./lorna-household.js?v=4-f05-collision";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=6-character-fart";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=8-character-fart";
-import { seededCatRandom } from "./cat-system.js?v=20-character-fart";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=5-short-yip";
 import { createCircusMusic } from './circus-music.js?v=8-entry-autoplay';
@@ -303,6 +302,8 @@ function buildCatsConfig(restoration = null) {
     ) && !hitsSolid(point.x, point.y, CAT_PROTOTYPE.radius),
   }) : null;
 }
+
+const LEGO_CHAIR_CAT = Object.freeze({ catId: 'reading-room-cat', furnitureId: 'reading-chair' });
 
 function hitsSolid(x, y, radius, ignoredSolidIds = new Set()) {
   return runtimeWorld.hitsSolid(solids, x, y, radius, ignoredSolidIds);
@@ -1031,6 +1032,13 @@ function newState() {
     refreshRuntimeWorld(furnitureRestoration.runtimeFurniture);
   }
   activeCatsConfig = buildCatsConfig(furnitureRestoration);
+  if (legoChapter) {
+    // Start Dusky on a real resolved perch so the girls' immediate Lego
+    // handoff never has to wait for a cat to cross the house.
+    const cat = activeCatsConfig?.cats.find(candidate => candidate.id === LEGO_CHAIR_CAT.catId);
+    const chair = cat?.furnitureRestSpots.find(spot => spot.furnitureId === LEGO_CHAIR_CAT.furnitureId);
+    if (chair) cat.initialFurnitureSpotId = chair.id;
+  }
   const furnitureCount = furnitureRestoration?.jobs.length ?? 0;
   const catObjectiveCount = scenario === 'cats'
     ? (activeCatsConfig?.requiredCatIds?.length ?? activeCatsConfig?.cats?.length ?? 0) : 0;
@@ -3245,6 +3253,8 @@ function update(dt) {
       blockerAt: dynamicBlockerAt,
       planRoute: requestCatRoute,
       trafficStep,
+      holdPerch: cat => Boolean(state.legoChapter && !state.legoChapter.fartUnlocked && !cat.fartReactionCount
+        && cat.id === LEGO_CHAIR_CAT.catId && activeCatFurnitureSpot(cat)?.furnitureId === LEGO_CHAIR_CAT.furnitureId),
       onFurnitureRetreat: (cat, spot) => setMessage(
         `${cat.label} darts toward ${spot?.label ?? 'a clear perch'} before Broichan can get any closer.`,
       ),

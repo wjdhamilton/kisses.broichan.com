@@ -185,16 +185,21 @@ function installEncounterHelpers(game) {
   }
   function placeForNervousWalk() {
     clearMovementKeys();state.player.action=null;state.player.velocity={x:0,y:0};
+    // A girl can close 38 units during the stationary probe. Pick a real
+    // slowed approach with room to finish it before an incidental cuddle.
+    const clearOfCuddle=point=>state.girls.girls.every(girl=>
+      Math.hypot(point.x-girl.x,point.y-girl.y)>GIRLS_PROTOTYPE.cuddleRange+40
+        ||isSightBlocked(point,girl,solids));
     for(const cat of blockingCats(state.cats)) {
       const spot=activeCatFurnitureSpot(cat);
       for(const anchor of [spot.perch,...spot.accessPoints])for(const radius of [45,55,65])for(let index=0;index<32;index++) {
         const angle=index*Math.PI/16, point={x:anchor.x+Math.cos(angle)*radius,y:anchor.y+Math.sin(angle)*radius};
-        if(!canStandAt(point.x,point.y,state.player.radius))continue;
+        if(!canStandAt(point.x,point.y,state.player.radius)||!clearOfCuddle(point))continue;
         const near=nervousCatNearPlayer(state.cats,{...state.player,...point});
         if(!near||near.pace>.9)continue;
         for(const [key,x,y] of [['d',1,0],['a',-1,0],['w',0,-1],['s',0,1]]) {
           const target={x:point.x+x*12,y:point.y+y*12};
-          if(!canPlayerTraverse(point,target,state.player.radius)
+          if(!canPlayerTraverse(point,target,state.player.radius)||!clearOfCuddle(target)
             ||!nervousCatNearPlayer(state.cats,{...state.player,...target}))continue;
           Object.assign(state.player,point);return key;
         }
