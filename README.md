@@ -8,6 +8,8 @@ Ordinary play now opens on the cats' fox-demon aftermath. Six living-room furnit
 
 Open **Controls** with **H** or **?** and use **Jump to a level** to start at Clear the rug, Master and the furniture, Clear the Lego, Bedroom retrieval, or Grandmaster Pa and the hoover. Each choice starts a fresh ordinary run with earlier tasks completed and a fresh pressure window. The current mission sequence continues from that point; **Shift+R** restarts the chosen stage. **Start from the beginning** restores the normal opening. Saved furniture and movement settings are retained. The `?stage=` starts are separate from the focused `?scenario=` QA inspections.
 
+Choose **Stinky Stilton mini-game** to start eating beside Grandpa’s hamper immediately. Finishing the cheese starts the ordinary timed return to the girls. **Shift+R** restarts the mini-game.
+
 ## Furniture editor
 
 The game's default is the [accepted editor export](layouts/accepted-furniture.json), loaded through [furniture-defaults.js](src/furniture-defaults.js). It is the exact 28 September browser export supplied after the dining-chair edits: 38 edited pieces and 31 shared cat-resting choices in version 3. Fresh browsers need no import or Apply. Existing browser drafts remain intact and override the repository default after refresh; in an existing browser, use **Restore repository default to draft**, then Apply, to load the accepted arrangement. **Restore original starting layout to draft** retains access to the pre-editor baseline.

@@ -39,8 +39,8 @@ function drawingFixture() {
 
 for (const [width, height] of [[1000, 800], [360, 640]]) {
   const { context, calls, gradients } = drawingFixture();
-  const options = { width, height, phase: 'eat', progress: 0.6, strain: 0.2,
-    time: 1, controls: 'Hold E · eat / release · settle stomach' };
+  const options = { width, height, phase: 'eat', progress: 0.5, time: 1, eatKey: 'E',
+    meal: { queuedBites: 2, swallowedBites: 4, bitesTotal: 8, throatCapacity: 2, swallowProgress: 0.25 } };
   const before = structuredClone(options);
   drawStiltonMeter(context, options);
   assert.deepEqual(options, before);
@@ -48,11 +48,27 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
   assert.deepEqual(gradients.find(gradient => gradient.kind === 'createLinearGradient').stops,
     [[0, '#90dc70'], [1, '#278e9b']], 'The stomach fills with green-blue liquid.');
   const labels = calls.filter(call => call[0] === 'fillText').map(call => call[1]);
-  assert.ok(labels.includes('Stomach 60%')); assert.ok(labels.includes('Queasiness'));
-  assert.ok(labels.includes(options.controls), 'The playable eating control appears beside its meters.');
+  assert.ok(labels.includes('Kept down 4 / 8') && labels.includes('THROAT 2 / 2'));
+  assert.ok(labels.includes('Throat full. Wait for a gulp.'));
+  assert.ok(labels.includes('Tap E for a bite · hold to keep eating'));
   const labelPositions = calls.filter(call => call[0] === 'fillText');
   assert.ok(labelPositions.every(call => call[2] >= 0 && call[2] < width && call[3] > 0 && call[3] < height),
     'Desktop and portrait meters stay inside the viewport.');
+  const bitePositions = trace => trace.filter(([kind, , , w, h]) => kind === 'fillRect' && w === 3 && h === 2)
+    .map(([, x]) => x);
+  const moving = drawingFixture();
+  drawStiltonMeter(moving.context, { ...options, meal: { ...options.meal, swallowProgress: 0.75 } });
+  const startBites = bitePositions(calls), laterBites = bitePositions(moving.calls);
+  assert.equal(startBites.length, 2);
+  assert.ok(laterBites.every((x, index) => x > startBites[index]), 'The queued cheese visibly travels toward the stomach.');
+  const fresh = drawingFixture();
+  drawStiltonMeter(fresh.context, { ...options, meal: { ...options.meal, queuedBites: 1,
+    swallowProgress: 0, swallowFromMouth: true } });
+  assert.ok(bitePositions(fresh.calls)[0] < startBites[1], 'An empty throat shows the first bite at the mouth.');
+  const gag = drawingFixture();
+  drawStiltonMeter(gag.context, { ...options, meal: { ...options.meal, queuedBites: 3, gagProgress: 0.5 } });
+  assert.equal(bitePositions(gag.calls).length, 3, 'The excess bite remains visible during the gag warning.');
+  assert.ok(gag.textDraws.some(({ text }) => text === 'Gagging! Release E now.'));
   for (const [remaining, displayed] of [[10, '10'], [9.999, '10'], [2.25, '3'], [1.001, '2'], [0.001, '1'], [0, '0']]) {
     const countdown = drawingFixture();
     countdown.context.textBaseline = 'middle';
@@ -352,6 +368,7 @@ try {
   const audio = createStiltonAudio({ fetchAudio });
   assert.equal(contexts.length, 0, 'Constructing the game must not create an audio context.');
   assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.meow(), false); assert.equal(audio.gurgle(), false);
+  assert.equal(audio.gag(), false);
   assert.equal(contexts.length, 0, 'Automatic sounds cannot queue before the first trusted gesture.');
   await Promise.all([audio.unlock(), audio.unlock()]);
   assert.equal(contexts.length, 1); assert.equal(fetches, 3); assert.equal(decodes, 3,
@@ -375,6 +392,13 @@ try {
   assert.ok(gurgleSources.some(node => node.type === 'triangle'), 'Eating has its own gurgling voice.');
   for (const source of gurgleSources) source.onended();
   assert.equal(audio.activeCount, 0, 'Natural sound completion releases its nodes.');
+  const beforeGag = nodes.length;
+  assert.equal(audio.gag(), true);
+  const gag = nodes.slice(beforeGag).find(node => node.kind === 'oscillator');
+  assert.equal(gag.type, 'sawtooth', 'The warning has a distinct strained squeak.');
+  assert.deepEqual(gag.stops, [[10 + STILTON_SOUND.gagDuration]]);
+  audio.stop();
+  assert.equal(audio.activeCount, 0, 'Pausing also stops the gag warning immediately.');
   const beforeToot=nodes.length;
   assert.equal(audio.toot(), true);
   const tootNodes=nodes.slice(beforeToot), tootSource=tootNodes.find(node=>node.kind==='recording');
@@ -394,6 +418,7 @@ try {
   assert.equal(audio.fart(), true); audio.setMuted(true);
   assert.equal(audio.activeCount, 0); assert.equal(audio.muted, true);
   assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.meow(), false); assert.equal(audio.gurgle(), false);
+  assert.equal(audio.gag(), false);
   audio.setMuted(false); contexts[0].state = 'suspended';
   const previousNodeCount = nodes.length;
   assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.meow(), false); assert.equal(audio.gurgle(), false);
@@ -442,10 +467,11 @@ try {
   assert.equal(game.run('stiltonFarts'), 1, 'An emitted fart starts exactly one sound.');
   assert.deepEqual(game.json('state.legoChapter.fog.at(-1)'), { x: 317, y: 629, age: 0, duration: 3.2, radius: 240 },
     'The effect records its actual emission position, separately from later player movement.');
-  game.run("state.legoChapter.phase='eat';state.legoChapter.progress=.6;state.legoChapter.strain=.2;draw()");
+  game.run("Object.assign(state.legoChapter,{phase:'eat',progress:.5,swallowedBites:4,queuedBites:2,swallowRemaining:.5});draw()");
   const sceneLabels = fixture.calls.filter(call => call[0] === 'fillText').map(call => call[1]);
   assert.ok(sceneLabels.includes("GRANDPA'S HAMPER"), 'The actual scene draws the chapter hamper.');
-  assert.ok(sceneLabels.includes('Stomach 60%'), 'The actual scene draws the active stomach meter.');
+  assert.ok(sceneLabels.includes('Kept down 4 / 8') && sceneLabels.includes('THROAT 2 / 2'),
+    'The actual scene draws the active digestive tract and swallowed-bite count.');
   assert.ok(sceneLabels.join('').includes('KABOOM!'), 'The actual mega-fart scene renders its comic burst.');
   assert.ok(fixture.gradients.some(gradient => gradient.kind === 'createRadialGradient'), 'The actual scene draws emitted smoke.');
   fixture.textDraws.length = 0;
@@ -487,4 +513,4 @@ assert.match(visibilityHook, /if \(document\.hidden\)[\s\S]*stiltonAudio\.stop\(
 assert.match(visibilityHook, /addEventListener\?\.\('visibilitychange', onGameVisibilityChange\)/,
   'The browser visibility event must use the tested pause handler.');
 assert.match(gameSource, /onPause:\s*pauseForStory/, 'Story editor and preview pauses use the tested sound-stop callback.');
-console.log('Stilton presentation PASS: responsive green-blue stomach and controls, prominent ten-second automatic countdown with ceil/urgency and paused redraws, hamper retry cue, animated blue scent wafts along an immutable route, circular expanding/fading smoke at the real origin; real CC0 WAV decode/play, loading/retry, no synthetic fart, gurgle, completion, stop, mute/dispose; production panel/Controls/editor/blur/restart/hidden sound hooks.');
+console.log('Stilton presentation PASS: responsive digestive tract with traveling bites, green-blue stomach, chew controls and gag warning; prominent automatic countdown, hamper retry cue, scent and fart effects; real CC0 WAVs, synthesized gurgle and squeak, pause/mute/disposal and gameplay sound hooks.');

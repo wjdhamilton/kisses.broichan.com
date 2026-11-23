@@ -19,7 +19,10 @@ export function mountGameInput(runtime) {
     if (event.key.toLowerCase() === runtime.stiltonEatKey && controlsPanel.hidden) {
       if (runtime.state.legoChapter?.phase === 'eat') {
         event.preventDefault();
-        if (!event.repeat) heldKeys.add(runtime.stiltonEatKey);
+        if (!event.repeat && !heldKeys.has(runtime.stiltonEatKey)) {
+          heldKeys.add(runtime.stiltonEatKey);
+          runtime.takeStiltonBite();
+        }
       }
       return;
     }

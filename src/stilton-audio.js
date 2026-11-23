@@ -1,4 +1,4 @@
-// Real CC0 mega-fart, toot and startled-cat recordings, with synthesized gurgles.
+// Real CC0 mega-fart, toot and startled-cat recordings, with synthesized swallowing cues.
 // No context is created before unlock(); loading never replays missed sounds.
 export const STILTON_SOUND = Object.freeze({ fartDuration: 0.5, fartVolume: 0.92,
   fartUrl: new URL('../assets/audio/stilton-fart.wav?v=1-real-recording', import.meta.url).href,
@@ -6,7 +6,7 @@ export const STILTON_SOUND = Object.freeze({ fartDuration: 0.5, fartVolume: 0.92
   tootUrl: new URL('../assets/audio/broichan-toot.wav?v=1-real-recording', import.meta.url).href,
   meowDuration: 1.325, meowVolume: 0.82,
   meowUrl: new URL('../assets/audio/cat-fart-meow.wav?v=1-real-recording', import.meta.url).href,
-  gurgleDuration: 0.52, gurgleVolume: 0.2 });
+  gurgleDuration: 0.52, gurgleVolume: 0.2, gagDuration: 0.24, gagVolume: 0.19 });
 
 export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) } = {}) {
   let context = null, muted = false;
@@ -116,6 +116,25 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
     } catch { release(entry); return false; }
   }
 
+  function gag() {
+    const { gagDuration: duration, gagVolume: volume } = STILTON_SOUND;
+    const entry = sound(duration, volume);
+    if (!entry) return false;
+    try {
+      const now = context.currentTime;
+      const squeak = entry.source(context.createOscillator());
+      const filter = entry.keep(context.createBiquadFilter());
+      squeak.type = 'sawtooth';
+      squeak.frequency.setValueAtTime(330, now);
+      squeak.frequency.exponentialRampToValueAtTime(770, now + 0.07);
+      squeak.frequency.exponentialRampToValueAtTime(295, now + duration);
+      filter.type = 'lowpass'; filter.frequency.value = 1150; filter.Q.value = 1.4;
+      squeak.connect(filter).connect(entry.output);
+      squeak.start(now); squeak.stop(now + duration);
+      return true;
+    } catch { release(entry); return false; }
+  }
+
   function dispose() {
     stop();
     const previous = context; context = null;
@@ -131,7 +150,7 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
     return played;
   }
 
-  return { unlock, fart: () => playRecording('fart'), toot: () => playRecording('toot'), meow, gurgle, stop, dispose,
+  return { unlock, fart: () => playRecording('fart'), toot: () => playRecording('toot'), meow, gurgle, gag, stop, dispose,
     setMuted(value) { muted = Boolean(value); if (muted) stop(); },
     get muted() { return muted; }, get activeCount() { return active.size; } };
 }

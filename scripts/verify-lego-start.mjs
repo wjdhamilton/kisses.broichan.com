@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { gameHarness } from './lib/game-harness.mjs';
 import { gasTouchesGirl } from '../src/girls-encounter.js';
 import { LEGO_STILTON_STORY_CONTENT } from '../src/lego-stilton-story.js';
+import { LEGO_STILTON_CONFIG } from '../src/lego-stilton.js';
 
 // Fixed expectations for the accepted revised writing. The mutable saved plan
 // stays independent: later editor autosaves must not alter or fail this game.
@@ -337,20 +338,22 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.story.active.taskId'), 'lego-eat');
   game.advance(.25, fps); game.keyUp('e');
   assert.equal(game.run('state.legoChapter.progress'), 0, 'E cannot start eating during the lead-in or panel.');
+  assert.equal(game.run('state.legoChapter.queuedBites'), 0, 'E cannot queue a bite behind a story panel.');
   assert.deepEqual(readEveryPanel(game, fps), expectedIntros['lego-eat'].map(panel => ({
     ...panel, taskId: 'lego-eat', beat: 'intro',
   })), 'Hamper discovery plays only the authored Stilton intro.');
   assert.equal(game.run('state.story.seen.includes("lego-eat:intro")'), true);
   assert.equal(game.run('state.legoChapter.phase'), 'eat', 'Acknowledging the introduction cannot eat the cheese.');
   assert.equal(game.run('state.legoChapter.progress'), 0, 'The challenge requires real eating input.');
-  let eating = false;
-  for (let frame = 0; frame < 40 * fps && game.run("state.legoChapter.phase==='eat'"); frame++) {
-    const strain = game.run('state.legoChapter.strain');
-    if (!eating && strain < .28) { game.key('e'); eating = true; }
-    if (eating && strain > .6) { game.keyUp('e'); eating = false; }
-    game.advance(1 / fps, fps);
+  const { bitesTotal, swallowSeconds } = LEGO_STILTON_CONFIG;
+  for (let swallowed = 0; swallowed < bitesTotal; swallowed++) {
+    press(game, 'e');
+    assert.equal(game.run('state.legoChapter.queuedBites'), 1, 'A tap queues a real bite even before the next frame.');
+    assert.equal(game.run('state.legoChapter.progress'), swallowed / bitesTotal,
+      'Taking a bite cannot fill the stomach before the swallow.');
+    assert.equal(game.run('state.legoChapter.returnRemaining'), 0, 'The countdown cannot start while a mouthful is still in the throat.');
+    game.until(`state.legoChapter.swallowedBites===${swallowed + 1}`, swallowSeconds + .1, fps);
   }
-  game.keyUp('e');
   assert.equal(game.run('state.legoChapter.phase'), 'return');
   assert.equal(game.run('LEGO_STILTON_CONFIG.returnSeconds'), 10);
   assert.equal(game.run('state.legoChapter.returnRemaining'), 10, 'Eating starts the requested ten-second return countdown.');

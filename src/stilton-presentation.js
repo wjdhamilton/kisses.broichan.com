@@ -290,16 +290,9 @@ function stomachPath(context, x, y) {
   context.closePath();
 }
 
-export function drawStiltonMeter(context, { width, height, phase = 'eating', progress = 0, strain = 0,
-  remaining = null, message = '', controls = '', time = 0, visible = true }) {
-  if (!visible) return;
-  const boxWidth = Math.min(280, width - 20), boxHeight = 144;
-  const x = width - boxWidth - 10, y = Math.max(10, Math.min(58, height - boxHeight - 10));
-  context.save();
-  roundedBox(context, x, y, boxWidth, boxHeight);
-  context.fillStyle = 'rgba(16,33,31,0.94)'; context.fill();
-  context.strokeStyle = '#739d7f'; context.lineWidth = 1.5; context.stroke();
-  const sx = x + 10, sy = y + 31;
+function drawStiltonStomach(context, x, y, progress, time, size = 1) {
+  context.save(); context.translate(x, y); context.scale(size, size);
+  const sx = 0, sy = 0;
   stomachPath(context, sx, sy); context.fillStyle = '#314340'; context.fill();
   context.save(); context.clip();
   const level = sy + 66 * (1 - clamp(progress));
@@ -318,6 +311,93 @@ export function drawStiltonMeter(context, { width, height, phase = 'eating', pro
   }
   context.restore();
   stomachPath(context, sx, sy); context.strokeStyle = '#c5e4ce'; context.lineWidth = 2; context.stroke();
+  context.restore();
+}
+
+function drawCheeseBite(context, x, y, gagging) {
+  context.fillStyle = gagging ? '#ffb780' : '#f5dfa0';
+  context.strokeStyle = '#3a342a'; context.lineWidth = 1.5;
+  context.beginPath(); context.moveTo(x - 8, y - 5);
+  context.lineTo(x + 8, y - 7); context.lineTo(x + 7, y + 6);
+  context.lineTo(x - 6, y + 7); context.closePath(); context.fill(); context.stroke();
+  context.fillStyle = '#669794';
+  context.fillRect(x - 3, y, 3, 2); context.fillRect(x + 3, y - 4, 2, 3);
+}
+
+function drawStiltonEating(context, { width, height, progress, meal, eatKey, time }) {
+  const boxWidth = Math.min(490, width - 20), boxHeight = 144;
+  const x = (width - boxWidth) / 2, y = Math.max(10, Math.min(58, height - boxHeight - 10));
+  const { queuedBites, swallowedBites, bitesTotal, throatCapacity, swallowProgress, swallowFromMouth, gagProgress } = meal;
+  const gagging = queuedBites > throatCapacity;
+  const outline = gagging ? '#ffa575' : '#739d7f';
+  context.save();
+  roundedBox(context, x, y, boxWidth, boxHeight);
+  context.fillStyle = 'rgba(16,33,31,0.97)'; context.fill();
+  context.strokeStyle = outline; context.lineWidth = gagging ? 2 : 1.5; context.stroke();
+  context.textBaseline = 'alphabetic'; context.textAlign = 'left';
+  context.fillStyle = '#e4f1d0'; context.font = '800 13px system-ui, sans-serif';
+  context.fillText('STINKY STILTON', x + 12, y + 20, boxWidth * 0.48 - 12);
+  context.textAlign = 'right'; context.fillStyle = '#b9ebd6';
+  context.fillText(`Kept down ${swallowedBites} / ${bitesTotal}`, x + boxWidth - 12, y + 20, boxWidth * 0.52 - 12);
+
+  const mouthX = x + 34, mouthY = y + 55;
+  const stomachSize = 0.91, stomachX = x + boxWidth - 75, stomachY = y + 36;
+  const throatStart = mouthX + 7, throatEnd = stomachX + 31 * stomachSize;
+  context.lineCap = 'round';
+  context.beginPath(); context.moveTo(throatStart, mouthY);
+  context.quadraticCurveTo((throatStart + throatEnd) / 2, mouthY, throatEnd, stomachY + 9);
+  context.strokeStyle = gagging ? '#b16150' : '#739d7f'; context.lineWidth = 26; context.stroke();
+  context.strokeStyle = gagging ? '#513536' : '#354c45'; context.lineWidth = 22; context.stroke();
+  context.beginPath(); context.ellipse(mouthX, mouthY, 18, 12, 0, 0, Math.PI * 2);
+  context.fillStyle = '#402e34'; context.fill();
+  context.strokeStyle = gagging ? '#ef9874' : '#c1898c'; context.lineWidth = 2; context.stroke();
+  drawStiltonStomach(context, stomachX, stomachY, progress, time, stomachSize);
+
+  const advance = clamp(swallowProgress);
+  const start = swallowFromMouth ? 0 : 0.66;
+  const front = Math.max(start + (1 - start) * advance, 0.16 * (queuedBites - 1));
+  const spacing = Math.min(0.33, front / Math.max(1, queuedBites - 1));
+  // The leading bite moves into the stomach. The queued bites move up to
+  // take its place, so the next swallow begins where the old queue ended.
+  for (let index = 0; index < queuedBites; index++) {
+    const fraction = clamp(front - index * spacing);
+    const bx = throatStart + (throatEnd - throatStart) * fraction;
+    const by = (1 - fraction ** 2) * mouthY + fraction ** 2 * (stomachY + 9);
+    drawCheeseBite(context, bx, by, gagging && index === throatCapacity);
+  }
+
+  context.textAlign = 'left'; context.font = '700 10px system-ui, sans-serif';
+  context.fillStyle = gagging ? '#ffa575' : '#b8d8c9';
+  context.fillText(`THROAT ${queuedBites} / ${throatCapacity}`, throatStart, y + 87, boxWidth - 130);
+  if (gagging) {
+    const trackWidth = boxWidth - 138;
+    context.fillStyle = '#563a38'; context.fillRect(throatStart, y + 93, trackWidth, 5);
+    context.fillStyle = '#ffa575'; context.fillRect(throatStart, y + 93, trackWidth * clamp(gagProgress), 5);
+  }
+  context.fillStyle = gagging ? '#ffd1a8' : '#e9eddf';
+  context.font = '700 12px system-ui, sans-serif';
+  const message = gagging ? `Gagging! Release ${eatKey} now.` : queuedBites >= throatCapacity
+    ? 'Throat full. Wait for a gulp.' : queuedBites ? 'Swallowing…' : 'Ready for a bite.';
+  context.fillText(message, x + 12, y + 114, boxWidth - 24);
+  context.fillStyle = '#b8d8c9'; context.font = '600 11px system-ui, sans-serif';
+  context.fillText(`Tap ${eatKey} for a bite · hold to keep eating`, x + 12, y + 132, boxWidth - 24);
+  context.restore();
+}
+
+export function drawStiltonMeter(context, { width, height, phase = 'return', progress = 0,
+  remaining = null, message = '', controls = '', time = 0, visible = true, meal, eatKey = 'E' }) {
+  if (!visible) return;
+  if (phase === 'eat' && meal) {
+    drawStiltonEating(context, { width, height, progress, meal, eatKey, time });
+    return;
+  }
+  const boxWidth = Math.min(280, width - 20), boxHeight = 144;
+  const x = width - boxWidth - 10, y = Math.max(10, Math.min(58, height - boxHeight - 10));
+  context.save();
+  roundedBox(context, x, y, boxWidth, boxHeight);
+  context.fillStyle = 'rgba(16,33,31,0.94)'; context.fill();
+  context.strokeStyle = '#739d7f'; context.lineWidth = 1.5; context.stroke();
+  drawStiltonStomach(context, x + 10, y + 31, progress, time);
   context.textBaseline = 'alphabetic'; context.textAlign = 'left';
   context.fillStyle = '#e4f1d0'; context.font = '800 13px system-ui, sans-serif';
   context.fillText('STINKY STILTON', x + 12, y + 20, boxWidth - 24);
@@ -337,13 +417,9 @@ export function drawStiltonMeter(context, { width, height, phase = 'eating', pro
   } else {
     context.fillStyle = '#b9ebd6'; context.font = '700 12px system-ui, sans-serif';
     context.fillText(`Stomach ${Math.round(clamp(progress) * 100)}%`, tx, y + 43, tw);
-    context.fillStyle = '#c4d6ce'; context.fillText('Queasiness', tx, y + 63, tw);
-    context.fillStyle = '#354c45'; context.fillRect(tx, y + 70, tw, 9);
-    context.fillStyle = strain >= 0.75 ? '#eea45b' : '#8fc79c';
-    context.fillRect(tx, y + 70, tw * clamp(strain), 9);
   }
   context.fillStyle = '#e9eddf'; context.font = '700 11px system-ui, sans-serif';
-  context.fillText(message || (phase === 'eating' ? 'Eat slowly. Keep it down!' : 'Get back to the Reading Room!'),
+  context.fillText(message || 'Get back to the Reading Room!',
     x + 12, y + 112, boxWidth - 24);
   context.fillStyle = '#b8d8c9'; context.font = '600 10px system-ui, sans-serif';
   context.fillText(controls, x + 12, y + 131, boxWidth - 24);

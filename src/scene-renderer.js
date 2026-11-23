@@ -1,6 +1,6 @@
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
-  drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=17-vivid-scent';
-import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=16-lego-return';
+  drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=18-swallowing-game';
+import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=18-swallowing-game';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=2-character-fart';
 import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
@@ -759,14 +759,23 @@ export function createSceneRenderer(runtime) {
     drawOverlay(metrics);
     if (state.legoChapter && ['eat', 'return', 'retry', 'departing'].includes(state.legoChapter.phase)) {
       const chapter = state.legoChapter;
+      const { bitesTotal, throatCapacity, swallowSeconds, gagSeconds, eatKey } = LEGO_STILTON_CONFIG;
+      const meal = chapter.phase === 'eat' ? {
+        queuedBites: chapter.queuedBites,
+        swallowedBites: chapter.swallowedBites,
+        bitesTotal,
+        throatCapacity,
+        swallowProgress: 1 - chapter.swallowRemaining / swallowSeconds,
+        swallowFromMouth: chapter.swallowFromMouth,
+        gagProgress: chapter.gagElapsed / gagSeconds,
+      } : null;
       context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
       drawStiltonMeter(context, { ...metrics, phase: chapter.phase, progress: chapter.progress,
-        strain: chapter.strain, time: state.animationTime,
+        meal, eatKey: eatKey.toUpperCase(), time: state.animationTime,
         remaining: chapter.phase === 'return' ? chapter.returnRemaining : null,
-        message: chapter.phase === 'eat' ? 'Eat slowly. Keep it down!' : chapter.phase === 'retry'
+        message: chapter.phase === 'retry'
           ? 'C at the hamper · try again' : chapter.waiting ? 'Waiting and wagging…' : 'Back to the girls!',
-        controls: chapter.phase === 'eat' ? `Hold ${LEGO_STILTON_CONFIG.eatKey.toUpperCase()} · eat / release · settle stomach`
-          : chapter.fartUnlocked ? 'F unlocked · T + WASD to sweep' : 'The first fart is automatic · F locked' });
+        controls: chapter.fartUnlocked ? 'F unlocked · T + WASD to sweep' : 'The first fart is automatic · F locked' });
       if (chapter.phase === 'return') drawStiltonFinalCountdown(context, { ...metrics, remaining: chapter.returnRemaining });
     }
   }

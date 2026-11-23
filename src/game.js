@@ -4,9 +4,9 @@ import { reactHouseholdToFart } from './household-fart.js?v=8-julia-lego-seat';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=61-lego-return';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=63-swallowing-game';
 import { createGameHud } from './game-hud.js?v=42-julia-lego-seat';
-import { mountGameInput } from './game-input.js?v=8-billow-reset';
+import { mountGameInput } from './game-input.js?v=9-swallowing-game';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=115-character-fart";
 import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=116-f05-collision";
@@ -42,9 +42,10 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=8-stilton-followups';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
-import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=16-lego-return';
+import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, takeStiltonBite,
+  updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=18-swallowing-game';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=11-stilton-panel';
-import { createStiltonAudio } from './stilton-audio.js?v=4-cat-meow';
+import { createStiltonAudio } from './stilton-audio.js?v=5-swallowing-game';
 import { mountStoryUI } from './story-ui.js?v=15-story-delay';
 import { createLornaHousehold } from "./lorna-household.js?v=4-f05-collision";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=6-character-fart";
@@ -156,7 +157,10 @@ const storyStore = createStoryStore(placementStorage);
 // by the mission state machine or live story progression.
 const storyPlanStore = createStoryPlanStore(placementStorage, { legacyContent: storyStore.draft });
 let storyUI = null;
-const missionStartRank = scenario ? 0 : ['rug', 'furniture', 'lego', 'stealth', 'hoover'].indexOf(query.get('stage')) + 1;
+const requestedStage = query.get('stage');
+const startAtStilton = !scenario && requestedStage === 'stilton';
+const missionStartRank = scenario ? 0 : ['rug', 'furniture', 'lego', 'stealth', 'hoover']
+  .indexOf(startAtStilton ? 'lego' : requestedStage) + 1;
 const hasFocusedGirlsObjectives = scenario === 'girls' || scenario === 'cats';
 const hasLivingRoomMission = !scenario || scenario === 'living-room';
 const hasBedroomStealth = !scenario || scenario === 'stealth';
@@ -1664,7 +1668,7 @@ function startSelectedMission() {
   if (!missionStartRank) return;
   state.status = 'playing';
   state.cameraCue = null;
-  const { james, girls, family, livingRoomMission: mission } = state;
+  const { james, girls, family, legoChapter, livingRoomMission: mission } = state;
   if (mission) {
     mission.events = []; mission.currentSubtaskId = null;
     mission.furnitureWorkStarted = false;
@@ -1705,19 +1709,37 @@ function startSelectedMission() {
     Object.assign(item, { state: 'stored', ownerId: null, position: { x: family.pa.x, y: family.pa.y } });
   }
   updateMission(0);
-  const preferred = missionStartRank === 3 ? girls.config.playerSpawn
+  const hamper = legoChapter?.hamper;
+  const preferred = startAtStilton ? { x: hamper.x - 40, y: hamper.y }
+    : missionStartRank === 3 ? girls.config.playerSpawn
     : missionStartRank === 4 ? { x: family.pa.x, y: family.pa.y + 60 }
       : missionStartRank === 5 ? activeLevel.qaSpawns.kitchen : state.player;
-  const spawn = nearbyClearPoint(preferred, point => canStandAt(point.x, point.y, state.player.radius));
+  const spawn = nearbyClearPoint(preferred, point => canStandAt(point.x, point.y, state.player.radius)
+    && (!startAtStilton || canSearchHamper(legoChapter, point, { clear: !isSightBlocked(point, hamper, solids) })));
   if (!spawn) throw new Error('No clear starting point for the selected level.');
   Object.assign(state.player, spawn, { facing: missionStartRank === 3 ? { ...girls.config.playerFacing } : { x: 0, y: -1 } });
-  if (missionStartRank === 3) updateLegoGameplay(0);
+  if (missionStartRank === 3 && !startAtStilton) updateLegoGameplay(0);
   state.camera = clonePoint(spawn); state.cameraStart = clonePoint(spawn);
   const pressure = toleranceForState({ remainingItems: remainingObjectives(),
     originalItems: state.originalItemCount + 1 + state.furnitureRestoration.jobs.length,
     originalTime: state.originalTime, failureThreshold: state.toleranceThreshold,
     fullLoadSeconds: state.toleranceFullLoadSeconds, currentTolerance: state.tolerance, elapsedSeconds: 0 });
   state.toleranceDrainRate = pressure.drainRate;
+  if (startAtStilton) {
+    const dx = hamper.x - spawn.x, dy = hamper.y - spawn.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance > 0) state.player.facing = { x: dx / distance, y: dy / distance };
+    // The shortcut begins at discovery. Acknowledge its story introduction
+    // silently so the challenge is ready, while later beats use normal events.
+    legoChapter.phase = 'find';
+    searchStiltonHamper(legoChapter, state.player, { onMessage: setMessage });
+    if (storyEnabled) {
+      const content = playableStoryContent();
+      syncStoryTask(state.story, 'lego', content, { silent: true });
+      syncStoryEvents(state.story, legoChapter.events, content, { silent: true });
+    }
+    return;
+  }
   setMessage(['', 'Clear the rug.', 'The rug is clear. Catch Master’s eye to get the furniture sorted.',
     'The girls have got the Lego out. Clear the play area and sweep it into its tub.',
     'Grandma and Grandmaster Pa are here. Catch Grandmaster Pa’s eye to begin the bedroom retrieval.',
@@ -2622,9 +2644,12 @@ function dropCarriedItem() {
 }
 
 function playerVisualPose() {
-  if (state.legoChapter?.phase === 'eat') return { kind: 'sniff', amount: 1,
-    sniff: heldKeys.has(LEGO_STILTON_CONFIG.eatKey) ? Math.sin(state.animationTime * 18) : 0,
-    eating: heldKeys.has(LEGO_STILTON_CONFIG.eatKey) };
+  if (state.legoChapter?.phase === 'eat') {
+    const bites = state.legoChapter.queuedBites;
+    const gagging = bites > LEGO_STILTON_CONFIG.throatCapacity;
+    return { kind: 'sniff', amount: 1,
+      sniff: bites ? Math.sin(state.animationTime * (gagging ? 28 : 18)) * (gagging ? 2 : 1) : 0 };
+  }
   if (stiltonCleanupActive()) {
     const retching = state.legoChapter.spill.retchRemaining > 0;
     return { kind: 'sniff', amount: 1,
@@ -2971,7 +2996,7 @@ function updateLegoGameplay(dt) {
     besideGirls: nearLego && reachable.some(girl => blockerIds.has(girl.id)
       && Math.hypot(girl.x - state.player.x, girl.y - state.player.y) <= LEGO_STILTON_CONFIG.waitDistance),
     remainingLego: legoRemaining(state.girls), blockers,
-    onGurgle: strength => stiltonAudio.gurgle(strength), onMessage: setMessage,
+    onGurgle: stiltonAudio.gurgle, onGag: stiltonAudio.gag, onMessage: setMessage,
     onAutomaticFart: () => {
       // Expiry always sounds and blooms at his real position, even on a miss.
       // No teleport, F press, item drop or panel can trigger this first fart.
@@ -3744,6 +3769,7 @@ mountGameInput({
   endMovementPress, cancelCharacterAction, setCameraZoom, clearMovementKeys,
   cancelTapSteps, choir, broichanCall, toggleCharacterSound, toggleDebugTimer,
   stiltonAudio, stiltonEatKey: LEGO_STILTON_CONFIG.eatKey,
+  takeStiltonBite: () => takeStiltonBite(state.legoChapter, stiltonAudio.gag),
   saveTuning, updateHud, setJamesToleranceSeconds, setLornaEnabled, requestMissionHint,
   get state() { return state; },
   get editingFurniture() { return editingFurniture; },

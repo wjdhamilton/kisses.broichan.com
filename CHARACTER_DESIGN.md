@@ -1,5 +1,7 @@
 # Kisses — agreed character and behaviour design
 
+- **Stinky Stilton swallowing prototype, 23 November 2026.** Tap E for one bite or hold it for a bite every 0.32 seconds. Mouthfuls travel down the throat one at a time and take 0.85 seconds each to reach the stomach. The first two fit safely. A third triggers a gag and blocks swallowing while E is held. Let go to allow a gulp, or keep holding through 0.55 seconds of gagging and Broichan retches up the queued bites. Lick up the puddle with C, then sniff the hamper again to finish. The green-blue stomach keeps the bites he has already swallowed. The eighth gulp starts the existing ten-second return. A missed fart requires a fresh helping. The provisional 35-second eating limit starts on the first bite of each attempt. From H, choose Stinky Stilton under Jump to a level to start beside the hamper in the eating game.
+
 - **Stilton introduction, 23 November 2026.** The shove brings up the revised refusal with “Hold C to sniff.” Finding the hamper opens the single authored “The Stinky Stilton” introduction after the one-second pause. Continue to start playing the eating challenge. This replaces the earlier “Hamper found!” panel.
 
 - **Julia’s Lego seat, 23 November 2026.** Julia walks to the marked spot just north of Dusky’s chair when the girls gather for Lego. The Lego shortcut starts her there. This leaves the east side open for a shove toward the passage. The girls still use checked approaches, grips and releases.

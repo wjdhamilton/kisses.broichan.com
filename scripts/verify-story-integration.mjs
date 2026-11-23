@@ -180,10 +180,14 @@ for (const fps of [30, 60, 120]) {
 
   const stilton = await gameHarness('?stage=lego', { storyPanels: true });
   dismiss(stilton);
-  stilton.run(`Object.assign(state.legoChapter,{phase:'eat',currentSubtaskId:'lego-eat',progress:.999})`);
+  stilton.run(`{
+    const total=LEGO_STILTON_CONFIG.bitesTotal;
+    Object.assign(state.legoChapter,{phase:'eat',currentSubtaskId:'lego-eat',swallowedBites:total-1,progress:(total-1)/total});
+  }`);
   stilton.key('e');
-  stilton.advance(1 / fps, fps);
   stilton.keyUp('e');
+  assert.equal(stilton.run('state.legoChapter.phase'), 'eat', 'The last bite is still in his throat.');
+  stilton.until("state.legoChapter.phase==='return'", 2, fps);
   assert.equal(stilton.run('state.legoChapter.phase'), 'return');
   assert.equal(stilton.run('state.story.active'), null, 'Finishing the last bite triggers a lead-in.');
   stilton.advance(1, fps);
