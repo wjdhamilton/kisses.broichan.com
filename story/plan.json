@@ -95,7 +95,7 @@
         {
           "id": "kitty-interference",
           "label": "Keep the furniture work moving",
-          "objective": "Helo to tidy up and stop Master getting distracted",
+          "objective": "Help to tidy up and stop Master getting distracted",
           "when": "While Master restores the furniture.",
           "doneWhen": "When the South wing is tidy",
           "notes": "Idea to settle: the kitties could interfere and Broichan could organise Lucy to collect each one, perhaps using different tricks to get her attention. These details are suggestions, not implemented requirements or a new game sequence.",
@@ -147,15 +147,7 @@
         "A nasty smell clears the play circle. His tail can sweep the blocks into the tub.",
         "Face the girls and press F. Then hold T with WASD to back up tail-first, touching each block with the wagging tail."
       ],
-      "intro": [
-        {
-          "id": "lego-intro",
-          "title": "Clear the Lego",
-          "speaker": "",
-          "text": "Oh no!! The girls have tipped all their lego out in the Reading Room. Go and put it away!",
-          "artwork": "lego"
-        }
-      ],
+      "intro": [],
       "completion": [
         {
           "id": "lego-complete",
@@ -203,38 +195,23 @@
           "objective": "Broichan should go through to the kitchen and find Grandpa's Christmas hamper",
           "when": "After the girls have pushed him off the lego ",
           "doneWhen": "Once he has found the hamper",
-          "notes": "",
+          "notes": "As long as the player is holding down C, a blue scent-waft leading to the hamper (which is in the lobby) appears. If Broichan follows it then the next stage (the eating game) begins. ",
           "gameTaskId": "",
           "hints": [
             "Perhaps your digestive tract could provide a solution?",
             "Go and look in the kitchen for something not-so-delicious",
-            "Go to the kitchen and eat the fancy hand-ladled stilton"
+            "Go to the kitchen and press C to sniff it out"
           ],
           "intro": [
             {
               "id": "intro-3",
               "title": "Need to move the girls",
               "speaker": "",
-              "text": "Well, that was rude! You'll need to find another way to move the girls. ",
-              "artwork": "house"
-            },
-            {
-              "id": "intro-4",
-              "title": "Find the stinky cheese",
-              "speaker": "",
-              "text": "Didn't Mistress say there is something disgusting in the hamper? Press Space to sniff it out!",
+              "text": "Well, that was rude! You'll need to find another way to move the girls. Perhaps your digestive tract could assist? Press C to sniff",
               "artwork": "house"
             }
           ],
-          "completion": [
-            {
-              "id": "completion-5",
-              "title": "Hamper found!",
-              "speaker": "",
-              "text": "There's something dreadful in there. Is it moving about?",
-              "artwork": "house"
-            }
-          ]
+          "completion": []
         },
         {
           "id": "subtask-4",
@@ -251,10 +228,10 @@
           ],
           "intro": [
             {
-              "id": "intro-8",
-              "title": "Stinky Stilton",
+              "id": "intro-1",
+              "title": "The Stinky Stilton",
               "speaker": "",
-              "text": "That's the stuff! Oh, it smells awful. Can you keep it down long enough to generate an apocalyptic trump? Run up to the hamper to find out. ",
+              "text": "That's the stuff! Eat the Stinky Stilton, but try not to be sick - it has to get all the way to your stomach if it's going to work",
               "artwork": "house"
             }
           ],
@@ -285,7 +262,7 @@
           "completion": [
             {
               "id": "completion-9",
-              "title": "That worked",
+              "title": "That worked!",
               "speaker": "",
               "text": "What's more, you might have a few left in you. Press F to fart at will!",
               "artwork": "house"
