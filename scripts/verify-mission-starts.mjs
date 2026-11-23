@@ -46,6 +46,9 @@ for (const fps of [30, 60, 120]) {
       // explicit post-Stilton fixture. verify-lego-start exercises the real
       // menu-start push, kitchen panels, eating and automatic unlock first.
       h.run("Object.assign(state.legoChapter,{phase:'sweep',currentSubtaskId:'lego-sweep',fartUnlocked:true});state.girls.fartUnlocked=true");
+      // Move within directed-toot range of Julia's west-side Lego seat.
+      h.run('Object.assign(state.player,{x:230,y:1790,facing:{x:-1,y:0}})');
+      assert.equal(h.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
       h.key('f'); h.advance(2, fps); h.keyUp('f');
       assert.equal(h.run('girlsBlockingLegoSweep(state.girls)'), 0, 'The Lego start must retain real fart/play-circle behaviour.');
       h.run('for(const block of state.girls.lego)block.tidy=true;updateMission(0)');

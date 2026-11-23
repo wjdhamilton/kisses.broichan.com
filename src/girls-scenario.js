@@ -141,6 +141,12 @@ const houseGirls = Object.freeze({
   lucyRoomDestination: catsQa.lucyRoomDestination,
 });
 
+// The marked spot above the reading chair leaves the east approach to Lego open.
+const juliaLegoSeat = Object.freeze(p(182, 1109));
+const houseLegoReturnRoutes = Object.freeze({ ...returnRoutes,
+  julia: Object.freeze([...returnRoutes.julia.slice(0, -1), juliaLegoSeat]),
+});
+
 export function girlsScenario(position = 'reading') {
   if (position === 'cat-fart') return {
     ...GIRLS_SCENARIOS.reading, id: 'cat-fart', label: 'Fart at a perched cat',
@@ -158,10 +164,17 @@ export function girlsScenario(position = 'reading') {
     };
   }
   if (position === 'houseCats') return houseGirls;
+  if (position === 'houseLego') return {
+    ...houseGirls, returnRoutes: houseLegoReturnRoutes,
+    girls: houseGirls.girls.map(girl => girl.id === 'julia'
+      ? { ...girl, spawn: juliaLegoSeat, facing: facePoint(juliaLegoSeat) } : girl),
+  };
   if (position === 'houseOpening') return {
-    ...houseGirls, legoInitiallyPacked: true, preLegoCuddleSeconds: 3,
+    ...houseGirls, legoInitiallyPacked: true, preLegoCuddleSeconds: 3, returnRoutes: houseLegoReturnRoutes,
     instruction: 'The girls roam and drop household clutter. After the living room is put right, they fetch the Lego.',
-    girls: houseGirls.girls.map(girl => ({ ...girl, initialMode: 'mischief', messDropCount: 1 })),
+    girls: houseGirls.girls.map(girl => ({ ...girl, initialMode: 'mischief', messDropCount: 1,
+      ...(girl.id === 'julia' ? { legoSeat: juliaLegoSeat } : {}),
+    })),
   };
   return GIRLS_SCENARIOS[position] ?? GIRLS_SCENARIOS.reading;
 }

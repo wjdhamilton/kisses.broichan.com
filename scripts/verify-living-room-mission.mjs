@@ -520,6 +520,10 @@ console.log('Opening input PASS: F locked without pose/gas/supply/facing changes
   assert.equal(game.run('state.householdSequence.phase'), 'library');
   assert.equal(game.run('state.girls.girls.every(girl=>girl.mode==="playing")'), true,
     'All girls must physically return to the library before the herald.');
+  assert.equal(game.run(`(() => {
+    const julia=state.girls.girls.find(girl=>girl.id==='julia');
+    return Math.hypot(julia.x-julia.legoSeat.x,julia.y-julia.legoSeat.y)<.01;
+  })()`), true, 'Julia physically reaches the marked Lego seat before tipping.');
   assert.ok(game.run('state.girls.legoStage === "tipping" || state.girls.legoStage === "out"'));
   assert.equal(game.run('state.family.pa.arrived||state.family.grandma.arrived'), false);
   game.run('updateHud()');
@@ -540,7 +544,8 @@ console.log('Opening input PASS: F locked without pose/gas/supply/facing changes
   // Preserve this test's original manual-F/tail/parent contract from an
   // explicit post-Stilton inspection state, without bypassing ordinary input.
   game.run("state.legoChapter.phase='sweep';state.legoChapter.currentSubtaskId='lego-sweep';state.legoChapter.fartUnlocked=true;state.girls.fartUnlocked=true;");
-  game.run('Object.assign(state.player,state.girls.config.playerSpawn,{facing:{...state.girls.config.playerFacing},velocity:{x:0,y:0},action:null})');
+  game.run('Object.assign(state.player,{x:230,y:1790,facing:{x:-1,y:0},velocity:{x:0,y:0},action:null})');
+  assert.equal(game.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
   game.key('f'); game.advance(FART_EMIT_TIME + 0.04); game.keyUp('f');
   assert.equal(game.run('state.girls.girls.every(girl=>girl.mode==="reacting")'), true);
   game.until('girlsBlockingLegoSweep(state.girls)===0', 18);

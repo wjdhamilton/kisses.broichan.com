@@ -75,7 +75,7 @@ function cleanSpill(game, fps, checkPause = false) {
   assert.equal(game.run(`${chapter}.spill.lickRemaining`), spill.lickRemaining, 'Waiting cannot remove the puddle.');
   if (checkPause) {
     const nearby = game.json('({x:state.player.x,y:state.player.y})');
-    game.run(`Object.assign(state.player,activeLevel.qaSpawns.library)`);
+    game.run(`Object.assign(state.player,activeLevel.qaSpawns.kitchen)`);
     game.key('c'); game.advance(.3, fps); game.keyUp('c');
     assert.equal(game.run(`${chapter}.spill.lickRemaining`), spill.lickRemaining, 'Remote C cannot clean a floor puddle.');
     game.run(`Object.assign(state.player,${JSON.stringify(nearby)})`);
@@ -279,7 +279,7 @@ for (const fps of [30, 60, 120]) {
   const approachGame = await gameHarness('?stage=lego');
   approachGame.run("skipStory();state.legoChapter.phase='return';state.legoChapter.returnRemaining=10");
   approachGame.run(`{
-    const candidates=[1770,1780,1790].flatMap(y=>[380,370,360,350].map(x=>({x,y})));
+    const candidates=[1770,1780,1790].flatMap(y=>[380,370,360,350,345,340].map(x=>({x,y})));
     const point=candidates.find(p=>canStandAt(p.x,p.y,state.player.radius)
       &&state.girls.girls.every(g=>g.leftPlayArea||(
         Math.hypot(p.x-g.x,p.y-g.y)<LEGO_STILTON_CONFIG.fartRadius
@@ -293,7 +293,8 @@ for (const fps of [30, 60, 120]) {
     'Entering the Reading Room within the whole group blast radius must not stop Broichan at its far end.');
   const farReturn = approachGame.json('({x:state.player.x,y:state.player.y})');
   const approachTimer = approachGame.run(`${chapter}.returnRemaining`);
-  approachGame.until(`${chapter}.waiting`, 3, fps);
+  // The eastern approach now goes around the shelving to reach the west seats.
+  approachGame.until(`${chapter}.waiting`, 5, fps);
   assert.ok(approachGame.run('state.player.x') < farReturn.x - 20,
     'Broichan walks beside the girls automatically when he reaches their room.');
   assert.ok(approachGame.run('Math.min(...state.girls.girls.filter(g=>!g.leftPlayArea).map(g=>Math.hypot(state.player.x-g.x,state.player.y-g.y)))')
@@ -317,8 +318,9 @@ for (const fps of [30, 60, 120]) {
     Object.assign(state.legoChapter,{phase:'return',returnRemaining:7,progress:1})`);
   assert.equal(northEntry.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
   northEntry.until(`${chapter}.waiting`, 3, fps);
-  assert.ok(northEntry.run('state.player.y') > 1730,
-    'From the actual north approach the dog goes around the shelving to reach the girls.');
+  assert.ok(northEntry.run(`state.player.x < solids.find(solid=>solid.id==='library-north-shelving').x
+    && state.player.y > 1680`),
+    'From the actual north approach the dog takes the west aisle to reach the girls.');
   assert.ok(northEntry.run(`${chapter}.returnRemaining`) > 4,
     'A reachable target beyond the shelving must not use up the countdown searching within the room rectangle.');
 

@@ -391,8 +391,13 @@ for (const fps of [30, 60, 120]) {
       Object.assign(girl,seat.position,{mode:'playing',leftPlayArea:false,reactionRemaining:0,route:[],routeTarget:null});
     }
   }`);
-  clearReadingApproach(game);
-  game.run('state.player.facing={x:1,y:0}');
+  game.run(`{
+    const elizabeth=state.girls.girls.find(girl=>girl.id==='elizabeth');
+    const x=elizabeth.x-29,y=elizabeth.y-4,distance=Math.hypot(29,4);
+    if(!canStandAt(x,y,state.player.radius))throw new Error('The directed toot needs clear floor beside Elizabeth');
+    clearMovementKeys();
+    Object.assign(state.player,{x,y,action:null,velocity:{x:0,y:0},facing:{x:-29/distance,y:-4/distance}});
+  }`);
   const megaCloudsBefore=game.run('state.legoChapter.fog.length');
   press(game, 'f'); game.advance(.37, fps);
   assert.equal(game.run('Boolean(state.girls.gasClouds.at(-1).radial)'), false);

@@ -188,7 +188,7 @@ function gatherForLego(girl, encounter, context) {
   }
   if (['couch-flipping', 'couch-sitting', 'couch-standing-up'].includes(girl.mode)) return;
   if (girl.routeReplanRemaining > 0) return;
-  const route = plannedRoute(context, girl, girl.spawn);
+  const route = plannedRoute(context, girl, girl.legoSeat ?? girl.spawn);
   if (isRoutePending(route)) { waitForGirlRoute(girl, 'lego'); return; }
   clearGirlRouteWait(girl, 'lego');
   if (!route) {

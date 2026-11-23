@@ -34,6 +34,27 @@ function checkBodies(game, previous, fps) {
 }
 
 for (const fps of [30,60,120]) {
+  // Julia's old seat overlapped this approach from the passage. Her marked
+  // seat above the reading chair leaves room to enter and be pushed back out.
+  const eastEntry = { x: 222, y: 1820 };
+  const east = await libraryGame(eastEntry);
+  const seat = east.json(`(() => {
+    const julia = state.girls.girls.find(girl => girl.id==='julia');
+    return { x: julia.x, y: julia.y, clear: canAutonomousStand(julia, julia) };
+  })()`);
+  assert.equal(seat.x, 110);
+  assert.ok(Math.abs(seat.y - 1788.3333333333335) < .001 && seat.clear,
+    'Julia plays at the marked, clear seat west of the Lego and north of the reading chair.');
+  let eastPosition = eastEntry;
+  for (let frame = 0; frame < fps * 3 && east.run("state.legoChapter.phase==='try'"); frame++) {
+    east.advance(1/fps, fps);
+    eastPosition = checkBodies(east, eastPosition, fps);
+  }
+  assert.equal(east.run('state.legoChapter.phase'), 'find');
+  assert.equal(east.run('state.girls.lastPlayCircleRelease?.finished'), true);
+  assert.equal(east.run('state.girls.playCircleIntrusions'), 1);
+  assert.ok(eastPosition.x > eastEntry.x + 8, 'The shove sends Broichan toward the open east passage.');
+
   // Both edges reproduced the alternating blocked-push loop in the applied
   // layout. The south point is just inside the wall's clearance (the HUD
   // rounds it to y1853). Nearby angular openings must result in a real shove.
@@ -62,7 +83,7 @@ for (const fps of [30,60,120]) {
     assert.deepEqual(edge.json('visibleStiltonScent()'), []);
   }
 
-  for (const position of [{ x: 118, y: 1803 }, { x: 151, y: 1883 }, { x: 208, y: 1856 }]) {
+  for (const position of [{ x: 132, y: 1810 }, { x: 151, y: 1883 }, { x: 208, y: 1856 }]) {
     const corner = await libraryGame(position);
     const seats = corner.json('state.girls.girls.map(({id,x,y})=>({id,x,y}))');
     let approached = false, shovedFromSide = false, previous = position;
@@ -100,7 +121,7 @@ for (const fps of [30,60,120]) {
   assert.equal(centre.run('state.girls.lastPlayCircleRelease.finished'), true,
     'A central intrusion needs a real completed shove before the search opens.');
   const searchEvents = centre.json('state.legoChapter.events');
-  centre.run('skipStory();Object.assign(state.player,{x:188,y:1798,velocity:{x:0,y:0}})');
+  centre.run('skipStory();Object.assign(state.player,{x:200,y:1810,velocity:{x:0,y:0}})');
   centre.key('Shift'); centre.key('d'); centre.advance(1/fps,fps);
   assert.ok(centre.run('state.girls.playCirclePush'),
     'Running back into the middle during hamper search must still provoke a push.');
@@ -156,7 +177,7 @@ for (const fps of [30,60,120]) {
   // Elizabeth waiting for over twelve seconds before aborting this real spot.
   const game = await libraryGame({x:150,y:1800});
   game.advance(1/fps,fps);
-  assert.equal(game.run('state.girls.playCirclePush.girlId'), 'elizabeth');
+  assert.equal(game.run('state.girls.playCirclePush.girlId'), 'julia', 'Julia can take this shove from her new seat.');
   let point = game.json('({x:state.player.x,y:state.player.y})');
   let sawPush = false, frames = 0;
   while (game.run('Boolean(state.girls.playCirclePush)') && frames < fps*3) {
@@ -164,12 +185,12 @@ for (const fps of [30,60,120]) {
     sawPush ||= game.run('state.girls.playCirclePush?.phase==="pushing"');
     point = checkBodies(game,point,fps);
     if (game.run('state.girls.playCirclePush?.phase==="pushing"')) {
-      assert.equal(game.run('state.girls.girls.find(girl=>girl.id==="elizabeth").waitingForRoute'),false,
+      assert.equal(game.run('state.girls.girls.find(girl=>girl.id==="julia").waitingForRoute'),false,
         'A moving pusher no longer keeps a stale WAITING label.');
     }
   }
   assert.equal(game.run('Boolean(state.girls.playCirclePush)'), false, 'The nearby approach completes promptly.');
-  assert.equal(sawPush, true, 'Elizabeth must physically reach and push Broichan, rather than merely release a timeout.');
+  assert.equal(sawPush, true, 'Julia physically reaches and pushes Broichan.');
   assert.equal(game.run('state.girls.playCircleMustExit'), false);
   assert.ok(game.run(`Math.hypot(state.player.x-state.girls.playCircle.centre.x,
     state.player.y-state.girls.playCircle.centre.y)>=state.girls.playCircle.radius+state.player.radius`));

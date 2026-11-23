@@ -1,5 +1,5 @@
 import { drawGasTexture } from './gas-texture.js?v=1';
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=67-lego-side-push';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=68-julia-lego-seat';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { addFurniturePath } from './cat-renderer.js?v=14-character-fart';
