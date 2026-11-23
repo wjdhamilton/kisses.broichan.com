@@ -4,7 +4,7 @@ import { reactHouseholdToFart } from './household-fart.js?v=8-julia-lego-seat';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=60-vivid-scent';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=61-lego-return';
 import { createGameHud } from './game-hud.js?v=42-julia-lego-seat';
 import { mountGameInput } from './game-input.js?v=8-billow-reset';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -42,7 +42,7 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=8-stilton-followups';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
-import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=15-wafting-scent';
+import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=16-lego-return';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=11-stilton-panel';
 import { createStiltonAudio } from './stilton-audio.js?v=4-cat-meow';
 import { mountStoryUI } from './story-ui.js?v=15-story-delay';
@@ -2789,21 +2789,31 @@ function stiltonReturnGirls() {
 
 function stiltonReturnTargets(player, room, girls) {
   const candidates = [];
-  const { waitDistance, fartRadius } = LEGO_STILTON_CONFIG;
-  for (const girl of girls) {
-    const angle = Math.atan2(player.y - girl.y, player.x - girl.x);
-    for (let index = 0; index < 12; index++) {
-      const heading = angle + index * Math.PI / 6;
-      const distance = waitDistance - 2;
-      const point = { x: girl.x + Math.cos(heading) * distance, y: girl.y + Math.sin(heading) * distance };
-      if (!pointInsideRect(point, room) || !outsideGuardedLego(point)
-        || !canStandAt(point.x, point.y, player.radius)) continue;
+  const { waitDistance, fartRadius, returnWaitMargin } = LEGO_STILTON_CONFIG;
+  const circle = state.girls.playCircle;
+  if (!circle) return candidates;
+  const { centre, radius } = circle;
+  const angle = Math.atan2(player.y - centre.y, player.x - centre.x);
+  // Sample the clear floor just outside the Lego, where Broichan can wait by
+  // the group and reach every girl with the blast.
+  for (const margin of [4, returnWaitMargin - 4]) {
+    const distance = radius + player.radius + margin;
+    for (let index = 0; index < 24; index++) {
+      const heading = angle + index * Math.PI / 12;
+      const dx = Math.cos(heading), dy = Math.sin(heading);
+      const point = { x: centre.x + dx * distance, y: centre.y + dy * distance };
+      if (!pointInsideRect(point, room) || !canStandAt(point.x, point.y, player.radius)
+        || !girls.some(girl => Math.hypot(point.x - girl.x, point.y - girl.y) <= waitDistance)) continue;
       if (!girls.every(target => Math.hypot(point.x - target.x, point.y - target.y) <= fartRadius + target.radius
         && !isSightBlocked(point, target, solids))) continue;
-      candidates.push(point);
+      // Prefer an open aisle to a spot hemmed in by the circle and furniture.
+      const stepOut = { x: point.x + dx * player.radius * 2, y: point.y + dy * player.radius * 2 };
+      candidates.push({ point, open: canTraverseReturnRoute(point, stepOut),
+        distance: Math.hypot(point.x - player.x, point.y - player.y) });
     }
   }
-  return candidates.sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y));
+  return candidates.sort((a, b) => Number(b.open) - Number(a.open) || a.distance - b.distance)
+    .map(candidate => candidate.point);
 }
 
 function outsideGuardedLego(point) {
@@ -2831,7 +2841,7 @@ function updateStiltonReturnApproach(dt) {
   }
   if (dt <= 0 || chapter.returnRemaining <= 0) return false;
   const girls = stiltonReturnGirls();
-  if (!girls.length) return false;
+  if (!girls.length || !state.girls.playCircle) return false;
   const approach = chapter.returnApproach ??= { target: null, step: null, rejected: [], retry: 0 };
   cancelTapSteps();
   if (player.action) cancelCharacterAction();
@@ -2841,14 +2851,20 @@ function updateStiltonReturnApproach(dt) {
     return true;
   }
   if (!approach.target) {
-    const targets = stiltonReturnTargets(player, room, girls);
-    approach.target = targets.find(point => !approach.rejected.some(rejected =>
+    const targets = stiltonReturnTargets(player, room, girls).filter(point => !approach.rejected.some(rejected =>
       Math.hypot(rejected.x - point.x, rejected.y - point.y) < 8));
+    const { centre, radius } = state.girls.playCircle;
+    const guardedArea = { type: 'circle', ...centre, radius };
+    const direct = targets.find(point => !sweptCircleTouchesSolid(player, point, player.radius, guardedArea)
+      && canTraverseReturnRoute(player, point));
+    approach.target = direct ?? targets[0];
     if (!approach.target) {
       approach.rejected = [];
       approach.retry = LEGO_STILTON_CONFIG.returnRepathSeconds;
       return true;
     }
+    if (direct) approach.step = { routeIndex: 0,
+      returnData: { route: [direct], runSpeed: LEGO_STILTON_CONFIG.returnWalkSpeed } };
   }
   if (!approach.step) {
     const solved = requestActorRoute(player, approach.target, {
@@ -2933,6 +2949,9 @@ function updateLegoGameplay(dt) {
     return;
   }
   const inRoom = pointInsideRect(state.player, readingRoomRect());
+  const circle = state.girls.playCircle;
+  const nearLego = circle && Math.hypot(state.player.x - circle.centre.x, state.player.y - circle.centre.y)
+    <= circle.radius + state.player.radius + LEGO_STILTON_CONFIG.returnWaitMargin;
   const blockers = girlsBlockingLegoSweep(state.girls);
   const blockerIds = new Set(stiltonReturnGirls().map(girl => girl.id));
   const reachable = girlsInFartRange(state.girls, { origin: state.player,
@@ -2943,7 +2962,7 @@ function updateLegoGameplay(dt) {
     spillPoint: stiltonSpillPoint, onCleanupComplete: () => heldKeys.delete('c'),
     allGirlsReachable: blockers > 0 && [...blockerIds].every(id => reachable.some(girl => girl.id === id)),
     outsideLego: outsideGuardedLego(state.player),
-    besideGirls: reachable.some(girl => blockerIds.has(girl.id)
+    besideGirls: nearLego && reachable.some(girl => blockerIds.has(girl.id)
       && Math.hypot(girl.x - state.player.x, girl.y - state.player.y) <= LEGO_STILTON_CONFIG.waitDistance),
     remainingLego: legoRemaining(state.girls), blockers,
     onGurgle: strength => stiltonAudio.gurgle(strength), onMessage: setMessage,

@@ -3,8 +3,8 @@ export const LEGO_STILTON_CONFIG = Object.freeze({
   hamper: Object.freeze({ x: 1510, y: 1580 }),
   searchRadius: 68, eatKey: 'e', eatRate: 0.14, strainRate: 0.36,
   settleRate: 0.5, eatSeconds: 35, returnSeconds: 10,
-  gurgleSeconds: 1.25, waitDistance: 48, fartRadius: 240, fogSeconds: 3.2,
-  returnWalkSpeed: 215, returnRepathSeconds: 0.2, returnRoomMargin: 75,
+  gurgleSeconds: 1.25, waitDistance: 60, fartRadius: 240, fogSeconds: 3.2,
+  returnWalkSpeed: 215, returnRepathSeconds: 0.2, returnRoomMargin: 75, returnWaitMargin: 18,
   retchSeconds: 0.65, lickSeconds: 2.4, cleanupReach: 42,
   scentRepathSeconds: 0.35, scentRepathDistance: 36,
 });
