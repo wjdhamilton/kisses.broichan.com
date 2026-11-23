@@ -1,4 +1,4 @@
-// Snapshot of the authored Lego brief read from story/plan.json on 17 November 2026.
+// Playable copy from the Lego brief in story/plan.json, updated 23 November 2026.
 // Runtime copy corrects controls and the approved lobby scent search; the independent saved authoring plan is untouched.
 // Gameplay events own the gates. Panel playback never advances the chapter.
 export const LEGO_STILTON_STORY_CONTENT = {
@@ -64,19 +64,11 @@ export const LEGO_STILTON_STORY_CONTENT = {
           "id": "intro-3",
           "title": "Need to move the girls",
           "speaker": "",
-          "text": "Well, that was rude! You'll need to find another way to move the girls. Perhaps your digestive tract could assist? Hold C to reveal the blue scent and follow it with WASD to the boot-lobby hamper. Keep holding C beside it to find it.",
+          "text": "Well, that was rude! You'll need to find another way to move the girls. Perhaps your digestive tract could assist? Hold C to sniff.",
           "artwork": "house"
         }
       ],
-      "completion": [
-        {
-          "id": "completion-5",
-          "title": "Hamper found!",
-          "speaker": "",
-          "text": "There's something dreadful in there. Is it moving about?",
-          "artwork": "house"
-        }
-      ]
+      "completion": []
     },
     {
       "id": "lego-eat",
@@ -87,7 +79,15 @@ export const LEGO_STILTON_STORY_CONTENT = {
         "",
         ""
       ],
-      "intro": [],
+      "intro": [
+        {
+          "id": "intro-1",
+          "title": "The Stinky Stilton",
+          "speaker": "",
+          "text": "That's the stuff! Eat the Stinky Stilton, but try not to be sick - it has to get all the way to your stomach if it's going to work",
+          "artwork": "house"
+        }
+      ],
       "completion": []
     },
     {
@@ -111,7 +111,7 @@ export const LEGO_STILTON_STORY_CONTENT = {
       "completion": [
         {
           "id": "completion-9",
-          "title": "That worked",
+          "title": "That worked!",
           "speaker": "",
           "text": "What's more, you might have a few left in you. Press F to fart at will!",
           "artwork": "house"

@@ -43,7 +43,7 @@ import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=8-stilton-followups';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
 import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=15-wafting-scent';
-import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=10-wafting-scent';
+import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=11-stilton-panel';
 import { createStiltonAudio } from './stilton-audio.js?v=4-cat-meow';
 import { mountStoryUI } from './story-ui.js?v=15-story-delay';
 import { createLornaHousehold } from "./lorna-household.js?v=4-f05-collision";

@@ -14,8 +14,9 @@ const expectedIntros = {
     housePanel('intro-3', 'Tail Sweep', 'Hold T + WASD to sweep tail-first'),
   ],
   'lego-find': [housePanel('intro-3', 'Need to move the girls',
-    "Well, that was rude! You'll need to find another way to move the girls. Perhaps your digestive tract could assist? Hold C to reveal the blue scent and follow it with WASD to the boot-lobby hamper. Keep holding C beside it to find it.")],
-  'lego-eat': [],
+    "Well, that was rude! You'll need to find another way to move the girls. Perhaps your digestive tract could assist? Hold C to sniff.")],
+  'lego-eat': [housePanel('intro-1', 'The Stinky Stilton',
+    "That's the stuff! Eat the Stinky Stilton, but try not to be sick - it has to get all the way to your stomach if it's going to work")],
 };
 const expectedFindHints = [
   'Perhaps your digestive tract could provide a solution?',
@@ -320,12 +321,20 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`state.looseItems.find(item=>item.id===${JSON.stringify(carried)}).ownerId`), 'player');
   assert.equal(game.run('state.girls.lucyCall'), null, 'Following the scent does not recruit Lucy to move a cat.');
   assert.equal(game.run('state.legoChapter.phase'), 'eat');
-  const hamperPanels = readEveryPanel(game, fps);
-  assert.ok(hamperPanels.some(panel => panel.taskId === 'lego-find' && panel.beat === 'completion'));
-  assert.equal(hamperPanels.some(panel => panel.taskId === 'lego-eat' && panel.beat === 'intro'), false,
-    'The authored empty eating introduction adds no panel after real hamper discovery.');
+  assert.equal(game.run('state.story.active'), null, 'The eating introduction waits after hamper discovery.');
+  assert.equal(game.run('state.story.delayRemaining'), 1);
+  game.key('e');
+  game.advance(1 - 1 / fps, fps);
+  assert.equal(game.run('state.story.active'), null, 'The panel stays closed through the last lead-in frame.');
+  game.advance(1 / fps, fps);
+  assert.equal(game.run('state.story.active.taskId'), 'lego-eat');
+  game.advance(.25, fps); game.keyUp('e');
+  assert.equal(game.run('state.legoChapter.progress'), 0, 'E cannot start eating during the lead-in or panel.');
+  assert.deepEqual(readEveryPanel(game, fps), expectedIntros['lego-eat'].map(panel => ({
+    ...panel, taskId: 'lego-eat', beat: 'intro',
+  })), 'Hamper discovery plays only the authored Stilton intro.');
   assert.equal(game.run('state.story.seen.includes("lego-eat:intro")'), true);
-  assert.equal(game.run('state.legoChapter.phase'), 'eat', 'Acknowledging the empty introduction cannot eat the cheese.');
+  assert.equal(game.run('state.legoChapter.phase'), 'eat', 'Acknowledging the introduction cannot eat the cheese.');
   assert.equal(game.run('state.legoChapter.progress'), 0, 'The challenge requires real eating input.');
   let eating = false;
   for (let frame = 0; frame < 40 * fps && game.run("state.legoChapter.phase==='eat'"); frame++) {

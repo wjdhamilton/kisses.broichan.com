@@ -1,5 +1,7 @@
 # Kisses — agreed character and behaviour design
 
+- **Stilton introduction, 23 November 2026.** The shove brings up the revised refusal with “Hold C to sniff.” Finding the hamper opens the single authored “The Stinky Stilton” introduction after the one-second pause. Continue to start playing the eating challenge. This replaces the earlier “Hamper found!” panel.
+
 - **Julia’s Lego seat, 23 November 2026.** Julia walks to the marked spot just north of Dusky’s chair when the girls gather for Lego. The Lego shortcut starts her there. This leaves the east side open for a shove toward the passage. The girls still use checked approaches, grips and releases. The timed return from the east can take the longer route around the shelving to find a clear spot beside the girls. Playtest this route within the existing ten-second deadline.
 
 - **Manual scent search, 23 November 2026.** Hold C to reveal the blue scent from Broichan’s current position to Grandpa’s hamper. Move with WASD at the usual pace. Releasing C hides the scent, and holding it beside the hamper still discovers the Stilton. The trail uses soft, drifting wisps without arrows. The wisps grow brighter and bluer as the path to the hamper shortens, with the strongest colour near the hamper itself. The provisional approach fade spans the last 800 units of the path. The route remains checked against house geometry and stops at Broichan. This replaces the previous guided sniff.
