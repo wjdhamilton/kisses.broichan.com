@@ -150,7 +150,8 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
     const [, angle] = calls[index + 1], [, length, width] = calls[index + 2];
     return [{ x, y, angle, length, width }];
   });
-  const opacity = colour => Number(colour.slice(5, -1).split(',').at(-1));
+  const channels = colour => colour.slice(5, -1).split(',').map(Number);
+  const opacity = colour => channels(colour)[3];
   const before = structuredClone(options), scent = scentAt(options);
   assert.deepEqual(options, before, 'Scent rendering cannot change the checked route or its animation clock.');
   assert.equal(scent.calls.some(([call]) => ['stroke', 'strokeRect', 'moveTo', 'lineTo'].includes(call)), false,
@@ -161,8 +162,8 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
     call === 'set' && property === 'fillStyle' && typeof value === 'string'), false,
   'There are no flat-coloured directional cues.');
   const opacities = scent.gradients.map(gradient => opacity(gradient.stops[0][1]));
-  assert.ok(Math.max(...opacities) <= .18 && Math.max(...opacities) - Math.min(...opacities) > .035,
-    'Low-opacity clusters and lighter gaps vary the density along the route.');
+  assert.ok(Math.max(...opacities) - Math.min(...opacities) > .035,
+    'Wisps and lighter gaps vary the density along the route.');
   assert.equal(scent.calls[0][0], 'save'); assert.equal(scent.calls.at(-1)[0], 'restore');
   assert.equal(scent.calls.filter(call => call[0] === 'save').length, scent.calls.filter(call => call[0] === 'restore').length,
     'Scent drawing restores its own and every local wisp transform.');
@@ -178,6 +179,26 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
   }
 
   const route = [{ x: 0, y: 629 }, { x: 2000, y: 629 }];
+  const wispColours = from => {
+    const fixture = scentAt({ route, time: .5, from });
+    return wisps(fixture).map((wisp, index) => {
+      const [red, , blue, alpha] = channels(fixture.gradients[index].stops[0][1]);
+      return { ...wisp, alpha, blueContrast: blue - red };
+    });
+  };
+  const distant = wispColours({ x: 0, y: 629 });
+  const farWisps = distant.filter(wisp => wisp.x > 300 && wisp.x < 700);
+  assert.ok(Math.max(...farWisps.map(wisp => wisp.alpha)) > .18,
+    'The trail is clearer even away from the hamper.');
+  const nearSource = distant.find(wisp => wisp.x > 1880);
+  assert.ok(nearSource.blueContrast > farWisps[0].blueContrast,
+    'The blue deepens along the route toward the hamper.');
+  const midApproach = wispColours({ x: 1400, y: 629 }).find(wisp => wisp.x === nearSource.x);
+  const closeApproach = wispColours({ x: 1750, y: 629 }).find(wisp => wisp.x === nearSource.x);
+  for (const channel of ['alpha', 'blueContrast']) {
+    assert.ok(nearSource[channel] < midApproach[channel] && midApproach[channel] < closeApproach[channel],
+      `The same wisp gains ${channel === 'alpha' ? 'opacity' : 'blue saturation'} as Broichan approaches.`);
+  }
   const startingWisp = wisps(scentAt({ route, time: 0 })).find(wisp => wisp.x > 1500 && wisp.x < 1540);
   for (const fps of [30, 60, 120]) {
     for (const seconds of [1 / fps, .5, 1, 2]) {

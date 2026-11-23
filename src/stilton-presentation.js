@@ -3,9 +3,14 @@ import { drawGasTexture } from './gas-texture.js?v=1';
 // positions, so drawing cannot advance a challenge or its automatic fart.
 const clamp = (value, maximum = 1) => Math.max(0, Math.min(maximum, Number(value) || 0));
 export const STILTON_SCENT_STYLE = Object.freeze({ driftSpeed: 10, spacing: 26, waftWidth: 18,
-  bendSmoothing: 18, originFade: 38 });
+  bendSmoothing: 18, originFade: 38, approachRange: 800, sourceRange: 340, baseOpacity: 0.30, peakOpacity: 0.62 });
 export const STILTON_BLAST_STYLE = Object.freeze({ riseSpeed: 18, textSeconds: 2.2,
   textGrowSeconds: 0.45, textArc: 1.7, textFont: 48, billows: 30 });
+
+function scentNearness(distance, range) {
+  const fraction = 1 - clamp(distance / range);
+  return fraction * fraction * (3 - 2 * fraction);
+}
 
 function fogEnvelope(age, duration, radius) {
   const expansion = clamp(age / Math.min(1.35, duration * 0.5));
@@ -109,6 +114,7 @@ export function drawStiltonScent(context, { route = [], time = 0, from } = {}) {
   if (visibleDistance <= 1e-8) return;
   const age = Number.isFinite(time) ? time : 0;
   const style = STILTON_SCENT_STYLE;
+  const approach = scentNearness(visibleDistance, style.approachRange);
   // Sample by distance from the hamper, without restarting a wave at each
   // navigation waypoint. The checked route itself remains unchanged.
   const pointAt = travel => {
@@ -130,7 +136,7 @@ export function drawStiltonScent(context, { route = [], time = 0, from } = {}) {
   const first = Math.floor(-motion / style.spacing);
   const count = Math.min(256, Math.ceil(visibleDistance / style.spacing) + 2);
   context.save();
-  // Spread low-opacity, stretched wisps across the route. Irregular spacing,
+  // Spread feathered, stretched wisps across the route. Irregular spacing,
   // curls and lighter gaps keep the scent from reading as a line on the floor.
   for (let index = first; index < first + count; index++) {
     const phase = index * 2.39996;
@@ -145,7 +151,14 @@ export function drawStiltonScent(context, { route = [], time = 0, from } = {}) {
     const length = 44 + 13 * Math.sin(phase - age * 0.46);
     const width = 23 + 7 * Math.cos(phase * 1.3 + age * 0.7);
     const curl = 0.5 + 0.5 * Math.sin(remaining * 0.033 - age * 0.62);
-    const opacity = (0.38 + 0.62 * curl ** 2) * clamp(remaining / 24) * clamp(ahead / style.originFade);
+    // Strengthen the whole visible trail as Broichan approaches, with the
+    // most saturated blue around the source.
+    const vividness = 0.65 * approach + 0.35 * scentNearness(remaining, style.sourceRange);
+    const strength = style.baseOpacity + (style.peakOpacity - style.baseOpacity) * vividness;
+    const opacity = strength * (0.50 + 0.50 * curl ** 2)
+      * clamp(remaining / 24) * clamp(ahead / style.originFade);
+    const blue = (red, green, alpha) =>
+      `rgba(${Math.round(red - 68 * vividness)},${Math.round(green - 12 * vividness)},255,${alpha * opacity})`;
 
     // Taper a wisp near Broichan to keep its feathered edge clear of the
     // stretch of route he has passed. The distant wisps keep their shape.
@@ -160,10 +173,10 @@ export function drawStiltonScent(context, { route = [], time = 0, from } = {}) {
     context.save(); context.translate(centreX, centreY); context.rotate(angle);
     context.scale(length * taper, width * taper);
     const waft = context.createRadialGradient(-0.16, 0.08, 0, 0, 0, 1);
-    waft.addColorStop(0, `rgba(152,218,252,${0.18 * opacity})`);
-    waft.addColorStop(0.43, `rgba(108,186,239,${0.115 * opacity})`);
-    waft.addColorStop(0.77, `rgba(84,158,229,${0.04 * opacity})`);
-    waft.addColorStop(1, 'rgba(71,143,224,0)');
+    waft.addColorStop(0, blue(154, 218, 1));
+    waft.addColorStop(0.43, blue(112, 197, 0.66));
+    waft.addColorStop(0.77, blue(87, 173, 0.23));
+    waft.addColorStop(1, blue(87, 173, 0));
     context.fillStyle = waft;
     context.beginPath(); context.arc(0, 0, 1, 0, Math.PI * 2); context.fill();
     context.restore();
