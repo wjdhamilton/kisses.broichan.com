@@ -238,7 +238,8 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`${chapter}.lastResult`), 'eating-nausea', 'Eating without settling must have a real failure.');
   cleanSpill(game, fps, true);
   game.until(`${chapter}.scentTrail.length>1`,3,fps);
-  assert.equal(game.run("heldKeys.has('c')"),false,'A failed eating attempt restores the local retry ribbon automatically.');
+  assert.equal(game.run("heldKeys.has('c')"),false,'Cleaning up releases the existing C press.');
+  assert.deepEqual(game.json('visibleStiltonScent()'), [], 'The prepared retry scent stays hidden until a fresh C press.');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
   assert.equal(game.run("state.looseItems.find(item=>item.id==='loose-hand-towel').ownerId"), 'player');
   assert.deepEqual(game.json('state.livingRoomMission.itemIds.map(id=>[id,state.looseItems.find(item=>item.id===id).state])'), household);

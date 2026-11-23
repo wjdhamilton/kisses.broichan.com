@@ -1,5 +1,7 @@
 # Kisses — agreed character and behaviour design
 
+- **Manual scent search, 23 November 2026.** Hold C to reveal the blue scent from Broichan’s current position to Grandpa’s hamper. Move with WASD at the usual pace. Releasing C hides the scent, and holding it beside the hamper still discovers the Stilton. The trail uses soft, drifting wisps without arrows. The route remains checked against house geometry and stops at Broichan. This replaces the previous guided sniff.
+
 - **Dusky and the Lego mega-fart, 19 November 2026.** Runs that include the Lego chapter start Dusky on the Red reading chair if it has an enabled, collision-clear cat perch. He stays there while the girls gather and Broichan searches for the hamper, eats the Stilton and returns. A missed blast elsewhere leaves him on the chair for the retry. The blast uses the existing range and sight checks. When it reaches him, he meows, gets down at a clear access point and flees to another perch using normal cat navigation. The chair’s position and furniture-editor setting are preserved.
 
 - **Story window timing, 19 November 2026.** A gameplay trigger with story panels holds the game for one second before the window opens. Movement, the Stilton countdown, household pressure and camera cues stay paused through the lead-in and reading. Controls, editing and a hidden tab also pause the lead-in itself. Panels queued by the same trigger advance one at a time without a second delay. Replay and editor previews open immediately, and empty sequences need no delay.

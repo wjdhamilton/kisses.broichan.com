@@ -50,11 +50,16 @@ for (const fps of [30,60,120]) {
       'A clear narrow exit needs a completed physical push even with no player input.');
     assert.equal(edge.run('state.legoChapter.phase'), 'find');
     edge.run('skipStory()');
+    edge.until('state.legoChapter.scentTrail.length>1', 4, fps);
     edge.key('c');
-    edge.advance(4, fps);
+    edge.advance(.4, fps);
+    const scent = edge.json('visibleStiltonScent()');
+    assert.deepEqual(edge.json('({x:state.player.x,y:state.player.y})'), previous,
+      'Holding C by itself leaves Broichan at the actual narrow release point.');
+    assert.deepEqual(scent[0], previous, 'The scent should start at the actual narrow release point.');
+    assert.deepEqual(scent.at(-1), edge.json('state.legoChapter.hamper'));
     edge.keyUp('c');
-    assert.ok(edge.run('state.player.x') > previous.x + 40,
-      'Held C follows the hamper scent from the actual narrow release point, without manual steering.');
+    assert.deepEqual(edge.json('visibleStiltonScent()'), []);
   }
 
   for (const position of [{ x: 118, y: 1803 }, { x: 151, y: 1883 }, { x: 208, y: 1856 }]) {

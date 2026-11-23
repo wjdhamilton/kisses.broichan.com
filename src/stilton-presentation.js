@@ -2,7 +2,8 @@ import { drawGasTexture } from './gas-texture.js?v=1';
 // Placeholder chapter artwork. The simulation owns all ages, progress and
 // positions, so drawing cannot advance a challenge or its automatic fart.
 const clamp = (value, maximum = 1) => Math.max(0, Math.min(maximum, Number(value) || 0));
-export const STILTON_SCENT_STYLE = Object.freeze({ speed: 32, spacing: 68, waftWidth: 8, puffRadius: 32, ribbonStep: 12, bendSmoothing: 12 });
+export const STILTON_SCENT_STYLE = Object.freeze({ driftSpeed: 10, spacing: 26, waftWidth: 18,
+  bendSmoothing: 18, originFade: 38 });
 export const STILTON_BLAST_STYLE = Object.freeze({ riseSpeed: 18, textSeconds: 2.2,
   textGrowSeconds: 0.45, textArc: 1.7, textFont: 48, billows: 30 });
 
@@ -90,8 +91,8 @@ export function drawStiltonScent(context, { route = [], time = 0, from } = {}) {
     }
   }
   if (!segments.length) return;
-  // Keep the cached geometry and hamper-anchored phases. Only shorten the
-  // visible extent at the point nearest Broichan; no ribbon is left behind him.
+  // Keep the cached geometry and hamper-anchored phases. Only show the
+  // visible extent starting at the point nearest Broichan.
   let start = 0;
   if (Number.isFinite(from?.x) && Number.isFinite(from?.y)) {
     let nearest = Infinity;
@@ -121,36 +122,50 @@ export function drawStiltonScent(context, { route = [], time = 0, from } = {}) {
     const point = pointAt(travel), before = pointAt(travel - style.bendSmoothing),
       after = pointAt(travel + style.bendSmoothing);
     const dx = after.x - before.x, dy = after.y - before.y, length = Math.hypot(dx, dy) || 1;
-    return { point, before, after, dx: dx / length, dy: dy / length };
+    return { x: (before.x + point.x * 2 + after.x) / 4,
+      y: (before.y + point.y * 2 + after.y) / 4, dx: dx / length, dy: dy / length };
   };
+  const origin = pointAt(start), heading = frameAt(start);
+  const motion = age * style.driftSpeed;
+  const first = Math.floor(-motion / style.spacing);
+  const count = Math.min(256, Math.ceil(visibleDistance / style.spacing) + 2);
   context.save();
-  // Overlapping transparent gradients form a feathered ribbon. There is no
-  // stroked centreline to expose the planner's short segments as saw teeth.
-  for (let remaining = 0, count = 0; remaining < visibleDistance && count < 512; remaining += style.ribbonStep, count++) {
-    const { point, before, after, dx, dy } = frameAt(distance - remaining);
-    const drift = (Math.sin(remaining * 0.022 + age * 0.85)
-      + Math.sin(remaining * 0.011 - age * 0.55) * 0.4) * style.waftWidth;
-    const x = (before.x + point.x * 2 + after.x) / 4 - dy * drift;
-    const y = (before.y + point.y * 2 + after.y) / 4 + dx * drift;
-    const size = style.puffRadius * (1 + Math.sin(remaining * 0.026 - age * 0.9) * 0.15);
-    const waft = context.createRadialGradient(x, y, 0, x, y, size);
-    waft.addColorStop(0, 'rgba(135,218,255,0.10)');
-    waft.addColorStop(0.5, 'rgba(102,197,255,0.065)');
-    waft.addColorStop(1, 'rgba(65,149,255,0)');
+  // Spread low-opacity, stretched wisps across the route. Irregular spacing,
+  // curls and lighter gaps keep the scent from reading as a line on the floor.
+  for (let index = first; index < first + count; index++) {
+    const phase = index * 2.39996;
+    const remaining = index * style.spacing + motion + 7 * Math.sin(phase);
+    const ahead = visibleDistance - remaining;
+    if (remaining <= 0 || ahead <= 0) continue;
+    const { x, y, dx, dy } = frameAt(distance - remaining);
+    const drift = style.waftWidth * (0.8 * Math.sin(remaining * 0.039 - age * 0.8)
+      + 0.45 * Math.sin(phase + age * 0.55));
+    const centreX = x - dy * drift, centreY = y + dx * drift;
+    const angle = Math.atan2(dy, dx) + 0.36 * Math.sin(phase + age * 0.45);
+    const length = 44 + 13 * Math.sin(phase - age * 0.46);
+    const width = 23 + 7 * Math.cos(phase * 1.3 + age * 0.7);
+    const curl = 0.5 + 0.5 * Math.sin(remaining * 0.033 - age * 0.62);
+    const opacity = (0.38 + 0.62 * curl ** 2) * clamp(remaining / 24) * clamp(ahead / style.originFade);
+
+    // Taper a wisp near Broichan to keep its feathered edge clear of the
+    // stretch of route he has passed. The distant wisps keep their shape.
+    let taper = 1;
+    if (ahead < length + style.originFade) {
+      const clearance = (centreX - origin.x) * heading.dx + (centreY - origin.y) * heading.dy;
+      const along = Math.cos(angle) * heading.dx + Math.sin(angle) * heading.dy;
+      const across = Math.cos(angle) * heading.dy - Math.sin(angle) * heading.dx;
+      taper = clamp(clearance / (Math.hypot(length * along, width * across) || 1));
+    }
+    if (!taper) continue;
+    context.save(); context.translate(centreX, centreY); context.rotate(angle);
+    context.scale(length * taper, width * taper);
+    const waft = context.createRadialGradient(-0.16, 0.08, 0, 0, 0, 1);
+    waft.addColorStop(0, `rgba(152,218,252,${0.18 * opacity})`);
+    waft.addColorStop(0.43, `rgba(108,186,239,${0.115 * opacity})`);
+    waft.addColorStop(0.77, `rgba(84,158,229,${0.04 * opacity})`);
+    waft.addColorStop(1, 'rgba(71,143,224,0)');
     context.fillStyle = waft;
-    context.beginPath(); context.arc(x, y, size, 0, Math.PI * 2); context.fill();
-    context.beginPath(); context.ellipse(x - dy * size * 0.2, y + dx * size * 0.2,
-      size * 0.8, size * 0.5, Math.atan2(dy, dx), 0, Math.PI * 2); context.fill();
-  }
-  // Arrow phase and fixed spacing stay anchored to the hamper end, so running
-  // and shortening the visible path cannot accelerate or redistribute them.
-  const phase = ((-age * style.speed % style.spacing) + style.spacing) % style.spacing;
-  for (let remaining = phase, count = 0; remaining < visibleDistance && count < 80; remaining += style.spacing, count++) {
-    const { point, dx, dy } = frameAt(distance - remaining);
-    context.save(); context.translate(point.x, point.y);
-    context.rotate(Math.atan2(dy, dx));
-    context.fillStyle = 'rgba(168,230,255,0.55)';
-    context.beginPath(); context.moveTo(6, 0); context.lineTo(-2, -3); context.lineTo(-2, 3); context.closePath(); context.fill();
+    context.beginPath(); context.arc(0, 0, 1, 0, Math.PI * 2); context.fill();
     context.restore();
   }
   context.restore();

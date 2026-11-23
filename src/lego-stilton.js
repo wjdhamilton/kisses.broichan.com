@@ -6,12 +6,12 @@ export const LEGO_STILTON_CONFIG = Object.freeze({
   gurgleSeconds: 1.25, waitDistance: 48, fartRadius: 240, fogSeconds: 3.2,
   returnWalkSpeed: 215, returnRepathSeconds: 0.2, returnRoomMargin: 75,
   retchSeconds: 0.65, lickSeconds: 2.4, cleanupReach: 42,
-  scentFollowRetrySeconds: 0.5, scentRepathSeconds: 0.35, scentRepathDistance: 36,
+  scentRepathSeconds: 0.35, scentRepathDistance: 36,
 });
 
 export function createLegoChapter({ hamper = LEGO_STILTON_CONFIG.hamper } = {}) {
   return { phase: 'waiting', currentSubtaskId: null, events: [], hamper: { ...hamper },
-    scentTrail: [], scentPath: [], scentGuide: null, scentRetry: 0, scentFollow: null, scentFollowRetry: 0,
+    scentTrail: [], scentPath: [], scentGuide: null, scentRetry: 0,
     discovered: false, progress: 0, strain: 0, eatingElapsed: 0, returnRemaining: 0,
     spill: null, returnApproach: null,
     waiting: false, attempts: 0, automaticFarts: 0, fartUnlocked: false,
@@ -74,7 +74,7 @@ export function updateLegoChapter(chapter, dt, {
     && girls.lastPlayCircleRelease?.finished && girls.lastPlayCircleRelease.contacted
     && girls.lastPlayCircleRelease.moved > 0) {
     event(chapter, 'lego-try', 'complete'); phase(chapter, 'find', 'lego-find');
-    onMessage('Pushed away! Hold C to sniff and follow the blue scent to Grandpa’s Christmas hamper in the boot lobby.');
+    onMessage('Pushed away! Hold C to reveal the blue scent and follow it with WASD to Grandpa’s Christmas hamper in the boot lobby.');
   }
   if (chapter.phase === 'eat') {
     chapter.eatingElapsed += dt;
@@ -134,7 +134,7 @@ export function updateLegoChapter(chapter, dt, {
         onMessage('An apocalyptic trump! F is now available for smaller directed toots. Face any girls still playing and press F, then hold T + WASD to sweep.');
       } else {
         chapter.lastResult = 'missed-return'; phase(chapter, 'retry', 'lego-move');
-        onMessage('It escaped here! Hold C to sniff the blue scent back to the boot-lobby hamper for another helping. F stays locked until the girls are sent away.');
+        onMessage('It escaped here! Hold C to reveal the scent, then use WASD to return to the hamper. F stays locked until the girls are sent away.');
       }
     }
   }
@@ -153,12 +153,12 @@ export function legoChapterGuidance(chapter, progress, content) {
   const hintLevel = Math.max(0, Math.min(2, progress?.hintLevels?.[task?.id] ?? chapter.hintLevel));
   const fallback = {
     try: 'Go into the Lego circle and hold T + WASD to try tidying. The girls may have something to say.',
-    find: 'Hold C to sniff and follow the blue scent to Grandpa’s Christmas hamper in the boot lobby.',
+    find: 'Hold C to reveal the blue scent. Follow it with WASD to Grandpa’s Christmas hamper in the boot lobby.',
     eat: `Hold ${LEGO_STILTON_CONFIG.eatKey.toUpperCase()} to eat; release to settle your stomach. Fill the green-blue stomach without filling the nausea bar.`,
     cleanup: 'Hold C beside the puddle until Broichan has licked it up. Then try the Stilton again at the hamper.',
     retry: chapter.lastResult === 'missed-return'
-      ? 'The first fart missed the girls. Hold C to sniff the blue scent to the boot-lobby hamper and retry. F is still locked.'
-      : 'Hold C to sniff the blue scent to the boot-lobby hamper and retry. Eat in short bursts and release to keep it down.',
+      ? 'The first fart missed the girls. Hold C to reveal the scent and use WASD to get back to the hamper. F is still locked.'
+      : 'Hold C to reveal the scent and use WASD to return to the hamper. Eat in short bursts and release to keep it down.',
     return: chapter.waiting ? 'Broichan is standing eagerly beside the girls, tail wagging. His fart will happen automatically when the countdown ends.'
       : 'Reach the Reading Room and Broichan will walk over to the girls. The first fart is automatic, with F still locked.',
     departing: 'Give the girls room to leave. If anyone is still playing, face her and press F for a smaller directed toot. Then sweep.',

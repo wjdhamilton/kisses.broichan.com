@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gameHarness } from './lib/game-harness.mjs';
 import { drawStiltonHamper, drawStiltonFog, drawStiltonScent, drawStiltonSpill, drawStiltonFinalCountdown,
-  drawStiltonKaboom, drawStiltonMeter } from '../src/stilton-presentation.js';
+  drawStiltonKaboom, drawStiltonMeter, STILTON_SCENT_STYLE } from '../src/stilton-presentation.js';
 import { createStiltonAudio, STILTON_SOUND } from '../src/stilton-audio.js';
 
 // Inspect native canvas commands rather than substituting another renderer.
@@ -139,85 +139,86 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
 }
 
 {
-  const options = { route: [{ x: 317, y: 629 }, { x: 400, y: 629 }, { x: 400, y: 740 }], time: 0 };
-  const before = structuredClone(options), scent = drawingFixture();
-  drawStiltonScent(scent.context, options);
+  const options = { route: [{ x: 317, y: 629 }, { x: 400, y: 629 }, { x: 400, y: 740 }], time: 0.5 };
+  const scentAt = settings => {
+    const fixture = drawingFixture();
+    drawStiltonScent(fixture.context, settings);
+    return fixture;
+  };
+  const wisps = fixture => fixture.calls.flatMap(([operation, x, y], index, calls) => {
+    if (operation !== 'translate') return [];
+    const [, angle] = calls[index + 1], [, length, width] = calls[index + 2];
+    return [{ x, y, angle, length, width }];
+  });
+  const opacity = colour => Number(colour.slice(5, -1).split(',').at(-1));
+  const before = structuredClone(options), scent = scentAt(options);
   assert.deepEqual(options, before, 'Scent rendering cannot change the checked route or its animation clock.');
-  assert.equal(scent.calls.some(call => call[0] === 'stroke'), false,
-    'The diffuse ribbon has no hard centreline or outlined puffs, including at bends.');
-  assert.ok(scent.gradients.some(gradient => gradient.stops[0][1] === 'rgba(135,218,255,0.10)'
-    && gradient.stops.at(-1)[1] === 'rgba(65,149,255,0)'), 'Blue scent puffs fade to a transparent edge.');
-  assert.ok(scent.calls.some(call => call[0] === 'rotate' && call[1] === 0)
-    && scent.calls.some(call => call[0] === 'rotate' && call[1] === Math.PI / 2),
-  'Forward waft cues follow both legs of the ordered route toward the hamper.');
+  assert.equal(scent.calls.some(([call]) => ['stroke', 'strokeRect', 'moveTo', 'lineTo'].includes(call)), false,
+    'The waft has no hard centreline, outline or arrow polygons, including at bends.');
+  assert.ok(scent.gradients.every(gradient => gradient.kind === 'createRadialGradient'
+    && opacity(gradient.stops.at(-1)[1]) === 0), 'Each blue wisp feathers to total transparency.');
+  assert.equal(scent.calls.some(([call, property, value]) =>
+    call === 'set' && property === 'fillStyle' && typeof value === 'string'), false,
+  'There are no flat-coloured directional cues.');
+  const opacities = scent.gradients.map(gradient => opacity(gradient.stops[0][1]));
+  assert.ok(Math.max(...opacities) <= .18 && Math.max(...opacities) - Math.min(...opacities) > .035,
+    'Low-opacity clusters and lighter gaps vary the density along the route.');
   assert.equal(scent.calls[0][0], 'save'); assert.equal(scent.calls.at(-1)[0], 'restore');
   assert.equal(scent.calls.filter(call => call[0] === 'save').length, scent.calls.filter(call => call[0] === 'restore').length,
-    'Scent drawing restores its own and every local puff transform.');
-  assert.ok(scent.gradients.every(gradient => gradient.args[5] > 27),
-    'The scent is a broad soft ribbon, at least 54 world units across before feathering.');
-  const paused = drawingFixture(); drawStiltonScent(paused.context, options);
-  assert.equal(JSON.stringify(paused.calls), JSON.stringify(scent.calls), 'The same passed time yields identical scent drawing while paused.');
-  const moving = drawingFixture(); drawStiltonScent(moving.context, { ...options, time: 1 });
-  assert.notDeepEqual(moving.calls.filter(call => call[0] === 'translate'), scent.calls.filter(call => call[0] === 'translate'),
-    'Advancing the passed time moves scent wafts along the route.');
+    'Scent drawing restores its own and every local wisp transform.');
+  assert.ok(wisps(scent).some(wisp => wisp.length > 40 && wisp.width > 20)
+    && wisps(scent).some(wisp => wisp.x < 380 && Math.abs(wisp.y - 629) > 7),
+  'Broad anisotropic wisps waft to the sides of the route.');
+  assert.equal(JSON.stringify(scentAt(options).calls), JSON.stringify(scent.calls),
+    'The same passed time yields identical scent while paused.');
+  assert.notDeepEqual(wisps(scentAt({ ...options, time: 1 })), wisps(scent),
+    'Advancing the active time changes the wisps’ positions and shapes.');
   for (const route of [[], [{ x: 317, y: 629 }], [{ x: 317, y: 629 }, { x: 317, y: 629 }]]) {
-    const empty = drawingFixture(); drawStiltonScent(empty.context, { route, time: 1 });
-    assert.equal(empty.calls.length, 0, 'An empty or zero-length scent route draws nothing.');
+    assert.deepEqual(scentAt({ route, time: 1 }).calls, [], 'An empty or zero-length route draws no scent.');
   }
-  assert.ok(scent.calls.some(call => call[0] === 'arc' && Math.abs(call[2]) > 4 && call[3] > 15),
-    'Larger soft puffs waft visibly across the route rather than staying on the arrow centreline.');
-  assert.ok(scent.calls.some(call => call[0] === 'ellipse'), 'Layered wisps give the scent a drifting shape.');
 
-  for (const fps of [30, 60, 120]) for (const playerSpeed of [0, 190, 355]) {
-    let previousX = 1728;
-    for (let frame = 0; frame <= fps * 2; frame++) {
-      const time = frame / fps, expectedX = 1728 + time * 32;
-      const fixture = drawingFixture();
-      drawStiltonScent(fixture.context, { route: [{ x: 0, y: 629 }, { x: 2000, y: 629 }],
-        from: { x: playerSpeed * time, y: 629 }, time });
-      assert.ok(fixture.calls.filter(call=>call[0]==='translate').every(call=>call[1]>=playerSpeed*time),
-        'The ribbon leaves no arrows on the route behind Broichan.');
-      assert.ok(fixture.gradients.every(gradient=>gradient.args[0]>=playerSpeed*time),
-        'Waft samples are limited to the route ahead of Broichan too.');
-      const arrow = fixture.calls.filter(call => call[0] === 'translate')
-        .find(call => Math.abs(call[1] - expectedX) < 1e-7);
-      assert.ok(arrow, `An arrow keeps its world position at ${fps} fps while Broichan moves at ${playerSpeed}.`);
-      if (frame) assert.ok(Math.abs((arrow[1] - previousX) * fps - 32) < 1e-7,
-        'Running and a shortening route must not add to the arrows’ 32-unit/second speed.');
-      previousX = arrow[1];
+  const route = [{ x: 0, y: 629 }, { x: 2000, y: 629 }];
+  const startingWisp = wisps(scentAt({ route, time: 0 })).find(wisp => wisp.x > 1500 && wisp.x < 1540);
+  for (const fps of [30, 60, 120]) {
+    for (const seconds of [1 / fps, .5, 1, 2]) {
+      const full = wisps(scentAt({ route, time: seconds }));
+      for (const speed of [0, 190, 355]) {
+        const x = speed * seconds;
+        const visible = wisps(scentAt({ route, time: seconds, from: { x, y: 629 } }));
+        assert.ok(visible.every(wisp => wisp.x - Math.hypot(wisp.length * Math.cos(wisp.angle),
+          wisp.width * Math.sin(wisp.angle)) >= x - 1e-7),
+        'Even the feathered edges stop at Broichan as the trail shortens.');
+        assert.deepEqual(visible.filter(wisp => wisp.x > x + 110), full.filter(wisp => wisp.x > x + 110),
+          'Running does not move or rescale any wisp still well ahead.');
+        assert.ok(visible.some(wisp => Math.abs(wisp.x - (startingWisp.x - seconds * STILTON_SCENT_STYLE.driftSpeed)) < 1e-7),
+          'A wisp drifts along the route at the same speed across frame rates and player speeds.');
+      }
     }
   }
   const suffix = [{ x: 400, y: 629 }, { x: 400, y: 1000 }];
-  const fullRoute=[{x:0,y:629},...suffix],beforeRoute=structuredClone(fullRoute);
-  const passedCorner=drawingFixture();
-  drawStiltonScent(passedCorner.context,{route:fullRoute,from:{x:410,y:800},time:2});
-  assert.deepEqual(fullRoute,beforeRoute,'Cropping the drawing never edits the cached navigation route.');
-  assert.ok(passedCorner.calls.filter(call=>call[0]==='translate').every(call=>call[2]>=800),
+  const fullRoute = [{ x: 0, y: 629 }, ...suffix], beforeRoute = structuredClone(fullRoute);
+  const passedCorner = scentAt({ route: fullRoute, from: { x: 410, y: 800 }, time: 2 });
+  assert.deepEqual(fullRoute, beforeRoute, 'Cropping the drawing never edits the cached navigation route.');
+  assert.ok(wisps(passedCorner).every(wisp => wisp.y >= 800),
     'After a corner only the remaining leg toward the hamper stays visible.');
-  for(const from of [{x:400,y:1000},{x:400,y:1200}]) {
-    const arrived=drawingFixture();drawStiltonScent(arrived.context,{route:fullRoute,from,time:2});
-    assert.equal(arrived.calls.length,0,'At/past the hamper the route cannot remain as a road behind him.');
+  for (const from of [{ x: 400, y: 1000 }, { x: 400, y: 1200 }]) {
+    assert.deepEqual(scentAt({ route: fullRoute, from, time: 2 }).calls, [],
+      'At or past the hamper the route leaves no scent behind him.');
   }
-  const full = drawingFixture(), cropped = drawingFixture();
-  drawStiltonScent(full.context, { route: [{ x: 0, y: 629 }, ...suffix], time: 2 });
-  drawStiltonScent(cropped.context, { route: suffix, time: 2 });
-  assert.deepEqual(full.calls.filter(call => call[0] === 'translate' && call[2] > 629),
-    cropped.calls.filter(call => call[0] === 'translate' && call[2] > 629),
-    'Passing a waypoint cannot redistribute arrows on the remaining route.');
-  const straight = drawingFixture(), subdivided = drawingFixture();
-  drawStiltonScent(straight.context, { route: [{ x: 0, y: 100 }, { x: 400, y: 100 }], time: 1 });
-  drawStiltonScent(subdivided.context, { route: Array.from({length:41}, (_,index)=>({x:index*10,y:100})), time: 1 });
-  const ribbonSamples = fixture => fixture.gradients.map(({args,stops})=>({
-    coordinates:args.map(value=>Number(value.toFixed(7))),stops}));
-  assert.deepEqual(ribbonSamples(subdivided), ribbonSamples(straight),
-    'Short navigation segments cannot restart the waft and turn a straight ribbon into saw teeth.');
-  const corner = drawingFixture();
-  drawStiltonScent(corner.context, { route: [{ x: 0, y: 100 }, { x: 120, y: 100 }, { x: 120, y: 220 }], time: 0.5 });
-  const centres = corner.gradients.map(gradient => ({x:gradient.args[0],y:gradient.args[1]}));
-  for (let index=1;index<centres.length;index++) assert.ok(Math.hypot(centres[index].x-centres[index-1].x,
-    centres[index].y-centres[index-1].y)<16,'Overlapping ribbon samples stay continuous through a right-angle turn.');
-  assert.ok(corner.calls.some(call=>call[0]==='rotate'&&call[1]>0&&call[1]<Math.PI/2),
-    'Arrow direction blends through the corner instead of snapping between segment headings.');
+  const rounded = wisps => wisps.map(wisp => Object.values(wisp).map(value => Number(value.toFixed(7))));
+  const full = wisps(scentAt({ route: fullRoute, time: 2 }));
+  const cropped = wisps(scentAt({ route: suffix, time: 2 }));
+  assert.deepEqual(rounded(full.filter(wisp => wisp.y > 745)), rounded(cropped.filter(wisp => wisp.y > 745)),
+    'Passing a waypoint preserves the hamper-anchored phase of the remaining wisps.');
+  const straight = scentAt({ route: [{ x: 0, y: 100 }, { x: 400, y: 100 }], time: 1 });
+  const subdivided = scentAt({ route: Array.from({ length: 41 }, (_, index) => ({ x: index * 10, y: 100 })), time: 1 });
+  assert.deepEqual(rounded(wisps(subdivided)), rounded(wisps(straight)),
+    'Short navigation segments cannot restart the waft or produce saw teeth.');
+  const corner = wisps(scentAt({ route: [{ x: 0, y: 100 }, { x: 120, y: 100 }, { x: 120, y: 220 }], time: 1 }));
+  for (let index = 1; index < corner.length; index++) assert.ok(Math.hypot(corner[index].x - corner[index - 1].x,
+    corner[index].y - corner[index - 1].y) < 48, 'Neighbouring wafts follow a continuous path around the right-angle turn.');
+  assert.ok(corner.some(wisp => wisp.angle > .35 && wisp.angle < 1.2),
+    'The smoke curls around the corner instead of snapping between segment headings.');
 }
 
 {

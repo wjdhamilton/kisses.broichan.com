@@ -109,9 +109,8 @@ const harness = {
   movePlayer(dx,dy) { state.player.x += dx; state.player.y += dy; return {movedX:true,movedY:true,collisionNormals:[]}; },
 };
 // Include the real chapter movement guards. This fixture has no chapter, so
-// the scent, cleanup and timed approach must leave ordinary taps unaffected.
-runInNewContext(gameSource.slice(gameSource.indexOf('function stiltonScentAvailable('),
-  gameSource.indexOf('function clearStiltonScent(')) + gameSource.slice(gameSource.indexOf('function cancelStiltonReturnApproach('),
+// cleanup and the timed approach must leave ordinary taps unaffected.
+runInNewContext(gameSource.slice(gameSource.indexOf('function cancelStiltonReturnApproach('),
   gameSource.indexOf('function updateLegoGameplay(')) + gameSource.slice(gameSource.indexOf("function beginMovementPress("),
   gameSource.indexOf("function beginBedroomWingReturn(")), harness);
 harness.beginMovementPress("d");
