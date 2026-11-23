@@ -99,8 +99,12 @@ function walkAlongScent(game, fps) {
     'The scent leads to the actual hamper search area.');
   const position = '({x:state.player.x,y:state.player.y})';
   const start = game.json(position);
-  game.key('c'); game.advance(.4, fps);
+  game.key('c'); game.advance(.1, fps);
+  assert.equal(game.run('playerVisualPose().kind'), 'sniff', 'Pressing C brings back Broichan’s air-sniff pose.');
+  assert.ok(game.run('playerVisualPose().amount') > 0, 'The air-sniff pose visibly begins while he stands still.');
+  game.advance(1.3, fps);
   assert.deepEqual(game.json(position), start, 'Holding C alone reveals the scent and leaves Broichan still.');
+  assert.equal(game.run('playerVisualPose().kind'), 'idle', 'One C press plays a single sniff while the trail stays visible.');
   assertScentOrigin(game);
   game.run('state.player.impactRecovery=.1');
   assert.deepEqual(game.json('visibleStiltonScent()'), [], 'Recovery temporarily hides the scent.');
@@ -111,6 +115,9 @@ function walkAlongScent(game, fps) {
   assert.deepEqual(game.json('visibleStiltonScent()'), [], 'Releasing C hides the scent immediately.');
   game.advance(.3, fps);
   assert.deepEqual(game.json(position), start);
+  press(game, 'c'); game.advance(.1, fps);
+  assert.equal(game.run('playerVisualPose().kind'), 'sniff', 'A quick tap still gives Broichan time to sniff.');
+  assert.deepEqual(game.json('visibleStiltonScent()'), [], 'A tap leaves the trail hidden after release.');
 
   // Use the checked scent waypoints as navigation cues. Only real WASD events
   // move the dog, and held C discovers the hamper when he gets near enough.

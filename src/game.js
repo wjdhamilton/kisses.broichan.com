@@ -1251,6 +1251,7 @@ function newState() {
     lastRejectedDestinationId: null,
     pickupBlockedId: null,
     sniffPulse: 0,
+    stiltonSniff: null,
     debugTimerFrozen: scenario === 'stealth' || scenario === 'living-room' || scenario === "character" || scenario === 'girls' || scenario === 'cats'
       || (scenario === "james" && !jamesPressureMode),
     animationTime: 0,
@@ -1264,6 +1265,7 @@ const movementPresses = new Map();
 function clearMovementKeys() {
   heldKeys.clear();
   movementPresses.clear();
+  state.stiltonSniff = null;
   cancelDogActionPress();
 }
 
@@ -2456,6 +2458,8 @@ function useDogAction() {
   if (playerControlLocked()) return;
   if (tryStiltonHamper()) return;
   if (stiltonScentAvailable()) {
+    // Use the sniff pose without entering the slower sniff locomotion.
+    state.stiltonSniff = startAction('sniff', state.player);
     setMessage('Hold C to reveal the scent. Use WASD to follow it to Grandpa’s hamper in the boot lobby.');
     return;
   }
@@ -2629,7 +2633,7 @@ function playerVisualPose() {
   if (state.legoChapter?.waiting) return { kind: 'anticipate', amount: 1,
     wag: Math.sin(state.animationTime * 18) * 13, tailLift: 0.18 };
   return hooverAttackPose(state.family, state.player, hooverPosition(state.family))
-    ?? fartFrightPose(state.player) ?? actionPose(state.player.action);
+    ?? fartFrightPose(state.player) ?? actionPose(state.player.action ?? state.stiltonSniff);
 }
 
 function fartFrightReady() {
@@ -2741,8 +2745,10 @@ function scentRouteFromPlayer(path) {
 
 function updateStiltonScent(dt) {
   const chapter = state.legoChapter;
+  const available = stiltonScentAvailable();
+  if (state.stiltonSniff) state.stiltonSniff = available ? advanceAction(state.stiltonSniff, dt).action : null;
   if (!chapter || !['find', 'retry'].includes(chapter.phase)) { clearStiltonScent(); return; }
-  if (heldKeys.has('c') && stiltonScentAvailable() && tryStiltonHamper()) return;
+  if (heldKeys.has('c') && available && tryStiltonHamper()) return;
   const player = state.player;
   if (chapter.scentPath.length && stiltonScentGeometry.get(chapter) !== solids) clearStiltonScent();
   // Keep a valid current-position connector visible while a fresh search is
