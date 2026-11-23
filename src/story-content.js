@@ -15,8 +15,8 @@ export const STORY_ARTWORK = Object.freeze([
 
 const task = (id, label, objective, hints, artwork, introduction, completion) => ({
   id, label, objective, hints,
-  intro: [{ id: `${id}-intro`, title: label, speaker: '', text: introduction, artwork }],
-  completion: [{ id: `${id}-complete`, title: `${label} · complete`, speaker: '', text: completion, artwork }],
+  intro: introduction ? [{ id: `${id}-intro`, title: label, speaker: '', text: introduction, artwork }] : [],
+  completion: completion ? [{ id: `${id}-complete`, title: `${label} · complete`, speaker: '', text: completion, artwork }] : [],
 });
 const freeze = value => {
   if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); }
@@ -51,14 +51,12 @@ export const DEFAULT_STORY_CONTENT = freeze({ version: 1, tasks: [
     'The Dyson is in Elizabeth’s room. Master keeps dogs out of the bedrooms.',
     'Avoid Master’s yellow sight cone. Press C at a highlighted hiding entrance, then move fully under cover.',
     'Use Show Dyson to see its current location. Walk over it to pick it up, then carry it to Grandmaster Pa’s highlighted circle.',
-  ], 'dyson', '[Placeholder: Grandmaster Pa requests the Dyson. Broichan must slip into the bedroom wing without being seen.]',
-  '[Placeholder: Broichan has delivered the Dyson. Grandmaster Pa can hoover once the rug is clear.]'),
-  task('hoover', 'Grandmaster Pa and the hoover', 'Let Grandmaster Pa clear and hoover the rug while finishing other household clutter.', [
-    'Grandmaster Pa needs a clear rug before he can switch on the Dyson.',
+  ]),
+  task('hoover', 'Grandmaster Pa and the hoover', 'Help Grandmaster Pa hoover the rug, or carry on tidying.', [
+    'When the Dyson starts, step inside its ring and watch for the bark cue.',
     'Put away remaining clutter while Grandmaster Pa works. Grandma can keep the visitors talking once; find her helping Mistress in the kitchen.',
-    'Face Grandma in clear view and press B before the visitors enter to ask for her bounded delay. Let Grandmaster Pa finish his passes and keep clear of the Dyson: getting close currently triggers an automatic bark/bite attack.',
-  ], 'hoover', '[Placeholder: Grandmaster Pa starts on the rug. Broichan can finish the other household jobs while he works.]',
-  '[Placeholder: the rug is hoovered. Check the house for anything still left out.]'),
+    'Face Grandma in clear view and press B before the visitors enter to ask for her bounded delay. Near the nozzle, bark on the cue and step outside the ring to quicken Pa’s pass.',
+  ]),
   task('finish', 'Finish the house', 'Finish putting the house in order before the visitors arrive.', [
     'Check the remaining tidy count and put away anything still left out.',
     'Hidden items may need a sniff beneath furniture. Grandma can delay the visitors once.',

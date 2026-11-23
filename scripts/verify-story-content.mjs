@@ -7,7 +7,10 @@ const clone = value => JSON.parse(JSON.stringify(value));
 const content = validateStoryContent(DEFAULT_STORY_CONTENT);
 assert.deepEqual(content.tasks.map(task => task.id), ['rug', 'furniture', 'lego', 'family', 'dyson', 'hoover', 'finish']);
 for (const task of content.tasks) {
-  assert.match(task.intro[0].text, /Placeholder/);
+  if (['dyson', 'hoover'].includes(task.id)) {
+    assert.deepEqual(task.intro, []);
+    assert.deepEqual(task.completion, []);
+  } else assert.match(task.intro[0].text, /Placeholder/);
   assert.equal(task.hints.length, 3);
 }
 content.tasks[0].intro[0].text = '<img src=x onerror=alert(1)> & "James"\nSecond line';
@@ -131,7 +134,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(progress)), progress, 'Presentation p
 const stage = createStoryProgress();
 syncStoryTask(stage, 'dyson', content);
 assert.deepEqual(stage.seen, ['dyson:intro']);
-assert.equal(currentStoryPanel(stage, content).taskId, 'dyson', 'Stage starts show their own introduction without fictional earlier completions.');
+assert.equal(currentStoryPanel(stage, content), null, 'A task with no panels can begin immediately.');
 skipStoryPanels(stage);
 const empty = clone(content); empty.tasks.find(task => task.id === 'finish').intro = [];
 syncStoryTask(stage, 'finish', empty);

@@ -1,3 +1,4 @@
+import { drawRugDirt } from './hoover-rug.js?v=1';
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
   drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=19-pipe-flight';
 import { drawStiltonHamperChoice } from './stilton-hamper-renderer.js?v=1-pipe-flight';
@@ -12,7 +13,7 @@ import { isJamesWatchingBedrooms } from './james-recruitment.js?v=36-character-f
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=50-julia-lego-seat";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
-import { drawFamily } from "./family-renderer.js?v=6-character-fart";
+import { drawFamily } from "./family-renderer.js?v=7-bark-dodge";
 import { drawLornaHousehold } from "./lorna-household.js?v=4-f05-collision";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=3-character-fart";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
@@ -217,7 +218,12 @@ export function createSceneRenderer(runtime) {
   }
 
   function drawStaticEntities(renderFurniture = runtime.furniture, renderFixtures = runtime.fixedFixtures) {
-    for (const item of renderFurniture.filter(e=>e.kind==="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
+    for (const item of renderFurniture.filter(item => item.kind === 'rug')) {
+      fillRectShape(item, furnitureColor(item), '#394652', 2);
+      if (item.id === 'living-rug' && !runtime.editingFurniture && runtime.state.family) {
+        drawRugDirt(context, runtime.state.family.hoover.dirt);
+      }
+    }
     for (const fixture of renderFixtures.filter(e=>e.visible!==false).sort((a,b)=>(a.kind==="shower"?-1:0)-(b.kind==="shower"?-1:0))) {
       context.save();
       if (fixture.areaOnly) context.globalAlpha=0.25;
@@ -606,7 +612,7 @@ export function createSceneRenderer(runtime) {
     }
     context.save();
     context.translate(0, -jumpHeight);
-    if (state.family?.attackRemaining > 0) {
+    if (state.family?.hoover.challenge.phase === 'recover') {
       // A small braced, shaking attack pose; the physical body stays collision-safe.
       context.translate(Math.sin(state.animationTime * 33) * 1.5, Math.cos(state.animationTime * 29));
     }
@@ -644,8 +650,8 @@ export function createSceneRenderer(runtime) {
     context.fillStyle = "#f2f8fb";
     context.font = "700 12px system-ui, sans-serif";
     context.textAlign = "center";
-    const playerLabel = state.family?.attackRemaining > 0
-      ? "BROICHAN • ATTACKING HOOVER"
+    const playerLabel = state.family?.hoover.challenge.phase === 'recover'
+      ? "BROICHAN • CATCHING HIS BREATH"
       : player.impactRecovery > 0
       ? "BROICHAN • STUNNED"
       : player.forcedReturn ? "BROICHAN • RETURNING" : cover?.hidesFromWatchers

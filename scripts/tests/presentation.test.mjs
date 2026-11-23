@@ -38,7 +38,7 @@ function inputFixture() {
   const calls = [];
   const record = name => (...args) => calls.push([name, ...args]);
   const runtime = { window: element(), canvas: element(), controlsPanel: element(),
-    heldKeys: new Set(), movementPresses: new Map(), tuning: { woodFriction: 3.35 },
+    barkKey: 'v', heldKeys: new Set(), movementPresses: new Map(), tuning: { woodFriction: 3.35 },
     actionButtons: ['bumtache', 'sweep', 'fart'].map(dogAction => element({ dogAction })),
     get state() { return state; }, get editingFurniture() { return editingFurniture; },
     get storyPaused() { return storyPaused; },
@@ -57,6 +57,7 @@ function inputFixture() {
   runtime.setControlsOpen = open => { calls.push(['setControlsOpen', open]); runtime.controlsPanel.hidden = !open; };
   const moveButton = element({ key: 'w' });
   runtime.document = { querySelectorAll: selector => {
+    if (selector === '[data-hoover-key]') return [];
     assert.equal(selector, '.move-button'); return [moveButton];
   } };
   mountGameInput(runtime);

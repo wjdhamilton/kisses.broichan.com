@@ -1,10 +1,11 @@
+import { hooverCue, hooverHoldsPlayer } from './hoover-attack.js?v=2-bark-dodge';
 import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=68-julia-lego-seat';
 import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=20-character-fart';
-import { familyActors, rugItemsRemaining } from './family-system.js?v=20-stilton-followups';
+import { familyActors, rugItemsRemaining } from './family-system.js?v=22-hoover-signposts';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=8-character-fart';
-import { bedroomMissionText } from './bedroom-stealth.js?v=12-f05-collision';
+import { bedroomMissionText } from './bedroom-stealth.js?v=13-bark-dodge';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
 // Presentation reads the current game; it never owns simulation state.
@@ -96,9 +97,15 @@ export function createGameHud(runtime) {
     }
     if (state.legoChapter) missionStrip.dataset.legoChapter = JSON.stringify(state.legoChapter);
     missionStrip.dataset.legoPhase = state.legoChapter?.phase ?? '';
-    const actionBlocked = ['eat', 'cleanup'].includes(state.legoChapter?.phase) || state.player.fartFright || runtime.storyPaused || editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || state.family?.attackRemaining > 0;
+    const actionBlocked = ['eat', 'cleanup'].includes(state.legoChapter?.phase) || state.player.fartFright || runtime.storyPaused || editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || hooverHoldsPlayer(state.family);
     const fartEnabled = girlsFartAvailable(state.girls);
     for (const button of actionButtons) {
+      if (button.dataset.dogAction === 'bark') {
+        const hoover = state.family?.hoover;
+        button.hidden = !hoover || !['warning', 'operating'].includes(hoover.mode);
+        button.disabled = actionBlocked || !['windup', 'bark', 'rest'].includes(hoover?.challenge.phase);
+        continue;
+      }
       const fartUnavailable = button.dataset.dogAction === "fart" && (!fartEnabled || state.girls.fartSupply <= 0);
       const heldByCharacter = Boolean(state.girls?.cuddledBy) || girlsRestrainingPlayer(state.girls);
       const cuddleBlocked = heldByCharacter && button.dataset.dogAction !== "fart";
@@ -172,14 +179,16 @@ export function createGameHud(runtime) {
     const rugCount = rugItemsRemaining(family, state.looseItems).length;
     familyReadout.textContent = `GRANDMA & GRANDMASTER PA · Mistress’s parents\n${pa.arrived
       ? `Grandmaster Pa: ${pa.waitingForRoute ? 'waiting for a clear route' : pa.mode}${pa.recruited ? '' : ' — face him and press B'}`
-      : 'Grandma and Grandmaster Pa are in the lobby'} · rug: ${rugCount} loose items · hoover: ${hoover.mode}\nGrandma: ${grandma.mode}${grandma.mode === 'helping-lorna' && !grandma.calledForGuests ? ' — face her in the kitchen and press B' : ''} · ${family.granny.arrived ? 'Granny and Grandpa have arrived by airport taxi' : 'Granny and Grandpa are coming by airport taxi'}\nMistress is stirring a saucepan for the visitors. ${family.attackRemaining > 0 ? 'Broichan is attacking the hoover — useful time is being lost!' : hoover.mode === 'warning' || hoover.mode === 'operating' ? 'Keep Broichan away from the operating hoover!' : ''}`;
+      : 'Grandma and Grandmaster Pa are in the lobby'} · rug: ${rugCount} loose items · hoover: ${hoover.mode}\nGrandma: ${grandma.mode}${grandma.mode === 'helping-lorna' && !grandma.calledForGuests ? ' — face her in the kitchen and press B' : ''} · ${family.granny.arrived ? 'Granny and Grandpa have arrived by airport taxi' : 'Granny and Grandpa are coming by airport taxi'}\nMistress is stirring a saucepan for the visitors. ${hooverCue(family)}`;
     familyReadout.dataset.paMode = pa.mode;
     familyReadout.dataset.paRecruited = String(pa.recruited);
     familyReadout.dataset.grandmaMode = grandma.mode;
     familyReadout.dataset.grandmaCalled = String(grandma.calledForGuests);
     familyReadout.dataset.hoover = hoover.mode;
     familyReadout.dataset.reprieveUsed = String(family.reprieveUsed);
-    familyReadout.dataset.attackCount = String(family.attackCount);
+    familyReadout.dataset.attackCount = String(hoover.challenge.attempts);
+    familyReadout.dataset.hooverPhase = hoover.challenge.phase;
+    familyReadout.dataset.goodDodges = String(hoover.challenge.successes);
     familyReadout.dataset.actorPositions = JSON.stringify(familyActors(family).map(actor => ({ id: actor.id, x: actor.x, y: actor.y })));
   }
 

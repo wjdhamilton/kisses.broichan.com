@@ -15,7 +15,7 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
     fullLoadSeconds: qa ? 150 : 180,
     endsOnGuestArrival: true,
     label: qa ? 'Grandma and Grandmaster Pa inspection' : 'Family visiting',
-    instruction: 'Call Grandmaster Pa with B in the east lobby. He clears the rug and hoovers; keep Broichan clear. Grandma goes to Mistress in the kitchen: call her there with B before the taxi arrives to delay the guests briefly. Tidy before Granny and Grandpa enter.',
+    instruction: 'Call Grandmaster Pa with B in the east lobby. He clears the rug and hoovers. Bark on cue and dodge, or carry on tidying. Grandma goes to Mistress in the kitchen: call her there with B before the taxi arrives to delay the guests briefly. Tidy before Granny and Grandpa enter.',
     rug: { ...rug.rect, rotationDegrees: rug.rotationDegrees ?? 0 },
     pa: {
       id: 'pa', label: 'Grandmaster Pa', relation: "Mistress’s father", arrivalSeconds: qa || missionArrival ? 0 : 40,
@@ -50,8 +50,7 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
     chatRange: 95,
     hooverWarningSeconds: 3,
     hooverSpeed: 43,
-    hooverAttackRadius: 72,
-    hooverAttackSeconds: 2.4,
+    hooverPlayerStart: onRug(0.27, 0.72),
     // Four physical passes through the exposed rug; all points follow an
     // applied translation, resize or rotation. Blocked points are approached
     // from alternatives without moving furniture or crossing other actors.

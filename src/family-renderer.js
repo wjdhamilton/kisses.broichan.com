@@ -1,3 +1,5 @@
+import { hooverCue } from './hoover-attack.js?v=2-bark-dodge';
+
 // Pure greybox drawing. Arrival, ownership, navigation and pressure belong to
 // the shared family system, never to the renderer or an inspection route.
 const TAU = Math.PI * 2;
@@ -194,14 +196,23 @@ function drawHoover(context, family, time, drawItem) {
   const pa = family.pa;
   const point = hoover.position ?? { x: pa.x + pa.facing.x * 24, y: pa.y + pa.facing.y * 24 };
   const operating = hoover.mode === 'operating';
-  const radius = family.config?.hooverAttackRadius ?? 72;
-  const pulse = 0.65 + Math.sin(time * (operating ? 15 : 5)) * 0.2;
+  const { radius, windupSeconds, barkWindow, dodgeSeconds } = family.config.hooverChallenge;
+  const { phase, remaining } = hoover.challenge;
+  const ink = { idle: '#ece2b8', windup: '#ffcf77', bark: '#8affb8', dodge: '#fff4ca',
+    boost: '#8affb8', recover: '#ffb299', rest: '#d9cbb4' }[phase];
   context.save();
-  context.strokeStyle = operating ? `rgba(250,125,89,${pulse})` : `rgba(255,212,109,${pulse})`;
-  context.fillStyle = operating ? 'rgba(212,88,51,0.08)' : 'rgba(255,198,62,0.08)';
-  context.lineWidth = 2;
+  context.strokeStyle = ink;
+  context.fillStyle = phase === 'bark' || phase === 'boost' ? 'rgba(56,177,114,.13)' : 'rgba(228,169,76,.09)';
+  context.lineWidth = phase === 'bark' ? 3.5 : 1.5;
   context.beginPath(); context.arc(point.x, point.y, radius, 0, TAU);
   context.fill(); context.stroke();
+  const duration = { windup: windupSeconds, bark: barkWindow, dodge: dodgeSeconds }[phase];
+  if (duration) {
+    context.lineWidth = 4;
+    context.beginPath(); context.arc(point.x, point.y, radius - 5, -Math.PI / 2,
+      -Math.PI / 2 + TAU * Math.min(1, remaining / duration));
+    context.stroke();
+  }
   line(context, [[pa.x, pa.y], [point.x, point.y]], '#263744', 4);
   context.translate(point.x, point.y);
   context.rotate(Math.atan2(pa.facing.y, pa.facing.x));
@@ -225,9 +236,8 @@ function drawHoover(context, family, time, drawItem) {
     }
   }
   context.restore();
-  const name = family.config.retrieval?.hooverItem?.shortLabel ?? 'HOOVER';
-  label(context, operating ? `${name} ON · KEEP CLEAR` : `${name} STARTING · KEEP CLEAR`,
-    point.x, point.y - radius - 12, operating ? '#9c3f31' : '#81611e', 9);
+  const background = phase === 'bark' || phase === 'boost' ? '#205c40' : phase === 'recover' ? '#7b392e' : '#4c4030';
+  label(context, hooverCue(family).toUpperCase(), point.x, point.y - radius - 13, background, 12);
 }
 
 export function drawFamily(context, { family, time = 0, items = [], drawItem } = {}) {
@@ -239,15 +249,6 @@ export function drawFamily(context, { family, time = 0, items = [], drawItem } =
   drawHoover(context, family, time, drawItem);
   for (const actor of [family.granny, family.grandpa, family.grandma, family.pa]) {
     drawPerson(context, actor, { time, items, drawItem });
-  }
-  if (family.attackRemaining > 0 && family.attackPosition) {
-    const point = family.attackPosition;
-    for (let ray = 0; ray < 6; ray += 1) {
-      const angle = ray * TAU / 6 + Math.sin(time * 14) * 0.15;
-      line(context, [[point.x + Math.cos(angle) * 25, point.y + Math.sin(angle) * 25],
-        [point.x + Math.cos(angle) * 32, point.y + Math.sin(angle) * 32]], '#ffb190', 2.5);
-    }
-    label(context, 'HOOVER ATTACK · TIME LOST', point.x, point.y - 42, '#994436', 10);
   }
   context.restore();
 }

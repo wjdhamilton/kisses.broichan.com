@@ -1,12 +1,12 @@
-import { hooverAttackPose } from './hoover-attack.js?v=1';
+import { HOOVER_BARK_STORY, HOOVER_CHALLENGE, barkAtHoover, hooverAttackPose, hooverHoldsPlayer } from './hoover-attack.js?v=2-bark-dodge';
 import { startFartFright, cancelFartFright, updateFartFright, fartFrightPose } from './fart-fright.js?v=5-full-turn';
-import { reactHouseholdToFart } from './household-fart.js?v=8-julia-lego-seat';
+import { reactHouseholdToFart } from './household-fart.js?v=9-hoover-signposts';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=64-pipe-flight';
-import { createGameHud } from './game-hud.js?v=42-julia-lego-seat';
-import { mountGameInput } from './game-input.js?v=10-pipe-flight';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=65-bark-dodge';
+import { createGameHud } from './game-hud.js?v=44-hoover-signposts';
+import { mountGameInput } from './game-input.js?v=11-bark-dodge';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=115-character-fart";
 import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=116-f05-collision";
@@ -31,12 +31,12 @@ import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCircleP
 import { girlsScenario } from "./girls-scenario.js?v=28-julia-lego-seat";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats, seededCatRandom } from "./cat-system.js?v=21-lego-chair-cat";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=11-character-fart";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=20-stilton-followups";
-import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=8-f05-collision";
-import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=12-f05-collision';
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=22-hoover-signposts";
+import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=9-bark-dodge";
+import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=13-bark-dodge';
 import { isSightBlocked } from './visibility.js?v=1';
-import { createStoryStore } from './story-content.js?v=4-character-fart';
-import { createStoryPlanStore } from './story-plan.js?v=4-character-fart';
+import { createStoryStore } from './story-content.js?v=6-hoover-signposts';
+import { createStoryPlanStore } from './story-plan.js?v=5-hoover-signposts';
 import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryTask, completeStoryTask, advanceStoryPanel,
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance, updateStoryDelay } from './story-progress.js?v=4-story-delay';
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
@@ -46,12 +46,12 @@ import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonH
   updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=19-pipe-flight';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=11-stilton-panel';
 import { createStiltonAudio } from './stilton-audio.js?v=5-swallowing-game';
-import { mountStoryUI } from './story-ui.js?v=15-story-delay';
+import { mountStoryUI } from './story-ui.js?v=16-hoover-signposts';
 import { createLornaHousehold } from "./lorna-household.js?v=4-f05-collision";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=6-character-fart";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=8-character-fart";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
-import { createBroichanCallAudio } from "./broichan-call-audio.js?v=5-short-yip";
+import { createBroichanCallAudio } from "./broichan-call-audio.js?v=6-bark-dodge";
 import { createCircusMusic } from './circus-music.js?v=8-entry-autoplay';
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
@@ -831,7 +831,7 @@ function stiltonChallengeOpen() {
 
 function playerControlLocked() {
   return stiltonChallengeOpen() || stiltonCleanupActive() || Boolean(state.player.fartFright) || Boolean(state.player.jump) || isPlayerControlLocked(state.player) || Boolean(state.girls?.cuddledBy)
-    || girlsRestrainingPlayer(state.girls) || (state.family?.attackRemaining ?? 0) > 0;
+    || girlsRestrainingPlayer(state.girls) || hooverHoldsPlayer(state.family);
 }
 
 function householdFamilyConfig() {
@@ -1372,6 +1372,13 @@ function playableStoryContent() {
   let tasks = state.livingRoomMission?.chapterFlow ? [...LIVING_ROOM_STORY_CONTENT.tasks,
     ...applied.tasks.filter(task => !['rug', 'furniture'].includes(task.id))] : applied.tasks;
   if (state.legoChapter) tasks = [...tasks.filter(task => task.id !== 'lego'), ...LEGO_STILTON_STORY_CONTENT.tasks];
+  if (state.family) {
+    // The family brief gives these two steps live cues and empty panel lists.
+    // Old saved story copy can still contain their former placeholder panels.
+    tasks = tasks.map(task => ['dyson', 'hoover'].includes(task.id)
+      ? { ...task, intro: [], completion: [] } : task);
+    tasks.push(HOOVER_BARK_STORY);
+  }
   return state.catChallenge ? { tasks: [...tasks, CAT_CHALLENGE_STORY] } : { tasks };
 }
 
@@ -1410,6 +1417,10 @@ function syncStoryGuidance() {
   if (state.catChallenge) syncOptionalStoryTask(state.story, CAT_CHALLENGE_STORY.id, content, {
     available: state.catChallenge.available && state.status !== 'success',
     complete: state.catChallenge.complete,
+  });
+  if (state.family) syncOptionalStoryTask(state.story, HOOVER_BARK_STORY.id, content, {
+    available: state.family.milestones.hooverStarted,
+    complete: state.family.hoover.challenge.successes > 0,
   });
   if (state.status === 'success') completeStoryTask(state.story, content);
   if (!pendingBefore && storyPanelsPending()) pauseForStory();
@@ -1705,6 +1716,12 @@ function startSelectedMission() {
     family.elapsed = 0;
   }
   if (missionStartRank === 5) {
+    const [start, next] = family.config.hooverPath;
+    const stand = nearbyClearPoint(start, point => canAutonomousStand(family.pa, point));
+    if (stand) {
+      const length = Math.hypot(next.x - start.x, next.y - start.y) || 1;
+      Object.assign(family.pa, stand, { facing: { x: (next.x - start.x) / length, y: (next.y - start.y) / length } });
+    }
     family.pa.recruited = true; family.pa.mode = 'seeking'; family.pa.recruitmentCount = 1;
     family.milestones.recruited = true;
     family.grandma.mode = 'to-kitchen';
@@ -1717,7 +1734,7 @@ function startSelectedMission() {
   const preferred = startAtStilton ? { x: hamper.x - 40, y: hamper.y }
     : missionStartRank === 3 ? girls.config.playerSpawn
     : missionStartRank === 4 ? { x: family.pa.x, y: family.pa.y + 60 }
-      : missionStartRank === 5 ? activeLevel.qaSpawns.kitchen : state.player;
+      : missionStartRank === 5 ? family.config.hooverPlayerStart : state.player;
   const spawn = nearbyClearPoint(preferred, point => canStandAt(point.x, point.y, state.player.radius)
     && (!startAtStilton || canSearchHamper(legoChapter, point, { clear: !isSightBlocked(point, hamper, solids) })));
   if (!spawn) throw new Error('No clear starting point for the selected level.');
@@ -1746,7 +1763,7 @@ function startSelectedMission() {
   setMessage(['', 'Clear the rug.', 'The rug is clear. Catch Master’s eye to get the furniture sorted.',
     'The girls have got the Lego out. Clear the play area and sweep it into its tub.',
     'Grandma and Grandmaster Pa are here. Catch Grandmaster Pa’s eye to begin the bedroom retrieval.',
-    'The Dyson is delivered. Grandmaster Pa can clear the rug and hoover while Broichan finishes the other clutter.'][missionStartRank]);
+    'The Dyson is delivered.'][missionStartRank]);
 }
 
 function resetGame() {
@@ -1933,10 +1950,11 @@ function updatePlayer(dt) {
       : { x: (state.player.x - before.x) / dt, y: (state.player.y - before.y) / dt };
     return;
   }
-  if ((state.family?.attackRemaining ?? 0) > 0) {
+  if (hooverHoldsPlayer(state.family)) {
     state.player.action = null;
     state.player.velocity = { x: 0, y: 0 };
-    state.player.facing = playerVisualPose().targetFacing;
+    const snap = hooverAttackPose(state.family, state.player, state.family.hoover.position);
+    if (snap) state.player.facing = snap.targetFacing;
     cancelTapSteps();
     return;
   }
@@ -2660,7 +2678,7 @@ function playerVisualPose() {
 
 function fartFrightReady() {
   return canPerformAction(state.player) && !state.girls?.cuddledBy && !girlsRestrainingPlayer(state.girls)
-    && !(state.family?.attackRemaining > 0) && !stiltonChallengeOpen() && !stiltonCleanupActive();
+    && !hooverHoldsPlayer(state.family) && !stiltonChallengeOpen() && !stiltonCleanupActive();
 }
 
 function reactToUntargetedFart(result, adults) {
@@ -2958,7 +2976,7 @@ function stiltonSpillPoint() {
 function canLickStiltonSpill() {
   const spill = state.legoChapter?.spill, player = state.player;
   return Boolean(spill && spill.retchRemaining <= 0 && canPerformAction(player)
-    && !state.girls?.cuddledBy && !girlsRestrainingPlayer(state.girls) && !(state.family?.attackRemaining > 0)
+    && !state.girls?.cuddledBy && !girlsRestrainingPlayer(state.girls) && !hooverHoldsPlayer(state.family)
     && Math.hypot(player.x - spill.x, player.y - spill.y) <= LEGO_STILTON_CONFIG.cleanupReach
     && !isSightBlocked(player, spill, solids));
 }
@@ -3212,7 +3230,7 @@ function update(dt) {
   };
   let protest = { started: false };
   if (state.girls && (!state.legoChapter || ['waiting', 'try', 'find', 'cleanup', 'retry', 'return', 'departing'].includes(state.legoChapter.phase))
-    && !state.player.furnitureSurface && !(state.family?.attackRemaining > 0)) {
+    && !state.player.furnitureSurface && !hooverHoldsPlayer(state.family)) {
     protest = beginPlayCirclePush(state.girls, state.player, {
       ...pushContext,
       movementHeld: ['w', 'a', 's', 'd'].some(key => heldKeys.has(key)),
@@ -3261,7 +3279,7 @@ function update(dt) {
     state.legoChapter?.waiting || state.player.fartFright || stiltonCleanupActive() ? playerVisualPose() : actionPose(state.player.action), dt,
     Math.hypot(state.player.x - animationStart.x, state.player.y - animationStart.y));
   checkRestrictedDetection();
-  if (!stiltonChallengeOpen() && !stiltonCleanupActive() && !state.player.fartFright && !state.player.jump && !state.player.furnitureSurface && !state.player.forcedReturn && !girlsRestrainingPlayer(state.girls) && !(state.family?.attackRemaining > 0)) {
+  if (!stiltonChallengeOpen() && !stiltonCleanupActive() && !state.player.fartFright && !state.player.jump && !state.player.furnitureSurface && !state.player.forcedReturn && !girlsRestrainingPlayer(state.girls) && !hooverHoldsPlayer(state.family)) {
     maybePickUp();
     maybeStore();
   }
@@ -3275,7 +3293,7 @@ function update(dt) {
       cats: state.cats,
       solids,
       callHeld: heldKeys.has('c'),
-      playerBusy: Boolean(stiltonChallengeOpen() || stiltonCleanupActive() || state.player.jump || state.player.furnitureSurface || state.player.forcedReturn || state.family?.attackRemaining > 0 || girlsShouldCallInWing()),
+      playerBusy: Boolean(stiltonChallengeOpen() || stiltonCleanupActive() || state.player.jump || state.player.furnitureSurface || state.player.forcedReturn || hooverHoldsPlayer(state.family) || girlsShouldCallInWing()),
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       planRoute: requestGirlRoute,
       trafficStep,
@@ -3351,26 +3369,10 @@ function update(dt) {
     pressureRunning: timerRunning,
     arrivalTriggers: { 'library-cleared': Boolean(state.householdSequence?.parentsReady) },
     isHouseTidy: houseIsTidy,
-    playerBusy: Boolean(state.player.jump || state.player.furnitureSurface || state.player.forcedReturn || state.girls?.cuddledBy || girlsRestrainingPlayer(state.girls)),
+    playerBusy: !canPerformAction(state.player) || Boolean(state.player.fartFright || state.girls?.cuddledBy)
+      || girlsRestrainingPlayer(state.girls),
     onMessage: setMessage,
   }) : null;
-  if (familyStep?.attackStarted) {
-    clearMovementKeys();
-    cancelTapSteps();
-    state.player.action = null;
-    state.player.velocity = { x: 0, y: 0 };
-    choir.stop();
-  }
-  if (state.family?.attackRemaining > 0) {
-    const attack = playerVisualPose();
-    if (state.family.lastBarkIndex !== attack.barkIndex) {
-      state.family.lastBarkIndex = attack.barkIndex;
-      broichanCall.bark();
-    }
-  } else if (state.family && state.family.lastBarkIndex >= 0) {
-    state.family.lastBarkIndex = -1;
-    broichanCall.stop();
-  }
   if (familyStep?.guestsArrivedNow && state.family.config.endsOnGuestArrival !== false) {
     if (familyStep.houseTidyAtArrival) startKissesEnding();
     else if (timerRunning) fail('Granny and Grandpa have arrived by taxi before the house was tidy. Game over.');
@@ -3632,18 +3634,28 @@ function cancelCharacterAction() {
 }
 
 function performCharacterAction(kind, { held = false } = {}) {
-  if (storyOverlayPaused()) return;
+  if (storyOverlayPaused() || document.hidden || editingFurniture || state.status !== 'playing' || !controlsPanel.hidden) return;
+  if (kind === 'bark') {
+    if (playerControlLocked() || !canPerformAction(state.player) || !barkAtHoover(state.family, state.player, solids)) return;
+    cancelTapSteps();
+    state.player.action = null;
+    state.player.velocity = { x: 0, y: 0 };
+    state.player.facing = playerVisualPose().targetFacing;
+    choir.stop();
+    broichanCall.bark(state.family.config.hooverChallenge.barkSeconds);
+    updateHud();
+    return;
+  }
   if (state.player.fartFright) { setMessage('Broichan is investigating that noise. WASD settles him.'); return; }
   if (stiltonChallengeOpen()) return;
   if (state.legoChapter?.phase === 'cleanup') {
     setMessage('Hold C beside the puddle to lick it up before retrying the Stilton.');
     return;
   }
-  if (state.family?.attackRemaining > 0) {
-    setMessage('Broichan is occupied attacking the hoover.');
+  if (hooverHoldsPlayer(state.family)) {
+    setMessage('Give Broichan a moment to get his paws under him.');
     return;
   }
-  if (editingFurniture || state.status !== "playing" || !controlsPanel.hidden) return;
   if (state.girls?.cuddledBy && kind !== "fart") {
     setMessage(state.girls.cuddleRemaining !== null
       ? 'Broichan is caught in a three-second cuddle. She’ll let him go soon.'
@@ -3776,6 +3788,7 @@ mountGameInput({
   endMovementPress, cancelCharacterAction, setCameraZoom, clearMovementKeys,
   cancelTapSteps, choir, broichanCall, toggleCharacterSound, toggleDebugTimer,
   stiltonAudio, chooseHamperItem,
+  get barkKey() { return state.family?.config.hooverChallenge.key ?? HOOVER_CHALLENGE.key; },
   startStiltonLump: () => { state.legoChapter.flight.started = true; },
   saveTuning, updateHud, setJamesToleranceSeconds, setLornaEnabled, requestMissionHint,
   get state() { return state; },

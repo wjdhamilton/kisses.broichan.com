@@ -121,7 +121,7 @@ export function createRetrievalItem(config) {
 }
 
 export function retrievalDestination(mission, family) {
-  if (!mission || mission.phase === 'waiting-for-pa' || !family?.pa.recruited) return null;
+  if (mission?.phase !== 'retrieving' || !family?.pa.recruited) return null;
   const destination = mission.config.destination;
   const actor = family[destination.actorId];
   const position = destination.position ?? (actor?.arrived ? {

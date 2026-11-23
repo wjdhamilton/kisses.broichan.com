@@ -141,11 +141,10 @@ for (const fps of [30, 60, 120]) {
   retrieval.advance(1, fps);
   assert.equal(retrieval.run('state.story.active.taskId'), 'family');
   assert.equal(retrieval.run('state.story.active.beat'), 'completion');
-  retrieval.run('advanceStory()');
-  assert.equal(retrieval.run('state.story.active.taskId'), 'dyson', 'The same trigger’s queued introduction opens without a second delay.');
   retrieval.advance(4, fps);
   assert.deepEqual(retrieval.json('state.cameraCue'), cue, 'Story reading must not consume the bounded Dyson camera tour.');
-  dismiss(retrieval);
+  retrieval.run('advanceStory()');
+  assert.equal(retrieval.run('storyPanelsPending()'), false, 'The family completion hands straight to the Dyson camera tour.');
   assert.equal(retrieval.run('state.family.hoover.mode'), 'off', 'Text acknowledgement cannot release Pa to hoover.');
   assert.equal(retrieval.run("state.looseItems.find(item=>item.id===state.bedroomStealth.config.item.id).state"), 'loose');
   retrieval.advance(4, fps); retrieval.run('updateHud()');
@@ -162,9 +161,12 @@ for (const fps of [30, 60, 120]) {
     updateBedroomMission({showCue:false});syncStoryGuidance();`);
   assert.equal(retrieval.run('currentStoryTaskId()'), 'hoover');
   assert.equal(retrieval.run('state.bedroomStealth.deliveries'), 1);
-  dismiss(retrieval);
+  assert.equal(retrieval.run('storyPanelsPending()'), false, 'Delivery hands off to Pa without a story popup.');
   retrieval.run("state.family.hoover.mode='finished';syncStoryGuidance()");
   assert.equal(retrieval.run('currentStoryTaskId()'), 'finish');
+  retrieval.advance(1, fps);
+  assert.equal(retrieval.run('state.story.active.taskId'), 'finish');
+  assert.equal(retrieval.run('state.story.queue.length'), 0, 'Pa’s last pass leads directly to the next chapter.');
   dismiss(retrieval);
   assert.equal(retrieval.run('checkCompletion()'), false, 'The final story signpost cannot bypass remaining household clutter.');
   retrieval.run(`for(const item of state.looseItems){item.state='stored';item.ownerId=null;}
@@ -206,7 +208,7 @@ for (const [stage, task] of [['rug','rug'],['furniture','recruit-master'],['lego
   arrangement(game, 'full', 'A level shortcut begins with the full arrangement.');
   assert.equal(game.run('currentStoryTaskId()'), task);
   assert.equal(game.run('state.story.currentTaskId'), task);
-  if (['lego', 'stealth', 'hoover'].includes(stage)) {
+  if (['lego', 'stealth'].includes(stage)) {
     assert.equal(game.run('state.story.active'), null, 'A stage shortcut schedules its introduction before showing it.');
     game.advance(1);
     assert.equal(game.run('state.story.active.taskId'), task,
@@ -216,11 +218,22 @@ for (const [stage, task] of [['rug','rug'],['furniture','recruit-master'],['lego
   game.run('advanceStory();skipStory();replayCurrentStory();skipStory();');
   assert.deepEqual(game.json('({items:state.looseItems,jobs:state.furnitureRestoration.jobs,phase:state.householdSequence.phase})'), before);
   game.key('r', { shiftKey: true }); game.keyUp('r');
-  assert.equal(game.run('storyOverlayPaused()'), true, 'Restart begins the selected task story afresh.');
+  assert.equal(game.run('storyOverlayPaused()'), stage !== 'hoover', 'Restart begins the selected task afresh.');
   assert.equal(game.run('state.story.active'), null, 'Restart starts a fresh lead-in.');
   assert.equal(game.run('currentStoryTaskId()'), task);
   arrangement(game, 'full', 'Restarting a level shortcut retains its full arrangement.');
 }
+const oldHooverCopy = await gameHarness('?stage=hoover', { storyPanels: true, storage: new Map() });
+oldHooverCopy.run(`{
+  const content = storyStore.applied;
+  for (const task of content.tasks.filter(task => ['dyson', 'hoover'].includes(task.id))) {
+    task.intro = [{id:'old-intro',title:'Old intro',speaker:'',text:'Already saved copy',artwork:'house'}];
+    task.completion = [{...task.intro[0],id:'old-completion'}];
+  }
+  storyStore.apply(content); resetGame();
+}`);
+assert.equal(oldHooverCopy.run('storyPanelsPending() || replayCurrentStory()'), false);
+assert.equal(oldHooverCopy.run('storyStore.applied.tasks.find(task=>task.id==="hoover").intro[0].title'), 'Old intro');
 const oldFixture = await gameHarness('?scenario=stealth');
 assert.equal(oldFixture.run('storyOverlayPaused()'), false, 'QA scenarios retain their uninterrupted mechanics contract.');
 arrangement(oldFixture, 'full', 'An uninterrupted QA scenario uses the full arrangement.');

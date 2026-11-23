@@ -1,9 +1,9 @@
-import { STORY_ARTWORK } from './story-content.js?v=4-character-fart';
+import { STORY_ARTWORK } from './story-content.js?v=6-hoover-signposts';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { currentStoryPanel } from './story-progress.js?v=4-story-delay';
 import { createStoryPlanStore, validateStoryPlan, listPlanTasks, findPlanTask,
-  DEFAULT_STORY_PLAN, GAME_TASK_REFERENCES, MAX_STORY_PLAN_BYTES, exportStoryPlanBrief } from './story-plan.js?v=4-character-fart';
-import { createStoryPlanFileSync, STORY_AUTOSAVE_MS } from './story-plan-file-sync.js?v=2-character-fart';
+  DEFAULT_STORY_PLAN, GAME_TASK_REFERENCES, MAX_STORY_PLAN_BYTES, exportStoryPlanBrief } from './story-plan.js?v=5-hoover-signposts';
+import { createStoryPlanFileSync, STORY_AUTOSAVE_MS } from './story-plan-file-sync.js?v=3-hoover-signposts';
 
 // The editor authors a design brief. Its plan store is separate from playable
 // story content, and it never writes game rules, live text or mission state.
@@ -262,12 +262,16 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     if (nextPaused !== paused) { paused = nextPaused; if (paused) onPause(); else onResume(); }
     setModal(shown ? panelDialog : editorOpen ? editorDialog : null);
     const seen = getProgress().seen;
-    const available = content.tasks.filter(candidate => seen.includes(`${candidate.id}:intro`) || candidate.id === getTaskId());
+    const currentTaskId = getTaskId();
+    const available = content.tasks.filter(candidate =>
+      (seen.includes(`${candidate.id}:intro`) || candidate.id === currentTaskId)
+      && (candidate.intro.length || candidate.completion.length && seen.includes(`${candidate.id}:completion`)));
     const choicesKey = available.map(candidate => candidate.id).join('|');
     if (choicesKey !== replayChoicesKey) {
       const selectedId = $('story-replay-task').value;
       $('story-replay-task').replaceChildren(...available.map(candidate => option(candidate.id, characterNames(candidate.label))));
-      $('story-replay-task').value = available.some(candidate => candidate.id === selectedId) ? selectedId : getTaskId() ?? available[0]?.id ?? '';
+      $('story-replay-task').value = available.find(candidate => candidate.id === selectedId)?.id
+        ?? available.find(candidate => candidate.id === currentTaskId)?.id ?? available[0]?.id ?? '';
       replayChoicesKey = choicesKey;
     }
     setProperty($('story-replay'), 'disabled', !available.length);

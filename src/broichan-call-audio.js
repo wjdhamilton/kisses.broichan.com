@@ -1,4 +1,4 @@
-import { HOOVER_ATTACK } from './hoover-attack.js?v=1';
+import { HOOVER_CHALLENGE } from './hoover-attack.js?v=2-bark-dodge';
 
 export const BROICHAN_CALL_DURATION = 1.15;
 export const BROICHAN_YELP = Object.freeze({ duration: 0.25, volume: 0.55,
@@ -104,13 +104,13 @@ export function createBroichanCallAudio({ fetchAudio = url => globalThis.fetch(u
     return true;
   }
 
-  function bark() {
+  function bark(duration = HOOVER_CHALLENGE.barkSeconds) {
     if (muted) return false;
     const ctx = context();
-    // Never queue a bark to emerge later after an automatic attack has ended.
+    // A suspended context must not play a bark after its input window.
     if (!ctx || ctx.state !== 'running') return false;
     stop();
-    const now = ctx.currentTime, duration = HOOVER_ATTACK.barkDuration;
+    const now = ctx.currentTime;
     const master = ctx.createGain(); master.gain.value = 0.45; master.connect(ctx.destination);
     const voice = ctx.createOscillator(), throat = ctx.createBiquadFilter(), voiceGain = ctx.createGain();
     voice.type = 'sawtooth';

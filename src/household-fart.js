@@ -1,5 +1,5 @@
 import { gasTouchesGirl } from './girls-encounter.js?v=68-julia-lego-seat';
-import { familyActors } from './family-system.js?v=20-stilton-followups';
+import { familyActors } from './family-system.js?v=22-hoover-signposts';
 import { isSightBlocked } from './visibility.js?v=1';
 
 export const HOUSEHOLD_FART = Object.freeze({ seconds: 3, reactions: Object.freeze({

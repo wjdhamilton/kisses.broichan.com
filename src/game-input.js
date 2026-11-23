@@ -16,6 +16,8 @@ export function mountGameInput(runtime) {
     saveTuning, updateHud, setJamesToleranceSeconds, setLornaEnabled, requestMissionHint,
   } = runtime;
 
+  for (const label of document.querySelectorAll('[data-hoover-key]')) label.textContent = runtime.barkKey.toUpperCase();
+
   window.addEventListener("keydown", (event) => {
     if (runtime.editingFurniture || runtime.storyPaused || document.hidden) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -55,6 +57,14 @@ export function mountGameInput(runtime) {
     if (!controlsPanel.hidden && ((["INPUT", "SELECT", "TEXTAREA"].includes(event.target?.tagName) &&
          !["h", "escape"].includes(event.key.toLowerCase())) ||
         (event.code === "Space" && event.target?.tagName === "BUTTON"))) return;
+    if (lowerKey === runtime.barkKey && controlsPanel.hidden) {
+      event.preventDefault();
+      if (!event.repeat && !heldKeys.has(lowerKey)) {
+        heldKeys.add(lowerKey);
+        performCharacterAction('bark');
+      }
+      return;
+    }
     const actionKind = { b: "bumtache", t: "sweep", f: "fart" }[event.key.toLowerCase()];
     if (actionKind) {
       event.preventDefault();
@@ -91,6 +101,10 @@ export function mountGameInput(runtime) {
   });
 
   window.addEventListener("keyup", (event) => {
+    if (event.key.toLowerCase() === runtime.barkKey) {
+      heldKeys.delete(runtime.barkKey);
+      return;
+    }
     if (runtime.state.legoChapter?.phase === 'eat' && flightKeys.has(event.key.toLowerCase())) {
       heldKeys.delete(event.key.toLowerCase());
       return;

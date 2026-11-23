@@ -147,9 +147,9 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 ## Grandma, Grandmaster Pa and the shared household
 
 - [x] Increase Grandmaster Pa’s walking pace through the house from 82 to a provisional 140 units/second, keeping operating hoover passes at 43 units/second — tuned 11 November 2026.
-- [x] Have Broichan bark and try to bite the hoover during the existing automatic attack: face the nozzle, open/snap his jaws, make small head lunges and play short synthesized barks. Keep body collision, carrying, the current time cost and master mute intact — completed 11 November 2026. The active player-controlled challenge below remains to design.
-
-- [ ] Make a game out of Broichan attacking the hoover, with an active player interaction such as barking at it, so the hoover phase is not just a spectator sport. The current proximity-triggered bark/bite attack is an automatic time penalty; design the controls and objective — recorded 11 November 2026.
+- [x] Reuse Broichan’s nozzle-facing bark, opening jaws and forward snap for a deliberate player input. Each accepted press sounds once and keeps his carried item attached — updated 23 November 2026.
+- [x] Prototype **Bark at the hoover** during Pa’s physical passes. The rug starts with muddy pawprints, crumbs and lint. Press V on the nozzle cue and dodge outside the ring with WASD to earn a short brisk pass. A mistimed attempt costs a brief recovery. H → Grandmaster Pa and the hoover starts by the rug — implemented 23 November 2026.
+- [ ] Playtest the provisional bark window, dodge distance, recovery and brisk-pass reward with first-time players. Check whether the dirt, ring and timing read clearly with the full household moving and taxi pressure on.
 
 - [ ] Implement Grandma slowing down Grannie and Grandpa. The current game has a one-use, bounded taxi-arrival delay; settle how the slowing interaction should play out — recorded 11 November 2026.
 
@@ -157,7 +157,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [x] Stage ordinary Elizabeth, Julia and Lucy from shared roaming/mess-making into library Lego play after the rug and furniture are sorted. The focused girls/family setups still start with Lego out; the shared fart and tail-sweep clearing task is unchanged. Keep detailed character panels and the map key hidden by default; **I** reveals them for inspection.
 - [x] Give Mistress a visible provisional household task — soup stirring at the applied kitchen hob, grounded in her cooking/preparing-for-visitors design note. This occupies her during shared play; it is not the introduction comic.
 - [x] Add four required household props (two books, a teacup and a slipper) to the ordinary and family-inspection mess. Granny and Grandpa’s physical entry now ends the game: untidy house fails; a tidy house starts a greybox Mistress/Broichan kissing close-up with animated tongues. With pressure enabled, early tidying waits for the guests; with pressure OFF, completing every tidy objective immediately starts the same victory screen, without guest arrival — corrected 12 October 2026.
-- [ ] Playtest/tune family arrivals, Grandmaster Pa’s speed/work rate, the rug’s pressure contribution, hoover warning/radius/attack time and the approximately 15-second Grandma reprieve. Current values and consequences are provisional in `CHARACTER_DESIGN.md`.
+- [ ] Playtest/tune family arrivals, Grandmaster Pa’s speed/work rate, the rug’s pressure contribution, hoover start warning and the approximately 15-second Grandma reprieve. Current values and consequences are provisional in `CHARACTER_DESIGN.md`.
 - [ ] Assemble the final story sequence and decide level structure. QA routes are inspection configurations, not finished levels. Grandma/Grandmaster Pa are Mistress’s parents; Granny/Grandpa are Master’s parents arriving by airport taxi; the yako fight caused the living-room mess. Mistress’s birthday is the presentation occasion outside the story.
 - [ ] Develop Mistress’s later household reactions and the production treatment of the taxi conversation and Kisses ending. The current close-up and dialogue are greybox placeholders. Complete final likenesses, textures, voices, production animation and introduction comic separately.
 

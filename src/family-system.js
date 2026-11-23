@@ -1,3 +1,5 @@
+import { HOOVER_CHALLENGE, createHooverChallenge, updateHooverChallenge } from './hoover-attack.js?v=2-bark-dodge';
+import { createRugDirt, cleanRugAtNozzle } from './hoover-rug.js?v=1';
 import { claimItem, ownsItem, storeItem } from './item-ownership.js?v=4-target-contact';
 import { canJamesSeeReveal } from './james-recruitment.js?v=36-character-fart';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
@@ -8,7 +10,6 @@ export const FAMILY_PROTOTYPE = Object.freeze({
   radius: 17, paSpeed: 140, visitorSpeed: 70, reprieveSeconds: 15,
   recruitmentReaction: 0.8, postStoreSeconds: 0.45, routeRetrySeconds: 0.45,
   blockedRetargetSeconds: 3, hooverWarningSeconds: 3, hooverSpeed: 43,
-  hooverAttackRadius: 72, hooverAttackSeconds: 2.4,
 });
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -35,18 +36,18 @@ function createActor(id, config = {}) {
 
 export function createFamily(config = {}) {
   const family = {
-    config, elapsed: 0, visitorElapsed: 0,
+    config: { ...config, hooverChallenge: { ...HOOVER_CHALLENGE, ...config.hooverChallenge } },
+    elapsed: 0, visitorElapsed: 0,
     ...Object.fromEntries(ids.map(id => [id, createActor(id, config[id])])),
     hoover: { mode: 'off', warningRemaining: 0, pathIndex: 0, progress: 0,
-      position: null, completedCount: 0, attackCount: 0 },
+      position: null, completedCount: 0, dirt: createRugDirt(config.rug), challenge: createHooverChallenge() },
     reprieveRemaining: Math.min(15, Math.max(0, config.reprieveSeconds ?? FAMILY_PROTOTYPE.reprieveSeconds)),
     reprieveUsed: 0, reprieveStarted: false, conversationComplete: false,
     arrivalDelayArmed: false,
-    attackRemaining: 0, attackDuration: 0, lastBarkIndex: -1, attackCount: 0, attackArmed: true, attackPosition: null,
     milestones: { paArrived: false, grandmaArrived: false, guestsArrived: false,
       recruited: false, grandmaCalled: false, pickedUp: false, stored: false, rugCleared: false,
       warned: false, hooverStarted: false, hooverFinished: false,
-      attacked: false, grandmaChat: false, reprieveSpent: false },
+      grandmaChat: false, reprieveSpent: false },
   };
   Object.assign(family.pa, {
     recruited: false, recruitmentCount: 0, carryingId: null, targetItemId: null,
@@ -375,7 +376,7 @@ function updatePa(family, dt, context) {
       family.hoover.mode = 'warning';
       family.hoover.warningRemaining = family.config.hooverWarningSeconds ?? FAMILY_PROTOTYPE.hooverWarningSeconds;
       family.milestones.warned = true;
-      say(pa, 'Hoover coming on! Keep Broichan away from it.', context, family.hoover.warningRemaining + 2);
+      say(pa, 'Hoover coming on! Mind your paws, Broichan.', context, family.hoover.warningRemaining + 2);
     } else if (target) {
       const reach = pa.radius + target.radius;
       if (approach(family, pa, target.position, reach, dt, context, speed) && claimItem(pa, target, 'pa')) {
@@ -418,12 +419,14 @@ function updatePa(family, dt, context) {
       changeMode(pa, 'hoovering');
       family.hoover.mode = 'operating';
       family.milestones.hooverStarted = true;
-      say(pa, 'BRRRRR…', context);
+      pa.speechRemaining = 0;
     }
   } else if (pa.mode === 'hoovering') {
     const path = family.config.hooverPath ?? [];
     const target = path[family.hoover.pathIndex];
-    if (target && approach(family, pa, target, 10, dt, context, family.config.hooverSpeed ?? FAMILY_PROTOTYPE.hooverSpeed)) {
+    const pace = family.hoover.challenge.phase === 'boost' ? family.config.hooverChallenge.speedMultiplier : 1;
+    const passSpeed = (family.config.hooverSpeed ?? FAMILY_PROTOTYPE.hooverSpeed) * pace;
+    if (target && approach(family, pa, target, 10, dt, context, passSpeed)) {
       family.hoover.pathIndex += 1;
       pa.approachTarget = null;
       pa.route = [];
@@ -498,12 +501,11 @@ function updateVisitors(family, dt, context) {
 }
 
 function updateFamilyStep(family, dt, context) {
-  const result = { reprieveSeconds: 0, attackStarted: false, attackSeconds: 0, hooverActive: false,
+  const result = { reprieveSeconds: 0, hooverActive: false,
     hooverCompleted: false, guestsArrivedNow: false, houseTidyAtArrival: false };
   if (!family || !Number.isFinite(dt) || dt <= 0) return result;
   family.elapsed += dt;
   if (context.pressureRunning !== false) family.visitorElapsed += dt;
-  family.attackRemaining = Math.max(0, family.attackRemaining - dt);
   const previousCompletions = family.hoover.completedCount;
   const guestsWereHere = family.granny.arrived && family.grandpa.arrived;
   for (const id of ids) {
@@ -519,25 +521,8 @@ function updateFamilyStep(family, dt, context) {
   result.reprieveSeconds = updateVisitors(family, dt, context);
   result.hooverActive = family.hoover.mode === 'operating';
   result.hooverCompleted = family.hoover.completedCount > previousCompletions;
-  const player = context.player;
-  const nozzle = hooverPosition(family);
-  const radius = family.config.hooverAttackRadius ?? FAMILY_PROTOTYPE.hooverAttackRadius;
-  const near = player && nozzle && !player.crawlSpaceId && distance(player, nozzle) <= radius
-    && !isSightBlocked(player, nozzle, context.solids ?? []);
-  if (!near || !result.hooverActive) family.attackArmed = true;
-  if (result.hooverActive && near && !context.playerBusy && family.attackArmed && family.attackRemaining === 0) {
-    family.attackArmed = false;
-    family.attackRemaining = family.config.hooverAttackSeconds ?? FAMILY_PROTOTYPE.hooverAttackSeconds;
-    family.attackDuration = family.attackRemaining;
-    family.lastBarkIndex = -1;
-    family.attackPosition = point(player);
-    family.attackCount += 1;
-    family.hoover.attackCount += 1;
-    family.milestones.attacked = true;
-    result.attackStarted = true;
-    result.attackSeconds = family.attackRemaining;
-    context.onMessage?.('Broichan barks and snaps at the hoover! Useful tidying time is lost.');
-  }
+  cleanRugAtNozzle(family.hoover);
+  updateHooverChallenge(family, dt, context);
   return result;
 }
 
@@ -545,7 +530,7 @@ function updateFamilyStep(family, dt, context) {
 // The taxi and its bounded reprieve use active pressure time; household work
 // continues in practice and while the pressure timer is explicitly frozen.
 export function updateFamily(family, dt, context = {}) {
-  const result = { reprieveSeconds: 0, attackStarted: false, attackSeconds: 0, hooverActive: false,
+  const result = { reprieveSeconds: 0, hooverActive: false,
     hooverCompleted: false, guestsArrivedNow: false, houseTidyAtArrival: false };
   if (!family || !Number.isFinite(dt) || dt <= 0) return result;
   let remaining = dt;
@@ -553,8 +538,6 @@ export function updateFamily(family, dt, context = {}) {
     const step = Math.min(remaining, 1 / 60);
     const tick = updateFamilyStep(family, step, context);
     result.reprieveSeconds += tick.reprieveSeconds;
-    result.attackStarted ||= tick.attackStarted;
-    result.attackSeconds += tick.attackSeconds;
     result.hooverActive = tick.hooverActive;
     result.hooverCompleted ||= tick.hooverCompleted;
     if (tick.guestsArrivedNow) {

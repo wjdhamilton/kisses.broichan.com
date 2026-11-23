@@ -1,3 +1,4 @@
+import { barkAtHoover, hooverHoldsPlayer, HOOVER_CHALLENGE } from '../src/hoover-attack.js';
 import assert from 'node:assert/strict';
 import {
   createFamily, familyActors, updateFamily, canPaSeeReveal, reactPaToReveal, reactGrandmaToReveal,
@@ -62,7 +63,7 @@ function drawingContext() {
   assert.equal(normal.paSpeed,FAMILY_PROTOTYPE.paSpeed);
   assert.equal(normal.hooverSpeed,43,'Hoovering must retain its existing pace.');
   assert.equal(qa.reprieveSeconds, normal.reprieveSeconds);
-  assert.equal(qa.hooverAttackSeconds, normal.hooverAttackSeconds);
+  assert.deepEqual(createFamily(qa).config.hooverChallenge, createFamily(normal).config.hooverChallenge);
   const qaItems = createFamilyScenarioItems(qa);
   assert.equal(qaItems.length, 2);
   assert.equal(rugItemsRemaining(createFamily(qa), qaItems).length, qaItems.length,
@@ -134,7 +135,7 @@ near(movedLorna.saucepan.y, 268, 'The saucepan follows the applied worktop');
     'The four grandparents need distinguishable greybox identities.');
   assert.notEqual(FAMILY_VISUAL_SIGNATURES.pa.silhouette, FAMILY_VISUAL_SIGNATURES.grandma.silhouette);
   assert.notEqual(FAMILY_VISUAL_SIGNATURES.pa.clothing, FAMILY_VISUAL_SIGNATURES.grandma.clothing);
-  const family = { config: { hooverAttackRadius: 72 }, hoover: { mode: 'off' },
+  const family = { ...createFamily(),
     ...Object.fromEntries(ids.map((id, index) => [id, { id,
       label: id[0].toUpperCase() + id.slice(1), x: 100 + index * 60, y: 100,
       facing: point(1, 0), arrived: true, mode: id === 'grandma' ? 'chatting' : 'waiting' }])) };
@@ -151,15 +152,14 @@ near(movedLorna.saucepan.y, 268, 'The saucepan follows the applied worktop');
     assert.ok(context.operations.some(operation => operation.kind === 'text'
       && operation.value === 'GRANDMA · BUYING TIME'));
     if (mode !== 'off') assert.ok(context.operations.some(operation => operation.kind === 'text'
-      && operation.value === (mode === 'warning' ? 'HOOVER STARTING · KEEP CLEAR' : 'HOOVER ON · KEEP CLEAR')),
+      && operation.value === (mode === 'warning' ? 'HOOVER STARTING · WAIT FOR THE RING' : 'HOOVER ON · STEP IN TO BARK')),
     'Warning and operation must expose distinct, truthful cues.');
   }
-  family.attackRemaining = 1;
-  family.attackPosition = point(90, 90);
+  Object.assign(family.hoover.challenge, { phase: 'recover', miss: 'early', remaining: 0.4 });
   const attacking = drawingContext();
   drawFamily(attacking, { family });
   assert.ok(attacking.operations.some(operation => operation.kind === 'text'
-    && operation.value === 'HOOVER ATTACK · TIME LOST'));
+    && operation.value === 'TOO SOON! WAIT FOR BARK'));
   family.pa.arrived = false;
   const absent = drawingContext();
   drawFamily(absent, { family });
@@ -195,7 +195,7 @@ function fixture({ clean = false, solids = [], config: overrides = {} } = {}) {
     pa: actor('pa', 100, 100), grandma: actor('grandma', 500, 300),
     granny: actor('granny', 555, 280, 4), grandpa: actor('grandpa', 555, 330, 4),
     paSpeed: 82, visitorSpeed: 70, reprieveSeconds: 15, chatRange: 95,
-    hooverWarningSeconds: 3, hooverSpeed: 43, hooverAttackRadius: 72, hooverAttackSeconds: 2.4,
+    hooverWarningSeconds: 3, hooverSpeed: 43,
     hooverPath: [point(180, 100), point(280, 100), point(280, 165), point(180, 165)],
     ...overrides,
   };
@@ -385,22 +385,24 @@ for (const otherId of ['james', 'player']) {
   // between the two circles must block the reaction without moving either.
   test.context.solids.push(sightWall);
   test.step();
-  assert.equal(test.family.attackCount, 0, 'Broichan must not attack a hoover through a wall.');
+  assert.equal(barkAtHoover(test.family, test.player, test.context.solids), false, 'A wall blocks the bark.');
   test.context.solids.pop();
   test.context.playerBusy = true;
   test.step();
-  assert.equal(test.family.attackCount, 0, 'An existing forced interaction must not start a conflicting hoover attack.');
+  assert.equal(test.family.hoover.challenge.phase, 'idle', 'A protected player receives no bark window.');
   test.context.playerBusy = false;
-  const attacked = test.step();
-  assert.equal(attacked.attackStarted, true);
-  assert.ok(attacked.attackSeconds > 0);
-  assert.equal(test.family.attackCount, 1);
+  test.step();
+  assert.equal(test.family.hoover.challenge.phase, 'windup');
+  assert.equal(test.family.hoover.challenge.attempts, 0, 'Entering the ring alone leaves the dog free.');
+  assert.equal(barkAtHoover(test.family, test.player, test.context.solids), true);
+  assert.equal(test.family.hoover.challenge.phase, 'recover', 'An early bark has a brief cost.');
+  assert.equal(test.family.hoover.challenge.remaining, HOOVER_CHALLENGE.recoverySeconds);
   assert.equal(test.family.pa.recruitmentCount, 1);
   assert.equal(test.flash(), null, 'The hoover cannot be commanded off by a repeated bum-tache.');
   test.advance(0.5);
-  assert.equal(test.family.attackCount, 1, 'Remaining in the same approach must not retrigger every frame.');
+  assert.equal(test.family.hoover.challenge.attempts, 1, 'Remaining in the same approach must not retrigger every frame.');
   Object.assign(test.player, point(650, 450));
-  test.until(() => test.family.attackRemaining === 0);
+  test.until(() => !hooverHoldsPlayer(test.family));
   test.until(() => test.family.hoover.mode === 'finished');
 }
 
@@ -657,7 +659,9 @@ const attackPlacement = qa.run(`(() => {
 })()`);
 assert.equal(attackPlacement, true, 'The real hoover needs a physically clear approach to inspect Broichan’s reaction.');
 advanceChecked(qa, 1 / 30);
-assert.equal(qa.run('state.family.attackCount'), 1);
+assert.equal(qa.run('state.family.hoover.challenge.phase'), 'windup');
+qa.key('v'); qa.keyUp('v');
+assert.equal(qa.run('state.family.hoover.challenge.phase'), 'recover');
 const attackStart = qa.json('({x:state.player.x,y:state.player.y,tolerance:state.tolerance})');
 qa.key('d'); qa.key('b');
 advanceChecked(qa, 0.5);
@@ -791,6 +795,17 @@ assert.equal(combined.run('state.status'), 'playing', 'Unfinished Lego must keep
 
 // A nearby girl would ordinarily cuddle Broichan. The same configuration must
 // defer that start while his hoover reaction already owns the movement lock.
+combined.until("state.family.hoover.mode==='operating'", 100, 30);
+combined.run(`{
+  const nozzle=state.family.hoover.position;
+  const approach=nearbyClearPoint({x:nozzle.x,y:nozzle.y+46},p=>canStandAt(p.x,p.y,state.player.radius)
+    && Math.hypot(p.x-nozzle.x,p.y-nozzle.y)<65 && !isSightBlocked(p,nozzle,solids));
+  if(!approach) throw new Error('No clear place beside the nozzle.');
+  Object.assign(state.player,approach,{action:null,velocity:{x:0,y:0}});
+}`);
+combined.until("state.family.hoover.challenge.phase==='windup'", 1);
+combined.key('v'); combined.keyUp('v');
+assert.equal(combined.run('state.family.hoover.challenge.phase'), 'recover');
 const cuddlePlacement = combined.run(`(() => {
   const girl=state.girls.girls.find(candidate=>candidate.id==='elizabeth');
   for(let i=0;i<48;i+=1){
@@ -798,7 +813,7 @@ const cuddlePlacement = combined.run(`(() => {
     const candidate={x:state.player.x+Math.cos(angle)*30,y:state.player.y+Math.sin(angle)*30};
     if(canAutonomousStand(girl,candidate)){
       Object.assign(girl,candidate,{mode:'mischief',leftPlayArea:false,roamActivityRemaining:99,wanderPause:99});
-      state.family.attackRemaining=1;state.girls.cuddledBy=null;return true;
+      return true;
     }
   }return false;
 })()`);
@@ -806,8 +821,7 @@ assert.equal(cuddlePlacement, true);
 advanceChecked(combined, 0.1);
 assert.equal(combined.run('state.girls.cuddledBy'), null,
   'Girls must not begin a cuddle during Broichan’s existing hoover attack.');
-combined.run('state.family.attackRemaining=0');
-advanceChecked(combined, 0.1);
+advanceChecked(combined, 0.65);
 assert.equal(combined.run('state.girls.cuddledBy'), 'elizabeth',
   'The exact same close approach must remain eligible once the attack lock ends.');
 

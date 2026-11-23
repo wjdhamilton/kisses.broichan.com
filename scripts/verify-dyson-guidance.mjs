@@ -90,5 +90,5 @@ game.run('drawItemToken(state.looseItems.find(i=>i.id===state.bedroomStealth.con
 assert.equal(arcs.length,2,'The mouth/Pa compact token must retain the same silhouette.');
 text.length=0;
 game.run("state.family.pa.arrived=true;state.family.hoover.mode='operating';draw()");
-assert.ok(text.includes('DYSON ON · KEEP CLEAR'),'Pa must visibly use the delivered Dyson silhouette.');
+assert.ok(text.includes('DYSON ON · STEP IN TO BARK'),'Pa must visibly use the delivered Dyson silhouette.');
 console.log('Dyson guidance PASS: exact Pa request, actual-object camera pan/return, pressure/actor/pause safety, replay at dropped location, one-shot/restart, and real C hiding prompt at 30/60/120 fps.');
