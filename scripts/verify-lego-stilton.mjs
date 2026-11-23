@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { gameHarness } from './lib/game-harness.mjs';
-import { LEGO_STILTON_CONFIG } from '../src/lego-stilton.js';
+import { chooseStilton, steerStilton } from './lib/stilton-flight.mjs';
+import { STILTON_FLIGHT } from '../src/stilton-challenge.js';
 
 const chapter = 'state.legoChapter';
-const { bitesTotal, throatCapacity, swallowSeconds, biteInterval, gagSeconds } = LEGO_STILTON_CONFIG;
 const snapshot = `({chapter:state.legoChapter,player:state.player,girls:state.girls,
   items:state.looseItems,time:state.timeLeft,tolerance:state.tolerance,family:state.family})`;
 const press = (game, key, modifiers) => { game.key(key, modifiers); game.keyUp(key); };
@@ -63,6 +63,7 @@ function approachHamper(game) {
 
 function startEating(game) {
   approachHamper(game); press(game, 'c'); dismiss(game);
+  chooseStilton(game); dismiss(game);
 }
 
 function cleanSpill(game, fps, checkPause = false) {
@@ -101,12 +102,7 @@ function cleanSpill(game, fps, checkPause = false) {
 
 function eatSuccessfully(game, fps) {
   assert.equal(game.run(`${chapter}.phase`), 'eat');
-  const kept = game.run(`${chapter}.swallowedBites`);
-  for (let swallowed = kept; swallowed < bitesTotal; swallowed++) {
-    press(game, 'e');
-    game.until(`${chapter}.swallowedBites===${swallowed + 1}`, swallowSeconds + .1, fps);
-  }
-  assert.equal(game.run(`${chapter}.phase`), 'return', 'Paced bites must finish the cheese.');
+  assert.equal(steerStilton(game, fps), 0, 'Careful steering keeps all the lumps clear of the walls.');
   assert.equal(game.run('LEGO_STILTON_CONFIG.returnSeconds'), 10);
   assert.equal(game.run(`${chapter}.returnRemaining`), 10, 'Each successful eating attempt starts a fresh ten-second countdown.');
   dismiss(game);
@@ -213,51 +209,46 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`${chapter}.phase`), 'eat');
   const eatingPosition = game.json('({x:state.player.x,y:state.player.y})');
   for (const key of ['q', ' ', 'b', 't', 'f']) press(game, key);
-  game.key('w'); game.advance(.1, fps); game.keyUp('w');
+  game.key('ArrowDown'); game.advance(.1, fps);
   assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'), eatingPosition);
   assert.equal(game.run('state.player.carryingId'), 'loose-hand-towel', 'Starting/eating cheese never discards an existing mouth item.');
-  game.key('e'); game.advance(.1, fps);
-  assert.equal(game.run(`${chapter}.queuedBites`), 1);
+  assert.ok(game.run(`${chapter}.flight.distance`) > 0 && game.run(`${chapter}.flight.y`) > 0,
+    'A held down arrow moves the cheese down while it flies forwards.');
   game.run('setControlsOpen(true)');
   const controlsPause = game.json(snapshot); game.advance(3, fps);
-  assert.deepEqual(game.json(snapshot), controlsPause, 'Controls pauses the swallow queue, gag timer and the whole household.');
+  assert.deepEqual(game.json(snapshot), controlsPause, 'Controls pauses the flight and the whole household.');
   game.run('setControlsOpen(false)');
-  assert.equal(game.run("heldKeys.has('e')"), false);
+  assert.equal(game.run('heldKeys.size'), 0, 'Closing Controls cannot resume stale held steering.');
   game.advance(.2, fps);
-  assert.equal(game.run(`${chapter}.queuedBites`), 1, 'Closing Controls cannot resume a stale held bite.');
+  assert.ok(game.run(`${chapter}.flight.distance`) > controlsPause.chapter.flight.distance,
+    'The running flight resumes forward travel when Controls closes.');
   game.run('document.hidden=true');
-  const hiddenPause = game.json(snapshot); press(game, 'e'); game.advance(3, fps);
+  const hiddenPause = game.json(snapshot); press(game, 'ArrowUp'); game.advance(3, fps);
   assert.deepEqual(game.json(snapshot), hiddenPause, 'Hidden tabs freeze all chapter timers and reject challenge input.');
   game.run('document.hidden=false;storyUI={paused:true,editing:true,render(){}}');
-  const writingPause = game.json(snapshot); press(game, 'e'); game.advance(3, fps);
+  const writingPause = game.json(snapshot); press(game, 'ArrowUp'); game.advance(3, fps);
   assert.deepEqual(game.json(snapshot), writingPause, 'Writing pauses the challenge and preserves editor-owned input.');
   game.run('storyUI=null;resumeFromStory()');
-  game.listeners.get('keydown')({key:'e',code:'KeyE',repeat:true,target:{tagName:'CANVAS'},preventDefault(){}});
-  assert.equal(game.run("heldKeys.has('e')"), false, 'An OS repeat cannot restore held input.');
+  game.listeners.get('keydown')({key:'ArrowDown',code:'ArrowDown',repeat:true,target:{tagName:'CANVAS'},preventDefault(){}});
+  assert.equal(game.run('heldKeys.size'), 0, 'An OS repeat cannot restore held steering.');
+
+  game.key('s');
+  game.until(`${chapter}.flight?.wallHits===1`, 3, fps); game.keyUp('s');
+  assert.ok(game.run(`${chapter}.flight.hitFlash`) > 0, 'A genuine collision produces hit feedback.');
+  steerStilton(game, fps, 1);
+  assert.equal(game.run(`${chapter}.progress`), 1 / STILTON_FLIGHT.lumps);
+  assert.equal(game.run(`${chapter}.flight.started`), false, 'Swallowing one lump leaves the next at the ready screen.');
+  assert.equal(game.run(`${chapter}.flight.wallHits`), 1, 'Hits carry across all lumps of the helping.');
+  game.listeners.get('keydown')({key:'s',code:'KeyS',repeat:true,target:{tagName:'CANVAS'},preventDefault(){}});
   game.advance(.2, fps);
-  assert.equal(game.run(`${chapter}.queuedBites + ${chapter}.swallowedBites`), 1,
-    'An OS repeat cannot take another bite without a fresh press.');
-  game.until(`${chapter}.swallowedBites===1`, swallowSeconds + .1, fps);
+  assert.equal(game.run(`${chapter}.flight.started`), false, 'The next lump waits for a fresh steering press.');
 
-  for (let bite = 0; bite < throatCapacity; bite++) press(game, 'e');
-  assert.equal(game.run(`${chapter}.queuedBites`), throatCapacity, 'Quick taps each queue a bite between frames.');
-  game.key('e');
-  game.advance(gagSeconds / 2, fps);
-  assert.equal(game.run(`${chapter}.queuedBites`), throatCapacity + 1, 'The extra bite fills the throat and starts the gag.');
-  assert.ok(game.run(`${chapter}.gagElapsed`) > 0);
-  assert.equal(game.run(`${chapter}.swallowedBites`), 1, 'A blocked throat cannot add to the stomach.');
-  game.keyUp('e');
-  game.until(`${chapter}.queuedBites===0`, swallowSeconds * (throatCapacity + 1) + .1, fps);
-  const kept = throatCapacity + 2;
-  assert.equal(game.run(`${chapter}.swallowedBites`), kept, 'Releasing E in time lets him recover and swallow the mouthfuls.');
-
-  game.key('e'); game.advance(biteInterval + 1 / fps, fps);
-  assert.equal(game.run(`${chapter}.queuedBites`), 2, 'Holding E takes another bite at the game cadence.');
-  game.until(`${chapter}.phase!=='eat'`, 6, fps); game.keyUp('e');
-  assert.equal(game.run(`${chapter}.lastResult`), 'eating-nausea', 'Holding E through the gag must have a real failure.');
-  assert.equal(game.run(`${chapter}.queuedBites`), 0, 'Vomiting clears the queued mouthfuls.');
-  assert.equal(game.run(`${chapter}.swallowedBites`), kept, 'Already swallowed bites stay down.');
-  assert.equal(game.run(`${chapter}.progress`), kept / bitesTotal);
+  game.key('s');
+  game.until(`${chapter}.flight?.wallHits===2`, 3, fps);
+  game.until(`${chapter}.phase==='cleanup'`, 6, fps); game.keyUp('s');
+  assert.equal(game.run(`${chapter}.lastResult`), 'eating-wall-hits', 'Steering into the wall repeatedly makes Broichan retch.');
+  assert.equal(game.run(`${chapter}.flight`), null, 'Vomiting ends the failed traversal.');
+  assert.equal(game.run(`${chapter}.progress`), 0, 'A wall-hit failure clears even a completed lump.');
   cleanSpill(game, fps, true);
   game.until(`${chapter}.scentTrail.length>1`,3,fps);
   assert.equal(game.run("heldKeys.has('c')"),false,'Cleaning up releases the existing C press.');
@@ -266,18 +257,11 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run("state.looseItems.find(item=>item.id==='loose-hand-towel').ownerId"), 'player');
   assert.deepEqual(game.json('state.livingRoomMission.itemIds.map(id=>[id,state.looseItems.find(item=>item.id===id).state])'), household);
   startEating(game);
-  assert.equal(game.run(`${chapter}.swallowedBites`), kept, 'Cleanup and retry preserve the settled bites.');
-  press(game, 'e');
-  game.until(`${chapter}.phase==='cleanup'`, 36, fps);
-  assert.equal(game.run(`${chapter}.lastResult`), 'eating-timeout', 'An abandoned eating attempt requires the same cleanup.');
-  cleanSpill(game, fps);
-  const keptAfterTimeout = kept + 1;
-  assert.equal(game.run(`${chapter}.progress`), keptAfterTimeout / bitesTotal);
-  assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'An eating timeout cannot award F.');
-  assert.equal(game.run('state.player.carryingId'), 'loose-hand-towel');
-  assert.equal(game.run("state.looseItems.find(item=>item.id==='loose-hand-towel').ownerId"), 'player');
-  startEating(game);
-  assert.equal(game.run(`${chapter}.swallowedBites`), keptAfterTimeout, 'The timed-out attempt can resume with its settled bites.');
+  const freshFlight = game.json(`${chapter}.flight`);
+  assert.equal(freshFlight.lump, 0, 'After cleanup the player starts again with the first lump.');
+  assert.equal(freshFlight.wallHits, 0);
+  game.advance(2, fps);
+  assert.deepEqual(game.json(`${chapter}.flight`), freshFlight, 'Waiting to steer spends no time on the ready screen.');
   eatSuccessfully(game, fps);
   const lateOrigin = game.json('({x:state.player.x,y:state.player.y})');
   game.advance(10 - 1 / fps, fps);
@@ -295,7 +279,7 @@ for (const fps of [30, 60, 120]) {
   assert.deepEqual({ x: lateFog.x, y: lateFog.y }, lateOrigin, 'The missed automatic fart occurs at the player, never at a scripted location.');
   assert.deepEqual(game.json('state.livingRoomMission.itemIds.map(id=>[id,state.looseItems.find(item=>item.id===id).state])'), household);
   startEating(game);
-  assert.equal(game.run(`${chapter}.swallowedBites`), 0, 'A missed return requires a new helping of Stilton.');
+  assert.equal(game.run(`${chapter}.progress`), 0, 'A missed return requires a new helping of Stilton.');
   eatSuccessfully(game, fps);
   const firstTimer = game.run(`${chapter}.returnRemaining`);
   press(game, 'f'); game.advance(.2, fps);
@@ -478,8 +462,7 @@ for (const fps of [30, 60, 120]) {
   press(game, 'r', { shiftKey: true });
   assert.equal(game.run(`${chapter}.phase`), 'waiting');
   assert.equal(game.run(`${chapter}.progress`), 0);
-  assert.equal(game.run(`${chapter}.queuedBites`), 0);
-  assert.equal(game.run(`${chapter}.gagElapsed`), 0);
+  assert.equal(game.run(`${chapter}.flight`), null);
 }
 
 // A shared pending approach must release Broichan without crediting a
@@ -526,4 +509,4 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`${chapter}.automaticFarts`), 1, 'The same deadline resumes on subsequent visible frames.');
 }
 
-console.log('Lego/Stilton chapter PASS: ordinary physical gathering/refusal, early search/F gates, bite queue and recovery, partial progress after cleanup, late and early ten-second automatic farts at actual locations, story/Controls/hidden/edit pause, repeat/release/restart, actual tail collection, family handoff and independent saved writing at 30/60/120 fps.');
+console.log('Lego/Stilton chapter PASS: ordinary physical gathering/refusal, early search/F gates, hamper selection, steerable flight and collision failure, cleanup/restart, late and early ten-second automatic farts at actual locations, story/Controls/hidden/edit pause, repeat/release/restart, actual tail collection, family handoff and independent saved writing at 30/60/120 fps.');

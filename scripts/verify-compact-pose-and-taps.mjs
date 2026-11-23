@@ -110,7 +110,8 @@ const harness = {
 };
 // Include the real chapter movement guards. This fixture has no chapter, so
 // cleanup and the timed approach must leave ordinary taps unaffected.
-runInNewContext(gameSource.slice(gameSource.indexOf('function cancelStiltonReturnApproach('),
+runInNewContext(gameSource.slice(gameSource.indexOf('function stiltonChallengeOpen('),
+  gameSource.indexOf('function playerControlLocked(')) + gameSource.slice(gameSource.indexOf('function cancelStiltonReturnApproach('),
   gameSource.indexOf('function updateLegoGameplay(')) + gameSource.slice(gameSource.indexOf("function beginMovementPress("),
   gameSource.indexOf("function beginBedroomWingReturn(")), harness);
 harness.beginMovementPress("d");

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gameHarness } from './lib/game-harness.mjs';
 import { drawStiltonHamper, drawStiltonFog, drawStiltonScent, drawStiltonSpill, drawStiltonFinalCountdown,
-  drawStiltonKaboom, drawStiltonMeter, STILTON_SCENT_STYLE } from '../src/stilton-presentation.js';
+  drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter, STILTON_SCENT_STYLE } from '../src/stilton-presentation.js';
 import { createStiltonAudio, STILTON_SOUND } from '../src/stilton-audio.js';
 
 // Inspect native canvas commands rather than substituting another renderer.
@@ -39,36 +39,41 @@ function drawingFixture() {
 
 for (const [width, height] of [[1000, 800], [360, 640]]) {
   const { context, calls, gradients } = drawingFixture();
-  const options = { width, height, phase: 'eat', progress: 0.5, time: 1, eatKey: 'E',
-    meal: { queuedBites: 2, swallowedBites: 4, bitesTotal: 8, throatCapacity: 2, swallowProgress: 0.25 } };
+  const options = { width, height, progress: 1 / 3, time: 1,
+    flight: { lump: 1, distance: 355, y: 0.1, velocity: 0, wallHits: 0, hitFlash: 0, started: true } };
   const before = structuredClone(options);
-  drawStiltonMeter(context, options);
-  assert.deepEqual(options, before);
+  drawStiltonFlight(context, options);
+  assert.deepEqual(options, before, 'Drawing cannot steer the cheese or advance the flight.');
   assert.ok(calls.some(call => call[0] === 'clip'), 'The liquid is contained by the stomach silhouette.');
-  assert.deepEqual(gradients.find(gradient => gradient.kind === 'createLinearGradient').stops,
-    [[0, '#90dc70'], [1, '#278e9b']], 'The stomach fills with green-blue liquid.');
+  assert.ok(gradients.some(gradient => JSON.stringify(gradient.stops) === JSON.stringify([[0, '#90dc70'], [1, '#278e9b']])),
+    'The stomach fills with green-blue liquid.');
   const labels = calls.filter(call => call[0] === 'fillText').map(call => call[1]);
-  assert.ok(labels.includes('Kept down 4 / 8') && labels.includes('THROAT 2 / 2'));
-  assert.ok(labels.includes('Throat full. Wait for a gulp.'));
-  assert.ok(labels.includes('Tap E for a bite · hold to keep eating'));
+  assert.ok(labels.includes('Lump 2 / 3') && labels.includes('Wall hits 0 / 3'));
+  assert.ok(labels.includes('Guide the Stilton to the stomach.'));
+  assert.ok(labels.includes('W / ↑   Steer up     S / ↓   Steer down'));
   const labelPositions = calls.filter(call => call[0] === 'fillText');
   assert.ok(labelPositions.every(call => call[2] >= 0 && call[2] < width && call[3] > 0 && call[3] < height),
-    'Desktop and portrait meters stay inside the viewport.');
-  const bitePositions = trace => trace.filter(([kind, , , w, h]) => kind === 'fillRect' && w === 3 && h === 2)
-    .map(([, x]) => x);
+    'Desktop and portrait flight labels stay inside the viewport.');
+  const pipe = trace => trace.filter(([kind]) => kind === 'lineTo').slice(0, 128);
+  const paused = drawingFixture();
+  drawStiltonFlight(paused.context, options);
+  assert.deepEqual(pipe(paused.calls), pipe(calls), 'Paused rendering preserves the displayed walls.');
   const moving = drawingFixture();
-  drawStiltonMeter(moving.context, { ...options, meal: { ...options.meal, swallowProgress: 0.75 } });
-  const startBites = bitePositions(calls), laterBites = bitePositions(moving.calls);
-  assert.equal(startBites.length, 2);
-  assert.ok(laterBites.every((x, index) => x > startBites[index]), 'The queued cheese visibly travels toward the stomach.');
-  const fresh = drawingFixture();
-  drawStiltonMeter(fresh.context, { ...options, meal: { ...options.meal, queuedBites: 1,
-    swallowProgress: 0, swallowFromMouth: true } });
-  assert.ok(bitePositions(fresh.calls)[0] < startBites[1], 'An empty throat shows the first bite at the mouth.');
-  const gag = drawingFixture();
-  drawStiltonMeter(gag.context, { ...options, meal: { ...options.meal, queuedBites: 3, gagProgress: 0.5 } });
-  assert.equal(bitePositions(gag.calls).length, 3, 'The excess bite remains visible during the gag warning.');
-  assert.ok(gag.textDraws.some(({ text }) => text === 'Gagging! Release E now.'));
+  drawStiltonFlight(moving.context, { ...options, flight: { ...options.flight, distance: 380, y: -0.2 } });
+  assert.notDeepEqual(pipe(moving.calls), pipe(calls), 'Advancing the cheese scrolls the tunnel profile.');
+  const cheesePosition = trace => trace.find(([kind]) => kind === 'translate').slice(1);
+  const [chipX, chipY] = cheesePosition(calls), [newChipX, newChipY] = cheesePosition(moving.calls);
+  assert.equal(newChipX, chipX, 'The cheese stays at the look-ahead position as the tunnel scrolls.');
+  assert.ok(newChipY < chipY, 'Steering upward visibly raises the cheese.');
+  const ready = drawingFixture();
+  drawStiltonFlight(ready.context, { ...options, flight: { ...options.flight, distance: 0, started: false } });
+  assert.ok(ready.textDraws.some(({ text }) => text === 'Press W or S to send this lump down.'));
+  const collision = drawingFixture();
+  drawStiltonFlight(collision.context, { ...options, flight: { ...options.flight, wallHits: 2, hitFlash: 0.3 } });
+  assert.ok(collision.textDraws.some(({ text }) => text === 'Wall hits 2 / 3'));
+  assert.ok(collision.textDraws.some(({ text }) => text === 'Wall hit. Steer back toward the middle.'));
+  assert.ok(collision.calls.some(([op, style, value]) => op === 'set' && style === 'strokeStyle' && value === '#ff936d'),
+    'A collision briefly lights up the wall.');
   for (const [remaining, displayed] of [[10, '10'], [9.999, '10'], [2.25, '3'], [1.001, '2'], [0.001, '1'], [0, '0']]) {
     const countdown = drawingFixture();
     countdown.context.textBaseline = 'middle';
@@ -467,11 +472,16 @@ try {
   assert.equal(game.run('stiltonFarts'), 1, 'An emitted fart starts exactly one sound.');
   assert.deepEqual(game.json('state.legoChapter.fog.at(-1)'), { x: 317, y: 629, age: 0, duration: 3.2, radius: 240 },
     'The effect records its actual emission position, separately from later player movement.');
-  game.run("Object.assign(state.legoChapter,{phase:'eat',progress:.5,swallowedBites:4,queuedBites:2,swallowRemaining:.5});draw()");
+  game.run("Object.assign(state.legoChapter,{phase:'hamper',hamperChoice:{selected:0,sniffed:[],note:''}});draw()");
+  assert.ok(fixture.textDraws.some(({ text }) => text === 'Grandpa’s Christmas hamper'),
+    'The actual scene draws the open hamper during food selection.');
+  fixture.textDraws.length = 0;
+  game.run(`Object.assign(state.legoChapter,{phase:'eat',progress:1/3,
+    flight:{lump:1,distance:320,y:0.1,velocity:0,wallHits:1,hitFlash:0.2,started:true}});draw()`);
   const sceneLabels = fixture.calls.filter(call => call[0] === 'fillText').map(call => call[1]);
   assert.ok(sceneLabels.includes("GRANDPA'S HAMPER"), 'The actual scene draws the chapter hamper.');
-  assert.ok(sceneLabels.includes('Kept down 4 / 8') && sceneLabels.includes('THROAT 2 / 2'),
-    'The actual scene draws the active digestive tract and swallowed-bite count.');
+  assert.ok(sceneLabels.includes('Lump 2 / 3') && sceneLabels.includes('Wall hits 1 / 3'),
+    'The actual scene draws the active oesophagus flight and wall-hit count.');
   assert.ok(sceneLabels.join('').includes('KABOOM!'), 'The actual mega-fart scene renders its comic burst.');
   assert.ok(fixture.gradients.some(gradient => gradient.kind === 'createRadialGradient'), 'The actual scene draws emitted smoke.');
   fixture.textDraws.length = 0;
@@ -513,4 +523,4 @@ assert.match(visibilityHook, /if \(document\.hidden\)[\s\S]*stiltonAudio\.stop\(
 assert.match(visibilityHook, /addEventListener\?\.\('visibilitychange', onGameVisibilityChange\)/,
   'The browser visibility event must use the tested pause handler.');
 assert.match(gameSource, /onPause:\s*pauseForStory/, 'Story editor and preview pauses use the tested sound-stop callback.');
-console.log('Stilton presentation PASS: responsive digestive tract with traveling bites, green-blue stomach, chew controls and gag warning; prominent automatic countdown, hamper retry cue, scent and fart effects; real CC0 WAVs, synthesized gurgle and squeak, pause/mute/disposal and gameplay sound hooks.');
+console.log('Stilton presentation PASS: open hamper, responsive scrolling oesophagus, cheese steering, wall-hit flash, green-blue stomach; prominent automatic countdown, hamper retry cue, scent and fart effects; real CC0 WAVs, synthesized gurgle and squeak, pause/mute/disposal and gameplay sound hooks.');

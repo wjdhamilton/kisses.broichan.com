@@ -4,9 +4,9 @@ import { reactHouseholdToFart } from './household-fart.js?v=8-julia-lego-seat';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=63-swallowing-game';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=64-pipe-flight';
 import { createGameHud } from './game-hud.js?v=42-julia-lego-seat';
-import { mountGameInput } from './game-input.js?v=9-swallowing-game';
+import { mountGameInput } from './game-input.js?v=10-pipe-flight';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
 import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=115-character-fart";
 import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=116-f05-collision";
@@ -42,8 +42,8 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=8-stilton-followups';
 import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
-import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, takeStiltonBite,
-  updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=18-swallowing-game';
+import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, chooseStiltonHamperItem,
+  updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=19-pipe-flight';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=11-stilton-panel';
 import { createStiltonAudio } from './stilton-audio.js?v=5-swallowing-game';
 import { mountStoryUI } from './story-ui.js?v=15-story-delay';
@@ -825,8 +825,12 @@ function jamesSofaAvailable(id) {
       && activeCatFurnitureSpot(cat)?.furnitureId === id);
 }
 
+function stiltonChallengeOpen() {
+  return ['hamper', 'eat'].includes(state.legoChapter?.phase);
+}
+
 function playerControlLocked() {
-  return state.legoChapter?.phase === 'eat' || stiltonCleanupActive() || Boolean(state.player.fartFright) || Boolean(state.player.jump) || isPlayerControlLocked(state.player) || Boolean(state.girls?.cuddledBy)
+  return stiltonChallengeOpen() || stiltonCleanupActive() || Boolean(state.player.fartFright) || Boolean(state.player.jump) || isPlayerControlLocked(state.player) || Boolean(state.girls?.cuddledBy)
     || girlsRestrainingPlayer(state.girls) || (state.family?.attackRemaining ?? 0) > 0;
 }
 
@@ -1297,7 +1301,7 @@ function canJumpTraverse(from, to) {
 
 function beginPlayerJump() {
   if (editingFurniture || storyOverlayPaused() || !controlsPanel.hidden || state.status !== 'playing'
-    || state.legoChapter?.phase === 'eat' || state.player.crawlSpaceId || playerControlLocked()) return false;
+    || state.player.crawlSpaceId || playerControlLocked()) return false;
   const input = heldMovement(heldKeys);
   const direction = Math.hypot(input.x, input.y) > 0 ? input : state.player.facing;
   const catClear = (point, margin) => !(state.cats?.cats ?? []).some(cat => cat.surface !== 'carried'
@@ -1729,8 +1733,7 @@ function startSelectedMission() {
     const dx = hamper.x - spawn.x, dy = hamper.y - spawn.y;
     const distance = Math.hypot(dx, dy);
     if (distance > 0) state.player.facing = { x: dx / distance, y: dy / distance };
-    // The shortcut begins at discovery. Acknowledge its story introduction
-    // silently so the challenge is ready, while later beats use normal events.
+    // The shortcut opens the hamper directly. Later beats use normal events.
     legoChapter.phase = 'find';
     searchStiltonHamper(legoChapter, state.player, { onMessage: setMessage });
     if (storyEnabled) {
@@ -1897,7 +1900,7 @@ function updateTapStep(dt) {
 function updatePlayer(dt) {
   state.player.sprinting = false;
   if (state.player.fartFright && !state.player.fartFright.pending && !fartFrightReady()) cancelFartFright(state.player);
-  if (state.legoChapter?.phase === 'eat' || state.legoChapter?.waiting || stiltonCleanupActive()) {
+  if (stiltonChallengeOpen() || state.legoChapter?.waiting || stiltonCleanupActive()) {
     state.player.velocity = { x: 0, y: 0 }; state.player.action = null;
     if (state.legoChapter.waiting) {
       const nearest = state.girls.girls.filter(girl => !girl.leftPlayArea)
@@ -2644,12 +2647,6 @@ function dropCarriedItem() {
 }
 
 function playerVisualPose() {
-  if (state.legoChapter?.phase === 'eat') {
-    const bites = state.legoChapter.queuedBites;
-    const gagging = bites > LEGO_STILTON_CONFIG.throatCapacity;
-    return { kind: 'sniff', amount: 1,
-      sniff: bites ? Math.sin(state.animationTime * (gagging ? 28 : 18)) * (gagging ? 2 : 1) : 0 };
-  }
   if (stiltonCleanupActive()) {
     const retching = state.legoChapter.spill.retchRemaining > 0;
     return { kind: 'sniff', amount: 1,
@@ -2663,7 +2660,7 @@ function playerVisualPose() {
 
 function fartFrightReady() {
   return canPerformAction(state.player) && !state.girls?.cuddledBy && !girlsRestrainingPlayer(state.girls)
-    && !(state.family?.attackRemaining > 0) && state.legoChapter?.phase !== 'eat' && !stiltonCleanupActive();
+    && !(state.family?.attackRemaining > 0) && !stiltonChallengeOpen() && !stiltonCleanupActive();
 }
 
 function reactToUntargetedFart(result, adults) {
@@ -2680,12 +2677,21 @@ function tryStiltonHamper() {
     { clear: !isSightBlocked(state.player, chapter.hamper, solids) })) return false;
   const used = searchStiltonHamper(chapter, state.player, { onMessage: setMessage });
   if (used) {
-    if (chapter.phase === 'eat') clearStiltonScent();
+    if (chapter.phase === 'hamper') clearStiltonScent();
     clearMovementKeys(); cancelTapSteps(); state.player.action = null;
     state.player.velocity = { x: 0, y: 0 }; state.sniffPulse = 0.65;
     syncStoryGuidance();
   }
   return used;
+}
+
+function chooseHamperItem(key) {
+  const chapter = state.legoChapter;
+  if (chooseStiltonHamperItem(chapter, key)) {
+    clearMovementKeys();
+    setMessage('Guide the Stilton past the walls. Press W or S, or use the up and down arrows.');
+    syncStoryGuidance();
+  } else if (chapter.hamperChoice.note) setMessage(chapter.hamperChoice.note);
 }
 
 function recordFartEffect(origin) {
@@ -2987,16 +2993,18 @@ function updateLegoGameplay(dt) {
   const blockerIds = new Set(stiltonReturnGirls().map(girl => girl.id));
   const reachable = girlsInFartRange(state.girls, { origin: state.player,
     radius: LEGO_STILTON_CONFIG.fartRadius, solids });
+  const flying = chapter.flight?.started;
+  const steer = Number(heldKeys.has('s') || heldKeys.has('arrowdown')) - Number(heldKeys.has('w') || heldKeys.has('arrowup'));
   updateLegoChapter(chapter, dt, {
     girls: state.girls, player: state.player, ready: Boolean(state.livingRoomMission?.complete),
-    eating: heldKeys.has(LEGO_STILTON_CONFIG.eatKey), licking: lickingStiltonSpill(), inReadingRoom: inRoom,
+    steer, licking: lickingStiltonSpill(), inReadingRoom: inRoom,
     spillPoint: stiltonSpillPoint, onCleanupComplete: () => heldKeys.delete('c'),
     allGirlsReachable: blockers > 0 && [...blockerIds].every(id => reachable.some(girl => girl.id === id)),
     outsideLego: outsideGuardedLego(state.player),
     besideGirls: nearLego && reachable.some(girl => blockerIds.has(girl.id)
       && Math.hypot(girl.x - state.player.x, girl.y - state.player.y) <= LEGO_STILTON_CONFIG.waitDistance),
     remainingLego: legoRemaining(state.girls), blockers,
-    onGurgle: stiltonAudio.gurgle, onGag: stiltonAudio.gag, onMessage: setMessage,
+    onGurgle: stiltonAudio.gurgle, onWallHit: stiltonAudio.gag, onMessage: setMessage,
     onAutomaticFart: () => {
       // Expiry always sounds and blooms at his real position, even on a miss.
       // No teleport, F press, item drop or panel can trigger this first fart.
@@ -3013,6 +3021,7 @@ function updateLegoGameplay(dt) {
       return result.affected.some(girl => blockerIds.has(girl.id));
     },
   });
+  if (flying && !chapter.flight?.started) clearMovementKeys();
   if (chapter.phase !== 'return' || chapter.waiting) cancelStiltonReturnApproach();
   updateStiltonScent(dt);
 }
@@ -3252,7 +3261,7 @@ function update(dt) {
     state.legoChapter?.waiting || state.player.fartFright || stiltonCleanupActive() ? playerVisualPose() : actionPose(state.player.action), dt,
     Math.hypot(state.player.x - animationStart.x, state.player.y - animationStart.y));
   checkRestrictedDetection();
-  if (state.legoChapter?.phase !== 'eat' && !stiltonCleanupActive() && !state.player.fartFright && !state.player.jump && !state.player.furnitureSurface && !state.player.forcedReturn && !girlsRestrainingPlayer(state.girls) && !(state.family?.attackRemaining > 0)) {
+  if (!stiltonChallengeOpen() && !stiltonCleanupActive() && !state.player.fartFright && !state.player.jump && !state.player.furnitureSurface && !state.player.forcedReturn && !girlsRestrainingPlayer(state.girls) && !(state.family?.attackRemaining > 0)) {
     maybePickUp();
     maybeStore();
   }
@@ -3266,7 +3275,7 @@ function update(dt) {
       cats: state.cats,
       solids,
       callHeld: heldKeys.has('c'),
-      playerBusy: Boolean(state.legoChapter?.phase === 'eat' || stiltonCleanupActive() || state.player.jump || state.player.furnitureSurface || state.player.forcedReturn || state.family?.attackRemaining > 0 || girlsShouldCallInWing()),
+      playerBusy: Boolean(stiltonChallengeOpen() || stiltonCleanupActive() || state.player.jump || state.player.furnitureSurface || state.player.forcedReturn || state.family?.attackRemaining > 0 || girlsShouldCallInWing()),
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       planRoute: requestGirlRoute,
       trafficStep,
@@ -3625,9 +3634,7 @@ function cancelCharacterAction() {
 function performCharacterAction(kind, { held = false } = {}) {
   if (storyOverlayPaused()) return;
   if (state.player.fartFright) { setMessage('Broichan is investigating that noise. WASD settles him.'); return; }
-  if (state.legoChapter?.phase === 'eat') {
-    setMessage(`Hold ${LEGO_STILTON_CONFIG.eatKey.toUpperCase()} to eat the Stilton; release to keep it down.`); return;
-  }
+  if (stiltonChallengeOpen()) return;
   if (state.legoChapter?.phase === 'cleanup') {
     setMessage('Hold C beside the puddle to lick it up before retrying the Stilton.');
     return;
@@ -3768,8 +3775,8 @@ mountGameInput({
   beginMovementPress, resetGame, dropCarriedItem, setControlsOpen, toggleInfoPanels,
   endMovementPress, cancelCharacterAction, setCameraZoom, clearMovementKeys,
   cancelTapSteps, choir, broichanCall, toggleCharacterSound, toggleDebugTimer,
-  stiltonAudio, stiltonEatKey: LEGO_STILTON_CONFIG.eatKey,
-  takeStiltonBite: () => takeStiltonBite(state.legoChapter, stiltonAudio.gag),
+  stiltonAudio, chooseHamperItem,
+  startStiltonLump: () => { state.legoChapter.flight.started = true; },
   saveTuning, updateHud, setJamesToleranceSeconds, setLornaEnabled, requestMissionHint,
   get state() { return state; },
   get editingFurniture() { return editingFurniture; },

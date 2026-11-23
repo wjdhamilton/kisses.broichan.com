@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { gameHarness } from './lib/game-harness.mjs';
+import { chooseStilton, steerStilton } from './lib/stilton-flight.mjs';
 
 const simulation = `({status:state.status,player:state.player,james:state.james,
   family:state.family,girls:state.girls,cats:state.cats,lorna:state.lorna,
@@ -178,16 +179,13 @@ for (const fps of [30, 60, 120]) {
   retrieval.run('skipStory();frame(1200)');
   assert.ok(retrieval.run('state.ending.elapsed>0'), 'The existing ending resumes after the final panel.');
 
-  const stilton = await gameHarness('?stage=lego', { storyPanels: true });
+  const stilton = await gameHarness('?stage=stilton', { storyPanels: true });
+  chooseStilton(stilton);
   dismiss(stilton);
-  stilton.run(`{
-    const total=LEGO_STILTON_CONFIG.bitesTotal;
-    Object.assign(state.legoChapter,{phase:'eat',currentSubtaskId:'lego-eat',swallowedBites:total-1,progress:(total-1)/total});
-  }`);
-  stilton.key('e');
-  stilton.keyUp('e');
-  assert.equal(stilton.run('state.legoChapter.phase'), 'eat', 'The last bite is still in his throat.');
-  stilton.until("state.legoChapter.phase==='return'", 2, fps);
+  steerStilton(stilton, fps, 2);
+  assert.equal(stilton.run('state.legoChapter.phase'), 'eat', 'The last lump still has to reach his stomach.');
+  assert.equal(stilton.run('state.legoChapter.returnRemaining'), 0);
+  steerStilton(stilton, fps);
   assert.equal(stilton.run('state.legoChapter.phase'), 'return');
   assert.equal(stilton.run('state.story.active'), null, 'Finishing the last bite triggers a lead-in.');
   stilton.advance(1, fps);

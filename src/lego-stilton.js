@@ -1,9 +1,9 @@
 // Ordinary-play chapter. Presentation only observes these gameplay events.
+import { advanceStiltonFlight, browseStiltonHamper, createStiltonFlight, STILTON_FLIGHT } from './stilton-challenge.js?v=1-pipe-flight';
+
 export const LEGO_STILTON_CONFIG = Object.freeze({
   hamper: Object.freeze({ x: 1510, y: 1580 }),
-  searchRadius: 68, eatKey: 'e', bitesTotal: 8, throatCapacity: 2,
-  swallowSeconds: 0.85, biteInterval: 0.32, gagSeconds: 0.55,
-  eatSeconds: 35, returnSeconds: 10, waitDistance: 60, fartRadius: 240, fogSeconds: 3.2,
+  searchRadius: 68, returnSeconds: 10, waitDistance: 60, fartRadius: 240, fogSeconds: 3.2,
   returnWalkSpeed: 215, returnRepathSeconds: 0.2, returnRoomMargin: 75, returnWaitMargin: 18,
   retchSeconds: 0.65, lickSeconds: 2.4, cleanupReach: 42,
   scentRepathSeconds: 0.35, scentRepathDistance: 36,
@@ -12,8 +12,8 @@ export const LEGO_STILTON_CONFIG = Object.freeze({
 export function createLegoChapter({ hamper = LEGO_STILTON_CONFIG.hamper } = {}) {
   return { phase: 'waiting', currentSubtaskId: null, events: [], hamper: { ...hamper },
     scentTrail: [], scentPath: [], scentGuide: null, scentRetry: 0,
-    discovered: false, progress: 0, swallowedBites: 0, queuedBites: 0,
-    swallowRemaining: 0, swallowFromMouth: false, biteRemaining: 0, gagElapsed: 0, eatingElapsed: 0, returnRemaining: 0,
+    discovered: false, progress: 0, returnRemaining: 0, flight: null,
+    hamperChoice: { selected: 0, sniffed: [], note: '' },
     spill: null, returnApproach: null,
     waiting: false, attempts: 0, automaticFarts: 0, fartUnlocked: false,
     pushCountAtStart: 0, hintLevel: 0, fog: [], lastResult: null };
@@ -44,72 +44,21 @@ export function searchStiltonHamper(chapter, player, context = {}) {
     chapter.discovered = true;
     event(chapter, 'lego-find', 'complete');
   }
-  if (chapter.lastResult === 'missed-return') {
-    chapter.swallowedBites = 0; chapter.progress = 0;
-  }
-  chapter.eatingElapsed = 0;
-  chapter.returnRemaining = 0; chapter.waiting = false; chapter.attempts += 1;
-  phase(chapter, 'eat', 'lego-eat');
-  const key = LEGO_STILTON_CONFIG.eatKey.toUpperCase();
-  context.onMessage?.(`Tap ${key} for a bite or hold it to eat repeatedly. Release it when Broichan gags so he can swallow.`);
+  chapter.progress = 0; chapter.flight = null;
+  chapter.returnRemaining = 0; chapter.waiting = false;
+  // Opening the hamper credits its discovery. The Stilton introduction is
+  // triggered only once Broichan has actually sniffed and chosen the cheese.
+  chapter.phase = 'hamper'; chapter.currentSubtaskId = 'lego-eat'; chapter.hintLevel = 0;
+  context.onMessage?.('Sniff the hamper’s contents with C. Choose the stinkiest thing with E.');
   return true;
 }
 
-function canTakeBite(chapter) {
-  const { bitesTotal, throatCapacity } = LEGO_STILTON_CONFIG;
-  return chapter.queuedBites <= throatCapacity && chapter.swallowedBites + chapter.queuedBites < bitesTotal;
-}
-
-export function takeStiltonBite(chapter, onGag) {
-  if (chapter?.phase !== 'eat' || !canTakeBite(chapter)) return;
-  const config = LEGO_STILTON_CONFIG;
-  if (chapter.queuedBites === 0) {
-    chapter.swallowRemaining = config.swallowSeconds;
-    chapter.swallowFromMouth = true;
-  }
-  chapter.queuedBites += 1;
-  chapter.biteRemaining = config.biteInterval;
-  if (chapter.queuedBites > config.throatCapacity) onGag?.();
-}
-
-function advanceSwallowing(chapter, dt, { eating, onGulp, onGag }) {
-  const config = LEGO_STILTON_CONFIG;
-  const epsilon = 1e-8;
-  let remaining = dt;
-  // Step to the next bite or gulp so their order is independent of frame rate.
-  while (remaining > epsilon) {
-    const repeats = eating && canTakeBite(chapter);
-    if (repeats && chapter.biteRemaining <= epsilon) {
-      takeStiltonBite(chapter, onGag);
-      continue;
-    }
-    const blocked = eating && chapter.queuedBites > config.throatCapacity;
-    const swallowing = !blocked && chapter.queuedBites > 0;
-    const step = Math.min(remaining, repeats ? chapter.biteRemaining : Infinity,
-      blocked ? config.gagSeconds - chapter.gagElapsed : Infinity,
-      swallowing ? chapter.swallowRemaining : Infinity);
-    remaining -= step;
-    chapter.biteRemaining = Math.max(0, chapter.biteRemaining - step);
-    if (blocked) {
-      chapter.gagElapsed += step;
-      if (chapter.gagElapsed >= config.gagSeconds - epsilon) return 'eating-nausea';
-    }
-    if (swallowing) {
-      chapter.swallowRemaining -= step;
-      if (chapter.swallowRemaining <= epsilon) {
-        chapter.queuedBites -= 1;
-        chapter.swallowedBites += 1;
-        chapter.progress = chapter.swallowedBites / config.bitesTotal;
-        chapter.gagElapsed = 0;
-        chapter.swallowRemaining = chapter.queuedBites ? config.swallowSeconds : 0;
-        chapter.swallowFromMouth = false;
-        onGulp(chapter.progress);
-        if (chapter.swallowedBites === config.bitesTotal) return 'swallowed';
-      }
-    }
-    if (eating && chapter.biteRemaining <= epsilon) takeStiltonBite(chapter, onGag);
-  }
-  return null;
+export function chooseStiltonHamperItem(chapter, key) {
+  if (chapter?.phase !== 'hamper' || !browseStiltonHamper(chapter.hamperChoice, key)) return false;
+  chapter.flight = createStiltonFlight();
+  chapter.attempts += 1;
+  phase(chapter, 'eat', 'lego-eat');
+  return true;
 }
 
 export function addStiltonFog(chapter, origin) {
@@ -118,10 +67,10 @@ export function addStiltonFog(chapter, origin) {
 }
 
 export function updateLegoChapter(chapter, dt, {
-  girls, player, ready = false, eating = false, licking = false, inReadingRoom = false,
+  girls, player, ready = false, steer = 0, licking = false, inReadingRoom = false,
   allGirlsReachable = false, besideGirls = false, outsideLego = true, remainingLego = 0, blockers = 0,
   spillPoint = () => player, onCleanupComplete = () => {},
-  onAutomaticFart = () => false, onGurgle = () => {}, onGag = () => {}, onMessage = () => {},
+  onAutomaticFart = () => false, onGurgle = () => {}, onWallHit = () => {}, onMessage = () => {},
 } = {}) {
   if (!chapter || !Number.isFinite(dt) || dt < 0) return;
   const config = LEGO_STILTON_CONFIG;
@@ -138,23 +87,30 @@ export function updateLegoChapter(chapter, dt, {
     onMessage('Pushed away! Hold C to reveal the blue scent and follow it with WASD to Grandpa’s Christmas hamper in the boot lobby.');
   }
   if (chapter.phase === 'eat') {
-    if (chapter.eatingElapsed === 0 && chapter.queuedBites === 0 && !eating) return;
-    const active = Math.min(dt, Math.max(0, config.eatSeconds - chapter.eatingElapsed));
-    chapter.eatingElapsed += active;
-    const result = advanceSwallowing(chapter, active, { eating, onGulp: onGurgle, onGag });
-    if (result === 'swallowed') {
-      chapter.returnRemaining = config.returnSeconds;
-      event(chapter, 'lego-eat', 'complete'); phase(chapter, 'return', 'lego-move');
-      onMessage(`Critical mass! Reach the Reading Room in ${config.returnSeconds} seconds. Broichan will walk up to the girls from there.`);
-    } else if (result === 'eating-nausea' || chapter.eatingElapsed >= config.eatSeconds - 1e-8) {
-      chapter.lastResult = result ?? 'eating-timeout';
+    const flight = chapter.flight;
+    if (!flight) return;
+    const result = advanceStiltonFlight(flight, dt, steer, onWallHit);
+    if (result === 'gulp') {
+      const swallowed = flight.lump + 1;
+      chapter.progress = swallowed / STILTON_FLIGHT.lumps;
+      onGurgle(chapter.progress);
+      if (swallowed === STILTON_FLIGHT.lumps) {
+        chapter.flight = null;
+        chapter.returnRemaining = config.returnSeconds;
+        event(chapter, 'lego-eat', 'complete'); phase(chapter, 'return', 'lego-move');
+        onMessage(`Critical mass! Reach the Reading Room in ${config.returnSeconds} seconds. Broichan will walk up to the girls from there.`);
+      } else {
+        chapter.flight = createStiltonFlight(swallowed, flight.wallHits);
+        onMessage('Gulp! Press up or down when you’re ready for the next piece.');
+      }
+    } else if (result === 'barf') {
+      chapter.lastResult = 'eating-wall-hits';
       const { x, y } = spillPoint();
       chapter.spill = { x, y, retchRemaining: config.retchSeconds, lickRemaining: config.lickSeconds };
-      chapter.queuedBites = 0; chapter.swallowRemaining = 0; chapter.swallowFromMouth = false;
-      chapter.biteRemaining = 0; chapter.gagElapsed = 0;
+      chapter.flight = null; chapter.progress = 0;
       chapter.waiting = false;
       phase(chapter, 'cleanup', 'lego-eat');
-      onMessage('Broichan was sick. Hold C beside the puddle to lick it up, then return to the hamper. His swallowed bites still count.');
+      onMessage('Too many wall hits! Hold C beside the puddle to lick it up, then reopen the hamper to start the Stilton again.');
     }
     return;
   }
@@ -168,7 +124,7 @@ export function updateLegoChapter(chapter, dt, {
         chapter.spill = null;
         phase(chapter, 'retry', 'lego-eat');
         onCleanupComplete();
-        onMessage('All licked up. Press C at the hamper to finish the Stilton.');
+        onMessage('All licked up. Press C at the hamper to try the Stilton again.');
       }
     }
     return;
@@ -211,18 +167,19 @@ export function legoChapterGuidance(chapter, progress, content) {
   const fallback = {
     try: 'Go into the Lego circle and hold T + WASD to try tidying. The girls may have something to say.',
     find: 'Hold C to reveal the blue scent. Follow it with WASD to Grandpa’s Christmas hamper in the boot lobby.',
-    eat: `Tap ${LEGO_STILTON_CONFIG.eatKey.toUpperCase()} for a bite or hold to keep eating. Two mouthfuls fit safely. Release when he gags so he can swallow.`,
-    cleanup: 'Hold C beside the puddle to lick it up. Go back to the hamper to eat the remaining bites.',
+    hamper: 'Browse with WASD or the arrow keys. Press C to sniff each food and E to choose the Stilton.',
+    eat: 'Steer each piece with W / S or the up / down arrows. Keep it off the sides of Broichan’s throat.',
+    cleanup: 'Hold C beside the puddle to lick it up. Press C at the hamper to restart the Stilton.',
     retry: chapter.lastResult === 'missed-return'
       ? 'The first fart missed the girls. Hold C to reveal the scent and use WASD to get back to the hamper. F is still locked.'
-      : 'Hold C to reveal the scent and use WASD to return to the hamper. The bites Broichan has swallowed still count.',
+      : 'Hold C to reveal the scent and use WASD to return to the hamper for a fresh attempt.',
     return: chapter.waiting ? 'Broichan is standing eagerly beside the girls, tail wagging. His fart will happen automatically when the countdown ends.'
       : 'Reach the Reading Room and Broichan will walk over to the girls. The first fart is automatic, with F still locked.',
     departing: 'Give the girls room to leave. If anyone is still playing, face her and press F for a smaller directed toot. Then sweep.',
     sweep: 'Hold T + WASD and move tail-first so the visible wagging tail touches every remaining block.',
   }[chapter.phase];
   const authored = task?.hints?.[hintLevel]?.trim();
-  return { title: chapter.phase === 'cleanup' ? 'Lick up the Stilton puddle' : task?.objective?.trim() || task?.label || 'Clear the Lego',
-    hint: ['cleanup', 'retry', 'return', 'departing'].includes(chapter.phase) ? fallback : authored || fallback,
+  return { title: chapter.phase === 'cleanup' ? 'Lick up the Stilton puddle' : chapter.phase === 'hamper' ? 'Sniff Grandpa’s hamper' : task?.objective?.trim() || task?.label || 'Clear the Lego',
+    hint: ['hamper', 'eat', 'cleanup', 'retry', 'return', 'departing'].includes(chapter.phase) ? fallback : authored || fallback,
     hintLevel, taskId: chapter.currentSubtaskId };
 }

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { gameHarness } from './lib/game-harness.mjs';
+import { chooseStilton, steerStilton } from './lib/stilton-flight.mjs';
 import { gasTouchesGirl } from '../src/girls-encounter.js';
 import { LEGO_STILTON_STORY_CONTENT } from '../src/lego-stilton-story.js';
-import { LEGO_STILTON_CONFIG } from '../src/lego-stilton.js';
 
 // Fixed expectations for the accepted revised writing. The mutable saved plan
 // stays independent: later editor autosaves must not alter or fail this game.
@@ -126,13 +126,13 @@ function walkAlongScent(game, fps) {
   let travelled = 0;
   game.key('c');
   for (const target of route.slice(1)) {
-    if (game.run("state.legoChapter.phase === 'eat'")) break;
+    if (game.run("state.legoChapter.phase === 'hamper'")) break;
     const from = game.json(position);
     const alongX = `{x:${target.x},y:state.player.y}`;
     const xFirst = game.run(`stiltonRouteAllowed(${alongX},state.player)
       && canPlayerTraverse(state.player,${alongX},state.player.radius)`);
     for (const axis of xFirst ? ['x', 'y'] : ['y', 'x']) {
-      if (game.run("state.legoChapter.phase === 'eat'")) break;
+      if (game.run("state.legoChapter.phase === 'hamper'")) break;
       const delta = target[axis] - from[axis];
       if (Math.abs(delta) < 1e-6) continue;
       const key = axis === 'x' ? (delta > 0 ? 'd' : 'a') : (delta > 0 ? 's' : 'w');
@@ -161,7 +161,7 @@ function walkAlongScent(game, fps) {
   }
   game.keyUp('c');
   assert.ok(travelled>200,'The complete journey uses real movement.');
-  assert.equal(game.run('state.legoChapter.phase'),'eat','Walking there with WASD while holding C finds the actual hamper.');
+  assert.equal(game.run('state.legoChapter.phase'),'hamper','Walking there with WASD while holding C opens the actual hamper.');
   assert.deepEqual(game.json('state.legoChapter.scentTrail'),[],'Discovery clears the trail.');
 }
 
@@ -328,32 +328,50 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.player.carryingId'), carried, 'Following the scent and discovering the hamper preserve the carried item.');
   assert.equal(game.run(`state.looseItems.find(item=>item.id===${JSON.stringify(carried)}).ownerId`), 'player');
   assert.equal(game.run('state.girls.lucyCall'), null, 'Following the scent does not recruit Lucy to move a cat.');
-  assert.equal(game.run('state.legoChapter.phase'), 'eat');
-  assert.equal(game.run('state.story.active'), null, 'The eating introduction waits after hamper discovery.');
+  assert.equal(game.run('state.legoChapter.phase'), 'hamper');
+  assert.equal(game.run('storyPanelsPending()'), false, 'Hamper discovery opens the food selection without presenting the eating introduction.');
+  const hamperPosition = game.json('({x:state.player.x,y:state.player.y})');
+  const hamperChoice = 'state.legoChapter.hamperChoice';
+  press(game, 'e');
+  assert.equal(game.run('state.legoChapter.phase'), 'hamper', 'An unexamined food cannot start the challenge.');
+  const firstFood = game.run(`${hamperChoice}.selected`);
+  press(game, 'c');
+  assert.deepEqual(game.json(`${hamperChoice}.sniffed`), [firstFood],
+    'Opening the hamper does not sniff every item for you.');
+  press(game, 'e');
+  assert.equal(game.run('state.legoChapter.phase'), 'hamper', 'A sniffed food other than Stilton cannot start the flight.');
+  press(game, 'd'); press(game, 'c');
+  press(game, 'a'); press(game, 's'); press(game, 'c');
+  game.listeners.get('keydown')({key:'d',code:'KeyD',repeat:true,target:{tagName:'CANVAS'},preventDefault(){}});
+  assert.equal(game.run(`${hamperChoice}.selected`), 2, 'An orphaned repeat cannot select another food.');
+  chooseStilton(game);
+  assert.deepEqual(game.json(`${hamperChoice}.sniffed`), [0, 1, 2, 3], 'All four foods have an independent sniff interaction.');
+  assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'), hamperPosition,
+    'The hamper controls only move its selection.');
+  assert.equal(game.run('state.story.active'), null, 'The eating introduction waits after cheese selection.');
   assert.equal(game.run('state.story.delayRemaining'), 1);
-  game.key('e');
+  game.key('s');
   game.advance(1 - 1 / fps, fps);
   assert.equal(game.run('state.story.active'), null, 'The panel stays closed through the last lead-in frame.');
   game.advance(1 / fps, fps);
   assert.equal(game.run('state.story.active.taskId'), 'lego-eat');
-  game.advance(.25, fps); game.keyUp('e');
-  assert.equal(game.run('state.legoChapter.progress'), 0, 'E cannot start eating during the lead-in or panel.');
-  assert.equal(game.run('state.legoChapter.queuedBites'), 0, 'E cannot queue a bite behind a story panel.');
+  game.advance(.25, fps); game.keyUp('s');
+  assert.equal(game.run('state.legoChapter.progress'), 0, 'Steering cannot start a swallow during the lead-in or panel.');
+  assert.equal(game.run('state.legoChapter.flight.started'), false, 'The pipe stays ready until a fresh steering press.');
   assert.deepEqual(readEveryPanel(game, fps), expectedIntros['lego-eat'].map(panel => ({
     ...panel, taskId: 'lego-eat', beat: 'intro',
-  })), 'Hamper discovery plays only the authored Stilton intro.');
+  })), 'Selecting the Stilton plays only the authored Stilton intro.');
   assert.equal(game.run('state.story.seen.includes("lego-eat:intro")'), true);
   assert.equal(game.run('state.legoChapter.phase'), 'eat', 'Acknowledging the introduction cannot eat the cheese.');
   assert.equal(game.run('state.legoChapter.progress'), 0, 'The challenge requires real eating input.');
-  const { bitesTotal, swallowSeconds } = LEGO_STILTON_CONFIG;
-  for (let swallowed = 0; swallowed < bitesTotal; swallowed++) {
-    press(game, 'e');
-    assert.equal(game.run('state.legoChapter.queuedBites'), 1, 'A tap queues a real bite even before the next frame.');
-    assert.equal(game.run('state.legoChapter.progress'), swallowed / bitesTotal,
-      'Taking a bite cannot fill the stomach before the swallow.');
-    assert.equal(game.run('state.legoChapter.returnRemaining'), 0, 'The countdown cannot start while a mouthful is still in the throat.');
-    game.until(`state.legoChapter.swallowedBites===${swallowed + 1}`, swallowSeconds + .1, fps);
-  }
+  const ready = game.json('state.legoChapter.flight');
+  press(game, 'e'); game.advance(.2, fps);
+  assert.deepEqual(game.json('state.legoChapter.flight'), ready, 'E cannot move a lump through the oesophagus.');
+  steerStilton(game, fps, 1);
+  assert.equal(game.run('state.legoChapter.progress'), 1 / 3,
+    'Food fills the stomach only after the first successful traversal.');
+  assert.equal(game.run('state.legoChapter.returnRemaining'), 0, 'The countdown waits until all lumps are kept down.');
+  steerStilton(game, fps);
   assert.equal(game.run('state.legoChapter.phase'), 'return');
   assert.equal(game.run('LEGO_STILTON_CONFIG.returnSeconds'), 10);
   assert.equal(game.run('state.legoChapter.returnRemaining'), 10, 'Eating starts the requested ten-second return countdown.');
@@ -476,4 +494,4 @@ for (const fps of [30, 60, 120]) for (const nonLegoOnly of [false, true]) {
   assert.equal(game.run('legoRemaining(state.girls)'), 12);
 }
 
-console.log('Lego menu start PASS: authored panels and hints, real shove, stationary held-C scent with immediate hiding, checked WASD travel and actual hamper discovery, E eating, ten-second automatic radial first fart and story pause, locked F, partial-area targets and non-Lego bystanders, subsequent smaller directed F, selected-stage restart and independent writing at 30/60/120 fps.');
+console.log('Lego menu start PASS: authored panels and hints, real shove, stationary held-C scent with immediate hiding, checked WASD travel, actual hamper and food sniffing, steerable Stilton flight, ten-second automatic radial first fart and story pause, locked F, partial-area targets and non-Lego bystanders, subsequent smaller directed F, selected-stage restart and independent writing at 30/60/120 fps.');

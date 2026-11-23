@@ -8,7 +8,7 @@ Ordinary play now opens on the cats' fox-demon aftermath. Six living-room furnit
 
 Open **Controls** with **H** or **?** and use **Jump to a level** to start at Clear the rug, Master and the furniture, Clear the Lego, Bedroom retrieval, or Grandmaster Pa and the hoover. Each choice starts a fresh ordinary run with earlier tasks completed and a fresh pressure window. The current mission sequence continues from that point; **Shift+R** restarts the chosen stage. **Start from the beginning** restores the normal opening. Saved furniture and movement settings are retained. The `?stage=` starts are separate from the focused `?scenario=` QA inspections.
 
-Choose **Stinky Stilton mini-game** to start eating beside Grandpa’s hamper immediately. Finishing the cheese starts the ordinary timed return to the girls. **Shift+R** restarts the mini-game.
+Choose **Stinky Stilton mini-game** to start with Grandpa’s hamper open. Browse with **WASD** or the arrow keys, **C** to sniff and **E** to choose the Stilton. Steer each piece down the throat with **W/S** or the up and down arrows. Finishing the cheese starts the timed return to the girls. **Shift+R** opens a fresh hamper.
 
 ## Furniture editor
 

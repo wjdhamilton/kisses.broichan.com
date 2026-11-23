@@ -134,7 +134,7 @@ for (const fps of [30,60,120]) {
     'A repeated refusal cannot replay panels, rediscover the hamper or alter objective progress.');
 
   const cheeseRetry = await libraryGame({x:188,y:1798});
-  cheeseRetry.run("state.legoChapter.phase='retry';state.legoChapter.lastResult='eating-nausea'");
+  cheeseRetry.run("state.legoChapter.phase='retry';state.legoChapter.lastResult='eating-wall-hits'");
   cheeseRetry.advance(1/fps,fps);
   assert.ok(cheeseRetry.run('state.girls.playCirclePush'),
     'The girls also keep guarding the Lego during a local cheese retry.');

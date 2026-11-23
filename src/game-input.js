@@ -1,5 +1,8 @@
 import { cameraZoomFromScroll } from './camera-zoom.js?v=2-player-centred';
 
+const hamperKeys = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'c', 'e']);
+const flightKeys = new Set(['w', 's', 'arrowup', 'arrowdown']);
+
 // Bind browser controls once; getters keep reset/layout state live.
 export function mountGameInput(runtime) {
   const {
@@ -16,13 +19,18 @@ export function mountGameInput(runtime) {
   window.addEventListener("keydown", (event) => {
     if (runtime.editingFurniture || runtime.storyPaused || document.hidden) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key.toLowerCase() === runtime.stiltonEatKey && controlsPanel.hidden) {
-      if (runtime.state.legoChapter?.phase === 'eat') {
-        event.preventDefault();
-        if (!event.repeat && !heldKeys.has(runtime.stiltonEatKey)) {
-          heldKeys.add(runtime.stiltonEatKey);
-          runtime.takeStiltonBite();
-        }
+    const lowerKey = event.key.toLowerCase();
+    const phase = runtime.state.legoChapter?.phase;
+    if (controlsPanel.hidden && phase === 'hamper' && hamperKeys.has(lowerKey)) {
+      event.preventDefault();
+      if (!event.repeat) runtime.chooseHamperItem(lowerKey);
+      return;
+    }
+    if (controlsPanel.hidden && phase === 'eat' && flightKeys.has(lowerKey)) {
+      event.preventDefault();
+      if (!event.repeat && !heldKeys.has(lowerKey)) {
+        heldKeys.add(lowerKey);
+        runtime.startStiltonLump();
       }
       return;
     }
@@ -83,7 +91,10 @@ export function mountGameInput(runtime) {
   });
 
   window.addEventListener("keyup", (event) => {
-    if (event.key.toLowerCase() === runtime.stiltonEatKey) heldKeys.delete(runtime.stiltonEatKey);
+    if (runtime.state.legoChapter?.phase === 'eat' && flightKeys.has(event.key.toLowerCase())) {
+      heldKeys.delete(event.key.toLowerCase());
+      return;
+    }
     if (event.code === "Space" || event.key.toLowerCase() === 'c') {
       if (!runtime.editingFurniture && !runtime.storyPaused && controlsPanel.hidden
         && !event.altKey && !event.ctrlKey && !event.metaKey) event.preventDefault();

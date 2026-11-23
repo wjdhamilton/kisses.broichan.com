@@ -1,6 +1,7 @@
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
-  drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=18-swallowing-game';
-import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=18-swallowing-game';
+  drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=19-pipe-flight';
+import { drawStiltonHamperChoice } from './stilton-hamper-renderer.js?v=1-pipe-flight';
+import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=19-pipe-flight';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=2-character-fart';
 import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
@@ -757,21 +758,15 @@ export function createSceneRenderer(runtime) {
     drawSniffPulse();
     drawCuddleCountdown(context, { encounter: state.girls, player: state.player, scale: view.scale });
     drawOverlay(metrics);
-    if (state.legoChapter && ['eat', 'return', 'retry', 'departing'].includes(state.legoChapter.phase)) {
-      const chapter = state.legoChapter;
-      const { bitesTotal, throatCapacity, swallowSeconds, gagSeconds, eatKey } = LEGO_STILTON_CONFIG;
-      const meal = chapter.phase === 'eat' ? {
-        queuedBites: chapter.queuedBites,
-        swallowedBites: chapter.swallowedBites,
-        bitesTotal,
-        throatCapacity,
-        swallowProgress: 1 - chapter.swallowRemaining / swallowSeconds,
-        swallowFromMouth: chapter.swallowFromMouth,
-        gagProgress: chapter.gagElapsed / gagSeconds,
-      } : null;
-      context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
+    const chapter = state.legoChapter;
+    if (state.status !== 'playing' || !chapter) return;
+    if (chapter.phase === 'hamper') {
+      drawStiltonHamperChoice(context, { ...metrics, choice: chapter.hamperChoice, time: state.animationTime });
+    } else if (chapter.phase === 'eat') {
+      drawStiltonFlight(context, { ...metrics, progress: chapter.progress, time: state.animationTime, flight: chapter.flight });
+    } else if (['return', 'retry', 'departing'].includes(chapter.phase)) {
       drawStiltonMeter(context, { ...metrics, phase: chapter.phase, progress: chapter.progress,
-        meal, eatKey: eatKey.toUpperCase(), time: state.animationTime,
+        time: state.animationTime,
         remaining: chapter.phase === 'return' ? chapter.returnRemaining : null,
         message: chapter.phase === 'retry'
           ? 'C at the hamper · try again' : chapter.waiting ? 'Waiting and wagging…' : 'Back to the girls!',

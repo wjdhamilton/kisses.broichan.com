@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gameHarness } from './lib/game-harness.mjs';
+import { chooseStilton, steerStilton } from './lib/stilton-flight.mjs';
 
 const stages = ['rug', 'furniture', 'lego', 'stealth', 'hoover'];
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -71,11 +72,11 @@ for (const fps of [30, 60, 120]) {
   const stilton = await gameHarness('?stage=stilton', { storyPanels: true });
   const ready = '({player:{x:state.player.x,y:state.player.y},chapter:state.legoChapter,story:state.story})';
   const initial = stilton.json(ready);
-  assert.equal(initial.chapter.phase, 'eat', 'The shortcut starts at the playable challenge.');
+  assert.equal(initial.chapter.phase, 'hamper', 'The shortcut opens the hamper at the first playable step.');
   assert.equal(initial.chapter.discovered, true);
   assert.equal(initial.chapter.progress, 0);
   assert.equal(initial.chapter.returnRemaining, 0);
-  assert.equal(initial.story.currentTaskId, 'lego-eat');
+  assert.equal(initial.chapter.flight, null);
   assert.equal(stilton.run('storyPanelsPending()'), false, 'The shortcut opens without any introductory panels.');
   assert.equal(stilton.run('canStandAt(state.player.x,state.player.y,state.player.radius) && canSearchHamper(state.legoChapter,state.player)'), true);
   assert.equal(stilton.run('state.livingRoomMission.complete'), true);
@@ -84,18 +85,15 @@ for (const fps of [30, 60, 120]) {
   assert.equal(stilton.run('girlsFartAvailable(state.girls)'), false);
   assert.equal(stilton.run('state.family.pa.arrived || state.family.grandma.arrived'), false);
   stilton.advance(.2, fps);
-  assert.equal(stilton.run('state.legoChapter.eatingElapsed'), 0, 'The eating limit waits for the first bite.');
-  const eatKey = stilton.run('LEGO_STILTON_CONFIG.eatKey');
-  stilton.key(eatKey); stilton.keyUp(eatKey);
-  assert.equal(stilton.run('state.legoChapter.queuedBites'), 1, 'The shortcut immediately accepts a real bite.');
+  assert.equal(stilton.run('state.legoChapter.phase'), 'hamper', 'The selection does not time out while the player looks.');
+  stilton.key('ArrowDown'); stilton.keyUp('ArrowDown');
+  assert.equal(stilton.run('state.legoChapter.hamperChoice.selected'), 2, 'The shortcut is ready to browse immediately.');
   stilton.key('r', { shiftKey: true }); stilton.keyUp('r');
-  assert.deepEqual(stilton.json(ready), initial, 'Restart returns to the fresh eating challenge.');
+  assert.deepEqual(stilton.json(ready), initial, 'Restart returns to the fresh hamper selection.');
 
-  const { bitesTotal, swallowSeconds } = stilton.json('LEGO_STILTON_CONFIG');
-  for (let bite = 0; bite < bitesTotal; bite++) {
-    stilton.key(eatKey); stilton.keyUp(eatKey);
-    stilton.advance(swallowSeconds, fps);
-  }
+  chooseStilton(stilton);
+  stilton.run('skipStory()');
+  steerStilton(stilton, fps);
   assert.equal(stilton.run('state.legoChapter.phase'), 'return');
   assert.equal(stilton.run('state.legoChapter.returnRemaining'), 10);
   assert.equal(stilton.run('girlsFartAvailable(state.girls)'), false);

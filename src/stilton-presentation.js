@@ -1,4 +1,5 @@
 import { drawGasTexture } from './gas-texture.js?v=1';
+import { STILTON_FLIGHT, stiltonTubeAt } from './stilton-challenge.js?v=1-pipe-flight';
 // Placeholder chapter artwork. The simulation owns all ages, progress and
 // positions, so drawing cannot advance a challenge or its automatic fart.
 const clamp = (value, maximum = 1) => Math.max(0, Math.min(maximum, Number(value) || 0));
@@ -314,83 +315,125 @@ function drawStiltonStomach(context, x, y, progress, time, size = 1) {
   context.restore();
 }
 
-function drawCheeseBite(context, x, y, gagging) {
-  context.fillStyle = gagging ? '#ffb780' : '#f5dfa0';
-  context.strokeStyle = '#3a342a'; context.lineWidth = 1.5;
-  context.beginPath(); context.moveTo(x - 8, y - 5);
-  context.lineTo(x + 8, y - 7); context.lineTo(x + 7, y + 6);
-  context.lineTo(x - 6, y + 7); context.closePath(); context.fill(); context.stroke();
-  context.fillStyle = '#669794';
-  context.fillRect(x - 3, y, 3, 2); context.fillRect(x + 3, y - 4, 2, 3);
-}
-
-function drawStiltonEating(context, { width, height, progress, meal, eatKey, time }) {
-  const boxWidth = Math.min(490, width - 20), boxHeight = 144;
-  const x = (width - boxWidth) / 2, y = Math.max(10, Math.min(58, height - boxHeight - 10));
-  const { queuedBites, swallowedBites, bitesTotal, throatCapacity, swallowProgress, swallowFromMouth, gagProgress } = meal;
-  const gagging = queuedBites > throatCapacity;
-  const outline = gagging ? '#ffa575' : '#739d7f';
+function drawStiltonLump(context, x, y, radius, velocity, hurt) {
   context.save();
-  roundedBox(context, x, y, boxWidth, boxHeight);
-  context.fillStyle = 'rgba(16,33,31,0.97)'; context.fill();
-  context.strokeStyle = outline; context.lineWidth = gagging ? 2 : 1.5; context.stroke();
-  context.textBaseline = 'alphabetic'; context.textAlign = 'left';
-  context.fillStyle = '#e4f1d0'; context.font = '800 13px system-ui, sans-serif';
-  context.fillText('STINKY STILTON', x + 12, y + 20, boxWidth * 0.48 - 12);
-  context.textAlign = 'right'; context.fillStyle = '#b9ebd6';
-  context.fillText(`Kept down ${swallowedBites} / ${bitesTotal}`, x + boxWidth - 12, y + 20, boxWidth * 0.52 - 12);
-
-  const mouthX = x + 34, mouthY = y + 55;
-  const stomachSize = 0.91, stomachX = x + boxWidth - 75, stomachY = y + 36;
-  const throatStart = mouthX + 7, throatEnd = stomachX + 31 * stomachSize;
-  context.lineCap = 'round';
-  context.beginPath(); context.moveTo(throatStart, mouthY);
-  context.quadraticCurveTo((throatStart + throatEnd) / 2, mouthY, throatEnd, stomachY + 9);
-  context.strokeStyle = gagging ? '#b16150' : '#739d7f'; context.lineWidth = 26; context.stroke();
-  context.strokeStyle = gagging ? '#513536' : '#354c45'; context.lineWidth = 22; context.stroke();
-  context.beginPath(); context.ellipse(mouthX, mouthY, 18, 12, 0, 0, Math.PI * 2);
-  context.fillStyle = '#402e34'; context.fill();
-  context.strokeStyle = gagging ? '#ef9874' : '#c1898c'; context.lineWidth = 2; context.stroke();
-  drawStiltonStomach(context, stomachX, stomachY, progress, time, stomachSize);
-
-  const advance = clamp(swallowProgress);
-  const start = swallowFromMouth ? 0 : 0.66;
-  const front = Math.max(start + (1 - start) * advance, 0.16 * (queuedBites - 1));
-  const spacing = Math.min(0.33, front / Math.max(1, queuedBites - 1));
-  // The leading bite moves into the stomach. The queued bites move up to
-  // take its place, so the next swallow begins where the old queue ended.
-  for (let index = 0; index < queuedBites; index++) {
-    const fraction = clamp(front - index * spacing);
-    const bx = throatStart + (throatEnd - throatStart) * fraction;
-    const by = (1 - fraction ** 2) * mouthY + fraction ** 2 * (stomachY + 9);
-    drawCheeseBite(context, bx, by, gagging && index === throatCapacity);
-  }
-
-  context.textAlign = 'left'; context.font = '700 10px system-ui, sans-serif';
-  context.fillStyle = gagging ? '#ffa575' : '#b8d8c9';
-  context.fillText(`THROAT ${queuedBites} / ${throatCapacity}`, throatStart, y + 87, boxWidth - 130);
-  if (gagging) {
-    const trackWidth = boxWidth - 138;
-    context.fillStyle = '#563a38'; context.fillRect(throatStart, y + 93, trackWidth, 5);
-    context.fillStyle = '#ffa575'; context.fillRect(throatStart, y + 93, trackWidth * clamp(gagProgress), 5);
-  }
-  context.fillStyle = gagging ? '#ffd1a8' : '#e9eddf';
-  context.font = '700 12px system-ui, sans-serif';
-  const message = gagging ? `Gagging! Release ${eatKey} now.` : queuedBites >= throatCapacity
-    ? 'Throat full. Wait for a gulp.' : queuedBites ? 'Swallowing…' : 'Ready for a bite.';
-  context.fillText(message, x + 12, y + 114, boxWidth - 24);
-  context.fillStyle = '#b8d8c9'; context.font = '600 11px system-ui, sans-serif';
-  context.fillText(`Tap ${eatKey} for a bite · hold to keep eating`, x + 12, y + 132, boxWidth - 24);
+  context.translate(x, y);
+  context.rotate(Math.atan(velocity * 0.25));
+  context.scale(radius, radius);
+  context.beginPath();
+  context.moveTo(-0.98, -0.55); context.lineTo(0.25, -0.94);
+  context.lineTo(0.98, -0.36); context.lineTo(0.73, 0.73);
+  context.lineTo(-0.44, 0.9); context.lineTo(-0.94, 0.36); context.closePath();
+  context.fillStyle = hurt ? '#ffd4a6' : '#f5dfa4'; context.fill();
+  context.strokeStyle = hurt ? '#ff976a' : '#fff0bb'; context.lineWidth = 0.16; context.stroke();
+  context.beginPath();
+  context.moveTo(-0.62, -0.26); context.lineTo(-0.07, 0.23); context.lineTo(-0.2, 0.62);
+  context.moveTo(0.14, -0.46); context.lineTo(0.53, -0.16); context.lineTo(0.41, 0.23);
+  context.strokeStyle = '#527879'; context.lineWidth = 0.18; context.stroke();
   context.restore();
 }
 
-export function drawStiltonMeter(context, { width, height, phase = 'return', progress = 0,
-  remaining = null, message = '', controls = '', time = 0, visible = true, meal, eatKey = 'E' }) {
-  if (!visible) return;
-  if (phase === 'eat' && meal) {
-    drawStiltonEating(context, { width, height, progress, meal, eatKey, time });
-    return;
+function drawStiltonPipe(context, field, flight) {
+  const behind = 135, ahead = 465;
+  const leftDistance = flight.distance - behind;
+  const distancePerPixel = (behind + ahead) / field.width;
+  const scale = field.height / 2;
+  const centreY = field.y + scale;
+  const chipX = field.x + behind / distancePerPixel;
+  const chipY = centreY + flight.y * scale;
+  const hurt = flight.hitFlash > 0;
+  const samples = Array.from({ length: 65 }, (_, index) => {
+    const offset = field.width * index / 64;
+    const { centre, halfWidth } = stiltonTubeAt(flight.lump, leftDistance + offset * distancePerPixel);
+    return { x: field.x + offset, top: centreY + (centre - halfWidth) * scale,
+      bottom: centreY + (centre + halfWidth) * scale };
+  });
+
+  context.save();
+  roundedBox(context, field.x, field.y, field.width, field.height, 6);
+  context.clip();
+  const tissue = context.createLinearGradient(0, field.y, 0, field.y + field.height);
+  tissue.addColorStop(0, '#49303e'); tissue.addColorStop(0.5, '#9c5866');
+  tissue.addColorStop(1, '#49303e');
+  context.fillStyle = tissue; context.fillRect(field.x, field.y, field.width, field.height);
+
+  // The folds scroll with the sampled world coordinate of the tunnel walls.
+  context.strokeStyle = '#ca818a3a'; context.lineWidth = 1;
+  for (let distance = Math.ceil(leftDistance / 32) * 32; distance < flight.distance + ahead; distance += 32) {
+    const foldX = field.x + (distance - leftDistance) / distancePerPixel;
+    context.beginPath(); context.moveTo(foldX, field.y);
+    context.quadraticCurveTo(foldX + 20, centreY, foldX - 6, field.y + field.height); context.stroke();
   }
+
+  context.beginPath(); context.moveTo(samples[0].x, samples[0].top);
+  for (const point of samples.slice(1)) context.lineTo(point.x, point.top);
+  for (const point of samples.slice().reverse()) context.lineTo(point.x, point.bottom);
+  context.closePath();
+  context.fillStyle = '#281d29'; context.fill();
+  context.strokeStyle = hurt ? '#ff936d' : '#d38c94'; context.lineWidth = hurt ? 3 : 2; context.stroke();
+  context.save(); context.clip();
+
+  const exitX = field.x + (STILTON_FLIGHT.length - leftDistance) / distancePerPixel;
+  if (exitX < field.x + field.width) {
+    const exitGlow = context.createLinearGradient(exitX - 24, 0, exitX + 32, 0);
+    exitGlow.addColorStop(0, '#7cbb8100'); exitGlow.addColorStop(0.44, '#aadd94a0');
+    exitGlow.addColorStop(1, '#aadd9420');
+    context.fillStyle = exitGlow; context.fillRect(exitX - 24, field.y, 56, field.height);
+    context.strokeStyle = '#d1f2ae'; context.lineWidth = 2;
+    context.beginPath(); context.moveTo(exitX, field.y); context.lineTo(exitX, field.y + field.height); context.stroke();
+  }
+  context.restore();
+
+  if (flight.started) {
+    const radius = STILTON_FLIGHT.chipRadius * scale;
+    const wake = context.createLinearGradient(chipX - radius * 4, 0, chipX, 0);
+    wake.addColorStop(0, '#ddc78000'); wake.addColorStop(1, '#ddc7809c');
+    context.strokeStyle = wake; context.lineWidth = 2;
+    context.beginPath(); context.moveTo(chipX - radius * 4, chipY - flight.velocity * radius);
+    context.lineTo(chipX, chipY); context.stroke();
+  }
+  drawStiltonLump(context, chipX, chipY, STILTON_FLIGHT.chipRadius * scale, flight.velocity, hurt);
+  context.restore();
+}
+
+export function drawStiltonFlight(context, { width, height, progress = 0, time = 0, flight }) {
+  if (!flight || width < 80 || height < 208) return;
+  const boxWidth = Math.min(780, width - 20), boxHeight = Math.min(430, height - 80);
+  const x = (width - boxWidth) / 2, y = Math.max(51, (height - boxHeight) / 2);
+  const field = { x: x + 12, y: y + 61, width: boxWidth - 24, height: boxHeight - 115 };
+  const hurt = flight.hitFlash > 0;
+  context.save();
+  context.fillStyle = 'rgba(14,13,20,0.62)'; context.fillRect(0, 0, width, height);
+  roundedBox(context, x, y, boxWidth, boxHeight);
+  context.fillStyle = '#1f1b27'; context.fill();
+  context.strokeStyle = hurt ? '#ff936d' : '#ad888e'; context.lineWidth = 1.5; context.stroke();
+  drawStiltonPipe(context, field, flight);
+
+  context.textBaseline = 'alphabetic'; context.textAlign = 'left';
+  context.fillStyle = '#f6e7c8'; context.font = '800 18px system-ui, sans-serif';
+  context.fillText('Stinky Stilton', x + 14, y + 25, boxWidth - 72);
+  context.fillStyle = '#dcbdc0'; context.font = '700 12px system-ui, sans-serif';
+  context.fillText(`Lump ${flight.lump + 1} / ${STILTON_FLIGHT.lumps}`, x + 14, y + 45, boxWidth * 0.36);
+  context.textAlign = 'right'; context.fillStyle = hurt ? '#ffab87' : '#f1c3bd';
+  context.fillText(`Wall hits ${flight.wallHits} / ${STILTON_FLIGHT.hitLimit}`, x + boxWidth - 58, y + 45, boxWidth * 0.47);
+  drawStiltonStomach(context, x + boxWidth - 48, y + 8, progress, time, 0.53);
+
+  const barY = field.y + field.height + 8;
+  context.fillStyle = '#402f3d'; context.fillRect(field.x, barY, field.width, 3);
+  context.fillStyle = '#abd296'; context.fillRect(field.x, barY, field.width * clamp(flight.distance / STILTON_FLIGHT.length), 3);
+  context.textAlign = 'left'; context.font = '700 12px system-ui, sans-serif';
+  context.fillStyle = hurt ? '#ffd0a7' : '#f3e5d9';
+  const prompt = !flight.started ? 'Press W or S to send this lump down.'
+    : hurt ? 'Wall hit. Steer back toward the middle.' : 'Guide the Stilton to the stomach.';
+  context.fillText(prompt, field.x, barY + 20, field.width);
+  context.fillStyle = '#c6b5c2'; context.font = '600 11px system-ui, sans-serif';
+  context.fillText('W / ↑   Steer up     S / ↓   Steer down', field.x, barY + 36, field.width);
+  context.restore();
+}
+
+export function drawStiltonMeter(context, { width, height, progress = 0,
+  remaining = null, message = '', controls = '', time = 0, visible = true }) {
+  if (!visible) return;
   const boxWidth = Math.min(280, width - 20), boxHeight = 144;
   const x = width - boxWidth - 10, y = Math.max(10, Math.min(58, height - boxHeight - 10));
   context.save();
