@@ -2,7 +2,7 @@ import { barkAtHoover, hooverHoldsPlayer, HOOVER_CHALLENGE } from '../src/hoover
 import assert from 'node:assert/strict';
 import {
   createFamily, familyActors, updateFamily, canPaSeeReveal, reactPaToReveal, reactGrandmaToReveal,
-  hooverPosition, rugItemsRemaining, FAMILY_PROTOTYPE,
+  hooverPosition, rugItemsRemaining, FAMILY_PROTOTYPE, GRANDPA_ENTRY_LINE,
 } from '../src/family-system.js';
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter } from '../src/family-scenario.js';
 import { FAMILY_VISUAL_SIGNATURES, familyVisualSignature, drawFamily } from '../src/family-renderer.js';
@@ -434,6 +434,8 @@ for (const fps of [30, 60, 120]) {
 }
 for (const fps of [30, 60, 120]) {
   const test = fixture({ config: { endsOnGuestEntry: true } });
+  const doorLines = [];
+  test.context.onEntryWarning = line => doorLines.push(line);
   test.advance(1, fps);
   test.family.pa.recruited = true;
   test.family.grandma.mode = 'helping-lorna';
@@ -458,7 +460,18 @@ for (const fps of [30, 60, 120]) {
   near(test.family.entryRemaining, pausedChat.entry, 'The entry clock pauses throughout the conversation.');
   test.until(() => test.family.conversationComplete, 2, fps);
   near(test.family.reprieveUsed, 15, 'The actual conversation protects exactly the bounded period', 1e-6);
-  test.until(() => test.family.guestPhase === 'inside', 31, fps);
+  assert.deepEqual(doorLines, [], 'The taxi and the conversation both precede Grandpa’s cue.');
+  test.until(() => test.family.entryRemaining < 4.5, 30, fps);
+  test.context.pressureRunning = false;
+  test.advance(5, fps);
+  assert.deepEqual(doorLines, [], 'Grandpa waits while entry is frozen.');
+  test.context.pressureRunning = true;
+  test.until(() => doorLines.length, 1, fps);
+  assert.equal(test.family.guestPhase, 'entrance');
+  near(test.family.entryRemaining, 4, 'Grandpa warns four active seconds before entry', 1/fps);
+  assert.equal(test.family.grandpa.speech, GRANDPA_ENTRY_LINE);
+  test.until(() => test.family.guestPhase === 'inside', 5, fps);
+  assert.deepEqual(doorLines, [GRANDPA_ENTRY_LINE]);
   assert.ok(test.family.visitorElapsed >= 4 + 30 + 15 - 1/fps, 'The taxi stop and the conversation both precede entry.');
   assert.equal(reactGrandmaToReveal(test.family, call), null, 'A later call cannot repeat the delay.');
 }

@@ -10,7 +10,7 @@ Open **Controls** with **H** or **?** and use **Jump to a level** to start at Cl
 
 Choose **Stinky Stilton mini-game** to start with Grandpa’s hamper open. Browse with **WASD** or the arrow keys, **C** to sniff and **E** to choose the Stilton. Steer each piece down the throat with **W/S** or the up and down arrows. Finishing the cheese starts the timed return to the girls. **Shift+R** opens a fresh hamper.
 
-Choose **Grandma and the kitchen spill** to start beside Grandma after the airport taxi arrives. Granny and Grandpa wait at the entrance. Face Grandma and press **B** or **Triangle** to send her running to chat. Walk between the patches of Master’s cottage cheese and sauerkraut and hold **C** or **Square** beside each one. Release when Broichan feels queasy. Eating too fast puts his last mouthful back on the floor. Finish every chore before the guests come inside, or play at your own pace with pressure off.
+Choose **Grandma and the kitchen spill** to start beside Grandma after the airport taxi arrives. Granny and Grandpa wait at the entrance. Face Grandma and press **B** or **Triangle** to send her running to chat. Walk between the patches of Master’s cottage cheese and sauerkraut and hold **C** or **Square** beside each one. Broichan licks faster as he eats. When he makes a little **gurk**, release and head for the next patch. Eating through the warning puts his last mouthful back on the floor. Grandpa calls from the lobby shortly before the guests come inside. Finish every chore in time, or play at your own pace with pressure off.
 
 ## PlayStation controller
 

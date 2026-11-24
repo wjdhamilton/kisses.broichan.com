@@ -4,8 +4,8 @@ import { reactHouseholdToFart } from './household-fart.js?v=9-hoover-signposts';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=69-kitchen-spill';
-import { createGameHud } from './game-hud.js?v=46-kitchen-spill';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=70-paced-licks';
+import { createGameHud } from './game-hud.js?v=47-entry-warning';
 import { createGamepadInput } from './gamepad-input.js?v=4-shoulder-jump';
 import { mountGameInput } from './game-input.js?v=12-controller';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -32,9 +32,9 @@ import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCircleP
 import { girlsScenario } from "./girls-scenario.js?v=28-julia-lego-seat";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats, seededCatRandom } from "./cat-system.js?v=21-lego-chair-cat";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=11-character-fart";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=23-entrance";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=24-entry-warning";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=10-kitchen-spill";
-import { SPILL_MESSAGE, createCottageCheese, tipCottageCheese, nearestCheesePatch, updateCottageCheese } from './cottage-cheese.js?v=1';
+import { SPILL_MESSAGE, createCottageCheese, tipCottageCheese, nearestCheesePatch, updateCottageCheese, cottageLickWave } from './cottage-cheese.js?v=2-paced-licks';
 import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=13-bark-dodge';
 import { isSightBlocked } from './visibility.js?v=1';
 import { createStoryStore } from './story-content.js?v=7-kitchen-spill';
@@ -47,9 +47,9 @@ import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-roo
 import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, chooseStiltonHamperItem,
   updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=19-pipe-flight';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=11-stilton-panel';
-import { createStiltonAudio } from './stilton-audio.js?v=5-swallowing-game';
+import { createStiltonAudio } from './stilton-audio.js?v=6-kitchen-cues';
 import { mountStoryUI } from './story-ui.js?v=16-hoover-signposts';
-import { createLornaHousehold } from "./lorna-household.js?v=5-kitchen-spill";
+import { createLornaHousehold } from "./lorna-household.js?v=6-paced-licks";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=6-character-fart";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=9-clear-rug";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
@@ -2095,7 +2095,9 @@ function updatePlayer(dt) {
     const lucyReaction = reactLucyToCatChallengeReveal(state.catChallenge, state.girls, {
       origin: anchors.bum, direction: anchors.bumDirection, player: state.player, solids,
     });
-    setMessage(lucyReaction || paReaction || grandmaReaction || reaction || (state.james
+    const grandmaHint = state.family?.guestPhase === 'entrance' && state.family.grandma.mode === 'helping-lorna'
+      ? 'Grandma didn’t see that. Face her in the kitchen and press B or Triangle again.' : '';
+    setMessage(lucyReaction || paReaction || grandmaReaction || reaction || grandmaHint || (state.james
       ? ["lounging", "getting-up", "obstruct", "pondering", "distracted"].includes(state.james.mode)
         ? "Aim towards Master from a few steps away, with a clear path for the light."
         : "Master is already helping."
@@ -2762,7 +2764,8 @@ function dropCarriedItem() {
 function playerVisualPose() {
   const spill = state.cottageCheese;
   if (spill?.licking || spill?.retchRemaining > 0) {
-    return { kind: 'sniff', amount: 1, sniff: Math.sin(state.animationTime * 18), eating: !spill.retchRemaining };
+    return { kind: 'sniff', amount: 1, sniff: spill.licking ? cottageLickWave(spill) : Math.sin(state.animationTime * 18),
+      eating: !spill.retchRemaining };
   }
   if (stiltonCleanupActive()) {
     const retching = state.legoChapter.spill.retchRemaining > 0;
@@ -3268,6 +3271,7 @@ function startKissesEnding(guestsInside = true) {
   state.player.action = null;
   choir.stop();
   broichanCall.stop();
+  stiltonAudio.stop();
   setMessage(guestsInside
     ? 'The house is tidy as Granny and Grandpa come inside! Mistress and Broichan exchange a wild flurry of kisses.'
     : 'The house is tidy! Mistress and Broichan exchange a wild flurry of kisses.');
@@ -3280,6 +3284,7 @@ function fail(reason) {
   state.player.action = null;
   choir.stop();
   broichanCall.stop();
+  stiltonAudio.stop();
   clearMovementKeys();
   setMessage(reason);
 }
@@ -3408,6 +3413,7 @@ function update(dt) {
     if (distance > 1) state.player.facing = { x: dx / distance, y: dy / distance };
   }
   const cheeseEvent = updateCottageCheese(state.cottageCheese, dt, sniffHeld(), eatingPatch);
+  if (cheeseEvent === 'gurk') stiltonAudio.gurk();
   if (cheeseEvent === 'sick') setMessage('Too fast! Broichan brought his last mouthful back up. Release C or Square and take a breather.');
   if (cheeseEvent === 'clean') setMessage('Kitchen floor licked clean! Check the remaining tidying before Granny and Grandpa come inside.');
   if (!stiltonChallengeOpen() && !stiltonCleanupActive() && !state.player.fartFright && !state.player.jump && !state.player.furnitureSurface && !state.player.forcedReturn && !girlsRestrainingPlayer(state.girls) && !hooverHoldsPlayer(state.family)) {
@@ -3503,6 +3509,7 @@ function update(dt) {
     playerBusy: !canPerformAction(state.player) || Boolean(state.player.fartFright || state.girls?.cuddledBy)
       || girlsRestrainingPlayer(state.girls),
     onMessage: setMessage,
+    onEntryWarning: stiltonAudio.speakGrandpa,
   }) : null;
   if (state.family?.guestPhase === 'entrance' && state.family.hoover.mode === 'finished'
     && state.cottageCheese?.phase === 'waiting') startKitchenSpill();

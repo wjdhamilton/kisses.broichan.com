@@ -1,4 +1,4 @@
-import { COTTAGE_CHEESE } from './cottage-cheese.js?v=1';
+import { COTTAGE_CHEESE, cottageLickWave } from './cottage-cheese.js?v=2-paced-licks';
 
 function oval(ctx, x, y, rx, ry, color, angle = 0) {
   ctx.fillStyle = color;
@@ -76,7 +76,7 @@ export function drawCheeseMouthful(ctx, spill, player, mouth) {
         2.5, 1.8, i % 2 ? '#fff5d4' : '#b3a35a');
     }
   } else if (spill.licking) {
-    const t = (1 + Math.sin(spill.age * 23)) / 2;
+    const t = (1 + cottageLickWave(spill)) / 2;
     const dx = spill.licking.x - mouth.x, dy = spill.licking.y - mouth.y;
     const f = Math.min(1, (4 + 10 * t) / (Math.hypot(dx, dy) || 1));
     ctx.strokeStyle = '#ef8f9f'; ctx.lineWidth = 4;
@@ -84,7 +84,7 @@ export function drawCheeseMouthful(ctx, spill, player, mouth) {
     ctx.lineTo(mouth.x + dx * f, mouth.y + dy * f); ctx.stroke();
   }
   ctx.fillStyle = '#372d27'; ctx.fillRect(player.x - 21, player.y + 26, 42, 7);
-  ctx.fillStyle = spill.queasiness >= 0.5 ? '#ffab65' : '#bad88a';
+  ctx.fillStyle = spill.warned ? '#ffab65' : '#bad88a';
   ctx.fillRect(player.x - 20, player.y + 27, 40 * spill.queasiness, 5);
   ctx.restore();
 }

@@ -1,10 +1,10 @@
-import { cheeseHint } from './cottage-cheese.js?v=1';
+import { cheeseHint } from './cottage-cheese.js?v=2-paced-licks';
 import { hooverCue, hooverHoldsPlayer } from './hoover-attack.js?v=2-bark-dodge';
 import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=68-julia-lego-seat';
 import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=20-character-fart';
-import { familyActors, rugItemsRemaining } from './family-system.js?v=23-entrance';
+import { familyActors, rugItemsRemaining, GRANDPA_ENTRY_LINE } from './family-system.js?v=24-entry-warning';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=9-clear-rug';
 import { bedroomMissionText } from './bedroom-stealth.js?v=13-bark-dodge';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
@@ -112,7 +112,11 @@ export function createGameHud(runtime) {
           : family.grandma.mode === 'to-guests' ? 'Grandma is running to the entrance.'
           : family.grandma.calledForGuests ? 'Grandma has finished chatting.'
           : family.grandma.arrived && family.pa.recruited ? 'Face Grandma and press B or Triangle to send her to chat.' : '';
-        context = [context, finishHints?.hintLevel > 0 ? finishHints.hint : '', 'Airport taxi here. Granny and Grandpa are at the entrance.', grandma, timing,
+        const atEntrance = family.grandpa.speech === GRANDPA_ENTRY_LINE && family.grandpa.speechRemaining > 0
+          && family.grandma.mode !== 'chatting'
+          ? `Grandpa calls from the entrance, “${GRANDPA_ENTRY_LINE}”`
+          : 'Airport taxi here. Granny and Grandpa are at the entrance.';
+        context = [context, finishHints?.hintLevel > 0 ? finishHints.hint : '', atEntrance, grandma, timing,
           spill?.phase === 'spilled' ? `${patchesLeft} kitchen ${patchesLeft === 1 ? 'patch' : 'patches'} left.` : ''].filter(Boolean).join(' ');
       }
       runtime.missionContext.hidden = !context;

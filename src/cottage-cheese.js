@@ -1,7 +1,7 @@
-// Each patch measures seconds of licking. Only the most recent unsettled
-// mouthful can come back up. The other chores use their usual ownership rules.
+// Patch sizes and mouthfuls use the same quantity of food.
 export const COTTAGE_CHEESE = Object.freeze({
-  reach: 31, fastSeconds: 2.4, settleSeconds: 1.5, retchSeconds: 0.85, tipSeconds: 0.7,
+  reach: 31, slowRate: 0.6, fastRate: 1.8, rampSeconds: 2, mouthfulLimit: 2.4,
+  warnAt: 0.55, rearmAt: 0.35, settleSeconds: 1.5, retchSeconds: 0.85, tipSeconds: 0.7,
   patches: [[24, 34, 2.7], [73, 18, 1.35], [113, -22, 1.5], [161, 17, 1.4], [161, -56, 1.2]],
 });
 
@@ -9,7 +9,7 @@ export const SPILL_MESSAGE = 'The airport taxi is here! Granny and Grandpa are s
 
 export function createCottageCheese() {
   return { phase: 'waiting', patches: [], age: 0, queasiness: 0, mouthful: 0,
-    licking: null, retchRemaining: 0, needsRelease: false };
+    licking: null, lickSeconds: 0, warned: false, retchRemaining: 0, needsRelease: false };
 }
 
 export function tipCottageCheese(spill, mistress, room, clear) {
@@ -62,6 +62,19 @@ export function nearestCheesePatch(spill, player, visible) {
   return nearest;
 }
 
+// Integrate the rate over the hold so the same mouthful takes the same time
+// at any frame rate. The tongue and head follow the same lick cadence.
+function foodAt(seconds) {
+  const { slowRate, fastRate, rampSeconds } = COTTAGE_CHEESE;
+  const ramp = Math.min(seconds, rampSeconds);
+  return slowRate * ramp + (fastRate - slowRate) * ramp * ramp / (2 * rampSeconds)
+    + fastRate * (seconds - ramp);
+}
+
+export function cottageLickWave(spill) {
+  return Math.sin(20 * foodAt(spill.lickSeconds));
+}
+
 export function updateCottageCheese(spill, dt, held, patch) {
   if (spill?.phase !== 'spilled') return;
   spill.age += dt;
@@ -72,21 +85,27 @@ export function updateCottageCheese(spill, dt, held, patch) {
     return;
   }
   if (!held || !patch || spill.needsRelease || spill.age < COTTAGE_CHEESE.tipSeconds) {
+    spill.lickSeconds = 0;
     spill.queasiness = Math.max(0, spill.queasiness - dt / COTTAGE_CHEESE.settleSeconds);
+    if (spill.queasiness <= COTTAGE_CHEESE.rearmAt) spill.warned = false;
     if (!spill.queasiness) spill.mouthful = 0;
     return;
   }
   spill.licking = patch;
-  const eaten = Math.min(dt, patch.remaining);
+  const before = spill.lickSeconds;
+  spill.lickSeconds += Math.min(dt, spill.age - COTTAGE_CHEESE.tipSeconds);
+  const eaten = Math.min(foodAt(spill.lickSeconds) - foodAt(before), patch.remaining);
   patch.remaining = Math.max(0, patch.remaining - eaten);
   if (patch.remaining < 1e-8) patch.remaining = 0;
   spill.mouthful += eaten;
-  spill.queasiness += eaten / COTTAGE_CHEESE.fastSeconds;
+  spill.queasiness += eaten / COTTAGE_CHEESE.mouthfulLimit;
   if (spill.queasiness >= 1 - 1e-8) {
     patch.remaining += spill.mouthful;
     patch.amount = Math.max(patch.amount, patch.remaining);
     spill.mouthful = 0;
     spill.queasiness = 0;
+    spill.warned = false;
+    spill.lickSeconds = 0;
     spill.licking = null;
     spill.sickPatch = patch;
     spill.retchRemaining = COTTAGE_CHEESE.retchSeconds;
@@ -98,10 +117,14 @@ export function updateCottageCheese(spill, dt, held, patch) {
     spill.licking = null;
     return 'clean';
   }
+  if (!spill.warned && spill.queasiness >= COTTAGE_CHEESE.warnAt) {
+    spill.warned = true;
+    return 'gurk';
+  }
 }
 
 export function cheeseHint(spill) {
   if (spill.retchRemaining > 0 || spill.needsRelease) return 'He’s brought it back up! Release C or Square, then take smaller mouthfuls.';
-  if (spill.queasiness >= 0.5) return 'Broichan feels queasy! Release C or Square and let his stomach settle.';
-  return 'Walk around the kitchen floor. Hold C or Square beside each patch to lick it up. Take breaks between mouthfuls.';
+  if (spill.warned && spill.licking) return 'Gurk! Release C or Square before Broichan brings it back up!';
+  return 'Walk around the kitchen floor. Hold C or Square beside each patch to lick it up. His licks get faster. Let go at the gurk.';
 }

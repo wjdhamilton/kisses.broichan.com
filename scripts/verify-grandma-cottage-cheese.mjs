@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { gameHarness } from './lib/game-harness.mjs';
 import { REVEAL_TIME } from '../src/broichan-actions.js';
 import { COTTAGE_CHEESE, createCottageCheese, tipCottageCheese } from '../src/cottage-cheese.js';
+import { GRANDPA_ENTRY_LINE } from '../src/family-system.js';
 import { DEFAULT_STORY_CONTENT, STORY_STORAGE_KEY } from '../src/story-content.js';
 
 const near = (actual, want, message) => assert.ok(Math.abs(actual - want) < 1e-6, message);
@@ -104,8 +105,11 @@ for (const fps of [30, 60, 120]) {
   for (const guest of [group.granny,group.grandpa]) assert.ok(Math.hypot(group.grandma.x-guest.x,group.grandma.y-guest.y) <= 95);
   const entryTime = game.run('state.family.entryRemaining'), tolerance = game.run('state.tolerance');
   const full = game.run(remaining);
-  square(true); game.advance(1, fps);
-  near(full - game.run(remaining), 1, 'Held Square licks the nearby patch.');
+  square(true); game.advance(.5, fps);
+  near(full - game.run(remaining), .375, 'The first half-second of Square starts with small licks.');
+  const halfway = game.run(remaining);
+  game.advance(.5, fps);
+  near(halfway - game.run(remaining), .525, 'The next half-second of the same hold clears more food.');
   near(game.run('state.family.entryRemaining'), entryTime, 'Entry waits for the actual chat.');
   near(game.run('state.tolerance'), tolerance, 'Talking protects the existing pressure meter.');
   square(false);
@@ -166,12 +170,16 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.family.grandma.calledForGuests'), false);
   assert.equal(game.run('state.family.reprieveUsed'), 0);
   assert.equal(game.run('state.cottageCheese.queasiness'), 0);
+  assert.equal(game.run('state.cottageCheese.warned || state.family.milestones.entryWarning'), false);
   assert.equal(storage.get('kisses-story-plan-v1'), projectPlan);
 
   // A call can reach Grandma but still be too late for her to reach the door.
-  game.run('setLornaEnabled(true);state.family.entryRemaining=1.6');
+  game.run('setLornaEnabled(true);state.family.entryRemaining=1.6; const doorCalls=[]; stiltonAudio.speakGrandpa=line=>doorCalls.push(line)');
   flash(game, fps);
   assert.equal(game.run('state.family.grandma.calledForGuests'), true);
+  assert.deepEqual(game.json('doorCalls'), [GRANDPA_ENTRY_LINE]);
+  game.run('updateHud()');
+  assert.ok(game.element('#mission-context').textContent.includes(GRANDPA_ENTRY_LINE), 'The lobby line reaches the kitchen as a caption.');
   game.until('state.family.guestPhase==="inside"', 2, fps);
   assert.equal(game.run('state.status'), 'failure');
   assert.match(game.run('state.message'), /come inside/);
@@ -183,7 +191,7 @@ for (const fps of [30, 60, 120]) {
   game.key('r',{shiftKey:true}); game.keyUp('r'); game.advance(.8, fps);
   game.run(`for(const p of state.cottageCheese.patches.slice(1))p.remaining=0;
     state.cottageCheese.patches[0].remaining=.5;state.family.entryRemaining=2;`);
-  game.key('c'); game.advance(.6, fps); game.keyUp('c');
+  game.key('c'); game.advance(.7, fps); game.keyUp('c');
   assert.equal(game.run('houseIsTidy()'), true);
   assert.equal(game.run('state.status'), 'playing');
   game.until('state.family.guestPhase==="inside"', 2, fps);
@@ -205,8 +213,34 @@ for (const fps of [30, 60, 120]) {
 
   const retry = await gameHarness('?stage=grandma');
   retry.advance(.8, fps);
+  retry.run('let gurks=0; stiltonAudio.gurk=()=>gurks++');
   retry.key('c');
+  retry.until('gurks===1', 2, fps);
+  retry.run('updateHud()');
+  assert.match(retry.element('#mission-hint').textContent, /Gurk! Release C or Square/);
+  const warningTime = retry.run('state.cottageCheese.lickSeconds');
+  assert.ok(warningTime >= 1.32 && warningTime < 1.33 + 1/fps);
+  retry.advance(.4, fps);
+  retry.keyUp('c');
+  const swallowed = retry.run(remaining);
+  retry.advance(.1, fps);
+  retry.key('c'); retry.advance(.1, fps); retry.keyUp('c');
+  near(swallowed - retry.run(remaining), .063, 'Lifting the button resets the cadence.');
+  assert.equal(retry.run('gurks'), 1, 'Feathering the button above the warning cannot repeat the sound.');
+  retry.advance(1.5, fps);
+  assert.equal(retry.run('state.cottageCheese.warned || state.cottageCheese.needsRelease'), false);
+  assert.ok(retry.run(remaining) < full, 'Reacting to the gurk keeps the mouthful down.');
+  flash(retry, fps); // Licking turned Broichan towards the floor patch.
+  assert.equal(retry.run('state.family.grandma.calledForGuests'), false);
+  assert.match(retry.run('state.message'), /Face her in the kitchen and press B or Triangle/);
+  retry.key('r',{shiftKey:true}); retry.keyUp('r'); retry.advance(.8, fps);
+  retry.key('c');
+  retry.until('gurks===2', 2, fps);
+  const atGurk = retry.run('state.cottageCheese.age');
   retry.until('state.cottageCheese.retchRemaining > 0', 3, fps);
+  const reactionTime = retry.run('state.cottageCheese.age') - atGurk;
+  assert.ok(Math.abs(reactionTime - .675) < 1/fps, 'The audible warning leaves time to release before the retch.');
+  near(retry.run(remaining), full, 'An uninterrupted fresh mouthful comes all the way back up.');
   retry.key('r',{shiftKey:true}); retry.keyUp('r'); retry.keyUp('c');
   retry.advance(.8, fps);
   assert.equal(retry.run('state.cottageCheese.needsRelease || state.cottageCheese.retchRemaining > 0'), false);

@@ -1,4 +1,4 @@
-import { drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=1';
+import { drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=2-paced-licks';
 import { drawRugDirt } from './hoover-rug.js?v=1';
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
   drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=20-controller';
@@ -15,7 +15,7 @@ import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=50-julia-lego-seat";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
 import { drawFamily } from "./family-renderer.js?v=10-entrance";
-import { drawLornaHousehold } from "./lorna-household.js?v=5-kitchen-spill";
+import { drawLornaHousehold } from "./lorna-household.js?v=6-paced-licks";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=3-character-fart";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
 

@@ -1,4 +1,4 @@
-import { COTTAGE_CHEESE } from './cottage-cheese.js?v=1';
+import { COTTAGE_CHEESE } from './cottage-cheese.js?v=2-paced-licks';
 import { LEVEL_DATA } from './level-data.js?v=127-f05-collision';
 
 // Provisional, grounded in the design's cooking/preparing-for-visitors activity.

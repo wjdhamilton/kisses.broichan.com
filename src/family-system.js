@@ -8,9 +8,11 @@ import { isRoutePending, routePoints } from './navigation-result.js?v=1';
 
 export const FAMILY_PROTOTYPE = Object.freeze({
   radius: 17, paSpeed: 140, visitorSpeed: 70, reprieveSeconds: 15,
+  entryWarningSeconds: 4,
   recruitmentReaction: 0.8, postStoreSeconds: 0.45, routeRetrySeconds: 0.45,
   blockedRetargetSeconds: 3, hooverWarningSeconds: 3, hooverSpeed: 43,
 });
+export const GRANDPA_ENTRY_LINE = 'Right then, shall we go in?';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const normalise = vector => {
@@ -47,7 +49,7 @@ export function createFamily(config = {}) {
     milestones: { paArrived: false, grandmaArrived: false, guestsArrived: false,
       recruited: false, grandmaCalled: false, pickedUp: false, stored: false, rugCleared: false,
       warned: false, hooverStarted: false, hooverFinished: false,
-      grandmaChat: false, reprieveSpent: false },
+      grandmaChat: false, reprieveSpent: false, entryWarning: false },
   };
   Object.assign(family.pa, {
     recruited: false, recruitmentCount: 0, carryingId: null, targetItemId: null,
@@ -505,6 +507,12 @@ function updateVisitors(family, dt, context) {
   if (context.pressureRunning !== false) {
     const before = family.entryRemaining;
     family.entryRemaining = Math.max(0, before - (dt - reprieveSeconds));
+    if (!family.milestones.entryWarning && family.entryRemaining < before
+        && family.entryRemaining > 0 && family.entryRemaining <= FAMILY_PROTOTYPE.entryWarningSeconds + 1e-8) {
+      family.milestones.entryWarning = true;
+      say(grandpa, GRANDPA_ENTRY_LINE, {}, family.entryRemaining);
+      context.onEntryWarning?.(GRANDPA_ENTRY_LINE);
+    }
     // The guests wait at their taxi spawn. On the last step through the door
     // they walk to the existing lobby marks, using the same collision checks.
     const stepTime = Math.min(before, family.config.entryWalkSeconds ?? 1.2) - family.entryRemaining;

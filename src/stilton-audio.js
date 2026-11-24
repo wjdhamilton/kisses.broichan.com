@@ -6,10 +6,11 @@ export const STILTON_SOUND = Object.freeze({ fartDuration: 0.5, fartVolume: 0.92
   tootUrl: new URL('../assets/audio/broichan-toot.wav?v=1-real-recording', import.meta.url).href,
   meowDuration: 1.325, meowVolume: 0.82,
   meowUrl: new URL('../assets/audio/cat-fart-meow.wav?v=1-real-recording', import.meta.url).href,
-  gurgleDuration: 0.52, gurgleVolume: 0.2, gagDuration: 0.24, gagVolume: 0.19 });
+  gurgleDuration: 0.52, gurkDuration: 0.24, gurgleVolume: 0.2, gagDuration: 0.24, gagVolume: 0.19 });
 
 export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) } = {}) {
   let context = null, muted = false;
+  let spokenLine = null;
   const recordings = Object.fromEntries(['fart', 'toot', 'meow'].map(kind => [kind, { buffer: null, loading: null }]));
   const active = new Set();
 
@@ -51,7 +52,33 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
     for (const node of sound.nodes) node.disconnect();
   }
 
-  function stop() { for (const sound of [...active]) release(sound); }
+  function stop() {
+    for (const sound of [...active]) release(sound);
+    if (spokenLine) {
+      spokenLine = null;
+      globalThis.speechSynthesis.cancel();
+    }
+  }
+
+  function speakGrandpa(text) {
+    const synth = globalThis.speechSynthesis;
+    if (muted || context?.state !== 'running' || !synth || !globalThis.SpeechSynthesisUtterance) return false;
+    try {
+      const line = new globalThis.SpeechSynthesisUtterance(text);
+      line.lang = 'en-GB';
+      const voice = synth.getVoices().find(candidate => candidate.localService && candidate.lang === line.lang);
+      if (voice) line.voice = voice;
+      line.pitch = 0.82;
+      line.volume = 0.75;
+      line.onend = line.onerror = () => { if (spokenLine === line) spokenLine = null; };
+      spokenLine = line;
+      synth.speak(line);
+      return true;
+    } catch {
+      spokenLine = null;
+      return false;
+    }
+  }
 
   function sound(duration, volume, { envelope = true } = {}) {
     if (muted || !context || context.state !== 'running') return null;
@@ -92,9 +119,8 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
     } catch { release(entry); return false; }
   }
 
-  function gurgle(strength = 0.5) {
+  function gurgle(strength = 0.5, duration = STILTON_SOUND.gurgleDuration) {
     const amount = Math.max(0, Math.min(1, Number(strength) || 0));
-    const duration = STILTON_SOUND.gurgleDuration;
     const entry = sound(duration, STILTON_SOUND.gurgleVolume * (0.5 + amount * 0.5));
     if (!entry) return false;
     try {
@@ -103,7 +129,7 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
       const filter = entry.keep(context.createBiquadFilter());
       belly.type = 'triangle';
       belly.frequency.setValueAtTime(95, now);
-      belly.frequency.exponentialRampToValueAtTime(215 + amount * 70, now + 0.14);
+      belly.frequency.exponentialRampToValueAtTime(215 + amount * 70, now + 0.14 * duration / STILTON_SOUND.gurgleDuration);
       belly.frequency.exponentialRampToValueAtTime(58, now + duration);
       filter.type = 'lowpass'; filter.frequency.value = 500; filter.Q.value = 3;
       belly.connect(filter).connect(entry.output);
@@ -150,7 +176,8 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
     return played;
   }
 
-  return { unlock, fart: () => playRecording('fart'), toot: () => playRecording('toot'), meow, gurgle, gag, stop, dispose,
+  return { unlock, fart: () => playRecording('fart'), toot: () => playRecording('toot'), meow,
+    gurgle, gurk: () => gurgle(0.35, STILTON_SOUND.gurkDuration), gag, speakGrandpa, stop, dispose,
     setMuted(value) { muted = Boolean(value); if (muted) stop(); },
     get muted() { return muted; }, get activeCount() { return active.size; } };
 }
