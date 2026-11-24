@@ -69,7 +69,8 @@ assert.equal(imported.canRedo, false, 'A new edit invalidates redo');
 
 const preferenceMemory = new Map();
 const preferenceStorage = { getItem: key => preferenceMemory.get(key), setItem: (key, value) => preferenceMemory.set(key, value) };
-const preferenceStore = createPlacementStore(LEVEL_DATA, preferenceStorage, DEFAULT_PLACEMENTS, catPreferenceOptions);
+const preferencePlacements = { 'living-grey-sofa': sofaMove };
+const preferenceStore = createPlacementStore(LEVEL_DATA, preferenceStorage, preferencePlacements, catPreferenceOptions);
 assert.deepEqual(preferenceStore.draftCatFurnitureIds, SHARED_CAT_FURNITURE_IDS);
 assert.deepEqual(preferenceStore.appliedCatFurnitureIds, SHARED_CAT_FURNITURE_IDS);
 assert.equal(preferenceStore.draftCatFurnitureIds.length, 31);
@@ -77,7 +78,7 @@ assert.ok(preferenceStore.eligibleCatFurnitureIds.includes('living-media-sideboa
 assert.ok(!preferenceStore.draftCatFurnitureIds.includes('living-media-sideboard'));
 preferenceStore.setCatFurniturePreferred('living-nesting-table-small', false);
 assert.ok(preferenceStore.pending);
-assert.deepEqual(preferenceStore.draft, DEFAULT_PLACEMENTS, 'A preference edit must not alter furniture geometry.');
+assert.deepEqual(preferenceStore.draft, preferencePlacements, 'A preference edit must not alter furniture geometry.');
 preferenceStore.undo(); assert.deepEqual(preferenceStore.draftCatFurnitureIds, SHARED_CAT_FURNITURE_IDS);
 preferenceStore.redo(); assert.ok(!preferenceStore.draftCatFurnitureIds.includes('living-nesting-table-small'));
 preferenceStore.setCatFurniturePreferred('living-media-sideboard', true);
@@ -85,7 +86,7 @@ const preferenceExport = JSON.parse(preferenceStore.export());
 assert.equal(preferenceExport.version, 3);
 assert.deepEqual(preferenceExport.catFurnitureIds, preferenceStore.draftCatFurnitureIds);
 preferenceStore.apply();
-const reloadedPreferences = createPlacementStore(LEVEL_DATA, preferenceStorage, DEFAULT_PLACEMENTS, catPreferenceOptions);
+const reloadedPreferences = createPlacementStore(LEVEL_DATA, preferenceStorage, preferencePlacements, catPreferenceOptions);
 assert.deepEqual(reloadedPreferences.appliedCatFurnitureIds, preferenceStore.appliedCatFurnitureIds,
   'Applied cat preferences must survive reload.');
 reloadedPreferences.setCatFurniturePreferred('living-ottoman', false);
@@ -120,6 +121,70 @@ const migratedPreferences = createPlacementStore(LEVEL_DATA, oldPreferenceStorag
 assert.deepEqual(migratedPreferences.draftCatFurnitureIds, SHARED_CAT_FURNITURE_IDS,
   'Saved v1/v2 layouts must migrate to the repository-default preference pool.');
 console.log('Cat preference draft PASS: explicit eligible pool, v3 round trip, undo/redo, Apply/Discard, reload, legacy migration and atomic validation.');
+
+// A flag alone needs no geometry edit. It belongs to the same draft and
+// history as size and position, including across browser reload and export.
+const cupboardsId = 'kitchen-east-cupboards';
+const cupboards = base(cupboardsId);
+assert.equal(cupboards.planId, 'F72');
+const jumpMemory = new Map();
+const jumpStorage = { getItem: key => jumpMemory.get(key), setItem: (key, value) => jumpMemory.set(key, value) };
+const jumpStore = createPlacementStore(LEVEL_DATA, jumpStorage, {}, catPreferenceOptions);
+assert.equal(jumpStore.setFurnitureBlocksJump(cupboardsId, true), true);
+assert.deepEqual(jumpStore.draft[cupboardsId], { ...furnitureOrigin(cupboards), blocksJump: true });
+assert.equal(jumpStore.applied[cupboardsId], undefined);
+assert.equal(jumpStore.setFurnitureBlocksJump(cupboardsId, true), false);
+jumpStore.undo(); assert.equal(jumpStore.draft[cupboardsId], undefined);
+jumpStore.redo(); assert.equal(jumpStore.draft[cupboardsId].blocksJump, true);
+jumpStore.begin();
+jumpStore.preview(cupboardsId, moved(cupboardsId, -10, 0));
+jumpStore.commit();
+assert.deepEqual(jumpStore.draft[cupboardsId], { ...moved(cupboardsId, -10, 0), blocksJump: true });
+jumpStore.undo();
+
+const jumpExport = JSON.parse(jumpStore.export());
+assert.equal(jumpExport.version, 4);
+assert.deepEqual(jumpExport.catFurnitureIds, SHARED_CAT_FURNITURE_IDS);
+assert.deepEqual(placements.parsePlacementDocument(LEVEL_DATA, jumpExport), jumpStore.draft);
+const pendingJumpStore = createPlacementStore(LEVEL_DATA, jumpStorage, {}, catPreferenceOptions);
+assert.equal(pendingJumpStore.pending, true);
+assert.equal(pendingJumpStore.applied[cupboardsId], undefined);
+assert.deepEqual(pendingJumpStore.draft[cupboardsId], jumpExport.placements[cupboardsId]);
+
+const jumpLayout = applyFurniturePlacements(LEVEL_DATA, pendingJumpStore.apply());
+const appliedCupboards = jumpLayout.layers.fixedFixtures.find(item => item.id === cupboardsId);
+assert.deepEqual(appliedCupboards.rect, cupboards.rect, 'Flagging F72 cannot move or resize it.');
+assert.equal(appliedCupboards.blocksJump, true);
+const appliedJumpStore = createPlacementStore(LEVEL_DATA, jumpStorage, {}, catPreferenceOptions);
+assert.equal(appliedJumpStore.applied[cupboardsId].blocksJump, true);
+appliedJumpStore.setFurnitureBlocksJump(cupboardsId, false);
+assert.equal(appliedJumpStore.draft[cupboardsId], undefined);
+appliedJumpStore.discard();
+assert.equal(appliedJumpStore.draft[cupboardsId].blocksJump, true);
+appliedJumpStore.restoreDefaults();
+assert.equal(appliedJumpStore.draft[cupboardsId], undefined);
+assert.equal(appliedJumpStore.import(jumpExport), true);
+assert.deepEqual(appliedJumpStore.draft, jumpStore.draft);
+const withoutCats = placementDocument(LEVEL_DATA, jumpStore.draft);
+assert.equal(withoutCats.version, 4);
+assert.deepEqual(placements.parsePlacementDocument(LEVEL_DATA, withoutCats), jumpStore.draft);
+for (const invalid of [
+  { ...jumpExport, version: 3 },
+  { ...jumpExport, placements: { [cupboardsId]: { ...furnitureOrigin(cupboards), blocksJump: 'yes' } } },
+  { ...jumpExport, placements: { 'living-rug': { ...furnitureOrigin(base('living-rug')), blocksJump: true } } },
+]) {
+  assert.throws(() => appliedJumpStore.import(invalid));
+  assert.deepEqual(appliedJumpStore.draft, jumpStore.draft, 'Invalid jump flags must leave the draft intact.');
+}
+const flagOnlyStore = createPlacementStore(LEVEL_DATA);
+flagOnlyStore.setFurnitureBlocksJump('lucy-pull-out-desk', true);
+flagOnlyStore.setFurnitureBlocksJump('living-grey-sofa', true);
+const flagsOnly = flagOnlyStore.apply();
+const flagsOnlyLevel = applyFurniturePlacements(LEVEL_DATA, flagsOnly);
+assert.deepEqual(flagsOnlyLevel.layers.concealmentZones, LEVEL_DATA.layers.concealmentZones);
+assert.deepEqual(flagsOnlyLevel.qaSpawns, LEVEL_DATA.qaSpawns);
+assert.equal(placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, flagsOnly), JAMES_ENCOUNTER);
+console.log('Jump flag draft PASS: F72 selection, v4 export/import, layout and cat defaults, atomic validation, draft/Apply, reload and history.');
 
 for (const bad of [
   { 'boot-lobby-coat-hooks': { x: 2, y: 2 } },
@@ -289,6 +354,20 @@ assert.ok(uiStore.draftCatFurnitureIds.includes('living-media-sideboard'));
 uiStore.discard();
 select('bathroom-sink');
 assert.equal(element('#furniture-cat-rest').disabled, true, 'An ineligible fixture must not become a cat perch.');
+select(cupboardsId);
+assert.equal(element('#furniture-block-jump-control').hidden, false);
+assert.equal(element('#furniture-block-jump').checked, false);
+element('#furniture-block-jump').checked = true; event('#furniture-block-jump', 'change');
+assert.equal(uiStore.draft[cupboardsId].blocksJump, true);
+assert.equal(element('#furniture-apply').disabled, false);
+event('#furniture-undo', 'click');
+assert.equal(element('#furniture-block-jump').checked, false);
+event('#furniture-redo', 'click');
+assert.equal(element('#furniture-block-jump').checked, true);
+event('#furniture-discard', 'click');
+assert.equal(element('#furniture-block-jump').checked, false);
+select('elizabeth-bunk');
+assert.equal(element('#furniture-block-jump-control').hidden, true, 'An existing jump barrier needs no checkbox.');
 for (const id of ['living-grey-sofa', 'master-bed', 'reading-chair', 'boot-lobby-milk-churn']) {
   select(id);
   for (const zoomButton of ['#furniture-zoom-in', '#furniture-zoom-out']) {

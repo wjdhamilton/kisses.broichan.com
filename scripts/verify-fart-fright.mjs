@@ -102,7 +102,7 @@ for (const fps of [30,60,120]) {
   game.run('setControlsOpen(false);document.hidden=true;onGameVisibilityChange()');
   const hidden=pause();game.advance(3,fps);assert.deepEqual(pause(),hidden);
   game.run('document.hidden=false;onGameVisibilityChange()');
-  assert.equal(game.run("replayCurrentStory('family')"),true);
+  assert.equal(game.run("state.story.seen.push('finish:intro');replayCurrentStory('finish')"),true);
   const story=pause();game.advance(3,fps);assert.deepEqual(pause(),story,'Story replay cannot advance the reaction.');
   game.run('skipStory();setFurnitureEditing(true)');const editor=pause();game.advance(3,fps);
   assert.deepEqual(pause(),editor,'Furniture editing freezes the reaction.');game.run('setFurnitureEditing(false)');

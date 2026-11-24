@@ -4,7 +4,7 @@ import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=68-julia-lego-seat';
 import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=20-character-fart';
 import { familyActors, rugItemsRemaining } from './family-system.js?v=22-hoover-signposts';
-import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=8-character-fart';
+import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=9-clear-rug';
 import { bedroomMissionText } from './bedroom-stealth.js?v=13-bark-dodge';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
@@ -68,14 +68,20 @@ export function createGameHud(runtime) {
         if (state.householdSequence?.phase === 'library-gathering') context = state.legoChapter
           ? 'The girls are gathering in the Reading Room to tip the Lego out. F unlocks after the automatic Stilton fart.'
           : 'The girls are gathering in the library. Fart is available in this later-stage inspection.';
-        else if (task === 'rug') context = `${mission?.remainingItems ?? 0} things remain on the rug.`;
+        else if (task === 'rug' && mission) context = mission.itemsOnRug === 1
+          ? '1 item remains on the rug.' : `${mission.itemsOnRug} items remain on the rug.`;
         else if (task === 'ask-master') context = 'Master is on his phone. Catch his eye in clear view.';
         else if (task === 'recruit-master') context = state.james?.recruited
-          ? 'Master is putting his phone away and getting up.' : 'The original rug clutter is stored. Ask Master again.';
-        else if (task === 'furniture' || task === 'kitty-interference') context = ['phone', 'ponder'].includes(mission?.phase)
-          ? 'Master has stopped. Catch his eye again to get him working.'
-          : `${furnitureRemaining()} pieces of furniture still need righting.`;
-        else if (task === 'lego') context = `${legoRemaining(state.girls)} Lego blocks remain outside the tub.`;
+          ? 'Master is putting his phone away and getting up.' : 'The rug is clear. Catch Master’s eye.';
+        else if (task === 'furniture' || task === 'kitty-interference') {
+          const repairsLeft = furnitureRemaining();
+          const clutterLeft = mission?.remainingItems ?? 0;
+          if (repairsLeft === 0) {
+            if (clutterLeft > 0) context = clutterLeft === 1 ? '1 item still needs putting away.'
+              : `${clutterLeft} items still need putting away.`;
+          } else if (['phone', 'ponder'].includes(mission?.phase)) context = 'Master has stopped. Catch his eye again to get him working.';
+          else context = `${repairsLeft} pieces of furniture still need righting.`;
+        } else if (task === 'lego') context = `${legoRemaining(state.girls)} Lego blocks remain outside the tub.`;
         else if (task === 'family' && !state.family?.pa.arrived) context = 'Grandma and Grandmaster Pa are on their way to the east lobby.';
         else if (task === 'dyson' && nextMission && (state.player.carryingId || state.player.forcedReturn
           || state.bedroomStealth.girlAlert || state.bedroomStealth.objectDropped)) context = nextMission.hint;

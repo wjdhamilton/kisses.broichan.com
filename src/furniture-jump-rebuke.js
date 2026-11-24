@@ -1,4 +1,4 @@
-import { containsFurniturePoint } from './furniture-placements.js?v=115-character-fart';
+import { BUILTIN_JUMP_BLOCKS, containsFurniturePoint } from './furniture-placements.js?v=116-jump-flags';
 import { entityCollider, localPoint } from './collision-geometry.js?v=3-swept-circles';
 import { furnitureVisualLayer } from './cat-occlusion.js?v=9-character-fart';
 import { isSightBlocked } from './visibility.js?v=1';
@@ -106,14 +106,14 @@ function supportsBody(item, point, radius) {
 // Higher overlapping surfaces win, so a tucked chair cannot put Broichan below
 // the dining tabletop. Missing/hidden pieces and floor-level beds are ignored.
 export function furnitureLandingAt(point, radius, items = [], {
-  excludedIds = ['elizabeth-bunk', 'julia-bunk'],
+  excludedIds = BUILTIN_JUMP_BLOCKS,
   surfaceHeight = FURNITURE_JUMP.surfaceHeight,
 } = {}) {
   if (!point || ![point.x, point.y, radius].every(Number.isFinite) || radius < 0) return null;
   const excluded = new Set(excludedIds);
   let support = null, layer = 0;
   for (const item of items) {
-    if (!item?.planId || !item.id || item.visible === false || item.areaOnly
+    if (!item?.planId || !item.id || item.visible === false || item.areaOnly || item.blocksJump
       || excluded.has(item.id) || FLOOR_OR_OPEN.has(item.kind)
       || !(item.rect || item.circle || item.ellipse)) continue;
     const nextLayer = furnitureVisualLayer(item);

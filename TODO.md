@@ -46,6 +46,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [ ] Playtest and tune the prologue length, first mission's furniture positions, Master work duration, six-piece scope and hint timing; verify that an ordinary turn remains satisfying within roughly three minutes. Ordinary Task 1 now uses authored progressive hints and the configurable two-reminder schedule above. The focused QA's forced first-work pause, 14-second attention cue, 30-second stronger clue and seven-second completion display remain inspection tuning.
 - [x] Sequence ordinary play through stored rug clutter, Master's furniture work, a bounded library camera cue, the existing girls/F/T Lego task, then Grandma/Grandmaster Pa's event-driven lobby arrival. An early Master call explains the rug prerequisite; the existing slipper is now a visible rug prop. The girls initially roam and create one required prop each; Lego stays packed until the living room is complete, then the girls physically return and tip it out for the library herald — completed 12 October 2026.
 - [x] Make the rug/furniture → Lego handoff immediate: request the girls as soon as living-room work completes, sprint at Broichan’s full 355-unit/second speed through shared checked routes, end optional sitting waits, tip the blocks in 0.25 seconds and remove the ordinary library camera pause. Preserve active cuddles, safe furniture exits and owned-cat delivery — completed 17 November 2026. Sprint pace and tip duration remain configurable/provisional.
+- [ ] Pan and zoom to the Lego area in the Reading Room before the girls tip out the blocks. Keep the girls and the tub in view through the tip, then return the camera to Broichan.
 - [x] Keep the girls guarding until the mega-fart sends them away, including search, retries, the timed return and repeat visits; preserve story beats and the actual fart deadline, with early waiting/wagging beside the girls outside the Lego — corrected 17 November 2026.
 - [x] Label the countdown “Farting in…” and restore the smaller directed plume after the timed mega-fart, with a separate quiet 0.23-second CC0 toot recording — updated 17 November 2026.
 - [x] Automatically retry a blocked Lego push after the release grace, even if Broichan stays still inside; prefer another available girl and preserve full-body collision, outward escape and ownership — corrected 17 November 2026.
@@ -114,7 +115,9 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 - [ ] Replace the fixed 1.35-second sniff with sniffing that continues for as long as the C key is held down — recorded 5 September 2026.
 
-- [ ] Broichan should skid past items he hits obliquely while walking — recorded 5 September 2026.
+- [x] Let Broichan slide past furniture he glances while walking and stop at square-on contact — implemented 24 November 2026.
+
+- [ ] When Broichan runs into small pieces of furniture, have him knock them over so Master has to put them right again.
 
 - [ ] Carried items should not squash into Broichan's body when he walks them into a wall — recorded 5 September 2026.
 

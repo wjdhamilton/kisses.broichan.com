@@ -8,7 +8,7 @@ function chapter() {
   const item = { id: 'opening-book', required: true, state: 'loose', radius: 8,
     ownerId: null, position: { x: 20, y: 20 }, type: 'book', correctStorageId: 'books' };
   const mission = createLivingRoomMission({ items: [item], chapterFlow: true,
-    room: { x: 0, y: 0, width: 100, height: 100 } });
+    rug: { x: 0, y: 0, width: 100, height: 100 } });
   const james = { recruited: false, mode: 'distracted', onSofaPhone: true,
     recruitmentRefusals: 0, opening: { complete: false } };
   const context = { items: [item], jobs: [{ restored: false }], james, player: { x: 40, y: 40 } };
@@ -32,11 +32,19 @@ function chapter() {
   assert.deepEqual(f.events().slice(-2), ['ask-master:complete', 'rug:start']);
   assert.equal(f.mission.currentSubtaskId, 'rug');
   assert.equal(claimItem(f.context.player, f.item, 'player'), true);
-  f.item.position = { x: 300, y: 300 }; f.update();
+  f.update();
   assert.equal(f.mission.remainingItems, 1, 'Carrying away is not storage.');
-  assert.equal(releaseItem(f.context.player, f.item, 'player', f.item.position), true);
-  f.update(); assert.equal(f.mission.currentSubtaskId, 'rug', 'Dropping off-rug grants no completion.');
-  f.putAway(); f.update();
+  assert.equal(f.mission.itemsOnRug, 0, 'A carried item is off the rug even before its floor position changes.');
+  assert.equal(releaseItem(f.context.player, f.item, 'player', { x: 105, y: 50 }), true);
+  f.update();
+  assert.equal(f.mission.currentSubtaskId, 'rug', 'The prop still overlaps the rug even with its centre just beyond the edge.');
+  assert.match(jamesRecruitmentBlock(f.mission, f.context.items), /rug.*mess/);
+  assert.equal(claimItem(f.context.player, f.item, 'player'), true);
+  assert.equal(releaseItem(f.context.player, f.item, 'player', { x: 120, y: 50 }), true);
+  f.update();
+  assert.equal(jamesRecruitmentBlock(f.mission, f.context.items), null);
+  assert.equal(f.mission.itemsOnRug, 0);
+  assert.equal(f.mission.remainingItems, 1);
   assert.deepEqual(f.events().slice(-2), ['rug:complete', 'recruit-master:start']);
   f.james.recruited = true; f.james.mode = 'reaction'; f.update();
   assert.equal(f.mission.currentSubtaskId, 'recruit-master', 'The reveal reaction is not useful furniture work yet.');
@@ -47,6 +55,8 @@ function chapter() {
   f.james.mode = 'distracted'; f.update();
   assert.equal(f.mission.currentSubtaskId, 'kitty-interference', 'A work reminder stays within the furniture subtask.');
   f.context.jobs[0].restored = true; f.update();
+  assert.equal(f.mission.complete, false, 'Furniture repair alone does not complete the living room.');
+  f.putAway(); f.update();
   assert.equal(f.mission.complete, true);
   assert.deepEqual(f.events().slice(-2), ['kitty-interference:complete', 'living-room:complete']);
   const completed = f.events(); f.update();
@@ -77,7 +87,7 @@ function chapter() {
   assert.equal(f.events().includes('recruit-master:complete'), false,
     'Major completion cannot manufacture a successful recruitment either.');
 }
-console.log('Living-room chapter events PASS: post-prologue start, real refusal/storage/recruitment/work gates, early storage and out-of-order completion without ownership changes.');
+console.log('Living-room chapter events PASS: post-prologue start, physical rug clearance, recruitment, separate storage and repair requirements, early storage and out-of-order completion.');
 
 for (const fps of [30, 60, 120]) for (const random of [() => 0, () => 0.999]) {
   const jobs = Array.from({ length: 6 }, (_, index) => ({ id: `piece-${index}`, label: `Piece ${index}`,

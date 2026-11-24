@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict';
+import { gameHarness } from './lib/game-harness.mjs';
+import { SPRINT_SPEED } from '../src/movement-physics.js';
 import {
   DIRECT_IMPACT_RECOVERY_SECONDS,
   collisionResponse,
@@ -25,7 +28,7 @@ if (!(glancingWood.velocity.y > glancingBrick.velocity.y)) {
 }
 
 const squareSprint = collisionResponse({
-  velocity: { x: 330, y: 40 },
+  velocity: { x: SPRINT_SPEED, y: 0 },
   normal: { x: -1, y: 0 },
   material: "brick",
   massKg: 25,
@@ -34,8 +37,13 @@ if (!squareSprint.direct || squareSprint.velocity.x >= 0 || DIRECT_IMPACT_RECOVE
   throw new Error("A square sprint does not produce a rebound-and-sit response.");
 }
 
+const almostFullSpeed = collisionResponse({ velocity: { x: SPRINT_SPEED - 0.1, y: 0 }, normal: { x: -1, y: 0 } });
+assert.equal(almostFullSpeed.direct, false, 'A head-on collision while accelerating cannot stun.');
+assert.ok(almostFullSpeed.velocity.x < 0, 'An accelerating collision still deflects the dog.');
+
+const diagonalSpeed = SPRINT_SPEED / Math.SQRT2;
 const fortyFiveDegreeImpact = collisionResponse({
-  velocity: { x: 251, y: 251 },
+  velocity: { x: diagonalSpeed, y: diagonalSpeed },
   normal: { x: -1, y: 0 },
   material: "brick",
   massKg: 25,
@@ -43,7 +51,7 @@ const fortyFiveDegreeImpact = collisionResponse({
 if (!fortyFiveDegreeImpact.direct) throw new Error("The inclusive 45-degree stun boundary is incorrect.");
 
 const obliqueImpact = collisionResponse({
-  velocity: { x: 250, y: 252 },
+  velocity: { x: SPRINT_SPEED * Math.cos(Math.PI / 3), y: SPRINT_SPEED * Math.sin(Math.PI / 3) },
   normal: { x: -1, y: 0 },
   material: "brick",
   massKg: 25,
@@ -52,5 +60,69 @@ if (obliqueImpact.direct) throw new Error("An impact more than 45 degrees from t
 
 console.log(
   `Collision response PASS: glancing hits preserve tangent motion, wood slides farther than brick, ` +
-  `square sprint impacts trigger ${DIRECT_IMPACT_RECOVERY_SECONDS.toFixed(2)} s recovery, and the stun boundary is ±45 degrees.`,
+  `only full-speed impacts within ±45 degrees trigger ${DIRECT_IMPACT_RECOVERY_SECONDS.toFixed(2)} s recovery.`,
 );
+
+
+// Hold one real walking key throughout. The dog must get past each shape
+// without requiring the player to push a second direction at contact.
+for (const fps of [30, 60, 120]) {
+  for (const { x, y, clearedX, slideY } of [
+    { x: 598, y: 1770, clearedX: 685, slideY: 1762 }, // Round ottoman, north side
+    { x: 450, y: 1787, clearedX: 525, slideY: 1780 }, // Rotated floral chair
+  ]) {
+    const game = await gameHarness('?scenario=character');
+    game.run(`Object.assign(state.player,{x:${x},y:${y}});
+      const item=state.looseItems.find(item=>item.state==='loose');
+      claimItem(state.player,item,'player')`);
+    const itemId = game.run('state.player.carryingId');
+    assert.ok(itemId);
+    game.key('d');
+    for (let frame = 0; frame < Math.ceil(.55 * fps); frame++) {
+      game.advance(1 / fps, fps);
+      assert.equal(game.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
+      assert.equal(game.run('state.player.impactRecovery'), 0);
+    }
+    game.keyUp('d');
+    assert.ok(game.run('state.player.x') > clearedX, 'A steady heading walks past the furniture.');
+    assert.ok(game.run('state.player.y') < slideY, 'A furniture glance deflects the dog sideways.');
+    assert.equal(game.run('state.player.carryingId'), itemId);
+  }
+
+  const stove = await gameHarness('?scenario=character');
+  const beforeStove = stove.json('({x:state.player.x,y:state.player.y})');
+  stove.key('w');
+  stove.advance(.23, fps);
+  stove.keyUp('w');
+  assert.ok(stove.run('state.player.x') < beforeStove.x - 3, 'Walking north from bed slides around the stove.');
+  assert.ok(stove.run('state.player.y') < beforeStove.y - 20);
+
+  const direct = await gameHarness('?scenario=character');
+  direct.run(`{
+    const ottoman=solids.find(solid=>solid.id==='living-ottoman');
+    Object.assign(state.player,{x:ottoman.x-54,y:ottoman.y});
+  }`);
+  direct.key('d');
+  direct.advance(.5, fps);
+  assert.ok(direct.run(`{
+    const ottoman=solids.find(solid=>solid.id==='living-ottoman');
+    ottoman.x-ottoman.radius-state.player.radius-state.player.x
+  }`) < .1);
+  assert.deepEqual(direct.json('state.player.velocity'), { x: 0, y: 0 });
+  assert.equal(direct.run("state.player.y===solids.find(solid=>solid.id==='living-ottoman').y"), true);
+  assert.equal(direct.run('state.player.impactRecovery'), 0, 'A head-on walk stops without a sprint stun.');
+
+  const cramped = await gameHarness('?scenario=character');
+  cramped.run(`{
+    Object.assign(state.player,{x:598,y:1770});
+    solids.push({id:'qa-narrow-side',type:'rect',x:606,y:1744,width:76,height:10});
+  }`);
+  cramped.key('d');
+  for (let frame = 0; frame < Math.ceil(.6 * fps); frame++) {
+    cramped.advance(1 / fps, fps);
+    assert.equal(cramped.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
+  }
+  assert.ok(cramped.run('state.player.y') >= 1766, 'The side slide stays outside an adjacent blocker.');
+  assert.ok(cramped.run('state.player.x') < 651, 'Glancing cannot squeeze through a gap narrower than the dog.');
+}
+console.log('Walking furniture PASS: glancing around a round ottoman, rotated chair and stove, head-on stops, nearby blockers and carried items at 30/60/120 fps.');

@@ -118,10 +118,16 @@ for (const fps of [30, 60, 120]) for (const early of [false, true]) {
   game.run('advanceStory();skipStory()');
   assert.equal(game.run('state.player.carryingId'), id);
   assert.ok(game.run('state.livingRoomMission.remainingItems>0'));
-  game.run(`for(const id of state.livingRoomMission.itemIds)deliverChapterItem(id);updateMission(0);updateHud();`);
+  if (!early) game.run(`releaseItem(state.player,state.looseItems.find(item=>item.id===${JSON.stringify(id)}),
+    'player',state.girls.config.playCircle.centre)`);
+  for (const itemId of game.json('state.livingRoomMission.itemIds')) {
+    if (early || itemId !== id) game.run(`deliverChapterItem(${JSON.stringify(itemId)})`);
+  }
+  game.run('updateMission(0);updateHud()');
   assert.equal(game.run('currentStoryTaskId()'), 'recruit-master');
   assert.equal(game.run('state.james.recruitmentRefusals'), early ? 0 : 1);
-  assert.equal(game.run('state.livingRoomMission.itemIds.every(id=>state.looseItems.find(item=>item.id===id).state==="stored")'), true);
+  assert.equal(game.run('state.livingRoomMission.remainingItems'), early ? 0 : 1);
+  assert.match(game.element('#mission-context').textContent, /rug is clear/i);
   assert.equal(game.run('state.story.seen.includes("living-room:completion")'), false);
   reveal(game, fps);
   assert.equal(game.run('state.james.recruited'), true);
@@ -135,6 +141,13 @@ for (const fps of [30, 60, 120]) for (const early of [false, true]) {
   // The shared furniture verifier performs all six physical repairs. Here
   // probe the real predicate independently of later whole-house objectives.
   game.run('for(const job of state.furnitureRestoration.jobs)job.restored=true;updateMission(0);');
+  if (!early) {
+    game.run('updateHud()');
+    assert.match(game.element('#mission-context').textContent, /1 item still needs putting away/);
+    assert.equal(game.run('state.livingRoomMission.complete'), false);
+    assert.equal(game.run('state.story.active'), null);
+    game.run(`deliverChapterItem(${JSON.stringify(id)});updateMission(0)`);
+  }
   game.until('state.story.active', 1.1, fps);
   assert.equal(game.run('state.story.active.taskId'), 'living-room');
   assert.equal(game.run('state.story.active.beat'), 'completion');

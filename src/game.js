@@ -1,16 +1,17 @@
-import { HOOVER_BARK_STORY, HOOVER_CHALLENGE, barkAtHoover, hooverAttackPose, hooverHoldsPlayer } from './hoover-attack.js?v=2-bark-dodge';
+import { HOOVER_BARK_STORY, HOOVER_CHALLENGE, barkAtHoover, hooverAttackPose, hooverHoldsPlayer } from './hoover-attack.js?v=3-controller';
 import { startFartFright, cancelFartFright, updateFartFright, fartFrightPose } from './fart-fright.js?v=5-full-turn';
 import { reactHouseholdToFart } from './household-fart.js?v=9-hoover-signposts';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=65-bark-dodge';
-import { createGameHud } from './game-hud.js?v=44-hoover-signposts';
-import { mountGameInput } from './game-input.js?v=11-bark-dodge';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=68-circle-bark';
+import { createGameHud } from './game-hud.js?v=45-clear-rug';
+import { createGamepadInput } from './gamepad-input.js?v=4-shoulder-jump';
+import { mountGameInput } from './game-input.js?v=12-controller';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
-import { createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=115-character-fart";
-import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=116-f05-collision";
-import { mountFurnitureEditor } from "./furniture-editor.js?v=114-character-fart";
+import { BUILTIN_JUMP_BLOCKS, createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=116-jump-flags";
+import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=118-accepted-jump-flags";
+import { mountFurnitureEditor } from "./furniture-editor.js?v=115-jump-flags";
 import { entityCollider, circleTouchesSolid, sweptCircleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=3-swept-circles";
 import { createCollisionWorld } from './collision-world.js?v=1';
 import { createNavigationQueue } from './navigation-queue.js?v=1';
@@ -20,7 +21,7 @@ import { isRoutePending, routePoints } from './navigation-result.js?v=1';
 import { createTrafficCoordinator } from './traffic-coordinator.js?v=1';
 import { advanceLocomotion } from "./broichan-locomotion.js?v=12-startled-hop";
 import { JUMP_CONFIG, planJump, advanceJump } from './broichan-jump.js?v=3-two-metres';
-import { furnitureLandingAt, furnitureOutsideDistance, rebukeFurnitureLanding } from './furniture-jump-rebuke.js?v=3-character-fart';
+import { furnitureLandingAt, furnitureOutsideDistance, rebukeFurnitureLanding } from './furniture-jump-rebuke.js?v=4-jump-flags';
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=13-surfaces";
 import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=39-head-led-hop";
@@ -41,7 +42,7 @@ import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryT
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance, updateStoryDelay } from './story-progress.js?v=4-story-delay';
 import { createCatChallenge, updateCatChallenge, reactLucyToCatChallengeReveal,
   catChallengeGuidance, CAT_CHALLENGE_STORY } from './cat-challenge.js?v=8-stilton-followups';
-import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=3-authored-copy';
+import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-room-story.js?v=4-clear-rug';
 import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, chooseStiltonHamperItem,
   updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=19-pipe-flight';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=11-stilton-panel';
@@ -49,7 +50,7 @@ import { createStiltonAudio } from './stilton-audio.js?v=5-swallowing-game';
 import { mountStoryUI } from './story-ui.js?v=16-hoover-signposts';
 import { createLornaHousehold } from "./lorna-household.js?v=4-f05-collision";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=6-character-fart";
-import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=8-character-fart";
+import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=9-clear-rug";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=6-bark-dodge";
 import { createCircusMusic } from './circus-music.js?v=8-entry-autoplay';
@@ -58,7 +59,7 @@ import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=
 import { LEVEL_DATA } from "./level-data.js?v=127-f05-collision";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
 import { toleranceForState } from "./pressure-model.js?v=3-bounded-reprieve";
-import { DIRECT_IMPACT_BOUNCE_SECONDS, DIRECT_IMPACT_RECOVERY_SECONDS, IMPACT_RESPONSE_MIN_SPEED, collisionResponse,  } from "./collision-response.js?v=65-impact-1";
+import { DIRECT_IMPACT_BOUNCE_SECONDS, DIRECT_IMPACT_RECOVERY_SECONDS, IMPACT_RESPONSE_MIN_SPEED, collisionResponse, walkingSlide } from "./collision-response.js?v=67-full-speed-stun";
 import { crawlDepth, crawlSpeedAtDepth, furnitureDepthRange, inwardDistanceFromEntry, nextCrawlMotion,  } from "./crawl-physics.js?v=69-consistent-controls-1";
 import { beginRestrictedReturn, detectionAt, findForcedReturnRoute, initialWatcherState, isInRestrictedRegion, isPlayerControlLocked, nextWatcherPatrolStep, nextForcedReturnStep,  } from "./restricted-wing.js?v=6-desk-returns";
 
@@ -1273,8 +1274,23 @@ const movementPresses = new Map();
 function clearMovementKeys() {
   heldKeys.clear();
   movementPresses.clear();
+  gamepadInput.clear();
   state.stiltonSniff = null;
   cancelDogActionPress();
+}
+
+function playerMovementInput() {
+  const keyboard = heldMovement(heldKeys);
+  return keyboard.x || keyboard.y ? keyboard : gamepadInput.movement;
+}
+
+function movementHeld() {
+  return ['w', 'a', 's', 'd'].some(key => heldKeys.has(key))
+    || Boolean(gamepadInput.movement.x || gamepadInput.movement.y);
+}
+
+function sniffHeld() {
+  return heldKeys.has('c') || gamepadInput.sniff;
 }
 
 function cancelDogActionPress() {
@@ -1283,9 +1299,8 @@ function cancelDogActionPress() {
 
 function canJumpTraverse(from, to) {
   const radius = state.player.radius;
-  const protectedBeds = new Set(['elizabeth-bunk', 'julia-bunk']);
   const vaultable = new Set([...furniture, ...fixedFixtures.filter(item => item.planId)]
-    .filter(item => !protectedBeds.has(item.id)).map(item => item.id));
+    .filter(item => !item.blocksJump && !BUILTIN_JUMP_BLOCKS.includes(item.id)).map(item => item.id));
   if (solids.some(solid => !vaultable.has(solid.id) && sweptCircleTouchesSolid(from, to, radius, solid))) return false;
   const girls = new Set(state.girls?.girls.map(girl => girl.id) ?? []);
   if (floorActors().some(actor => actor.id !== 'player' && !girls.has(actor.id)
@@ -1302,7 +1317,7 @@ function canJumpTraverse(from, to) {
 function beginPlayerJump() {
   if (editingFurniture || storyOverlayPaused() || !controlsPanel.hidden || state.status !== 'playing'
     || state.player.crawlSpaceId || playerControlLocked()) return false;
-  const input = heldMovement(heldKeys);
+  const input = playerMovementInput();
   const direction = Math.hypot(input.x, input.y) > 0 ? input : state.player.facing;
   const catClear = (point, margin) => !(state.cats?.cats ?? []).some(cat => cat.surface !== 'carried'
     && Math.hypot(point.x - cat.x, point.y - cat.y) < state.player.radius + cat.radius + margin);
@@ -1842,12 +1857,12 @@ function movePlayer(dx, dy) {
 function beginMovementPress(key) {
   if (heldKeys.has(key)) return;
   cancelFartFright(state.player);
-  const singleDirection = !["w", "a", "s", "d"].some((other) => heldKeys.has(other));
+  const singleDirection = !movementHeld();
   cancelTapSteps();
   movementPresses.set(key, {
     startedAt: performance.now() / 1000,
     travelled: 0,
-    eligible: singleDirection && !heldKeys.has("shift") && !state.player.action?.held && state.status === "playing"
+    eligible: singleDirection && !(heldKeys.has("shift") || gamepadInput.sprint) && !state.player.action?.held && state.status === "playing"
       && controlsPanel.hidden && !playerControlLocked(),
   });
   heldKeys.add(key);
@@ -1857,8 +1872,7 @@ function endMovementPress(key, allowTap = true) {
   const press = movementPresses.get(key);
   movementPresses.delete(key);
   heldKeys.delete(key);
-  const stillWalking = ["w", "a", "s", "d"].some((other) => heldKeys.has(other));
-  if (!heldKeys.has("shift") && !stillWalking) {
+  if (!(heldKeys.has("shift") || gamepadInput.sprint) && !movementHeld()) {
     const distance = allowTap && !state.player.wasSprinting ? releasedTapDistance(press, performance.now() / 1000) : 0;
     if (distance > 0) nudgePlayer(key, distance);
     if (!state.player.wasSprinting) state.player.velocity = { x: 0, y: 0 };
@@ -1910,6 +1924,43 @@ function updateTapStep(dt) {
   player.tapStep = next.step;
   player.velocity = dt > 0 ? { x: (player.x - before.x) / dt, y: (player.y - before.y) / dt } : { x: 0, y: 0 };
   updateCrawlState();
+  return true;
+}
+
+function moveWalkingFurnitureStep(dx, dy) {
+  const { player } = state;
+  const requested = { x: player.x + dx, y: player.y + dy };
+  if (!hitsSolid(requested.x, requested.y, player.radius)) return false;
+  const reach = player.radius + Math.hypot(dx, dy) + 0.001;
+  const nearby = solids.filter(solid => circleTouchesSolid(player.x, player.y, reach, solid));
+  const isFurniture = solid => furnitureById.has(solid.id) || fixturesById.get(solid.id)?.planId;
+  if (!nearby.some(solid => isFurniture(solid)
+    && circleTouchesSolid(requested.x, requested.y, player.radius, solid))) return false;
+  const sweepsSolid = (from, to, solid) => sweptCircleTouchesSolid(from, to, player.radius, solid);
+  const clearPath = (from, to) => canPlayerTraverse(from, to, player.radius)
+    && !nearby.some(solid => sweepsSolid(from, to, solid));
+
+  // Stop the first part of the step just before contact. The tangent can spend
+  // only the remaining motion budget and has to fit past the full collision body.
+  const pointAt = fraction => ({ x: player.x + dx * fraction, y: player.y + dy * fraction });
+  let clearFraction = 0, blockedFraction = 1;
+  for (let probe = 0; probe < 7; probe++) {
+    const middle = (clearFraction + blockedFraction) / 2;
+    const point = pointAt(middle);
+    if (clearPath(player, point)) clearFraction = middle;
+    else blockedFraction = middle;
+  }
+  const blocked = pointAt(blockedFraction);
+  const atContact = nearby.filter(solid => sweepsSolid(player, blocked, solid));
+  if (!atContact.length || atContact.some(solid => !isFurniture(solid))) return false;
+
+  const contact = pointAt(clearFraction);
+  const normal = contactNormalAt(blocked.x, blocked.y, player.radius, { x: dx, y: dy });
+  const slide = walkingSlide({ x: dx * (1 - clearFraction), y: dy * (1 - clearFraction) }, normal);
+  const next = slide && { x: contact.x + slide.x, y: contact.y + slide.y };
+  // A second obstacle, a wall or another character can end the slide.
+  const clear = next && clearPath(contact, next);
+  Object.assign(player, clear ? next : contact);
   return true;
 }
 
@@ -1967,7 +2018,7 @@ function updatePlayer(dt) {
     state.player.action = null;
     choir.stop();
   }
-  const moving = !girlsRestrainingPlayer(state.girls) && ["w", "a", "s", "d"].some((key) => heldKeys.has(key));
+  const moving = !girlsRestrainingPlayer(state.girls) && movementHeld();
   const heldSweep = state.player.action?.kind === "sweep" && state.player.action.held
     && state.player.action.release === null;
   if (moving && state.player.action?.kind !== "sniff" && !heldSweep) cancelCharacterAction();
@@ -2052,14 +2103,15 @@ function updatePlayer(dt) {
     return;
   }
 
-  if (moving || heldKeys.has("shift")) {
+  const sprintHeld = heldKeys.has("shift") || gamepadInput.sprint;
+  if (moving || sprintHeld) {
     state.player.tapStep = null;
     state.player.tapQueue = [];
     state.player.stepPhase = null;
   }
   else if (updateTapStep(dt)) return;
 
-  const input = heldMovement(heldKeys);
+  const input = playerMovementInput();
   let horizontal = input.x;
   let vertical = input.y;
   const material = floorMaterialAt(state.player.x, state.player.y);
@@ -2077,7 +2129,7 @@ function updatePlayer(dt) {
   } else {
     const hasInput = horizontal !== 0 || vertical !== 0;
     const sniffing = state.player.action?.kind === "sniff";
-    const sprinting = heldKeys.has("shift") && hasInput && !sniffing && !heldSweep;
+    const sprinting = sprintHeld && hasInput && !sniffing && !heldSweep;
     state.player.sprinting = sprinting;
     const skidding = !hasInput && state.player.wasSprinting;
     const slowingFromSprint = hasInput && !sprinting && state.player.wasSprinting;
@@ -2140,8 +2192,16 @@ function updatePlayer(dt) {
   const distanceY = state.player.velocity.y * dt;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(distanceX), Math.abs(distanceY)) / 5));
   const collisionNormals = [];
+  const walkingOnFloor = moving && !heldSweep && !isCrawling && !state.player.furnitureSurface
+    && !state.player.wasSprinting && incomingSpeed < IMPACT_RESPONSE_MIN_SPEED;
+  let touchedFurnitureWalking = false;
   for (let step = 0; step < steps; step += 1) {
-    const movement = movePlayer(distanceX / steps, distanceY / steps);
+    const dx = distanceX / steps, dy = distanceY / steps;
+    if (walkingOnFloor && moveWalkingFurnitureStep(dx, dy)) {
+      touchedFurnitureWalking = true;
+      continue;
+    }
+    const movement = movePlayer(dx, dy);
     collisionNormals.push(...movement.collisionNormals);
     if (incomingSpeed < IMPACT_RESPONSE_MIN_SPEED) {
       if (!movement.movedX) state.player.velocity.x = 0;
@@ -2177,7 +2237,12 @@ function updatePlayer(dt) {
       );
     }
   }
-  const travelled = Math.hypot(state.player.x - beforeMovement.x, state.player.y - beforeMovement.y);
+  const movedX = state.player.x - beforeMovement.x, movedY = state.player.y - beforeMovement.y;
+  const travelled = Math.hypot(movedX, movedY);
+  if (touchedFurnitureWalking && dt > 0) {
+    state.player.velocity = { x: movedX / dt, y: movedY / dt };
+    if (travelled > 0.01) state.player.facing = { x: movedX / travelled, y: movedY / travelled };
+  }
   for (const press of movementPresses.values()) press.travelled += travelled;
   updateCrawlState();
 }
@@ -2725,7 +2790,7 @@ function stiltonScentAvailable() {
 }
 
 function visibleStiltonScent() {
-  return heldKeys.has('c') && stiltonScentAvailable() ? state.legoChapter.scentTrail : [];
+  return sniffHeld() && stiltonScentAvailable() ? state.legoChapter.scentTrail : [];
 }
 
 function moveAlongStiltonReturnRoute(next, allowed) {
@@ -2796,7 +2861,7 @@ function updateStiltonScent(dt) {
   const available = stiltonScentAvailable();
   if (state.stiltonSniff) state.stiltonSniff = available ? advanceAction(state.stiltonSniff, dt).action : null;
   if (!chapter || !['find', 'retry'].includes(chapter.phase)) { clearStiltonScent(); return; }
-  if (heldKeys.has('c') && available && tryStiltonHamper()) return;
+  if (sniffHeld() && available && tryStiltonHamper()) return;
   const player = state.player;
   if (chapter.scentPath.length && stiltonScentGeometry.get(chapter) !== solids) clearStiltonScent();
   // Keep a valid current-position connector visible while a fresh search is
@@ -2981,7 +3046,7 @@ function canLickStiltonSpill() {
 }
 
 function lickingStiltonSpill() {
-  return heldKeys.has('c') && !['w', 'a', 's', 'd'].some(key => heldKeys.has(key)) && canLickStiltonSpill();
+  return sniffHeld() && !movementHeld() && canLickStiltonSpill();
 }
 
 function stiltonCleanupActive() {
@@ -3011,11 +3076,15 @@ function updateLegoGameplay(dt) {
   const reachable = girlsInFartRange(state.girls, { origin: state.player,
     radius: LEGO_STILTON_CONFIG.fartRadius, solids });
   const flying = chapter.flight?.started;
-  const steer = Number(heldKeys.has('s') || heldKeys.has('arrowdown')) - Number(heldKeys.has('w') || heldKeys.has('arrowup'));
+  const keyboardSteer = Number(heldKeys.has('s') || heldKeys.has('arrowdown')) - Number(heldKeys.has('w') || heldKeys.has('arrowup'));
+  const steer = keyboardSteer || gamepadInput.steer;
   updateLegoChapter(chapter, dt, {
     girls: state.girls, player: state.player, ready: Boolean(state.livingRoomMission?.complete),
     steer, licking: lickingStiltonSpill(), inReadingRoom: inRoom,
-    spillPoint: stiltonSpillPoint, onCleanupComplete: () => heldKeys.delete('c'),
+    spillPoint: stiltonSpillPoint, onCleanupComplete: () => {
+      heldKeys.delete('c');
+      gamepadInput.clearSniff();
+    },
     allGirlsReachable: blockers > 0 && [...blockerIds].every(id => reachable.some(girl => girl.id === id)),
     outsideLego: outsideGuardedLego(state.player),
     besideGirls: nearLego && reachable.some(girl => blockerIds.has(girl.id)
@@ -3232,7 +3301,7 @@ function update(dt) {
     && !state.player.furnitureSurface && !hooverHoldsPlayer(state.family)) {
     protest = beginPlayCirclePush(state.girls, state.player, {
       ...pushContext,
-      movementHeld: ['w', 'a', 's', 'd'].some(key => heldKeys.has(key)),
+      movementHeld: movementHeld(),
     });
   }
   if (protest.started) {
@@ -3291,7 +3360,7 @@ function update(dt) {
       cuddleChaseAggressive: !scenario && !state.householdSequence.parentsReady,
       cats: state.cats,
       solids,
-      callHeld: heldKeys.has('c'),
+      callHeld: sniffHeld(),
       playerBusy: Boolean(stiltonChallengeOpen() || stiltonCleanupActive() || state.player.jump || state.player.furnitureSurface || state.player.forcedReturn || hooverHoldsPlayer(state.family) || girlsShouldCallInWing()),
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       planRoute: requestGirlRoute,
@@ -3517,6 +3586,7 @@ const {
   restrictedRegions, watchers, placementStore, canvasMetrics, viewFor,
   concealedItemsIn, playerCarriedItemPose, playerVisualPose, activeStorageDestinations, nearbyHidingZone,
   visibleStiltonScent,
+  get controllerActive() { return gamepadInput.active; },
   get state() { return state; },
   get layers() { return layers; },
   get furniture() { return furniture; },
@@ -3527,7 +3597,21 @@ const {
   get solids() { return solids; },
 });
 
+const controllerKeycaps = [...document.querySelectorAll('[data-controller-label]')];
+let showingControllerKeycaps = false;
+
+function updateControllerKeycaps() {
+  if (gamepadInput.active === showingControllerKeycaps) return;
+  showingControllerKeycaps = gamepadInput.active;
+  for (const keycap of controllerKeycaps) {
+    keycap.dataset.keyboardLabel ??= keycap.textContent;
+    keycap.textContent = showingControllerKeycaps ? keycap.dataset.controllerLabel : keycap.dataset.keyboardLabel;
+  }
+}
+
 function frame(timestamp) {
+  gamepadInput.poll();
+  updateControllerKeycaps();
   if (state.lastTimestamp === null) state.lastTimestamp = timestamp;
   const dt = Math.min((timestamp - state.lastTimestamp) / 1000, 0.05);
   state.lastTimestamp = timestamp;
@@ -3753,12 +3837,15 @@ musicToggle.addEventListener('click', () => {
 // Retry on input when the browser blocked the initial autoplay request.
 // A successful startup keeps its existing loop across later gestures.
 // Capture input before instruction panels consume it.
-for (const eventName of ['keydown', 'pointerdown']) window.addEventListener(eventName, event => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+function unlockGameAudio() {
   syncMusic();
   void circusMusic.unlock();
   void broichanCall.unlock();
   void stiltonAudio.unlock();
+}
+for (const eventName of ['keydown', 'pointerdown']) window.addEventListener(eventName, event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+  unlockGameAudio();
 }, true);
 function onGameVisibilityChange() {
   state.lastTimestamp = null;
@@ -3778,6 +3865,59 @@ function toggleInfoPanels() {
   infoToggle.setAttribute('aria-label', showing ? 'Hide character details' : 'Show character details');
 }
 
+function controllerMenuItems() {
+  return [...document.querySelectorAll('.level-picker a'), restartButton];
+}
+
+function focusControllerMenu(step) {
+  const items = controllerMenuItems();
+  const current = items.indexOf(document.activeElement);
+  const next = current < 0 ? (step < 0 ? items.length - 1 : 0)
+    : (current + step + items.length) % items.length;
+  items[next].focus();
+}
+
+function startStiltonLump() {
+  state.legoChapter.flight.started = true;
+}
+
+const gamepadInput = createGamepadInput({
+  navigator: window.navigator,
+  get mode() {
+    if (document.hidden || document.hasFocus?.() === false || editingFurniture || storyUI?.editing) return 'disabled';
+    if (state.story.active) return 'story';
+    if (storyOverlayPaused()) return 'disabled';
+    if (!controlsPanel.hidden) return 'controls';
+    if (state.status !== 'playing') return 'waiting';
+    if (state.legoChapter?.phase === 'hamper') return 'hamper';
+    if (state.legoChapter?.phase === 'eat') return 'flight';
+    return 'play';
+  },
+  onInput: unlockGameAudio,
+  beginControllerMovement() {
+    cancelFartFright(state.player);
+    cancelTapSteps();
+  },
+  releaseSniff() { if (!heldKeys.has('c')) cancelDogActionPress(); },
+  releaseSweep() {
+    if (!heldKeys.has('t') && state.player.action?.kind === 'sweep' && state.player.action.held) cancelCharacterAction();
+  },
+  showControls(open) {
+    setControlsOpen(open);
+    if (open) focusControllerMenu(0);
+  },
+  moveControl: focusControllerMenu,
+  confirmControl() {
+    const focused = document.activeElement;
+    if (!controllerMenuItems().includes(focused)) { focusControllerMenu(0); return; }
+    if (focused === restartButton) setControlsOpen(false);
+    focused.click();
+  },
+  advanceStory, skipStory, chooseHamperItem, startStiltonLump,
+  useDogAction() { if (!heldKeys.has('c')) useDogAction(); },
+  beginPlayerJump, performCharacterAction, dropCarriedItem, requestMissionHint,
+});
+
 mountGameInput({
   window, document, canvas, controlsPanel, heldKeys, movementPresses, actionButtons,
   soundToggle, restartButton, dropButton, debugTimerToggle, woodFrictionInput, tuning,
@@ -3788,7 +3928,9 @@ mountGameInput({
   cancelTapSteps, choir, broichanCall, toggleCharacterSound, toggleDebugTimer,
   stiltonAudio, chooseHamperItem,
   get barkKey() { return state.family?.config.hooverChallenge.key ?? HOOVER_CHALLENGE.key; },
-  startStiltonLump: () => { state.legoChapter.flight.started = true; },
+  startStiltonLump,
+  get controllerSniffHeld() { return gamepadInput.sniff; },
+  get controllerSweepHeld() { return gamepadInput.sweep; },
   saveTuning, updateHud, setJamesToleranceSeconds, setLornaEnabled, requestMissionHint,
   get state() { return state; },
   get editingFurniture() { return editingFurniture; },

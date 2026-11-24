@@ -1,7 +1,7 @@
 import { drawRugDirt } from './hoover-rug.js?v=1';
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
-  drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=19-pipe-flight';
-import { drawStiltonHamperChoice } from './stilton-hamper-renderer.js?v=1-pipe-flight';
+  drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=20-controller';
+import { drawStiltonHamperChoice } from './stilton-hamper-renderer.js?v=3-sprint';
 import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=19-pipe-flight';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=2-character-fart';
 import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
@@ -13,7 +13,7 @@ import { isJamesWatchingBedrooms } from './james-recruitment.js?v=36-character-f
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=50-julia-lego-seat";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
-import { drawFamily } from "./family-renderer.js?v=7-bark-dodge";
+import { drawFamily } from "./family-renderer.js?v=9-circle-bark";
 import { drawLornaHousehold } from "./lorna-household.js?v=4-f05-collision";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=3-character-fart";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
@@ -754,6 +754,7 @@ export function createSceneRenderer(runtime) {
       furnitureItems: [...furniture, ...fixedFixtures] });
     if (state.lorna) drawLornaHousehold(context, { lorna: state.lorna, time: state.animationTime });
     if (state.family) drawFamily(context, { family: state.family, time: state.animationTime, items: state.looseItems,
+      controller: runtime.controllerActive,
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
     drawBroichan();
     for (const cloud of state.legoChapter?.fog ?? state.fartFog ?? []) {
@@ -767,9 +768,9 @@ export function createSceneRenderer(runtime) {
     const chapter = state.legoChapter;
     if (state.status !== 'playing' || !chapter) return;
     if (chapter.phase === 'hamper') {
-      drawStiltonHamperChoice(context, { ...metrics, choice: chapter.hamperChoice, time: state.animationTime });
+      drawStiltonHamperChoice(context, { ...metrics, choice: chapter.hamperChoice, time: state.animationTime, controller: runtime.controllerActive });
     } else if (chapter.phase === 'eat') {
-      drawStiltonFlight(context, { ...metrics, progress: chapter.progress, time: state.animationTime, flight: chapter.flight });
+      drawStiltonFlight(context, { ...metrics, progress: chapter.progress, time: state.animationTime, flight: chapter.flight, controller: runtime.controllerActive });
     } else if (['return', 'retry', 'departing'].includes(chapter.phase)) {
       drawStiltonMeter(context, { ...metrics, phase: chapter.phase, progress: chapter.progress,
         time: state.animationTime,

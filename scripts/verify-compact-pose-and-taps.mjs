@@ -101,17 +101,18 @@ const state = { status:"playing", player: { x:0, y:0, facing:{x:1,y:0}, velocity
   action:null, tapStep:null, tapQueue:[], stepPhase:null, stepSide:1, massKg:25, impactRecovery:0 } };
 const harness = {
   state, tuning:{woodFriction:3.35}, heldKeys:new Set(), movementPresses:new Map(), performance:{now:()=>now * 1000},
-  controlsPanel:{hidden:true}, playerControlLocked:()=>false,
+  controlsPanel:{hidden:true}, gamepadInput:{movement:{x:0,y:0},sprint:false,sniff:false}, playerControlLocked:()=>false,
   girlsRestrainingPlayer:()=>false,
   canPerformAction:()=>true, cancelCharacterAction:()=>{}, advanceAction:()=>({action:null,reveal:false}),
-  floorMaterialAt:()=>"brick", updateCrawlState:()=>{}, IMPACT_RESPONSE_MIN_SPEED:300,
+  hitsSolid:()=>false, floorMaterialAt:()=>"brick", updateCrawlState:()=>{}, IMPACT_RESPONSE_MIN_SPEED:300,
   heldMovement, releasedTapDistance, beginTapStep, advanceTapStep, nextVelocity, nextMovementFacing, TAP_STEP_SECONDS, WALK_SPEED,
   nervousCatNearPlayer, cancelFartFright, hooverHoldsPlayer,
   movePlayer(dx,dy) { state.player.x += dx; state.player.y += dy; return {movedX:true,movedY:true,collisionNormals:[]}; },
 };
 // Include the real chapter movement guards. This fixture has no chapter, so
 // cleanup and the timed approach must leave ordinary taps unaffected.
-runInNewContext(gameSource.slice(gameSource.indexOf('function stiltonChallengeOpen('),
+runInNewContext(gameSource.slice(gameSource.indexOf('function playerMovementInput('),
+  gameSource.indexOf('function cancelDogActionPress(')) + gameSource.slice(gameSource.indexOf('function stiltonChallengeOpen('),
   gameSource.indexOf('function playerControlLocked(')) + gameSource.slice(gameSource.indexOf('function cancelStiltonReturnApproach('),
   gameSource.indexOf('function updateLegoGameplay(')) + gameSource.slice(gameSource.indexOf("function beginMovementPress("),
   gameSource.indexOf("function beginBedroomWingReturn(")), harness);

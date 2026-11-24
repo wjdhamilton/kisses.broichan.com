@@ -33,7 +33,7 @@ assert.deepEqual(LIVING_ROOM_FURNITURE_IDS, [
   assert.match(mission.hint, /cats.*fox-demon/);
   assert.doesNotMatch(mission.hint, /press B|bum-tache/i);
   updateLivingRoomMission(mission, 15, context);
-  assert.equal(mission.phase, 'rug', 'Rug storage is the first task, even when James is nearby.');
+  assert.equal(mission.phase, 'rug', 'Clearing the rug is the first task, even when James is nearby.');
   requestLivingRoomHint(mission); updateLivingRoomMission(mission, 0, context);
   assert.match(mission.hint, /pick it up/);
   items[0].state = 'stored';
@@ -472,7 +472,7 @@ for (const fps of [30, 60, 120]) {
 }
 console.log('Opening input PASS: F locked without pose/gas/supply/facing changes, real roaming cuddle, movement/action lock, Controls pause and three-second escape at 30/60/120 fps.');
 
-// Ordinary play advances from real stored props and autonomous furniture work
+// Ordinary play advances from rug clearance, storage and autonomous furniture work
 // to the library, then inspect the shared post-Stilton F/T interaction and
 // physical lobby arrivals. verify-lego-stilton covers the intervening chapter.
 {
@@ -491,12 +491,18 @@ console.log('Opening input PASS: F locked without pose/gas/supply/facing changes
   assert.equal(game.run('state.girls.legoStage'), 'packed', 'Roaming cannot get Lego out before the living room is right.');
   assert.match(game.element('#mission-title').textContent, /Ask Master/);
   const movedId = game.run('state.livingRoomMission.itemIds[0]');
-  game.run(`state.looseItems.find(item=>item.id===${JSON.stringify(movedId)}).position={...state.girls.config.playCircle.centre}`);
+  game.run(`{
+    const item=state.looseItems.find(item=>item.id===${JSON.stringify(movedId)});
+    if(!claimItem(state.player,item,'player')||!releaseItem(state.player,item,'player',state.girls.config.playCircle.centre))
+      throw new Error('Could not leave the opening book off the rug');
+  }`);
   assert.match(game.run('jamesRecruitmentBlock(state.livingRoomMission,state.looseItems)'), /rug.*mess/,
-    'Dropping clutter off the rug must not count as putting it away.');
-  game.run('for(const id of state.livingRoomMission.itemIds)storeMissionItem(id); updateMission(0)');
+    'The other opening items are still on the rug.');
+  game.run(`for(const id of state.livingRoomMission.itemIds)if(id!==${JSON.stringify(movedId)})storeMissionItem(id); updateMission(0)`);
+  assert.equal(game.run('state.livingRoomMission.itemsOnRug'), 0);
+  assert.equal(game.run('state.livingRoomMission.remainingItems'), 1);
   reveal(game);
-  assert.equal(game.run('state.james.recruited'), true);
+  assert.equal(game.run('state.james.recruited'), true, 'Master can start repairs with the loose book off the rug.');
   game.run('parkForMission(true); state.james.config.random=()=>0; tuning.lornaEnabled=true');
   assert.ok(game.run('state.player.x > 1200'), 'Broichan waits in the kitchen, outside James’s room.');
   for (const [index, milestone] of [2, 4].entries()) {
@@ -513,10 +519,14 @@ console.log('Opening input PASS: F locked without pose/gas/supply/facing changes
       'A real visible B must recover each mid-work phone pause.');
     game.run('parkForMission(true)');
   }
-  game.until('state.girls.legoStage === "tipping"', 140);
-  assert.equal(game.run('furnitureRemaining()'), 0);
+  game.until('furnitureRemaining() === 0', 120);
   assert.equal(game.run('state.james.workDistractionCount'), 2,
     'The two configured reminders are bounded; James then finishes independently.');
+  assert.equal(game.run('state.livingRoomMission.complete'), false);
+  assert.equal(game.run('houseIsTidy()'), false);
+  assert.equal(game.run('state.girls.legoStage'), 'packed');
+  game.run(`storeMissionItem(${JSON.stringify(movedId)}); updateMission(0)`);
+  game.until('state.girls.legoStage === "tipping"', 140);
   assert.equal(game.run('state.householdSequence.phase'), 'library');
   assert.equal(game.run('state.girls.girls.every(girl=>girl.mode==="playing")'), true,
     'All girls must physically return to the library before the herald.');
@@ -590,7 +600,7 @@ console.log('Opening input PASS: F locked without pose/gas/supply/facing changes
   assert.equal(game.run('state.livingRoomMission.phase'), 'ask-master');
   assert.equal(game.run('state.girls.legoStage'), 'packed');
 }
-console.log('Household sequence PASS: stored rug prerequisite, real B/furniture/F/T progression, sprinting library handoff, uninterrupted pressure, one-shot collision-safe parent arrivals and reset.');
+console.log('Household sequence PASS: clear rug for Master, storage for chapter completion, real B/furniture/F/T progression, sprinting library handoff, pressure and parent arrivals.');
 
 {
   const early = await gameHarness('');

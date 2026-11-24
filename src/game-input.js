@@ -50,7 +50,7 @@ export function mountGameInput(runtime) {
       const alreadyHeld = heldKeys.has('c');
       if (event.repeat && !alreadyHeld) return;
       heldKeys.add('c');
-      if (!event.repeat && !alreadyHeld) useDogAction();
+      if (!event.repeat && !alreadyHeld && !runtime.controllerSniffHeld) useDogAction();
       return;
     }
     // Native form keys are appropriate only while the settings are visible.
@@ -68,7 +68,10 @@ export function mountGameInput(runtime) {
     const actionKind = { b: "bumtache", t: "sweep", f: "fart" }[event.key.toLowerCase()];
     if (actionKind) {
       event.preventDefault();
-      if (!event.repeat) performCharacterAction(actionKind, { held: actionKind === "sweep" });
+      if (!event.repeat) {
+        if (actionKind === "sweep" && controlsPanel.hidden) heldKeys.add('t');
+        performCharacterAction(actionKind, { held: actionKind === "sweep" });
+      }
       return;
     }
     const key = normaliseKey(event.key);
@@ -113,13 +116,16 @@ export function mountGameInput(runtime) {
       if (!runtime.editingFurniture && !runtime.storyPaused && controlsPanel.hidden
         && !event.altKey && !event.ctrlKey && !event.metaKey) event.preventDefault();
       heldKeys.delete(event.code === 'Space' ? 'space' : 'c');
-      if (event.key.toLowerCase() === 'c') cancelDogActionPress();
+      if (event.key.toLowerCase() === 'c' && !runtime.controllerSniffHeld) cancelDogActionPress();
       return;
     }
     if (runtime.editingFurniture || runtime.storyPaused) return;
-    if (event.key.toLowerCase() === "t" && runtime.state.player.action?.kind === "sweep" && runtime.state.player.action.held) {
-      event.preventDefault();
-      cancelCharacterAction();
+    if (event.key.toLowerCase() === "t") {
+      heldKeys.delete('t');
+      if (!runtime.controllerSweepHeld && runtime.state.player.action?.kind === "sweep" && runtime.state.player.action.held) {
+        event.preventDefault();
+        cancelCharacterAction();
+      }
     }
     const key = normaliseKey(event.key);
     if (event.key === "Shift") heldKeys.delete("shift");

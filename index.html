@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=126-pipe-flight" />
+    <link rel="stylesheet" href="styles.css?v=127-jump-flags" />
   </head>
   <body>
     <main class="app-shell">
@@ -34,6 +34,13 @@
               Cats may rest here
             </label>
             <p id="furniture-cat-rest-help" class="furniture-hint" hidden></p>
+            <div id="furniture-block-jump-control" hidden>
+              <label class="furniture-option">
+                <input id="furniture-block-jump" type="checkbox" aria-describedby="furniture-block-jump-help" />
+                Block Broichan’s jumps
+              </label>
+              <p id="furniture-block-jump-help" class="furniture-hint">Stops jumps over or onto this piece. Apply to playtest.</p>
+            </div>
           </section>
           <div id="furniture-rotation-controls" hidden>
             <label for="furniture-rotation">Rotation (degrees)</label>
@@ -112,10 +119,10 @@
         <p id="cats-readout" class="cats-readout" aria-label="Cat characters" hidden></p>
         <output id="camera-zoom" class="camera-zoom" aria-label="Camera zoom" aria-live="polite">100%</output>
         <nav class="dog-actions" aria-label="Broichan's actions">
-          <button type="button" data-dog-action="bumtache" aria-pressed="false">Bum-tache <kbd>B</kbd></button>
-          <button type="button" data-dog-action="sweep" aria-pressed="false">Tail sweep <kbd>T</kbd></button>
-          <button type="button" data-dog-action="fart" aria-pressed="false" hidden>Fart <kbd>F</kbd></button>
-          <button type="button" data-dog-action="bark" hidden>Bark <kbd data-hoover-key>V</kbd></button>
+          <button type="button" data-dog-action="bumtache" aria-pressed="false">Bum-tache <kbd data-controller-label="△">B</kbd></button>
+          <button type="button" data-dog-action="sweep" aria-pressed="false">Tail sweep <kbd data-controller-label="R2">T</kbd></button>
+          <button type="button" data-dog-action="fart" aria-pressed="false" hidden>Fart <kbd data-controller-label="✕">F</kbd></button>
+          <button type="button" data-dog-action="bark" hidden>Bark <kbd data-hoover-key data-controller-label="○">V</kbd></button>
           <button id="music-toggle" type="button" aria-pressed="true" aria-label="Toggle circus music">Music on</button>
         </nav>
         <button id="controls-toggle" class="corner-button" type="button" aria-controls="controls-panel" aria-expanded="false" aria-label="Show controls">?<span>H</span></button>
@@ -140,6 +147,12 @@
               <button id="story-editor-open" type="button">Story editor</button>
             </div>
           </section>
+          <section aria-labelledby="controller-controls">
+            <h2 id="controller-controls">PlayStation controller</h2>
+            <p>Pair it in Bluetooth settings. Focus the game tab and press a controller button to wake it.</p>
+            <p><strong>Walk</strong> with the left stick or D-pad. Tilt the right stick firmly to sprint in one of eight directions. <kbd>L1</kbd> or <kbd>R1</kbd> jumps, <kbd>□</kbd> sniffs or hides, <kbd>△</kbd> shows the bum-tache and <kbd>✕</kbd> farts once unlocked. Hold <kbd>R2</kbd> and move to sweep. Press <kbd>○</kbd> to bark on cue and <kbd>L2</kbd> to drop. Share / Create shows a mission hint.</p>
+            <p><kbd>Options</kbd> opens Controls. Use the D-pad to choose a level or Restart and <kbd>✕</kbd> to confirm. In story panels, <kbd>✕</kbd> continues, left goes back and <kbd>○</kbd> skips.</p>
+          </section>
           <nav class="level-picker" aria-label="Jump to a level">
             <h2>Jump to a level</h2>
             <p>Start a fresh run at the part you choose. Earlier tasks will be completed.</p>
@@ -163,7 +176,7 @@
             <label class="lorna-switch"><input id="lorna-enabled" type="checkbox" role="switch" /> Mistress’s pressure enabled</label>
             <p>Switch off for free practice: no patrol, forced returns or tolerance countdown.</p>
           </section>
-          <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to jump up to 2 metres in your movement direction (or the direction Broichan faces). He can leap over girls and furniture, except Elizabeth’s and Julia’s beds. If he cannot clear a piece, he lands on it and anyone who sees him tells him off. Walk or jump down to the floor. Press <kbd>C</kbd> to sniff, search or crawl at a revealed opening, <strong>or hide under highlighted furniture</strong>, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. Near a cat, hold <kbd>C</kbd>: Broichan snorts and whines for Lucy. She carries one cat at a time; call her again to release it before asking for another. If she was playing Lego, she brings the cat back there. Releasing C early cancels the call. Space jumps immediately; holding it does not change its action. Slide two fingers up or down over the map to zoom in or out, centred on Broichan. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
+          <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to jump up to 2 metres in your movement direction (or the direction Broichan faces). He can leap over girls and most furniture. Elizabeth’s and Julia’s beds and furniture marked in the editor block jumps. If he cannot clear a piece, he lands on it and anyone who sees him tells him off. Walk or jump down to the floor. Press <kbd>C</kbd> to sniff, search or crawl at a revealed opening, <strong>or hide under highlighted furniture</strong>, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. Near a cat, hold <kbd>C</kbd>: Broichan snorts and whines for Lucy. She carries one cat at a time; call her again to release it before asking for another. If she was playing Lego, she brings the cat back there. Releasing C early cancels the call. Space jumps immediately; holding it does not change its action. Slide two fingers up or down over the map to zoom in or out, centred on Broichan. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
           <p>Face your target before pressing <kbd>B</kbd> or <kbd>T</kbd>. Broichan turns his rear towards that direction for B, and his sweeping tail towards it for T. B shines with an angelic “aaaah!” and gets the target’s attention from any side; they do not need to be facing Broichan. The first Stilton fart fills a circle around Broichan. Once unlocked, face a target and press F for the smaller directed green plume and a quiet toot. Hold T to keep sweeping; add <kbd>WASD</kbd> to back tail-first in the chosen direction. Releasing T turns him forward again. Come out from under furniture before posing.</p>
           <p>Julia’s and Elizabeth’s pull-out desks are at the window ends of their beds. Press <kbd>C</kbd> at either marked side and use <kbd>WASD</kbd> to crawl into the shaded space under the desk and bed. Move back out through either side. The curved front and unshaded bed section stay closed.</p>
           <p>The girls roam first: avoid their three-second cuddles while clearing the rug and furniture. After a cuddle ends, every girl leaves Broichan alone for seven seconds if Elizabeth released him, five for Julia or three for Lucy. A small shrinking ring shows the time until automatic release; an F badge marks a cuddle that needs a fart to escape. After the living room, try tidying the Reading Room Lego. After a girl pushes Broichan away, hold <kbd>C</kbd> to reveal the blue scent and use <kbd>WASD</kbd> to follow it to Grandpa’s Christmas hamper in the boot lobby. Release C to hide the scent. Keep holding C beside the hamper to sniff it out and start eating.</p>
@@ -327,6 +340,6 @@
         </section>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=289-family-signposts"></script>
+    <script type="module" src="src/game.js?v=297-full-speed-stun"></script>
   </body>
 </html>

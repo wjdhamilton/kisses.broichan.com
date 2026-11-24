@@ -6,8 +6,18 @@ import { BROICHAN_YELP, createBroichanCallAudio } from '../src/broichan-call-aud
 for (const fps of [30,60,120]) {
   const game=await gameHarness('?scenario=impact');
   game.run(`globalThis.yelps=0;broichanCall.yelp=()=>{yelps++;return true;};
-    Object.assign(state.player,{x:125,y:1350,facing:{x:0,y:-1},velocity:{x:0,y:-355},wasSprinting:true});
+    globalThis.setImpactRunUp=y=>Object.assign(state.player,{x:125,y,facing:{x:0,y:-1},velocity:{x:0,y:0},wasSprinting:false});
+    setImpactRunUp(1325);
     solids.push({id:'qa-impact-wall',type:'rect',x:80,y:1240,width:90,height:8});`);
+  const shoe = game.run('state.player.carryingId');
+  assert.ok(shoe);
+  game.key('Shift');game.key('w');
+  game.until('state.player.velocity.y>0',1,fps);
+  game.keyUp('w');game.keyUp('Shift');
+  assert.equal(game.run('state.player.impactRecovery'),0,'Hitting the wall during the run-up does not stun.');
+  assert.equal(game.run('yelps'),0,'A short run-up cannot trigger the stun yelp.');
+  assert.equal(game.run('state.player.carryingId'),shoe,'A short run-up cannot dislodge the shoe.');
+  game.run('setImpactRunUp(1380)');
   game.key('Shift');game.key('w');
   game.until('state.player.impactRecovery>0',2,fps);
   game.keyUp('w');game.keyUp('Shift');

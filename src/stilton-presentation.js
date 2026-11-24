@@ -396,7 +396,7 @@ function drawStiltonPipe(context, field, flight) {
   context.restore();
 }
 
-export function drawStiltonFlight(context, { width, height, progress = 0, time = 0, flight }) {
+export function drawStiltonFlight(context, { width, height, progress = 0, time = 0, flight, controller = false }) {
   if (!flight || width < 80 || height < 208) return;
   const boxWidth = Math.min(780, width - 20), boxHeight = Math.min(430, height - 80);
   const x = (width - boxWidth) / 2, y = Math.max(51, (height - boxHeight) / 2);
@@ -423,11 +423,12 @@ export function drawStiltonFlight(context, { width, height, progress = 0, time =
   context.fillStyle = '#abd296'; context.fillRect(field.x, barY, field.width * clamp(flight.distance / STILTON_FLIGHT.length), 3);
   context.textAlign = 'left'; context.font = '700 12px system-ui, sans-serif';
   context.fillStyle = hurt ? '#ffd0a7' : '#f3e5d9';
-  const prompt = !flight.started ? 'Press W or S to send this lump down.'
+  const launch = controller ? 'Press ✕ or steer to send this lump down.' : 'Press W or S to send this lump down.';
+  const prompt = !flight.started ? launch
     : hurt ? 'Wall hit. Steer back toward the middle.' : 'Guide the Stilton to the stomach.';
   context.fillText(prompt, field.x, barY + 20, field.width);
   context.fillStyle = '#c6b5c2'; context.font = '600 11px system-ui, sans-serif';
-  context.fillText('W / ↑   Steer up     S / ↓   Steer down', field.x, barY + 36, field.width);
+  context.fillText(controller ? 'Left stick or D-pad ↑ / ↓ · Steer' : 'W / ↑   Steer up     S / ↓   Steer down', field.x, barY + 36, field.width);
   context.restore();
 }
 

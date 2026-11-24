@@ -71,9 +71,9 @@ for (const fps of [30, 60, 120]) {
   const item = game.json('playerCarriedItemPose().position');
   assert.ok(Math.hypot(mouth.x-item.x,mouth.y-item.y)<12);
   checkPaused('Controls', 'setControlsOpen(true)', 'setControlsOpen(false)');
-  // The shortcut skips meeting Pa. Make the existing family introduction
-  // available to test a real replay while the nozzle is active.
-  checkPaused('Story replay', "state.story.seen.push('family:intro');replayCurrentStory('family')", 'skipStory()');
+  // Make the finish introduction available to exercise a real story replay
+  // during the pass, without changing the family's live-only cues.
+  checkPaused('Story replay', "state.story.seen.push('finish:intro');replayCurrentStory('finish')", 'skipStory()');
   checkPaused('Story editing', 'storyUI={paused:true,editing:true,render(){}};pauseForStory()', 'storyUI=null;resumeFromStory()');
   checkPaused('Furniture editing', 'setFurnitureEditing(true)', 'setFurnitureEditing(false)');
   checkPaused('Hidden tab', 'document.hidden=true;onGameVisibilityChange()', 'document.hidden=false;onGameVisibilityChange()');

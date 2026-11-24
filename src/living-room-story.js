@@ -54,9 +54,9 @@ export const LIVING_ROOM_STORY_CONTENT = freeze({
     {
       "id": "rug",
       "label": "Clear the rug",
-      "objective": "Put away the clutter on the living-room rug.",
+      "objective": "Move the clutter off the rug so Master can start.",
       "hints": [
-        "Pick up the loose things on the rug and take them home.",
+        "Pick up the loose things on the rug. Put them away while Master works.",
         "Walk over an object to carry it. Its matching storage circle lights up.",
         "Carry books to BOOKS, shoes to SHOES and cups to MUGS. Touch the correct circle with the item."
       ],

@@ -3,6 +3,7 @@ import { UNITS_PER_CM, WIDTH_ALONG_Y, measurementFor } from './furniture-measure
 
 export const PLACEMENT_STORAGE_KEY = 'kisses-furniture-editor-v1';
 export const PLACEMENT_BASELINE = 'c01de628c83964ad9a981193c2f952053a3be95e';
+export const BUILTIN_JUMP_BLOCKS = Object.freeze(['elizabeth-bunk', 'julia-bunk']);
 const FORMAT = 'kisses-furniture-placements';
 const copy = value => JSON.parse(JSON.stringify(value));
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -20,6 +21,10 @@ export function canRotateFurniture(item) {
 export function placementLocked(item) {
   // These F-numbers identify architectural areas/door markers, not furniture.
   return item.areaOnly || item.kind === 'cupboard-door';
+}
+
+export function canEditJumpBlock(item) {
+  return Boolean(item?.planId && item.collides && !placementLocked(item) && !BUILTIN_JUMP_BLOCKS.includes(item.id));
 }
 
 export function furnitureOrigin(item) {
@@ -63,7 +68,9 @@ export function positionedFurniture(item, origin) {
       if (shape.neckRadius) next.neckRadius = shape.neckRadius * next.radius / shape.radius;
     } else { next.radiusX = origin.width / 2; next.radiusY = origin.height / 2; }
   }
-  return { ...item, [key]: next, ...(origin.rotationDegrees != null ? { rotationDegrees: origin.rotationDegrees } : {}) };
+  return { ...item, [key]: next,
+    ...(origin.rotationDegrees != null ? { rotationDegrees: origin.rotationDegrees } : {}),
+    ...(origin.blocksJump ? { blocksJump: true } : {}) };
 }
 
 export function containsFurniturePoint(item, point) {
@@ -138,9 +145,12 @@ export function validatePlacements(level, value) {
   for (const id of Object.keys(value).sort()) {
     const item = catalogue.get(id), point = value[id];
     if (!item || placementLocked(item)) throw new Error(`Unknown, hidden or locked item: ${id}.`);
-    if (!record(point) || Object.keys(point).some(key => !['x', 'y', 'width', 'height', 'rotationDegrees'].includes(key)) ||
+    if (!record(point) || Object.keys(point).some(key => !['x', 'y', 'width', 'height', 'rotationDegrees', 'blocksJump'].includes(key)) ||
         !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
       throw new Error(`${id}: provide finite x/y and optional width/height and rotationDegrees.`);
+    }
+    if ('blocksJump' in point && (typeof point.blocksJump !== 'boolean' || !canEditJumpBlock(item))) {
+      throw new Error(`${id}: only eligible furniture can have a boolean blocksJump setting.`);
     }
     const size = item.rect ? { width: item.rect.width, height: item.rect.height } : item.circle
       ? { width: item.circle.radius * 2, height: item.circle.radius * 2 }
@@ -162,9 +172,10 @@ export function validatePlacements(level, value) {
     const base = furnitureOrigin(item);
     const resized = resizing && (point.width !== size.width || point.height !== size.height);
     const rotated = normalizedRotation !== (item.rotationDegrees ?? 0);
-    if (point.x !== base.x || point.y !== base.y || resized || rotated) {
+    if (point.x !== base.x || point.y !== base.y || resized || rotated || point.blocksJump) {
       result[id] = { x: point.x, y: point.y, ...(resized ? { width: point.width, height: point.height } : {}),
-        ...(rotated ? { rotationDegrees: normalizedRotation } : {}) };
+        ...(rotated ? { rotationDegrees: normalizedRotation } : {}),
+        ...(point.blocksJump ? { blocksJump: true } : {}) };
     }
   }
   return result;
@@ -189,8 +200,10 @@ export function validateCatFurnitureIds(level, value, eligibleIds = null) {
 }
 
 export function placementDocument(level, placements, catFurnitureIds, eligibleCatFurnitureIds = catFurnitureIds) {
-  const document = { format: FORMAT, version: catFurnitureIds === undefined ? 2 : 3,
-    baseline: PLACEMENT_BASELINE, units: 'world', placements: validatePlacements(level, placements) };
+  const valid = validatePlacements(level, placements);
+  const hasJumpBlocks = Object.values(valid).some(placement => placement.blocksJump);
+  const document = { format: FORMAT, version: hasJumpBlocks ? 4 : catFurnitureIds === undefined ? 2 : 3,
+    baseline: PLACEMENT_BASELINE, units: 'world', placements: valid };
   if (catFurnitureIds !== undefined) {
     document.catFurnitureIds = validateCatFurnitureIds(level, catFurnitureIds, eligibleCatFurnitureIds);
   }
@@ -199,20 +212,25 @@ export function placementDocument(level, placements, catFurnitureIds, eligibleCa
 
 function parseEditorDocument(level, input, { fallbackCatFurnitureIds = [], eligibleCatFurnitureIds = null } = {}) {
   const doc = typeof input === 'string' ? JSON.parse(input) : input;
-  if (!record(doc) || doc.format !== FORMAT || ![1, 2, 3].includes(doc.version) || doc.baseline !== PLACEMENT_BASELINE || doc.units !== 'world') {
-    throw new Error('Use a Kisses placements v1, v2 or v3 file exported from this starting layout.');
+  if (!record(doc) || doc.format !== FORMAT || ![1, 2, 3, 4].includes(doc.version) || doc.baseline !== PLACEMENT_BASELINE || doc.units !== 'world') {
+    throw new Error('Use a Kisses placements v1–v4 file exported from this starting layout.');
   }
-  const fields = ['format', 'version', 'baseline', 'units', 'placements', ...(doc.version === 3 ? ['catFurnitureIds'] : [])];
+  const fields = ['format', 'version', 'baseline', 'units', 'placements', ...(doc.version >= 3 ? ['catFurnitureIds'] : [])];
   if (Object.keys(doc).some(key => !fields.includes(key)) || (doc.version === 3 && !('catFurnitureIds' in doc))) {
     throw new Error('The file contains unsupported or missing editor fields.');
   }
   if (doc.version === 1 && record(doc.placements) && Object.values(doc.placements).some(p => record(p) && ('width' in p || 'height' in p || 'rotationDegrees' in p))) {
     throw new Error('Size and rotation changes require placement format version 2.');
   }
-  const catFurnitureIds = doc.version === 3
+  if (doc.version < 4 && record(doc.placements)
+    && Object.values(doc.placements).some(placement => record(placement) && 'blocksJump' in placement)) {
+    throw new Error('Jump restrictions require placement format version 4.');
+  }
+  const hasCatFurnitureIds = 'catFurnitureIds' in doc;
+  const catFurnitureIds = hasCatFurnitureIds
     ? validateCatFurnitureIds(level, doc.catFurnitureIds, eligibleCatFurnitureIds)
     : [...fallbackCatFurnitureIds];
-  return { placements: validatePlacements(level, doc.placements), catFurnitureIds, hasCatFurnitureIds: doc.version === 3 };
+  return { placements: validatePlacements(level, doc.placements), catFurnitureIds, hasCatFurnitureIds };
 }
 
 export function parsePlacementDocument(level, input) {
@@ -266,6 +284,11 @@ export function createPlacementStore(level, storage, defaults = {}, {
     if (same(next, draft)) return false;
     past.push(state()); past = past.slice(-200); future = []; draft = next; save(); return true;
   }
+  function setFurnitureBlocksJump(id, blocksJump) {
+    const item = furnitureCatalogue(level).find(candidate => candidate.id === id);
+    if (!canEditJumpBlock(item)) throw new Error(`${id} is not eligible for a jump restriction.`);
+    return replace({ ...draft, [id]: { ...furnitureOrigin(item), ...draft[id], blocksJump } });
+  }
   function setCatFurniturePreferred(id, preferred) {
     if (!catPreferencesEnabled || !eligibleCats.includes(id)) {
       throw new Error(`${id} is not an eligible cat resting surface.`);
@@ -290,7 +313,7 @@ export function createPlacementStore(level, storage, defaults = {}, {
     get defaults() { return copy(initial); },
     subscribe(fn) { listeners.add(fn); },
     items() { return furnitureCatalogue(level).map(item => positionedFurniture(item, draft[item.id])); },
-    replace, setCatFurniturePreferred,
+    replace, setCatFurniturePreferred, setFurnitureBlocksJump,
     restoreDefaults() {
       this.cancel();
       const next = { placements: copy(initial), catFurnitureIds: [...initialCats] };
@@ -336,34 +359,42 @@ export function createPlacementStore(level, storage, defaults = {}, {
   };
 }
 
+function changesFurnitureGeometry(item, placement) {
+  const base = furnitureOrigin(item);
+  return placement.x !== base.x || placement.y !== base.y
+    || placement.width != null || placement.rotationDegrees != null;
+}
+
 // Every application is rebuilt from the authored baseline, never from a previous
 // draft. Transform only the chosen shapes and their attached gameplay geometry.
 export function applyFurniturePlacements(baseline, placements) {
   const valid = validatePlacements(baseline, placements);
   const level = copy(baseline), baseItems = new Map(furnitureCatalogue(baseline).map(item => [item.id, item]));
+  const geometry = Object.fromEntries(Object.entries(valid)
+    .filter(([id, placement]) => changesFurnitureGeometry(baseItems.get(id), placement)));
   const delta = id => {
-    const p = valid[id];
+    const p = geometry[id];
     if (!p) return { x: 0, y: 0 };
     const base = furnitureOrigin(baseItems.get(id));
     return { x: p.x - base.x, y: p.y - base.y };
   };
   const shift = (point, id) => {
-    const d = delta(id), placement = valid[id], item = baseItems.get(id);
+    const d = delta(id), placement = geometry[id], item = baseItems.get(id);
     if (placement?.width == null && placement?.rotationDegrees == null) return { ...point, x: point.x + d.x, y: point.y + d.y };
     return resizeAttachedPoint(point, item, positionedFurniture(item, placement));
   };
   const layers = level.layers;
   for (const key of ['fixedFixtures', 'furniture']) layers[key] = layers[key].map(item => positionedFurniture(item, valid[item.id]));
   for (const zone of layers.concealmentZones) {
-    if (!valid[zone.furnitureId]) continue;
-    const old = baseItems.get(zone.furnitureId), next = positionedFurniture(old, valid[zone.furnitureId]);
+    if (!geometry[zone.furnitureId]) continue;
+    const old = baseItems.get(zone.furnitureId), next = positionedFurniture(old, geometry[zone.furnitureId]);
     zone.entryPoint = shift(zone.entryPoint, zone.furnitureId);
     for (const key of ['entryRegion', 'traversalRect']) if (zone[key]) zone[key] = attachedRectangle(zone[key], old, next);
     zone.entryNormal = rotateVector(zone.entryNormal, (next.rotationDegrees ?? 0) - (old.rotationDegrees ?? 0));
   }
   // Lucy's desk is independently movable. Recalculate the usable north strip
   // when either piece moves; moving the bed never drags the desk along with it.
-  if (valid['lucy-daybed'] || valid['lucy-pull-out-desk']) {
+  if (geometry['lucy-daybed'] || geometry['lucy-pull-out-desk']) {
     const bedItem = layers.furniture.find(item => item.id === 'lucy-daybed'), bed = bedItem.rect;
     const deskItem = layers.furniture.find(item => item.id === 'lucy-pull-out-desk');
     // Project the independent desk into the bed's frame before finding a clear
@@ -414,7 +445,9 @@ export function placeJamesEncounter(config, baseline, placements) {
   const id = config.lyingOnSolidId;
   if (!id || !placements[id]) return config;
   const item = furnitureCatalogue(baseline).find(item => item.id === id);
-  const base = furnitureOrigin(item), p = placements[id], placed = positionedFurniture(item, p);
+  const p = placements[id];
+  if (!changesFurnitureGeometry(item, p)) return config;
+  const base = furnitureOrigin(item), placed = positionedFurniture(item, p);
   const shift = point => p.width == null && p.rotationDegrees == null ? { x: point.x + p.x - base.x, y: point.y + p.y - base.y }
     : resizeAttachedPoint(point, item, placed);
   const spawn = shift(config.spawn), angle = (placed.rotationDegrees ?? 0) - (item.rotationDegrees ?? 0);

@@ -132,6 +132,7 @@ for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
   for (const [key, kind] of [['b', 'bumtache'], ['t', 'sweep'], ['f', 'fart']]) {
     runtime.window.fire('keydown', { key }); runtime.window.fire('keydown', { key, repeat: true });
     assert.deepEqual(calls.at(-1), ['performCharacterAction', kind, { held: kind === 'sweep' }]);
+    runtime.window.fire('keyup', { key });
   }
   assert.equal(calls.length, 3);
   fixture.clear();

@@ -105,7 +105,7 @@ function drawScent(context, x, y, time, pungent) {
   context.globalAlpha = 1;
 }
 
-export function drawStiltonHamperChoice(context, { width, height, choice, time = 0 }) {
+export function drawStiltonHamperChoice(context, { width, height, choice, time = 0, controller = false }) {
   if (!choice || width < 120 || height < 160) return;
 
   const panelWidth = Math.min(620, width - 24);
@@ -166,10 +166,10 @@ export function drawStiltonHamperChoice(context, { width, height, choice, time =
   context.beginPath(); context.moveTo(18, 416); context.lineTo(panelWidth - 18, 416); context.stroke();
   context.fillStyle = '#bcd1d4';
   context.font = '650 13px system-ui, sans-serif';
-  context.fillText('WASD / arrows · Browse', 18, 448, innerWidth * 0.48 - 4);
-  context.fillText('C · Sniff', 18 + innerWidth * 0.5, 448, innerWidth * 0.25 - 4);
+  context.fillText(controller ? 'Left stick / D-pad · Browse' : 'WASD / arrows · Browse', 18, 448, innerWidth * 0.48 - 4);
+  context.fillText(controller ? '□ · Sniff' : 'C · Sniff', 18 + innerWidth * 0.5, 448, innerWidth * 0.25 - 4);
   context.fillStyle = sniffed && selected?.id === 'stilton' ? '#c8e4a5' : '#bcd1d4';
   context.textAlign = 'right';
-  context.fillText('E · Eat', panelWidth - 18, 448, innerWidth * 0.22);
+  context.fillText(controller ? '✕ · Eat' : 'E · Eat', panelWidth - 18, 448, innerWidth * 0.22);
   context.restore();
 }

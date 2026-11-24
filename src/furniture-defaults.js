@@ -1,11 +1,11 @@
-// Exact accepted browser export supplied 28 September 2026.
+// Exact accepted browser export supplied 24 November 2026.
 // Keep layouts/accepted-furniture.json as the exact portable handoff.
 import { LEVEL_DATA } from './level-data.js?v=127-f05-collision';
-import { parsePlacementDocument, applyFurniturePlacements } from './furniture-placements.js?v=115-character-fart';
+import { parsePlacementDocument, applyFurniturePlacements } from './furniture-placements.js?v=116-jump-flags';
 
 export const DEFAULT_PLACEMENT_DOCUMENT = {
   "format": "kisses-furniture-placements",
-  "version": 3,
+  "version": 4,
   "baseline": "c01de628c83964ad9a981193c2f952053a3be95e",
   "units": "world",
   "placements": {
@@ -94,11 +94,27 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "y": 1202.5161782012897,
       "rotationDegrees": 180
     },
+    "kitchen-east-cupboards": {
+      "x": 1394.8333333333335,
+      "y": 1608.3333333333335,
+      "blocksJump": true
+    },
     "library-bookcase": {
       "x": 176.6332463137361,
       "y": 1603.1354370405577,
       "width": 226.09175368626387,
-      "height": 31
+      "height": 31,
+      "blocksJump": true
+    },
+    "library-north-shelving": {
+      "x": 228.72500000000002,
+      "y": 1726.5000000000002,
+      "blocksJump": true
+    },
+    "library-south-shelving": {
+      "x": 228.72500000000002,
+      "y": 1864.0000000000002,
+      "blocksJump": true
     },
     "living-black-recliner": {
       "x": 614.9316311683023,
@@ -106,7 +122,8 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
     },
     "living-corner-storage": {
       "x": 801.6666666666667,
-      "y": 1608.8071754092261
+      "y": 1608.8071754092261,
+      "blocksJump": true
     },
     "living-floral-chair-a": {
       "x": 542.993705032902,

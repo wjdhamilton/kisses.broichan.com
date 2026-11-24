@@ -15,7 +15,7 @@ assert.deepEqual(landing({ x: 50, y: 40 }, 12, [table], { surfaceHeight: 24 }), 
 assert.equal(landing({ x: NaN, y: 0 }), null);
 assert.equal(landing({ x: 50, y: 40 }, -1), null);
 
-for (const extra of [{ visible: false }, { areaOnly: true }, { planId: null },
+for (const extra of [{ visible: false }, { blocksJump: true }, { areaOnly: true }, { planId: null },
   { kind: 'rug' }, { kind: 'dog-bed' }, { kind: 'cupboard-door' }, { kind: 'stairs' },
   { id: 'elizabeth-bunk' }, { id: 'julia-bunk' }]) {
   assert.equal(landing({ x: 50, y: 40 }, 12, [{ ...table, ...extra }]), null,

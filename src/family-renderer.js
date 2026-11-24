@@ -1,4 +1,4 @@
-import { hooverCue } from './hoover-attack.js?v=2-bark-dodge';
+import { hooverCue } from './hoover-attack.js?v=4-circle-bark';
 
 // Pure greybox drawing. Arrival, ownership, navigation and pressure belong to
 // the shared family system, never to the renderer or an inspection route.
@@ -190,7 +190,7 @@ function drawPerson(context, actor, { time, items, drawItem }) {
   context.restore();
 }
 
-function drawHoover(context, family, time, drawItem) {
+function drawHoover(context, family, time, drawItem, controller) {
   const hoover = family.hoover;
   if (!family.pa?.arrived || !['warning', 'operating'].includes(hoover?.mode)) return;
   const pa = family.pa;
@@ -237,16 +237,16 @@ function drawHoover(context, family, time, drawItem) {
   }
   context.restore();
   const background = phase === 'bark' || phase === 'boost' ? '#205c40' : phase === 'recover' ? '#7b392e' : '#4c4030';
-  label(context, hooverCue(family).toUpperCase(), point.x, point.y - radius - 13, background, 12);
+  label(context, hooverCue(family, controller).toUpperCase(), point.x, point.y - radius - 13, background, 12);
 }
 
-export function drawFamily(context, { family, time = 0, items = [], drawItem } = {}) {
+export function drawFamily(context, { family, time = 0, items = [], drawItem, controller = false } = {}) {
   if (!family) return;
   context.save();
   context.globalAlpha = 1;
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  drawHoover(context, family, time, drawItem);
+  drawHoover(context, family, time, drawItem, controller);
   for (const actor of [family.granny, family.grandpa, family.grandma, family.pa]) {
     drawPerson(context, actor, { time, items, drawItem });
   }

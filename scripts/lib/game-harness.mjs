@@ -42,7 +42,7 @@ function inputScript(source) {
 // animation scheduling alone are replaced so inputs and time stay repeatable.
 export async function gameHarness(search = '', {
   random = () => 0.9, seed = 1, storage = null,
-  storyPanels = false,
+  storyPanels = false, navigator = null,
   drawing = new Proxy({}, { get: () => () => {} }),
   gameUrl = new URL('../../src/game.js', import.meta.url),
 } = {}) {
@@ -89,7 +89,7 @@ export async function gameHarness(search = '', {
         : { ...options, random: bindings.seededCatRandom((seed + 1) >>> 0) }),
     performance: { now: () => 0 }, requestAnimationFrame() {},
     window: {
-      location: { search: gameSearch },
+      location: { search: gameSearch }, navigator,
       addEventListener: (type, callback) => listeners.set(type, callback),
       localStorage: {
         getItem: key => storage?.get(key) ?? null,

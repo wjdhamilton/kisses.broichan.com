@@ -274,6 +274,48 @@ for (const cancel of ['release', 'blur']) {
   close(Math.hypot(game.run('state.player.x') - from.x, game.run('state.player.y') - from.y), 150, 'Table vault distance');
   assert.equal(game.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
 }
+for (const fps of [30, 60, 120]) {
+  const game = await jumpGame();
+  const id = 'kitchen-east-cupboards';
+  const start = `{
+    const r=fixturesById.get('${id}').rect;
+    setJumpStart({x:r.x+r.width/2-150,y:r.y+140});
+  }`;
+  game.run(start);
+  assert.equal(game.run(`fixturesById.get('${id}').blocksJump`), true, 'F72 loads marked in the default game.');
+  assert.equal(game.run('canJumpTraverse(state.player,{x:state.player.x+150,y:state.player.y})'), false);
+  game.run(`placementStore.setFurnitureBlocksJump('${id}',false);
+    applyFurnitureLayout(placementStore.apply());` + start);
+  tapSpace(game);
+  assert.equal(game.run('state.player.jump.landingFurnitureId'), id, 'Unmarked F72 can still support a jump landing.');
+  game.run(start + `placementStore.setFurnitureBlocksJump('${id}',true);`);
+  tapSpace(game);
+  assert.equal(game.run('state.player.jump.landingFurnitureId'), id, 'Only the applied layout affects jumping.');
+  game.run('applyFurnitureLayout(placementStore.apply());' + start);
+  assert.equal(game.run(`canJumpTraverse(state.player,{x:state.player.x+150,y:state.player.y})`), false);
+  tapSpace(game);
+  const short = game.json('state.player.jump');
+  assert.ok(short && !short.landingFurnitureId && short.end.x < game.run(`fixturesById.get('${id}').rect.x-state.player.radius`));
+  game.until('!state.player.jump', 1, fps);
+  assert.equal(game.run('state.player.furnitureSurface'), null);
+  game.run('resetGame();' + start);
+  assert.equal(game.run(`fixturesById.get('${id}').blocksJump`), true, 'Restart retains the applied jump restriction.');
+
+  // A freestanding, formerly vaultable table proves that the full path is
+  // blocked even when landing floor on the far side would otherwise be clear.
+  game.run(`placementStore.setFurnitureBlocksJump('dining-table',true);
+    applyFurnitureLayout(placementStore.apply());
+    const table=furnitureById.get('dining-table').rect;
+    setJumpStart({x:table.x-state.player.radius-3,y:table.y+table.height/2});`);
+  tapSpace(game);
+  assert.equal(game.run('state.player.jump'), null, 'The dog cannot vault a marked dining table from its edge.');
+  game.run(`placementStore.setFurnitureBlocksJump('dining-table',false);
+    applyFurnitureLayout(placementStore.apply());
+    const unflagged=furnitureById.get('dining-table').rect;
+    setJumpStart({x:unflagged.x-state.player.radius-3,y:unflagged.y+unflagged.height/2});`);
+  tapSpace(game);
+  assert.equal(game.run('state.player.jump.distance'), 150, 'Clearing and applying the flag restores the vault.');
+}
 for (const id of ['elizabeth-bunk', 'julia-bunk']) {
   const game = await jumpGame();
   // Isolate the real authored bed collider so its own protection is checked

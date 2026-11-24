@@ -113,15 +113,15 @@ export function hooverAttackPose(family, player, target) {
   };
 }
 
-export function hooverCue(family) {
+export function hooverCue(family, controller = false) {
   const { mode, challenge } = family.hoover;
   const name = family.config.retrieval?.hooverItem?.shortLabel ?? 'Hoover';
   if (mode === 'warning') return name + ' starting · wait for the ring';
   if (mode !== 'operating') return '';
   switch (challenge.phase) {
     case 'windup': return 'Get ready…';
-    case 'bark': return family.config.hooverChallenge.key.toUpperCase() + ' · Bark now!';
-    case 'dodge': return 'Dodge! WASD out of the ring';
+    case 'bark': return (controller ? '○' : family.config.hooverChallenge.key.toUpperCase()) + ' · Bark now!';
+    case 'dodge': return controller ? 'Dodge! Step out of the ring' : 'Dodge! WASD out of the ring';
     case 'boost': return 'Good dog! Brisk pass';
     case 'recover': return { early: 'Too soon! Wait for BARK', late: 'Too late! Try the next beat',
       close: 'Too close! Step out next time' }[challenge.miss];

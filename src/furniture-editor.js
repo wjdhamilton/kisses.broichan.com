@@ -1,6 +1,6 @@
 import { moveFurnitureAgainstWalls, resizeFurnitureAgainstWalls, furnitureResizeHandles, resizeFurnitureFromHandle, furniturePlacement, canRotateFurnitureAgainstWalls } from './furniture-wall-collision.js?v=1-character-fart';
 import { furnitureBounds, furnitureOrigin, furnitureDimensions, containsFurniturePoint,
-  placementLocked, canRotateFurniture, furnitureCatalogue, constrainFurnitureOrigin, snapFurnitureToWalls } from './furniture-placements.js?v=115-character-fart';
+  placementLocked, canRotateFurniture, canEditJumpBlock, furnitureCatalogue, constrainFurnitureOrigin, snapFurnitureToWalls } from './furniture-placements.js?v=116-jump-flags';
 
 // The map and hit testing both use CSS pixels. Device-pixel ratio is applied only
 // by the renderer; it must never enter a pointer-to-world conversion.
@@ -16,6 +16,7 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
   const picker = $('#furniture-picker'), roomPicker = $('#furniture-room');
   const name = $('#furniture-name'), dimensions = $('#furniture-dimensions'), position = $('#furniture-position');
   const catRestControl = $('#furniture-cat-rest-control'), catRest = $('#furniture-cat-rest');
+  const jumpBlockControl = $('#furniture-block-jump-control'), jumpBlock = $('#furniture-block-jump');
   const catRestHelp = $('#furniture-cat-rest-help');
   const undo = $('#furniture-undo'), redo = $('#furniture-redo'), apply = $('#furniture-apply'), discard = $('#furniture-discard');
   const rotationControls = $('#furniture-rotation-controls'), rotationInput = $('#furniture-rotation');
@@ -53,9 +54,12 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
 
   function refresh() {
     const item = selected();
+    const draft = store.draft;
     const preferredCatFurniture = new Set(store.draftCatFurnitureIds);
     for (const [id, entry] of pickerOptions) {
-      entry.element.textContent = `${entry.baseLabel}${preferredCatFurniture.has(id) ? ' · cat rest' : ''}`;
+      const catLabel = preferredCatFurniture.has(id) ? ' · cat rest' : '';
+      const jumpLabel = draft[id]?.blocksJump ? ' · blocks jumps' : '';
+      entry.element.textContent = entry.baseLabel + catLabel + jumpLabel;
     }
     picker.value = selectedId ?? '';
     name.textContent = item ? `${item.planId ? `${item.planId} · ` : ''}${item.label}` : 'Select furniture on the map';
@@ -77,11 +81,14 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
     catRestHelp.textContent = eligibleCatRest
       ? 'Shared by Dusky, Columbo and Momo. Apply to playtest.'
       : item ? 'This item is not a configured cat resting surface.' : '';
+    jumpBlockControl.hidden = !canEditJumpBlock(item);
+    jumpBlock.disabled = jumpBlockControl.hidden;
+    jumpBlock.checked = item?.blocksJump === true;
     rotationControls.hidden = !item || !canRotateFurniture(item) || placementLocked(item);
     if (item) rotationInput.value = String(item.rotationDegrees ?? 0);
     undo.disabled = !store.canUndo; redo.disabled = !store.canRedo;
     apply.disabled = !store.pending; discard.disabled = !store.pending;
-    const count = Object.keys(store.draft).length;
+    const count = Object.keys(draft).length;
     const catCount = store.draftCatFurnitureIds.length;
     const layoutStatus = store.isDefaultLayout ? 'Repository default layout'
       : count ? `${count} edited piece${count === 1 ? '' : 's'}` : 'Original starting layout';
@@ -168,6 +175,12 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
   catRest.addEventListener('change', () => {
     finishGesture(); notice.textContent = '';
     try { store.setCatFurniturePreferred(selectedId, catRest.checked); }
+    catch (error) { notice.textContent = error.message; }
+    refresh();
+  });
+  jumpBlock.addEventListener('change', () => {
+    finishGesture(); notice.textContent = '';
+    try { store.setFurnitureBlocksJump(selectedId, jumpBlock.checked); }
     catch (error) { notice.textContent = error.message; }
     refresh();
   });

@@ -1,6 +1,6 @@
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 
-// Real stored work advances the sequence. Hint timers only choose wording.
+// The rug must be clear for Master to start. Storage and repairs complete the chapter.
 export const LIVING_ROOM_GUIDANCE = Object.freeze({ attentionSeconds: 14, clueSeconds: 30, completionSeconds: 7 });
 // First-pass pacing only: two brief, visible reminders during six repairs.
 // These use Master's shared phone/reveal recovery, not a separate minigame.
@@ -19,19 +19,28 @@ export const LIVING_ROOM_CHAPTER_CONFIG = Object.freeze({
 export const HOUSEHOLD_SEQUENCE = Object.freeze({ panSeconds: 0.75, holdSeconds: 1.7,
   libraryPrompt: 'Look at all this Lego lying around! Get the girls out of there and sweep it into its tub.' });
 
+function itemTouchesRug(item, area) {
+  const { x, y } = item.position;
+  return area.type ? circleTouchesSolid(x, y, item.radius ?? 8, area)
+    : x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height;
+}
+
+function countLooseRugItems(area, items) {
+  return items.filter(item => (item.state === 'loose' || item.state === 'revealed')
+    && item.ownerId == null && itemTouchesRug(item, area)).length;
+}
+
 export function createLivingRoomMission({ items, room, rug = null, chapterFlow = false }) {
+  const rugArea = rug ? { ...rug, type: rug.rotationDegrees ? 'rotated-rect' : 'rect' } : room;
   return {
     elapsed: 0, attentionSeconds: 0, distractionSeconds: 0,
     hintLevel: 0, hintRequested: false, phase: 'rug', complete: false,
     completedSeconds: 0, hint: '',
     chapterFlow, events: [], currentSubtaskId: null, furnitureWorkStarted: false,
-    // Only the visible aftermath present at the opening belongs to this mission.
-    // Hidden objects and new mess remain part of the shared house objective.
+    rugArea, itemsOnRug: countLooseRugItems(rugArea, items),
+    // The chapter's storage objective tracks the visible opening aftermath.
     itemIds: items.filter(item => item.required && item.state === 'loose'
-      && (rug ? circleTouchesSolid(item.position.x, item.position.y, item.radius ?? 8,
-        { ...rug, type: rug.rotationDegrees ? 'rotated-rect' : 'rect' })
-        : item.position.x >= room.x && item.position.x <= room.x + room.width
-          && item.position.y >= room.y && item.position.y <= room.y + room.height)).map(item => item.id),
+      && itemTouchesRug(item, rugArea)).map(item => item.id),
   };
 }
 
@@ -40,7 +49,7 @@ export function livingRoomClutterRemaining(mission, items) {
 }
 
 export function jamesRecruitmentBlock(mission, items) {
-  return livingRoomClutterRemaining(mission, items) > 0
+  return mission && countLooseRugItems(mission.rugArea, items) > 0
     ? mission?.chapterFlow ? LIVING_ROOM_CHAPTER_CONFIG.dialogue.refusal
       : "I'd like to fix the furniture, but the rug's too much of a mess." : null;
 }
@@ -52,7 +61,7 @@ function recordChapterEvent(mission, taskId, type) {
 
 // Explicit gameplay events are a record of work, never panel acknowledgements.
 // Early tidying can omit an obsolete request/refusal without undoing any item.
-function updateChapterEvents(mission, james, remainingItems, remainingFurniture) {
+function updateChapterEvents(mission, james, remainingItems, remainingFurniture, itemsOnRug) {
   if (!mission.chapterFlow || (james?.opening && !james.opening.complete)) return;
   const started = taskId => mission.events.some(event => event.taskId === taskId && event.type === 'start');
   const completeStarted = taskId => {
@@ -63,15 +72,11 @@ function updateChapterEvents(mission, james, remainingItems, remainingFurniture)
     && ['seeking', 'idle', 'restoring', 'storing', 'after-store', 'pondering'].includes(james.mode)) {
     mission.furnitureWorkStarted = true;
   }
-  if (remainingItems === 0) {
-    // The stored predicate is authoritative, including a route that never
-    // asked Master while the rug was messy. No refusal is invented for it.
-    recordChapterEvent(mission, 'rug', 'complete');
-  }
+  if (itemsOnRug === 0) recordChapterEvent(mission, 'rug', 'complete');
   const next = remainingFurniture + remainingItems === 0 ? null
     : mission.furnitureWorkStarted ? 'kitty-interference'
       : james?.recruited ? 'recruit-master'
-      : remainingItems === 0 ? 'recruit-master'
+        : itemsOnRug === 0 ? 'recruit-master'
         : remainingFurniture > 0 && !(james?.recruitmentRefusals > 0) ? 'ask-master' : 'rug';
   if (james?.recruitmentRefusals > 0) completeStarted('ask-master');
   if (mission.furnitureWorkStarted) completeStarted('recruit-master');
@@ -96,10 +101,11 @@ export function updateLivingRoomMission(mission, dt, { james, player, jobs, item
   if (mission.complete) { mission.completedSeconds += dt; return; }
   const remainingFurniture = jobs.filter(job => !job.restored).length;
   const remainingItems = livingRoomClutterRemaining(mission, items);
-  updateChapterEvents(mission, james, remainingItems, remainingFurniture);
+  const itemsOnRug = countLooseRugItems(mission.rugArea, items);
+  updateChapterEvents(mission, james, remainingItems, remainingFurniture, itemsOnRug);
   const distracted = james?.mode === 'distracted';
   const phase = remainingFurniture + remainingItems === 0 ? 'complete'
-    : !james?.recruited && remainingItems > 0
+    : !james?.recruited && itemsOnRug > 0
       ? mission.chapterFlow && !(james?.recruitmentRefusals > 0) && remainingFurniture > 0 ? 'ask-master' : 'rug'
       : !james?.recruited ? 'notice' : distracted ? 'phone' : james.mode === 'pondering' ? 'ponder' : 'working';
   if (phase !== mission.phase) {
@@ -110,6 +116,7 @@ export function updateLivingRoomMission(mission, dt, { james, player, jobs, item
   }
   mission.remainingFurniture = remainingFurniture;
   mission.remainingItems = remainingItems;
+  mission.itemsOnRug = itemsOnRug;
   if (phase === 'complete') {
     mission.complete = true;
     mission.hint = 'Furniture righted, clutter away. That looks like a living room again!';
@@ -120,7 +127,7 @@ export function updateLivingRoomMission(mission, dt, { james, player, jobs, item
   } else if (phase === 'rug') {
     mission.hint = 'The cats chased out the fox-demon. Clear the books, shoes and other bits off the rug first.';
     if (mission.hintLevel >= 1) mission.hint = 'Walk over a loose object to pick it up, then carry it to its highlighted storage.';
-    if (mission.hintLevel >= 2) mission.hint = 'Books go on the library shelves, shoes on the lobby shelf, and mugs in the kitchen. Put them away; dropping them elsewhere leaves the job unfinished.';
+    if (mission.hintLevel >= 2) mission.hint = 'Move the clutter off the rug so Master can start. Books go to the library, shoes to the lobby and mugs to the kitchen.';
   } else if (phase === 'notice') {
     // The opening explains the cause and goal. The clue grows only while Master
     // is nearby, so crossing the house does not consume a discovery opportunity.
@@ -153,7 +160,7 @@ export function livingRoomMissionText(mission, jobs) {
   if (!mission) return '';
   if (mission.complete) return 'Living room put right ✓';
   if (mission.phase === 'ask-master') return 'Ask Master for help';
-  if (mission.phase === 'rug') return `Clear the rug · ${mission.remainingItems ?? mission.itemIds.length} things to put away`;
+  if (mission.phase === 'rug') return `Clear the rug · ${mission.itemsOnRug} on the rug`;
   const restored = jobs.filter(job => job.restored).length;
   return `Put the living room right · ${restored}/${jobs.length} furniture · ${mission.remainingItems ?? mission.itemIds.length} loose`;
 }
