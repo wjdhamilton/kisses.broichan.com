@@ -1,4 +1,4 @@
-import { COTTAGE_CHEESE } from './cottage-cheese.js?v=2-paced-licks';
+import { COTTAGE_CHEESE } from './cottage-cheese.js?v=3-heaped-pot';
 import { LEVEL_DATA } from './level-data.js?v=127-f05-collision';
 
 // Provisional, grounded in the design's cooking/preparing-for-visitors activity.
@@ -21,12 +21,15 @@ export function createLornaHousehold({ fixedFixtures = LEVEL_DATA.layers.fixedFi
   const offset = rect.width / 2 + 22;
   const preferredPosition = { x: centre.x + cosine * offset, y: centre.y + sine * offset };
   const saucepanOffset = Math.min(rect.width * 0.22, 8);
+  const potOffset = Math.min(24, rect.height * 0.3);
   return {
     id: 'lorna-household', label: 'Mistress', radius: 16,
     ...preferredPosition, ...position,
     facing: facing ?? { x: -cosine, y: -sine },
     preferredPosition,
     saucepan: { x: centre.x + cosine * saucepanOffset, y: centre.y + sine * saucepanOffset },
+    potCounter: { x: centre.x + cosine * saucepanOffset + sine * potOffset,
+      y: centre.y + sine * saucepanOffset - cosine * potOffset },
     fixtureId: hob.id,
     task: LORNA_HOUSEHOLD_TASK,
     mode: 'cooking', moving: false,

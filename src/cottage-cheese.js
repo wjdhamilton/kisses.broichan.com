@@ -2,7 +2,7 @@
 export const COTTAGE_CHEESE = Object.freeze({
   reach: 31, slowRate: 0.6, fastRate: 1.8, rampSeconds: 2, mouthfulLimit: 2.4,
   warnAt: 0.55, rearmAt: 0.35, settleSeconds: 1.5, retchSeconds: 0.85, tipSeconds: 0.7,
-  patches: [[24, 34, 2.7], [73, 18, 1.35], [113, -22, 1.5], [161, 17, 1.4], [161, -56, 1.2]],
+  patches: [[24, 34, 5], [73, 18, 3.3], [113, -22, 3.6], [161, 17, 3.4], [161, -56, 2.7]],
 });
 
 export const SPILL_MESSAGE = 'The airport taxi is here! Granny and Grandpa are still at the entrance. Mistress knocked over a big pot of Master’s cottage cheese and sauerkraut in the kitchen.';
@@ -13,7 +13,7 @@ export function createCottageCheese() {
 }
 
 export function tipCottageCheese(spill, mistress, room, clear) {
-  if (!spill || spill.phase !== 'waiting') return;
+  if (!spill || !['waiting', 'delivering'].includes(spill.phase)) return;
   const away = { x: -mistress.facing.x, y: -mistress.facing.y };
   const usable = p => p.x >= room.x + 14 && p.x <= room.x + room.width - 14
     && p.y >= room.y + 14 && p.y <= room.y + room.height - 14

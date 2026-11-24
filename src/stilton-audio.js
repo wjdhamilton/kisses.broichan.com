@@ -60,7 +60,7 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
     }
   }
 
-  function speakGrandpa(text) {
+  function speakLine(text, pitch) {
     const synth = globalThis.speechSynthesis;
     if (muted || context?.state !== 'running' || !synth || !globalThis.SpeechSynthesisUtterance) return false;
     try {
@@ -68,7 +68,7 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
       line.lang = 'en-GB';
       const voice = synth.getVoices().find(candidate => candidate.localService && candidate.lang === line.lang);
       if (voice) line.voice = voice;
-      line.pitch = 0.82;
+      line.pitch = pitch;
       line.volume = 0.75;
       line.onend = line.onerror = () => { if (spokenLine === line) spokenLine = null; };
       spokenLine = line;
@@ -177,7 +177,8 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
   }
 
   return { unlock, fart: () => playRecording('fart'), toot: () => playRecording('toot'), meow,
-    gurgle, gurk: () => gurgle(0.35, STILTON_SOUND.gurkDuration), gag, speakGrandpa, stop, dispose,
+    gurgle, gurk: () => gurgle(0.35, STILTON_SOUND.gurkDuration), gag,
+    speakGrandpa: text => speakLine(text, 0.82), speakMaster: text => speakLine(text, 1), stop, dispose,
     setMuted(value) { muted = Boolean(value); if (muted) stop(); },
     get muted() { return muted; }, get activeCount() { return active.size; } };
 }

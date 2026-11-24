@@ -155,7 +155,10 @@ for (const fps of [30, 60, 120]) {
   assert.equal(retrieval.run('state.bedroomStealth.deliveries'), 1);
   assert.equal(retrieval.run('storyPanelsPending()'), false, 'Delivery hands off to Pa without a story popup.');
   retrieval.run("state.family.hoover.mode='finished';state.family.pa.mode='finished'");
-  retrieval.until("state.cottageCheese.phase==='spilled'", 2, fps);
+  retrieval.until("state.cottageCheese.phase==='delivering'", 2, fps);
+  retrieval.run('syncStoryGuidance()');
+  assert.equal(retrieval.run('storyPanelsPending()'), false, 'Master carries in supper before the authored finish introduction.');
+  retrieval.until("state.cottageCheese.phase==='spilled'", 9, fps);
   retrieval.until("state.status==='playing'", 6, fps);
   retrieval.run("syncStoryGuidance()");
   assert.equal(retrieval.run('currentStoryTaskId()'), 'finish');

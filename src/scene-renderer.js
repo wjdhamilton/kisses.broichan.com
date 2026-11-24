@@ -1,4 +1,5 @@
-import { drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=2-paced-licks';
+import { drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=3-heaped-pot';
+import { drawKitchenDelivery } from './kitchen-delivery.js?v=1';
 import { drawRugDirt } from './hoover-rug.js?v=1';
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
   drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=20-controller';
@@ -9,13 +10,13 @@ import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './conceal
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
 import { broichanAnchors, drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=39-head-led-hop";
-import { drawJames } from "./james-renderer.js?v=15-character-fart";
+import { drawJames } from "./james-renderer.js?v=16-kitchen-delivery";
 import { isJamesWatchingBedrooms } from './james-recruitment.js?v=36-character-fart';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=50-julia-lego-seat";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
 import { drawFamily } from "./family-renderer.js?v=10-entrance";
-import { drawLornaHousehold } from "./lorna-household.js?v=6-paced-licks";
+import { drawLornaHousehold } from "./lorna-household.js?v=7-counter-pot";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=3-character-fart";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
 
@@ -711,6 +712,10 @@ export function createSceneRenderer(runtime) {
   function draw() {
     const { state, layers, editingFurniture, editorUI, furniture, fixedFixtures, solids } = runtime;
     const metrics = canvasMetrics();
+    if (!editingFurniture && state.cameraCue?.kind === 'kitchen-delivery') {
+      drawKitchenDelivery(context, metrics, state.cameraCue.elapsed);
+      return;
+    }
     const view = viewFor(metrics);
     context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
     context.clearRect(0, 0, metrics.width, metrics.height);

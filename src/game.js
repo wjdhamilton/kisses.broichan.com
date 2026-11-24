@@ -4,8 +4,8 @@ import { reactHouseholdToFart } from './household-fart.js?v=9-hoover-signposts';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=70-paced-licks';
-import { createGameHud } from './game-hud.js?v=47-entry-warning';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=71-dinner-intro';
+import { createGameHud } from './game-hud.js?v=48-entry-clock';
 import { createGamepadInput } from './gamepad-input.js?v=4-shoulder-jump';
 import { mountGameInput } from './game-input.js?v=12-controller';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -34,7 +34,8 @@ import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingC
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=11-character-fart";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=24-entry-warning";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=10-kitchen-spill";
-import { SPILL_MESSAGE, createCottageCheese, tipCottageCheese, nearestCheesePatch, updateCottageCheese, cottageLickWave } from './cottage-cheese.js?v=2-paced-licks';
+import { SPILL_MESSAGE, createCottageCheese, tipCottageCheese, nearestCheesePatch, updateCottageCheese, cottageLickWave } from './cottage-cheese.js?v=3-heaped-pot';
+import { MASTER_DINNER_LINE, KITCHEN_DELIVERY } from './kitchen-delivery.js?v=1';
 import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=13-bark-dodge';
 import { isSightBlocked } from './visibility.js?v=1';
 import { createStoryStore } from './story-content.js?v=7-kitchen-spill';
@@ -47,9 +48,9 @@ import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-roo
 import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, chooseStiltonHamperItem,
   updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=19-pipe-flight';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=11-stilton-panel';
-import { createStiltonAudio } from './stilton-audio.js?v=6-kitchen-cues';
+import { createStiltonAudio } from './stilton-audio.js?v=7-dinner-line';
 import { mountStoryUI } from './story-ui.js?v=16-hoover-signposts';
-import { createLornaHousehold } from "./lorna-household.js?v=6-paced-licks";
+import { createLornaHousehold } from "./lorna-household.js?v=7-counter-pot";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=6-character-fart";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=9-clear-rug";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
@@ -101,6 +102,10 @@ const missionHint = document.querySelector("#mission-hint");
 const missionHintButton = document.querySelector("#mission-hint-button");
 const missionLocationButton = document.querySelector('#mission-location-button');
 const missionContext = document.querySelector('#mission-context');
+const entryClock = document.querySelector('#guest-entry-clock');
+const entryTime = document.querySelector('#guest-entry-time');
+const entryClockNote = document.querySelector('#guest-clock-note');
+const entryClockStart = document.querySelector('#guest-clock-start');
 const catChallengeStrip = document.querySelector('#cat-challenge-strip');
 const catChallengeTitle = document.querySelector('#cat-challenge-title');
 const catChallengeHint = document.querySelector('#cat-challenge-hint');
@@ -1424,6 +1429,7 @@ function resumeFromStory() {
 
 function syncStoryGuidance() {
   if (!storyEnabled || state.status === 'failure') return;
+  if (state.cameraCue?.kind === 'kitchen-delivery' || state.cameraCue?.kind === 'spill') return;
   if (state.status === 'opening' && state.livingRoomMission?.chapterFlow) return;
   const pendingBefore = storyPanelsPending();
   const content = playableStoryContent();
@@ -3083,14 +3089,20 @@ function nearbyCottageCheese() {
   return nearestCheesePatch(state.cottageCheese, state.player, patch => !isSightBlocked(state.player, patch, solids));
 }
 
+function startKitchenDelivery() {
+  state.cottageCheese.phase = 'delivering';
+  beginMissionCameraCue(state.lorna, { kind: 'kitchen-delivery', panSeconds: 0, holdSeconds: KITCHEN_DELIVERY.end,
+    message: 'The taxi is here. While Granny and Grandpa get their bags, Master hurries into the kitchen.' });
+}
+
 function startKitchenSpill() {
   const room = layers.architecture.floorZones.find(zone => zone.id === 'kitchen').rect;
   tipCottageCheese(state.cottageCheese, state.lorna, room, p => hasFloorAt(p.x, p.y, state.player.radius)
     && !hitsSolid(p.x, p.y, 16));
   const pot = state.cottageCheese.patches[0];
-  if (Math.hypot(state.player.x - pot.x, state.player.y - pot.y) > 220) {
-    beginMissionCameraCue(pot, { kind: 'spill', panSeconds: 0.6, holdSeconds: 2.1, message: SPILL_MESSAGE });
-  } else setMessage(SPILL_MESSAGE);
+  beginMissionCameraCue(pot, { kind: 'spill', panSeconds: 0.6, holdSeconds: 1.2, message: SPILL_MESSAGE });
+  // Cut directly from the counter close-up to the same pot tipping in the live kitchen.
+  state.cameraCue.elapsed = state.cameraCue.panSeconds;
 }
 
 function canLickStiltonSpill() {
@@ -3300,6 +3312,19 @@ function update(dt) {
     navigationQueue.advance();
   }
   if (state.status === 'mission-cue') {
+    const cue = state.cameraCue;
+    if (cue.kind === 'kitchen-delivery') {
+      const before = cue.elapsed;
+      cue.elapsed += dt;
+      if (before < KITCHEN_DELIVERY.announce && cue.elapsed >= KITCHEN_DELIVERY.announce) {
+        setMessage(`Master says, “${MASTER_DINNER_LINE}”`);
+        stiltonAudio.speakMaster(MASTER_DINNER_LINE);
+      }
+      if (before < KITCHEN_DELIVERY.placed && cue.elapsed >= KITCHEN_DELIVERY.placed)
+        setMessage('Master leaves the pot on the counter beside Mistress and heads out.');
+      if (cue.elapsed >= KITCHEN_DELIVERY.end) startKitchenSpill();
+      return;
+    }
     advanceLegoTip(state.girls, dt);
     state.cameraCue.elapsed += dt;
     if (state.cameraCue.kind === 'spill') state.cottageCheese.age = Math.max(0, state.cameraCue.elapsed - state.cameraCue.panSeconds);
@@ -3512,7 +3537,7 @@ function update(dt) {
     onEntryWarning: stiltonAudio.speakGrandpa,
   }) : null;
   if (state.family?.guestPhase === 'entrance' && state.family.hoover.mode === 'finished'
-    && state.cottageCheese?.phase === 'waiting') startKitchenSpill();
+    && state.cottageCheese?.phase === 'waiting') startKitchenDelivery();
   else if (familyStep?.guestsArrivedNow) setMessage('The airport taxi is here! Granny and Grandpa are waiting at the entrance.');
   if (familyStep?.guestsEnteredNow && state.family.config.endsOnGuestEntry !== false) {
     if (houseIsTidy()) startKissesEnding();
@@ -3544,6 +3569,7 @@ function update(dt) {
 
 const { updateHud, updateFamilyHud, updateGirlsHud, updateCatsHud, updateJamesHud } = createGameHud({
   scenario, tuning, missionStrip, missionTitle, missionHint, missionHintButton, missionLocationButton, missionContext,
+  entryClock, entryTime, entryClockNote, entryClockStart,
   catChallengeStrip, catChallengeTitle, catChallengeHint, catChallengeHintButton,
   actionButtons, controlsPanel, characterReadout, familyReadout, girlsReadout,
   catsReadout, jamesReadout, toleranceValue, toleranceTitle, woodFrictionValue,
@@ -3878,6 +3904,12 @@ function setSoundMuted(muted) {
   soundToggle.setAttribute("title", muted ? "All audio muted" : "Mute music and sound effects");
   musicToggle.dataset.playing = String(circusMusic.playing);
 }
+
+entryClockStart.addEventListener('click', () => {
+  if (entryClock.hidden || entryClockStart.hidden) return;
+  setLornaEnabled(true);
+  canvas.focus?.({ preventScroll: true });
+});
 
 function toggleCharacterSound() {
   setSoundMuted(!choir.muted);

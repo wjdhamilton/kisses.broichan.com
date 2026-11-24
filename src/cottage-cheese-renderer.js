@@ -1,10 +1,29 @@
-import { COTTAGE_CHEESE, cottageLickWave } from './cottage-cheese.js?v=2-paced-licks';
+import { COTTAGE_CHEESE, cottageLickWave } from './cottage-cheese.js?v=3-heaped-pot';
 
 function oval(ctx, x, y, rx, ry, color, angle = 0) {
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
   ctx.fill();
+}
+
+// The same green-banded pot travels from Master's hands to the counter to the floor.
+export function drawCheesePot(ctx, x, y, angle = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = '#e9ece3'; ctx.strokeStyle = '#334b44'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-13, -8); ctx.lineTo(13, -8);
+  ctx.lineTo(10, 9); ctx.quadraticCurveTo(0, 15, -10, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#4c8265'; ctx.fillRect(-10, -2, 20, 5);
+  oval(ctx, 0, -8, 14.5, 5, '#334b44');
+  oval(ctx, 0, -8, 12, 3.4, '#fbf0cb');
+  oval(ctx, -5, -9, 3, 1.8, '#fffbed', -0.2);
+  oval(ctx, 4, -8, 3.2, 1.8, '#fffbed', 0.3);
+  ctx.strokeStyle = '#b49c51'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(-1, -7); ctx.quadraticCurveTo(0, -10, 3, -9);
+  ctx.quadraticCurveTo(6, -7, 7, -10); ctx.stroke();
+  ctx.restore();
 }
 
 export function drawKitchenSpill(ctx, spill, mistress) {
@@ -18,7 +37,9 @@ export function drawKitchenSpill(ctx, spill, mistress) {
     ctx.save();
     ctx.translate(first.x + (patch.x - first.x) * spread, first.y + (patch.y - first.y) * spread);
     ctx.rotate(i * 1.9);
-    const size = spread * (0.25 + 0.75 * Math.sqrt(patch.remaining / patch.amount));
+    // Limit the footprint on cramped edited floors where several portions share a spot.
+    const fullSize = Math.min(1.55, Math.sqrt(patch.amount / 1.65));
+    const size = spread * fullSize * (0.25 + 0.75 * Math.sqrt(patch.remaining / patch.amount));
     ctx.scale(size, size);
     ctx.fillStyle = '#e6d9aa'; ctx.strokeStyle = '#a08e69'; ctx.lineWidth = 0.9;
     ctx.beginPath(); ctx.moveTo(-18, -3);
@@ -47,19 +68,11 @@ export function drawKitchenSpill(ctx, spill, mistress) {
     ctx.restore();
   }
 
-  // The dairy tub tumbles from Mistress's hand. Its dark rim and green band
-  // distinguish it from the saucepan that stays on the hob.
+  // Mistress knocks the pot off the counter. The soup stays on the hob.
   const end = { x: first.x - 14, y: first.y - 8 };
-  const facing = mistress.facing;
-  const from = { x: mistress.x + facing.x * 22 - facing.y * 7, y: mistress.y + facing.y * 22 + facing.x * 7 };
-  ctx.translate(from.x + (end.x - from.x) * tip, from.y + (end.y - from.y) * tip - Math.sin(tip * Math.PI) * 16);
-  ctx.rotate(-0.2 + tip * 1.95);
-  ctx.fillStyle = '#e9ece3'; ctx.strokeStyle = '#334b44'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(-13, -8); ctx.lineTo(13, -8);
-  ctx.lineTo(10, 9); ctx.quadraticCurveTo(0, 15, -10, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#4c8265'; ctx.fillRect(-10, -2, 20, 5);
-  oval(ctx, 0, -8, 14.5, 5, '#334b44');
-  oval(ctx, 0, -8, 12, 3.4, '#fbf0cb');
+  const from = mistress.potCounter;
+  drawCheesePot(ctx, from.x + (end.x - from.x) * tip,
+    from.y + (end.y - from.y) * tip - Math.sin(tip * Math.PI) * 16, tip * 1.75);
   ctx.restore();
 }
 

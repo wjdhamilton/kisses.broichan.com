@@ -1,10 +1,10 @@
-import { cheeseHint } from './cottage-cheese.js?v=2-paced-licks';
+import { cheeseHint } from './cottage-cheese.js?v=3-heaped-pot';
 import { hooverCue, hooverHoldsPlayer } from './hoover-attack.js?v=2-bark-dodge';
 import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=68-julia-lego-seat';
 import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=20-character-fart';
-import { familyActors, rugItemsRemaining, GRANDPA_ENTRY_LINE } from './family-system.js?v=24-entry-warning';
+import { familyActors, rugItemsRemaining, FAMILY_PROTOTYPE, GRANDPA_ENTRY_LINE } from './family-system.js?v=24-entry-warning';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=9-clear-rug';
 import { bedroomMissionText } from './bedroom-stealth.js?v=13-bark-dodge';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
@@ -20,6 +20,36 @@ export function createGameHud(runtime) {
     girlsRemainingItems, furnitureRemaining, playerControlLocked, drawCarriedItemIcon,
   } = runtime;
 
+  function updateEntryClock(visible) {
+    const { entryClock, entryTime, entryClockNote, entryClockStart, state } = runtime;
+    if (!entryClock) return;
+    entryClock.hidden = !visible;
+    if (!visible) return;
+    const { family } = state;
+    const ticks = Math.max(1, Math.ceil(family.entryRemaining * 10 - 1e-7));
+    const seconds = Math.ceil(ticks / 10);
+    const time = ticks <= 100 ? `0:${(ticks / 10).toFixed(1).padStart(4, '0')}`
+      : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    let mode = 'running', note = '';
+    if (!tuning.lornaEnabled || state.debugTimerFrozen) {
+      mode = 'paused';
+      note = tuning.lornaEnabled ? 'Timer paused' : 'Practice · paused';
+    } else if (family.grandma.mode === 'chatting') {
+      mode = 'chat';
+      note = `Grandma chatting · ${Math.ceil(family.reprieveRemaining)}s left`;
+    } else if (seconds <= FAMILY_PROTOTYPE.entryWarningSeconds) {
+      mode = 'urgent';
+      note = 'They’re about to come in!';
+    } else if (seconds <= 10) {
+      mode = 'warning';
+      note = 'Last ten seconds!';
+    }
+    if (entryClock.dataset.state !== mode) entryClock.dataset.state = mode;
+    if (entryTime.textContent !== time) entryTime.textContent = time;
+    if (entryClockNote.textContent !== note) entryClockNote.textContent = note;
+    entryClockStart.hidden = tuning.lornaEnabled || state.debugTimerFrozen;
+  }
+
   function updateHud() {
     const { state, editingFurniture } = runtime;
     const mission = state.livingRoomMission;
@@ -34,6 +64,8 @@ export function createGameHud(runtime) {
     const displayMission = nextMission ?? inspectionCue;
     const spill = state.cottageCheese;
     const visitorsAtDoor = state.family?.guestPhase === 'entrance';
+    updateEntryClock(visitorsAtDoor && state.status === 'playing' && !runtime.storyPaused
+      && !editingFurniture && controlsPanel.hidden);
     const finishPhase = visitorsAtDoor && spill && state.family.hoover.mode === 'finished';
     const patchesLeft = spill?.patches.filter(p => p.remaining > 0).length ?? 0;
     let storyGuidance = runtime.storyGuidance;
@@ -47,7 +79,7 @@ export function createGameHud(runtime) {
       storyGuidance = { taskId: 'finish', title: spill.phase === 'clean' ? 'The kitchen floor is clean'
         : 'Master’s cottage cheese and sauerkraut', hint, hintLevel: finishHints?.hintLevel ?? 0 };
     }
-    missionStrip.hidden = (!mission && !displayMission && !storyGuidance) || editingFurniture || !['playing', 'mission-cue'].includes(state.status)
+    missionStrip.hidden = (!mission && !displayMission && !storyGuidance) || editingFurniture || state.cameraCue?.kind === 'kitchen-delivery' || !['playing', 'mission-cue'].includes(state.status)
       || (!storyGuidance && !displayMission && mission?.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
     if (mission || displayMission || storyGuidance) {
       const title = characterNames(storyGuidance?.title ?? displayMission?.title ?? livingRoomMissionText(mission, state.furnitureRestoration.jobs));
@@ -104,11 +136,8 @@ export function createGameHud(runtime) {
       }
       if (visitorsAtDoor) {
         const family = state.family;
-        const timing = !tuning.lornaEnabled || state.debugTimerFrozen ? 'Entry clock paused.'
-          : family.grandma.mode === 'chatting' ? `After the chat, ${Math.ceil(family.entryRemaining)}s until they come inside.`
-            : `Coming inside in ${Math.ceil(family.entryRemaining)}s.`;
         const grandma = family.grandma.mode === 'chatting'
-          ? `Grandma is chatting at the door · ${Math.ceil(family.reprieveRemaining)}s of chat left.`
+          ? 'Grandma is keeping them talking.'
           : family.grandma.mode === 'to-guests' ? 'Grandma is running to the entrance.'
           : family.grandma.calledForGuests ? 'Grandma has finished chatting.'
           : family.grandma.arrived && family.pa.recruited ? 'Face Grandma and press B or Triangle to send her to chat.' : '';
@@ -116,7 +145,7 @@ export function createGameHud(runtime) {
           && family.grandma.mode !== 'chatting'
           ? `Grandpa calls from the entrance, “${GRANDPA_ENTRY_LINE}”`
           : 'Airport taxi here. Granny and Grandpa are at the entrance.';
-        context = [context, finishHints?.hintLevel > 0 ? finishHints.hint : '', atEntrance, grandma, timing,
+        context = [context, finishHints?.hintLevel > 0 ? finishHints.hint : '', atEntrance, grandma,
           spill?.phase === 'spilled' ? `${patchesLeft} kitchen ${patchesLeft === 1 ? 'patch' : 'patches'} left.` : ''].filter(Boolean).join(' ');
       }
       runtime.missionContext.hidden = !context;

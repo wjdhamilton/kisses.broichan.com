@@ -188,6 +188,9 @@ for (const fps of [30, 60, 120]) {
   assert.equal(ordinary.run('state.family.hoover.dirt.length'), 0);
   assert.equal(ordinary.run('state.family.hoover.challenge.successes'), 0);
   ordinary.until("state.family.guestPhase==='entrance'", 1, fps);
+  assert.equal(ordinary.run('state.cottageCheese.phase'), 'delivering');
+  assert.equal(ordinary.run('state.cottageCheese.patches.length'), 0);
+  ordinary.until("state.cottageCheese.phase==='spilled'", 9, fps);
   assert.equal(ordinary.run('state.cottageCheese.patches.length'), 5);
   assert.equal(ordinary.run('currentStoryTaskId()'), 'finish');
 }

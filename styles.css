@@ -882,6 +882,29 @@ body { overflow: hidden; background: #101720; }
 #furniture-rotation:focus-visible { outline: 2px solid #ffe4ac; outline-offset: 2px; }
 #furniture-rotation-controls button { margin: 0; }
 
+.guest-entry-clock:not([hidden]) {
+  position: absolute; z-index: 3; left: 50%; top: 58px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; min-height: 55px; padding: 5px 15px;
+  color: #fff4d2; background: #23241ff5; border: 2px solid #dfbb76; border-radius: 9px;
+  box-shadow: 0 4px 12px #10182060; pointer-events: none;
+}
+#guest-entry-time { font-size: clamp(2rem, 3.6vw, 2.8rem); line-height: 1; font-weight: 850; font-variant-numeric: tabular-nums; }
+#guest-clock-label { font-size: 0.74rem; font-weight: 800; }
+.guest-clock-detail { display: flex; align-items: center; gap: 7px; font-size: 0.73rem; }
+#guest-clock-start { pointer-events: auto; font: inherit; cursor: pointer; padding: 2px 6px; background: #263746; color: #fff; border: 1px solid #b0bec5; border-radius: 4px; }
+.guest-entry-clock[data-state="chat"] { color: #c4f1d4; border-color: #83cba5; background: #15352bf5; }
+.guest-entry-clock[data-state="paused"] { color: #d5e4eb; border-color: #95adb8; background: #22323df5; }
+.guest-entry-clock[data-state="warning"] { color: #ffe094; border-color: #ffb348; background: #412c13f7; }
+.guest-entry-clock[data-state="urgent"] { color: #fff2e6; border-color: #ff8673; background: #742f28fa; }
+@media (max-width: 1050px) {
+  .guest-entry-clock:not([hidden]) { left: auto; right: 12px; transform: none; }
+  .guest-entry-clock:not([hidden]) + .mission-strip { top: 122px; }
+}
+@media (max-width: 590px) {
+  .guest-entry-clock:not([hidden]) { top: 108px; min-height: 52px; }
+  .guest-entry-clock:not([hidden]) + .mission-strip { top: 166px; width: min(390px, calc(100% - 24px)); }
+}
+
 /* One compact mission, independent of the optional inspection panels. */
 .mission-strip {
   position: absolute;

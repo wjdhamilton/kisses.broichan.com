@@ -415,10 +415,13 @@ try {
   assert.equal(lines.at(-1).text, 'Right then, shall we go in?');
   assert.ok(lines.at(-1).volume > 0);
   audio.stop(); assert.equal(cancellations, 1, 'Pausing cuts off speech from the lobby.');
-  assert.equal(audio.speakGrandpa('Another run'), true);
+  assert.equal(audio.speakMaster('Supper is ready'), true);
+  assert.equal(lines.at(-1).text, 'Supper is ready');
+  assert.ok(lines.at(-1).pitch > lines[0].pitch, 'Master and Grandpa have distinct voices.');
   lines[0].onend(); // A cancelled utterance can finish after the new one starts.
   audio.setMuted(true); assert.equal(cancellations, 2, 'Master mute also silences the new line.');
   assert.equal(audio.speakGrandpa('While muted'), false);
+  assert.equal(audio.speakMaster('While muted'), false);
   assert.equal(audio.gurk(), false);
   audio.setMuted(false);
   assert.equal(audio.speakGrandpa('Finished line'), true);

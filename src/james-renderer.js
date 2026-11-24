@@ -279,7 +279,7 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
       james.mode === "after-store" && james.lastCompletedWork === "furniture" ? "FURNITURE RIGHTED" :
         james.mode === 'household-task' ? james.bedroomWatch.config.waypoints[james.bedroomWatch.waypointIndex].activity
           : LABELS[james.mode] ?? "HELPING";
-  const label = `MASTER · ${james.mode === 'returning-to-sofa' ? 'BACK TO THE SOFA'
+  const label = james.mode === 'kitchen-delivery' ? 'MASTER' : `MASTER · ${james.mode === 'returning-to-sofa' ? 'BACK TO THE SOFA'
     : james.mode === 'climbing-onto-sofa' ? 'CLIMBING ON' : activity}`;
   ctx.font = "800 10px system-ui, sans-serif";
   ctx.textAlign = "center";
