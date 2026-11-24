@@ -158,8 +158,9 @@ for (const fps of [30, 60, 120]) {
   retrieval.until("state.cottageCheese.phase==='delivering'", 2, fps);
   retrieval.run('syncStoryGuidance()');
   assert.equal(retrieval.run('storyPanelsPending()'), false, 'Master carries in supper before the authored finish introduction.');
-  retrieval.until("state.cottageCheese.phase==='spilled'", 9, fps);
-  retrieval.until("state.status==='playing'", 6, fps);
+  retrieval.until("state.cottageCheese.delivery.phase==='lift'", 40, fps);
+  retrieval.until("state.cottageCheese.phase==='spilled'", 18, fps);
+  retrieval.until("state.status==='playing' && !state.cameraCue", 6, fps);
   retrieval.run("syncStoryGuidance()");
   assert.equal(retrieval.run('currentStoryTaskId()'), 'finish');
   retrieval.advance(1, fps);

@@ -4,8 +4,8 @@ import { reactHouseholdToFart } from './household-fart.js?v=9-hoover-signposts';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=71-dinner-intro';
-import { createGameHud } from './game-hud.js?v=48-entry-clock';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=72-live-kitchen';
+import { createGameHud } from './game-hud.js?v=49-mistress-dialogue';
 import { createGamepadInput } from './gamepad-input.js?v=4-shoulder-jump';
 import { mountGameInput } from './game-input.js?v=12-controller';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -25,7 +25,7 @@ import { furnitureLandingAt, furnitureOutsideDistance, rebukeFurnitureLanding } 
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=13-surfaces";
 import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=39-head-led-hop";
-import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=36-character-fart";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=37-live-kitchen";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=7-f05-collision";
 import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=68-julia-lego-seat";
@@ -35,7 +35,8 @@ import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, pla
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=24-entry-warning";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=10-kitchen-spill";
 import { SPILL_MESSAGE, createCottageCheese, tipCottageCheese, nearestCheesePatch, updateCottageCheese, cottageLickWave } from './cottage-cheese.js?v=3-heaped-pot';
-import { MASTER_DINNER_LINE, KITCHEN_DELIVERY } from './kitchen-delivery.js?v=1';
+import { MASTER_DINNER_LINE, MISTRESS_YUK, MISTRESS_POTS_LINE, KITCHEN_DELIVERY,
+  createKitchenDelivery, dinnerPotPosition } from './kitchen-delivery.js?v=2-live-house';
 import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=13-bark-dodge';
 import { isSightBlocked } from './visibility.js?v=1';
 import { createStoryStore } from './story-content.js?v=7-kitchen-spill';
@@ -48,9 +49,9 @@ import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-roo
 import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, chooseStiltonHamperItem,
   updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=19-pipe-flight';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=11-stilton-panel';
-import { createStiltonAudio } from './stilton-audio.js?v=7-dinner-line';
+import { createStiltonAudio } from './stilton-audio.js?v=8-mistress-dialogue';
 import { mountStoryUI } from './story-ui.js?v=16-hoover-signposts';
-import { createLornaHousehold } from "./lorna-household.js?v=7-counter-pot";
+import { createLornaHousehold } from "./lorna-household.js?v=8-kitchen-speech";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=6-character-fart";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=9-clear-rug";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
@@ -583,6 +584,7 @@ function trafficPriority(actor) {
 }
 
 function trafficAreaAllows(actor, point) {
+  if (actor.mode === 'kitchen-delivery') return true;
   const duty = actor === state?.james ? actor.bedroomWatch : null;
   if (duty?.config.kind !== 'household' || duty.report || duty.lastSeen) return true;
   let areas = trafficRoutineRegions.get(duty.config);
@@ -1429,7 +1431,8 @@ function resumeFromStory() {
 
 function syncStoryGuidance() {
   if (!storyEnabled || state.status === 'failure') return;
-  if (state.cameraCue?.kind === 'kitchen-delivery' || state.cameraCue?.kind === 'spill') return;
+  if (kitchenIntroductionActive()
+    || (state.status === 'success' && state.lorna?.kitchenSpeech)) return;
   if (state.status === 'opening' && state.livingRoomMission?.chapterFlow) return;
   const pendingBefore = storyPanelsPending();
   const content = playableStoryContent();
@@ -1769,6 +1772,10 @@ function startSelectedMission() {
     Object.assign(family.milestones, { rugCleared: true, warned: true, hooverStarted: true, hooverFinished: true });
     const kitchen = nearbyClearPoint(family.config.grandma.kitchenPoint, p => canAutonomousStand(family.grandma, p));
     if (kitchen) Object.assign(family.grandma, kitchen, { mode: 'helping-lorna' });
+    // This late-stage start finds Master fetching supper at the dining table.
+    // In an uninterrupted game he walks there from his current household job.
+    const pickup = nearbyClearPoint(kitchenDeliveryForHouse().pickup, p => canAutonomousStand(james, p));
+    if (pickup) Object.assign(james, pickup, { onSofaPhone: false, lyingAmount: 0, mode: 'seeking' });
   }
   updateMission(0);
   const hamper = legoChapter?.hamper;
@@ -3089,20 +3096,55 @@ function nearbyCottageCheese() {
   return nearestCheesePatch(state.cottageCheese, state.player, patch => !isSightBlocked(state.player, patch, solids));
 }
 
+function kitchenDeliveryForHouse() {
+  const kitchen = layers.architecture.floorZones.find(zone => zone.id === 'kitchen').rect;
+  const door = layers.collisionGeometry.doorwayBridges.find(bridge => bridge.id === 'dining-kitchen-north-gap-bridge').rect;
+  return createKitchenDelivery(furnitureById.get('dining-table'), state.lorna, kitchen, door);
+}
+
+function kitchenIntroductionActive() {
+  return state.cottageCheese?.phase === 'delivering' || state.cameraCue?.kind === 'spill';
+}
+
 function startKitchenDelivery() {
   state.cottageCheese.phase = 'delivering';
-  beginMissionCameraCue(state.lorna, { kind: 'kitchen-delivery', panSeconds: 0, holdSeconds: KITCHEN_DELIVERY.end,
-    message: 'The taxi is here. While Granny and Grandpa get their bags, Master hurries into the kitchen.' });
+  state.cottageCheese.delivery = kitchenDeliveryForHouse();
+  setMessage('The airport taxi is here. Granny and Grandpa are at the entrance. Master is fetching supper from the dining table.');
+}
+
+function mistressSays(text, seconds) {
+  state.lorna.kitchenSpeech = { text, remaining: seconds };
+  stiltonAudio.speakMistress(text);
+}
+
+function onDinnerEvent(event) {
+  const delivery = state.cottageCheese.delivery;
+  if (event === 'lift') {
+    state.cameraCue = { kind: 'kitchen-delivery', from: clonePoint(state.camera), target: clonePoint(delivery.source),
+      panSeconds: 0.65, holdSeconds: Infinity, elapsed: 0 };
+    setMessage('Master picks up the pot and hurries into the kitchen.');
+  } else if (event === 'announce') {
+    state.james.speech = MASTER_DINNER_LINE;
+    state.james.speechRemaining = KITCHEN_DELIVERY.announceSeconds;
+    setMessage(`Master says, “${MASTER_DINNER_LINE}”`);
+    stiltonAudio.speakMaster(MASTER_DINNER_LINE);
+  } else if (event === 'placed') {
+    setMessage('Master leaves the pot on the counter beside Mistress and heads out.');
+    mistressSays(MISTRESS_YUK, KITCHEN_DELIVERY.yukSeconds);
+  } else if (event === 'tip') {
+    startKitchenSpill();
+  }
 }
 
 function startKitchenSpill() {
   const room = layers.architecture.floorZones.find(zone => zone.id === 'kitchen').rect;
   tipCottageCheese(state.cottageCheese, state.lorna, room, p => hasFloorAt(p.x, p.y, state.player.radius)
     && !hitsSolid(p.x, p.y, 16));
-  const pot = state.cottageCheese.patches[0];
-  beginMissionCameraCue(pot, { kind: 'spill', panSeconds: 0.6, holdSeconds: 1.2, message: SPILL_MESSAGE });
-  // Cut directly from the counter close-up to the same pot tipping in the live kitchen.
-  state.cameraCue.elapsed = state.cameraCue.panSeconds;
+  // The camera is already at the counter. Hold through the tip, then return
+  // to Broichan wherever he has walked while watching the pot fall.
+  state.cameraCue = { kind: 'spill', target: clonePoint(state.lorna.potCounter), from: clonePoint(state.player),
+    panSeconds: 0.6, holdSeconds: 1.2, elapsed: 0.6 };
+  setMessage(SPILL_MESSAGE);
 }
 
 function canLickStiltonSpill() {
@@ -3283,7 +3325,7 @@ function startKissesEnding(guestsInside = true) {
   state.player.action = null;
   choir.stop();
   broichanCall.stop();
-  stiltonAudio.stop();
+  stiltonAudio.stop({ keepSpeech: Boolean(state.lorna?.kitchenSpeech) });
   setMessage(guestsInside
     ? 'The house is tidy as Granny and Grandpa come inside! Mistress and Broichan exchange a wild flurry of kisses.'
     : 'The house is tidy! Mistress and Broichan exchange a wild flurry of kisses.');
@@ -3296,7 +3338,7 @@ function fail(reason) {
   state.player.action = null;
   choir.stop();
   broichanCall.stop();
-  stiltonAudio.stop();
+  stiltonAudio.stop({ keepSpeech: Boolean(state.lorna?.kitchenSpeech) });
   clearMovementKeys();
   setMessage(reason);
 }
@@ -3307,27 +3349,17 @@ function update(dt) {
     updateStoryDelay(state.story, dt);
     return;
   }
+  if (state.lorna?.kitchenSpeech) {
+    state.lorna.kitchenSpeech.remaining -= dt;
+    if (state.lorna.kitchenSpeech.remaining <= 1e-8) state.lorna.kitchenSpeech = null;
+  }
   if (['playing', 'opening'].includes(state.status)) {
     advanceTraffic(dt);
     navigationQueue.advance();
   }
   if (state.status === 'mission-cue') {
-    const cue = state.cameraCue;
-    if (cue.kind === 'kitchen-delivery') {
-      const before = cue.elapsed;
-      cue.elapsed += dt;
-      if (before < KITCHEN_DELIVERY.announce && cue.elapsed >= KITCHEN_DELIVERY.announce) {
-        setMessage(`Master says, “${MASTER_DINNER_LINE}”`);
-        stiltonAudio.speakMaster(MASTER_DINNER_LINE);
-      }
-      if (before < KITCHEN_DELIVERY.placed && cue.elapsed >= KITCHEN_DELIVERY.placed)
-        setMessage('Master leaves the pot on the counter beside Mistress and heads out.');
-      if (cue.elapsed >= KITCHEN_DELIVERY.end) startKitchenSpill();
-      return;
-    }
     advanceLegoTip(state.girls, dt);
     state.cameraCue.elapsed += dt;
-    if (state.cameraCue.kind === 'spill') state.cottageCheese.age = Math.max(0, state.cameraCue.elapsed - state.cameraCue.panSeconds);
     if (state.cameraCue.elapsed >= state.cameraCue.panSeconds * 2 + state.cameraCue.holdSeconds) {
       state.camera = clonePoint(state.cameraCue.from);
       state.cameraCue = null;
@@ -3440,7 +3472,10 @@ function update(dt) {
   const cheeseEvent = updateCottageCheese(state.cottageCheese, dt, sniffHeld(), eatingPatch);
   if (cheeseEvent === 'gurk') stiltonAudio.gurk();
   if (cheeseEvent === 'sick') setMessage('Too fast! Broichan brought his last mouthful back up. Release C or Square and take a breather.');
-  if (cheeseEvent === 'clean') setMessage('Kitchen floor licked clean! Check the remaining tidying before Granny and Grandpa come inside.');
+  if (cheeseEvent === 'clean') {
+    setMessage('Kitchen floor licked clean! Check the remaining tidying before Granny and Grandpa come inside.');
+    mistressSays(MISTRESS_POTS_LINE, KITCHEN_DELIVERY.potsLineSeconds);
+  }
   if (!stiltonChallengeOpen() && !stiltonCleanupActive() && !state.player.fartFright && !state.player.jump && !state.player.furnitureSurface && !state.player.forcedReturn && !girlsRestrainingPlayer(state.girls) && !hooverHoldsPlayer(state.family)) {
     maybePickUp();
     maybeStore();
@@ -3503,6 +3538,7 @@ function update(dt) {
   if (state.james) {
     updateJames(state.james, dt, {
       items: state.looseItems, destinations: layers.storageDestinations, player: state.player,
+      dinner: state.cottageCheese?.delivery, onDinnerEvent,
       furnitureJobs: state.furnitureRestoration?.jobs, restoreFurniture: restoreMissionFurniture,
       sofaAvailable: jamesSofaAvailable,
       clearSofa: id => shooCatsFromFurniture(state.cats, id, { solids, canStand: canAutonomousStand,
@@ -3517,13 +3553,17 @@ function update(dt) {
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       onMessage: setMessage,
     });
+    if (state.cameraCue?.kind === 'kitchen-delivery') {
+      state.cameraCue.elapsed += dt;
+      state.cameraCue.target = dinnerPotPosition(state.cottageCheese.delivery, state.james);
+    }
     if (state.bedroomStealth) state.bedroomStealth.girlAlert = state.james.bedroomWatch?.report ?? null;
     if (checkCompletion()) return;
   }
 
   updateMission(dt);
   if (state.status === 'mission-cue' || storyOverlayPaused()) return;
-  const timerRunning = tuning.lornaEnabled && !state.debugTimerFrozen;
+  const timerRunning = tuning.lornaEnabled && !state.debugTimerFrozen && !kitchenIntroductionActive();
   const familyStep = state.family ? updateFamily(state.family, dt, {
     player: state.player, items: state.looseItems, destinations: layers.storageDestinations, solids,
     canStand: canAutonomousStand, canTraverse: canAutonomousTraverse,
@@ -3564,6 +3604,15 @@ function update(dt) {
 
   if (timerRunning && toleranceState.failed) {
     fail("Mistress’s pressure exceeded her window of tolerance. Level failed.");
+  }
+  const cue = state.cameraCue;
+  if (cue?.kind === 'spill') {
+    cue.elapsed += dt;
+    cue.from = clonePoint(state.player);
+    if (cue.elapsed >= cue.panSeconds * 2 + cue.holdSeconds) {
+      state.camera = cue.from;
+      state.cameraCue = null;
+    }
   }
 }
 
@@ -3719,7 +3768,7 @@ function frame(timestamp) {
   // Advancing the timestamp here also prevents catch-up time on returning.
   if (storyUI?.editing) { requestAnimationFrame(frame); return; }
   syncMusic();
-  if (state.ending?.kind === 'kisses' && state.status === 'success' && !storyOverlayPaused()) {
+  if (state.ending?.kind === 'kisses' && state.status === 'success' && !storyOverlayPaused() && !state.lorna?.kitchenSpeech) {
     state.animationTime += dt;
     state.ending.elapsed += dt;
   }

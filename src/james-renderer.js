@@ -92,7 +92,7 @@ const LABELS = {
   'intervening-bedroom-wing': 'OUT OF THE BEDROOMS!',
 };
 
-export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
+export function drawJames(ctx, { james, items = [], time = 0, drawItem, carryingPot = false }) {
   if (!james) return;
   const reacting = james.reactionRemaining > 0;
   const pondering = james.mode === "pondering";
@@ -230,7 +230,7 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem }) {
     skinEllipse(ctx, 15, -4, 3, 3);
     line(ctx, [[1, 10], [11, 12], [17, 4]], "#496f8d", 5);
     skinEllipse(ctx, 17, 4, 3, 3);
-  } else if (carried) {
+  } else if (carried || carryingPot) {
     line(ctx, [[1, -10], [12, -10], [18, -4]], "#496f8d", 5);
     line(ctx, [[1, 10], [12, 10], [18, 4]], "#496f8d", 5);
     skinEllipse(ctx, 18, -4, 3, 3);

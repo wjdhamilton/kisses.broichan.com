@@ -64,7 +64,8 @@ export function createGameHud(runtime) {
     const displayMission = nextMission ?? inspectionCue;
     const spill = state.cottageCheese;
     const visitorsAtDoor = state.family?.guestPhase === 'entrance';
-    updateEntryClock(visitorsAtDoor && state.status === 'playing' && !runtime.storyPaused
+    updateEntryClock(visitorsAtDoor && spill?.phase !== 'delivering' && state.cameraCue?.kind !== 'spill'
+      && state.status === 'playing' && !runtime.storyPaused
       && !editingFurniture && controlsPanel.hidden);
     const finishPhase = visitorsAtDoor && spill && state.family.hoover.mode === 'finished';
     const patchesLeft = spill?.patches.filter(p => p.remaining > 0).length ?? 0;
@@ -79,7 +80,7 @@ export function createGameHud(runtime) {
       storyGuidance = { taskId: 'finish', title: spill.phase === 'clean' ? 'The kitchen floor is clean'
         : 'Master’s cottage cheese and sauerkraut', hint, hintLevel: finishHints?.hintLevel ?? 0 };
     }
-    missionStrip.hidden = (!mission && !displayMission && !storyGuidance) || editingFurniture || state.cameraCue?.kind === 'kitchen-delivery' || !['playing', 'mission-cue'].includes(state.status)
+    missionStrip.hidden = (!mission && !displayMission && !storyGuidance) || editingFurniture || spill?.phase === 'delivering' || !['playing', 'mission-cue'].includes(state.status)
       || (!storyGuidance && !displayMission && mission?.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
     if (mission || displayMission || storyGuidance) {
       const title = characterNames(storyGuidance?.title ?? displayMission?.title ?? livingRoomMissionText(mission, state.furnitureRestoration.jobs));
@@ -220,7 +221,12 @@ export function createGameHud(runtime) {
       ? `${cuddlingGirl.label} is cuddling Broichan. Released in ${Math.ceil(Math.max(0, state.girls.cuddleRemaining - 1e-8))}s.${fartEnabled && state.girls.fartSupply > 0 ? ' Press F to escape sooner.' : ''}`
       : `${cuddlingGirl.label} is cuddling Broichan. Press F to escape.` : state.player.fartFright
         ? 'His own fart startled Broichan! He spins round to investigate.' : state.message;
-    if (statusText.textContent !== cuddleMessage) statusText.textContent = cuddleMessage;
+    let caption = cuddleMessage;
+    const delivery = state.cottageCheese?.phase === 'delivering' && state.cottageCheese.delivery;
+    if (delivery?.blockedSeconds > 2) caption = 'Master is waiting for a clear path. Give him room to pass.';
+    if (delivery?.speechLeft > 0) caption = `Master says, “${state.james.speech}”`;
+    if (state.lorna?.kitchenSpeech) caption = `Mistress says, “${state.lorna.kitchenSpeech.text}”`;
+    if (statusText.textContent !== caption) statusText.textContent = caption;
     const carriedItem = state.looseItems.find((item) => item.id === state.player.carryingId);
     carriedIndicator.classList.toggle("is-empty", !carriedItem);
     carriedIndicator.setAttribute("aria-label", carriedItem ? `Held item: ${carriedItem.label}` : "Held item: empty");

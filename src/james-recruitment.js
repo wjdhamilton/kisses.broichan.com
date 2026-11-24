@@ -3,6 +3,7 @@ import { BUMTACHE_LIGHT, bumtacheLightHitsCircle } from "./bumtache-light.js?v=3
 import { isSightBlocked } from "./visibility.js?v=1";
 import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=4-target-contact";
 import { isRoutePending, routePoints } from "./navigation-result.js?v=1";
+import { advanceKitchenDelivery, KITCHEN_DELIVERY } from './kitchen-delivery.js?v=2-live-house';
 
 export const JAMES_RECRUITMENT = Object.freeze({
   radius: 17,
@@ -1150,6 +1151,31 @@ export function updateJames(james, dt, context) {
   for (const [id, remaining] of james.furnitureRetryRemaining) {
     if (remaining <= dt) james.furnitureRetryRemaining.delete(id);
     else james.furnitureRetryRemaining.set(id, remaining - dt);
+  }
+  const dinner = context.dinner;
+  const duty = james.bedroomWatch;
+  if (dinner && dinner.phase !== 'done' && !james.carryingId && !duty?.lastSeen && !duty?.report
+    && !['climbing-onto-sofa', 'getting-up'].includes(james.mode)) {
+    if (james.onSofaPhone || james.lyingAmount > 0) {
+      beginGettingUp(james, context);
+    } else {
+      if (james.mode !== 'kitchen-delivery') {
+        changeMode(james, 'kitchen-delivery');
+        james.speechRemaining = 0;
+      }
+      const speed = james.config.speed ?? JAMES_RECRUITMENT.speed;
+      advanceKitchenDelivery(dinner, james, dt, {
+        walk: (target, reach = 2) => moveTo(james, target, reach, dt * KITCHEN_DELIVERY.speed / speed, context),
+        canStand: (point, pot, fixtureId) => walkable(james, context, point)
+          && (!pot || !isSightBlocked(point, pot, (context.solids ?? []).filter(solid => solid.id !== fixtureId))),
+        onEvent: context.onDinnerEvent,
+      });
+      if (dinner.phase === 'done') {
+        if (duty) { duty.dwellRemaining = 0; duty.blockedSeconds = 0; duty.approach = null; }
+        changeMode(james, duty?.started ? dutyTravelMode(duty) : 'seeking');
+      }
+      return;
+    }
   }
   if (james.sofaRest && james.recruited && furnitureFinished(context)) {
     // Finish an already-owned delivery before sitting, without claiming any

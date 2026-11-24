@@ -1,5 +1,5 @@
-import { drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=3-heaped-pot';
-import { drawKitchenDelivery } from './kitchen-delivery.js?v=1';
+import { drawCheesePot, drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=3-heaped-pot';
+import { dinnerPotPosition } from './kitchen-delivery.js?v=2-live-house';
 import { drawRugDirt } from './hoover-rug.js?v=1';
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
   drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=20-controller';
@@ -10,13 +10,13 @@ import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './conceal
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
 import { broichanAnchors, drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=39-head-led-hop";
-import { drawJames } from "./james-renderer.js?v=16-kitchen-delivery";
-import { isJamesWatchingBedrooms } from './james-recruitment.js?v=36-character-fart';
+import { drawJames } from "./james-renderer.js?v=17-live-kitchen";
+import { isJamesWatchingBedrooms } from './james-recruitment.js?v=37-live-kitchen';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=50-julia-lego-seat";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
 import { drawFamily } from "./family-renderer.js?v=10-entrance";
-import { drawLornaHousehold } from "./lorna-household.js?v=7-counter-pot";
+import { drawLornaHousehold } from "./lorna-household.js?v=8-kitchen-speech";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=3-character-fart";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
 
@@ -690,7 +690,7 @@ export function createSceneRenderer(runtime) {
       context.fillText(cue.instruction, metrics.width / 2, y + 49, width - 24);
       return;
     }
-    if (state.status === "playing" || state.status === 'mission-cue') return;
+    if (state.status === "playing" || state.status === 'mission-cue' || state.lorna?.kitchenSpeech) return;
     if (state.ending?.kind === 'kisses') {
       drawKissesEnding(context, metrics.width, metrics.height, state.ending.elapsed);
       return;
@@ -712,10 +712,6 @@ export function createSceneRenderer(runtime) {
   function draw() {
     const { state, layers, editingFurniture, editorUI, furniture, fixedFixtures, solids } = runtime;
     const metrics = canvasMetrics();
-    if (!editingFurniture && state.cameraCue?.kind === 'kitchen-delivery') {
-      drawKitchenDelivery(context, metrics, state.cameraCue.elapsed);
-      return;
-    }
     const view = viewFor(metrics);
     context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
     context.clearRect(0, 0, metrics.width, metrics.height);
@@ -757,11 +753,17 @@ export function createSceneRenderer(runtime) {
     for (const item of state.looseItems) drawLooseItem(item);
     if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime,
       solids, furnitureItems: [...furniture, ...fixedFixtures], circularFog: true });
+    const dinner = state.cottageCheese?.phase === 'delivering' ? state.cottageCheese.delivery : null;
     if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
+      carryingPot: dinner && ['lift', 'carry', 'lower'].includes(dinner.phase),
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
     if (state.cats) drawCats(context, { system: state.cats, time: state.animationTime,
       furnitureItems: [...furniture, ...fixedFixtures] });
     if (state.lorna) drawLornaHousehold(context, { lorna: state.lorna, time: state.animationTime, spill: state.cottageCheese });
+    if (dinner) {
+      const pot = dinnerPotPosition(dinner, state.james);
+      drawCheesePot(context, pot.x, pot.y);
+    }
     if (state.family) drawFamily(context, { family: state.family, time: state.animationTime, items: state.looseItems,
       controller: runtime.controllerActive,
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });

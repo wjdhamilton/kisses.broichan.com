@@ -4,6 +4,8 @@ import { gameHarness } from './lib/game-harness.mjs';
 async function realCorridor() {
   const game = await gameHarness('?stage=hoover');
   game.run(`{
+    // Keep Pa on his passes while we audit Master's ordinary patrol speed.
+    state.family.config.hooverSpeed = 1;
     Object.assign(state.player, { x: 270, y: 1548, action: null, velocity: { x: 0, y: 0 }, crawlSpaceId: null, forcedReturn: null });
     Object.assign(state.james, { x: 133, y: 1086, mode: 'household-roaming', facing: { x: 0, y: 1 },
       onSofaPhone: false, lyingAmount: 0, route: [], routeTarget: null, replanRemaining: 0 });

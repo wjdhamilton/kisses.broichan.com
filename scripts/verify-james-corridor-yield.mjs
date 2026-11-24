@@ -4,6 +4,8 @@ import { gameHarness } from './lib/game-harness.mjs';
 async function corridorFixture() {
   const game = await gameHarness('?stage=hoover');
   game.run(`{
+    // Keep Pa on his passes while we audit Master's ordinary books duty.
+    state.family.config.hooverSpeed = 1;
     Object.assign(state.player, {
       x: 270, y: 1548, action: null, velocity: { x: 0, y: 0 },
       crawlSpaceId: null, forcedReturn: null,

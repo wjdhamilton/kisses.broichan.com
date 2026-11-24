@@ -183,6 +183,13 @@ for (const fps of [30, 60, 120]) {
   ordinary.run('approachDelivery()'); ordinary.advance(1/fps, fps);
   assert.equal(ordinary.run("state.looseItems.find(i=>i.id==='house-teacup').state"), 'stored',
     'The player can complete another delivery while Pa hoovers.');
+  // Walk away from the teacup's storage at the island and through the dining
+  // doorway. A cuddle releases the held movement key, just as it does in play.
+  for (let attempt = 0; attempt < 6 && ordinary.run('state.player.x > 980'); attempt++) {
+    ordinary.until('!playerControlLocked()', 5, fps);
+    ordinary.key('a'); ordinary.advance(.55, fps); ordinary.keyUp('a');
+  }
+  assert.ok(ordinary.run('state.player.x <= 980'), 'Broichan can clear the northern aisle.');
   ordinary.until("state.family.hoover.mode==='finished'", 45, fps);
   assert.equal(ordinary.run('state.family.hoover.pathIndex'), ordinary.run('state.family.config.hooverPath.length'));
   assert.equal(ordinary.run('state.family.hoover.dirt.length'), 0);
@@ -190,7 +197,8 @@ for (const fps of [30, 60, 120]) {
   ordinary.until("state.family.guestPhase==='entrance'", 1, fps);
   assert.equal(ordinary.run('state.cottageCheese.phase'), 'delivering');
   assert.equal(ordinary.run('state.cottageCheese.patches.length'), 0);
-  ordinary.until("state.cottageCheese.phase==='spilled'", 9, fps);
+  ordinary.until("state.cottageCheese.delivery.phase==='lift'", 40, fps);
+  ordinary.until("state.cottageCheese.phase==='spilled'", 18, fps);
   assert.equal(ordinary.run('state.cottageCheese.patches.length'), 5);
   assert.equal(ordinary.run('currentStoryTaskId()'), 'finish');
 }
