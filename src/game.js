@@ -1373,9 +1373,8 @@ function playableStoryContent() {
     ...applied.tasks.filter(task => !['rug', 'furniture'].includes(task.id))] : applied.tasks;
   if (state.legoChapter) tasks = [...tasks.filter(task => task.id !== 'lego'), ...LEGO_STILTON_STORY_CONTENT.tasks];
   if (state.family) {
-    // The family brief gives these two steps live cues and empty panel lists.
-    // Old saved story copy can still contain their former placeholder panels.
-    tasks = tasks.map(task => ['dyson', 'hoover'].includes(task.id)
+    // Family tasks use live cues. Saved story copy may still contain panels.
+    tasks = tasks.map(task => ['family', 'dyson', 'hoover'].includes(task.id)
       ? { ...task, intro: [], completion: [] } : task);
     tasks.push(HOOVER_BARK_STORY);
   }

@@ -118,7 +118,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.bedroomStealth.phase'), 'waiting-for-pa');
   assert.equal(game.run('state.family.pa.recruited'), false);
   assert.equal(game.run('state.family.hoover.mode'), 'off');
-  dismiss(game);
+  assert.equal(game.run('storyPanelsPending()'), false, 'The ordinary family arrival keeps play active.');
   game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('state.status'), 'opening');
   arrangement(game, 'bass', 'Restarting ordinary play begins a fresh bass-only introduction.');
@@ -129,23 +129,15 @@ for (const fps of [30, 60, 120]) {
         : target[key] ?? (() => {}) }),
   });
   assert.equal(retrieval.run('currentStoryTaskId()'), 'family');
-  dismiss(retrieval);
+  assert.equal(retrieval.run('storyPanelsPending()'), false, 'The family introduction stays in play.');
   retrieval.advance(.1, fps);
   retrieval.key('b');
   retrieval.until("state.bedroomStealth.phase==='retrieving'", 3, fps);
   retrieval.keyUp('b');
   assert.equal(retrieval.run('currentStoryTaskId()'), 'dyson');
-  assert.equal(retrieval.run('storyOverlayPaused()'), true);
-  const cue = retrieval.json('state.cameraCue');
-  assert.equal(retrieval.run('state.story.active'), null, 'Pa’s actual recruitment starts the lead-in.');
-  retrieval.advance(1, fps);
-  assert.equal(retrieval.run('state.story.active.taskId'), 'family');
-  assert.equal(retrieval.run('state.story.active.beat'), 'completion');
-  retrieval.advance(4, fps);
-  assert.deepEqual(retrieval.json('state.cameraCue'), cue, 'Story reading must not consume the bounded Dyson camera tour.');
-  retrieval.run('advanceStory()');
-  assert.equal(retrieval.run('storyPanelsPending()'), false, 'The family completion hands straight to the Dyson camera tour.');
-  assert.equal(retrieval.run('state.family.hoover.mode'), 'off', 'Text acknowledgement cannot release Pa to hoover.');
+  assert.equal(retrieval.run('storyOverlayPaused()'), false, 'Pa’s recruitment opens no completion panel.');
+  assert.equal(retrieval.run('state.cameraCue.kind'), 'retrieval', 'Recruiting Pa starts the Dyson camera tour.');
+  assert.equal(retrieval.run('state.family.hoover.mode'), 'off', 'Recruitment still requires Dyson delivery before hoovering.');
   assert.equal(retrieval.run("state.looseItems.find(item=>item.id===state.bedroomStealth.config.item.id).state"), 'loose');
   retrieval.advance(4, fps); retrieval.run('updateHud()');
   assert.equal(retrieval.element('#mission-location-button').hidden, false);
@@ -208,7 +200,7 @@ for (const [stage, task] of [['rug','rug'],['furniture','recruit-master'],['lego
   arrangement(game, 'full', 'A level shortcut begins with the full arrangement.');
   assert.equal(game.run('currentStoryTaskId()'), task);
   assert.equal(game.run('state.story.currentTaskId'), task);
-  if (['lego', 'stealth'].includes(stage)) {
+  if (stage === 'lego') {
     assert.equal(game.run('state.story.active'), null, 'A stage shortcut schedules its introduction before showing it.');
     game.advance(1);
     assert.equal(game.run('state.story.active.taskId'), task,
@@ -218,7 +210,8 @@ for (const [stage, task] of [['rug','rug'],['furniture','recruit-master'],['lego
   game.run('advanceStory();skipStory();replayCurrentStory();skipStory();');
   assert.deepEqual(game.json('({items:state.looseItems,jobs:state.furnitureRestoration.jobs,phase:state.householdSequence.phase})'), before);
   game.key('r', { shiftKey: true }); game.keyUp('r');
-  assert.equal(game.run('storyOverlayPaused()'), stage !== 'hoover', 'Restart begins the selected task afresh.');
+  assert.equal(game.run('storyOverlayPaused()'), !['stealth', 'hoover'].includes(stage),
+    'Restart respects the panel setting for the selected task.');
   assert.equal(game.run('state.story.active'), null, 'Restart starts a fresh lead-in.');
   assert.equal(game.run('currentStoryTaskId()'), task);
   arrangement(game, 'full', 'Restarting a level shortcut retains its full arrangement.');
@@ -238,8 +231,9 @@ const oldFixture = await gameHarness('?scenario=stealth');
 assert.equal(oldFixture.run('storyOverlayPaused()'), false, 'QA scenarios retain their uninterrupted mechanics contract.');
 arrangement(oldFixture, 'full', 'An uninterrupted QA scenario uses the full arrangement.');
 const explicit = await gameHarness('?scenario=stealth&story=on');
-assert.equal(explicit.run('storyOverlayPaused()'), true, 'Explicit QA opt-in uses the same story gate.');
-arrangement(explicit, 'full', 'A QA instruction panel does not create a new bass introduction.');
+assert.equal(explicit.run('currentStoryTaskId()'), 'family');
+assert.equal(explicit.run('storyOverlayPaused()'), false, 'Explicit QA story opt-in still gives family live cues.');
+arrangement(explicit, 'full', 'The QA shortcut retains its full arrangement.');
 
 const pending = await gameHarness('?stage=lego', { storyPanels: true });
 pending.advance(.75);

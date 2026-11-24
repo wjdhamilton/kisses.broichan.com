@@ -168,6 +168,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 - [x] Give Broichan a cooldown after each cuddle ends, determined by the girl who released him: Elizabeth 7 seconds, Julia 5, Lucy 3. Every girl must leave him alone during that window. Apply it after both automatic release and fart escapes; pause it with Controls and clear it on restart — completed 10 November 2026.
 - [x] End every cuddle automatically after three active seconds. Once F is unlocked, it gives an earlier escape — implemented 19 November 2026.
+- [ ] When Broichan farts during a cuddle, aim the cloud towards the girl holding him, regardless of which way he is facing.
 - [x] Restart the applicable reaction cooldown when a fart hits. A hit on a girl grants her full cuddle grace (Elizabeth 7 seconds, Julia 5, Lucy 3), keeping any longer grace already running. Adults and cats already refresh their fart reactions — verified and updated 19 November 2026.
 - [x] Have girls reached by a pre-emptive fart run away before a cuddle or other interaction starts. They sprint once their checked exit is safe — implemented 19 November 2026.
 - [x] Show a small countdown ring beside the cuddling girl, shrinking with the actual automatic-release timer and displaying the seconds remaining. Use an F/ESCAPE badge for untimed cuddles; keep the three-second opening hold and later fart escape rule — completed 10 November 2026.
