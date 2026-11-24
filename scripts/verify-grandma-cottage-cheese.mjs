@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gameHarness } from './lib/game-harness.mjs';
+import { REVEAL_TIME } from '../src/broichan-actions.js';
+import { COTTAGE_CHEESE, createCottageCheese, tipCottageCheese } from '../src/cottage-cheese.js';
+import { DEFAULT_STORY_CONTENT, STORY_STORAGE_KEY } from '../src/story-content.js';
+
+const near = (actual, want, message) => assert.ok(Math.abs(actual - want) < 1e-6, message);
+const patches = 'state.cottageCheese.patches';
+const remaining = patches + '.reduce((sum, p) => sum + p.remaining, 0)';
+const actors = '({grandma:state.family.grandma,granny:state.family.granny,grandpa:state.family.grandpa})';
+const snapshot = '({spill:state.cottageCheese,family:state.family,tolerance:state.tolerance,player:[state.player.x,state.player.y]})';
+const projectPlan = readFileSync(new URL('../story/plan.json', import.meta.url), 'utf8');
+assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /href="\?stage=grandma"[^>]*>[^<]*Grandma/);
+
+// In a cramped edited kitchen Mistress has one checked standing spot. The
+// entire pot must still be reachable beside her.
+{
+  const spill = createCottageCheese();
+  const mistress = { x: 50, y: 50, facing: { x: -1, y: 0 } };
+  tipCottageCheese(spill, mistress, { x: 0, y: 0, width: 100, height: 100 }, () => false);
+  assert.equal(spill.patches.length, 1);
+  assert.deepEqual([spill.patches[0].x, spill.patches[0].y], [50, 50]);
+  near(spill.patches[0].remaining, 8.15, 'A tight layout keeps the full amount of food.');
+}
+
+{
+  const authored = structuredClone(DEFAULT_STORY_CONTENT);
+  const finish = authored.tasks.find(task => task.id === 'finish');
+  finish.intro[0].text = 'The family wave through the window.';
+  finish.hints[1] = 'Give them time to tell Grandma about the journey.';
+  const saved = JSON.stringify({version:1, draft:authored, applied:authored});
+  const storage = new Map([[STORY_STORAGE_KEY, saved], ['kisses-story-plan-v1', projectPlan]]);
+  const game = await gameHarness('?stage=grandma', { storage, storyPanels:true });
+  game.until('state.story.active?.taskId==="finish"', 3, 60);
+  assert.equal(game.run('state.story.active.panels[0].text'), finish.intro[0].text);
+  game.run('advanceStory();requestMissionHint();updateHud()');
+  assert.equal(game.element('#mission-hint-button').hidden, false);
+  assert.ok(game.element('#mission-context').textContent.includes(finish.hints[1]));
+  assert.match(game.element('#mission-hint').textContent, /Hold C or Square/);
+  assert.equal(storage.get(STORY_STORAGE_KEY), saved);
+  assert.equal(storage.get('kisses-story-plan-v1'), projectPlan);
+}
+
+function flash(game, fps) {
+  game.key('b');
+  game.advance(REVEAL_TIME + 1/fps, fps);
+  game.keyUp('b');
+}
+
+function walkNear(game, target, fps) {
+  const held = new Set();
+  for (let step = 0; step < 36; step++) {
+    const { x, y } = game.json('({x:state.player.x,y:state.player.y})');
+    const dx = target.x - x, dy = target.y - y;
+    const close = Math.hypot(dx, dy) <= COTTAGE_CHEESE.reach - 5;
+    for (const [key, needed] of [['d', dx > 6], ['a', dx < -6], ['s', dy > 6], ['w', dy < -6]]) {
+      if (needed && !close && !held.has(key)) { game.key(key); held.add(key); }
+      if ((!needed || close) && held.delete(key)) game.keyUp(key);
+    }
+    if (close) return;
+    game.advance(0.08, fps);
+  }
+  assert.fail('Broichan could not reach ' + JSON.stringify(target) + ' from '
+    + game.run('JSON.stringify({x:state.player.x,y:state.player.y,status:state.status,cuddle:state.girls?.cuddledBy})'));
+}
+
+for (const fps of [30, 60, 120]) {
+  const storage = new Map([['kisses-story-plan-v1', projectPlan]]);
+  const pad = { mapping: 'standard', connected: true, index: 0, axes: [0,0,0,0],
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+  const game = await gameHarness('?stage=grandma', { storage, navigator: { getGamepads: () => [pad] } });
+  const square = down => { pad.buttons[2].pressed = down; game.run('gamepadInput.poll()'); };
+  game.run('gamepadInput.poll()');
+  game.advance(0.8, fps);
+  assert.equal(game.run('scenario'), null);
+  assert.equal(game.run('state.family.guestPhase'), 'entrance');
+  assert.equal(game.run('state.family.hoover.mode'), 'finished');
+  assert.equal(game.run('state.bedroomStealth.deliveries'), 1);
+  assert.equal(game.run('state.cottageCheese.phase'), 'spilled');
+  assert.equal(game.run('remainingObjectives()'), 1);
+  assert.equal(game.run('state.looseItems.some(p => ["loose-shoe","loose-hand-towel"].includes(p.id))'), false);
+  const spots = game.json(patches);
+  assert.equal(spots.length, 5);
+  assert.ok(Math.hypot(spots[0].x-spots.at(-1).x, spots[0].y-spots.at(-1).y) > 2*COTTAGE_CHEESE.reach);
+  assert.equal(game.run(patches + '.every(p => hasFloorAt(p.x,p.y,state.player.radius) && !hitsSolid(p.x,p.y,state.player.radius))'), true);
+  assert.equal(game.run('houseIsTidy()'), false);
+  game.run('setLornaEnabled(true)');
+  const outside = game.json('[state.family.granny,state.family.grandpa].map(a=>[a.x,a.y])');
+  game.key('b'); game.advance(REVEAL_TIME/2, fps);
+  assert.equal(game.run('state.family.grandma.calledForGuests'), false);
+  game.advance(REVEAL_TIME/2 + 1/fps, fps); game.keyUp('b');
+  assert.equal(game.run('state.family.grandma.mode'), 'to-guests');
+  const sent = game.json('({x:state.family.grandma.x,y:state.family.grandma.y,time:state.family.entryRemaining})');
+  game.advance(1, fps);
+  assert.equal(game.run('state.family.reprieveUsed'), 0, 'Running or calling cannot protect pressure.');
+  assert.ok(game.run(`Math.hypot(state.family.grandma.x-${sent.x},state.family.grandma.y-${sent.y})`) > 50);
+  near(sent.time - game.run('state.family.entryRemaining'), 1, 'Time still counts down during her run.');
+  game.until('state.family.grandma.mode==="chatting"', 12, fps);
+  const group = game.json(actors);
+  assert.deepEqual([group.granny,group.grandpa].map(a=>[a.x,a.y]), outside, 'The guests wait at the taxi.');
+  assert.equal(game.run('[state.family.granny,state.family.grandpa].every(a=>a.mode==="chatting" && !isSightBlocked(a,state.family.grandma,solids))'), true);
+  assert.ok(group.grandma.travelledDistance > 400);
+  for (const guest of [group.granny,group.grandpa]) assert.ok(Math.hypot(group.grandma.x-guest.x,group.grandma.y-guest.y) <= 95);
+  const entryTime = game.run('state.family.entryRemaining'), tolerance = game.run('state.tolerance');
+  const full = game.run(remaining);
+  square(true); game.advance(1, fps);
+  near(full - game.run(remaining), 1, 'Held Square licks the nearby patch.');
+  near(game.run('state.family.entryRemaining'), entryTime, 'Entry waits for the actual chat.');
+  near(game.run('state.tolerance'), tolerance, 'Talking protects the existing pressure meter.');
+  square(false);
+  for (const [open, close] of [
+    ['setControlsOpen(true)', 'setControlsOpen(false)'],
+    ['document.hidden=true;onGameVisibilityChange()', 'document.hidden=false;onGameVisibilityChange()'],
+    ['setFurnitureEditing(true)', 'setFurnitureEditing(false)'],
+    ["state.story.seen.push('finish:intro');replayCurrentStory('finish')", 'skipStory()'],
+  ]) {
+    game.run(open);
+    const paused = game.json(snapshot);
+    game.key('c'); game.keyUp('c'); game.advance(1, fps);
+    assert.deepEqual(game.json(snapshot), paused, open + ' freezes cleanup, conversation and entry.');
+    game.run(close);
+  }
+  game.advance(1.6, fps);
+  game.run('setLornaEnabled(false)');
+  const protectedTime = game.run('state.family.reprieveUsed');
+  game.advance(2, fps);
+  near(game.run('state.family.reprieveUsed'), protectedTime, 'Practice preserves unused chat.');
+  // The first mouthful has settled. Finish this patch then take too much of
+  // another patch with no break. Only the fresh mouthful comes back up.
+  const digested = full - game.run(remaining);
+  game.key('c'); game.advance(1.75, fps);
+  assert.equal(game.run(patches + '[0].remaining'), 0);
+  walkNear(game, spots[1], fps); // C remains held during real WASD movement.
+  game.until('state.cottageCheese.retchRemaining>0', 2, fps);
+  near(game.run(remaining), full - digested, 'Vomiting returns precisely the unsettled food to the floor.');
+  assert.ok(game.run('state.cottageCheese.sickPatch.remaining > 2'));
+  const retching = game.json('({x:state.player.x,y:state.player.y})');
+  game.key('d'); game.advance(.25, fps); game.keyUp('d');
+  assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'), retching, 'Broichan stops walking to be sick.');
+  game.advance(1.25, fps);
+  near(game.run(remaining), full - digested, 'Holding through the retch cannot start a new mouthful.');
+  game.keyUp('c'); game.advance(0.1, fps);
+  // Keep the previously stored teacup outstanding during cleanup.
+  game.run(`{const cup=state.looseItems.find(i=>i.id==='house-teacup');
+    Object.assign(cup,{state:'loose',ownerId:null,position:{x:state.player.x,y:state.player.y}});
+    maybePickUp();}`);
+  assert.equal(game.run('state.player.carryingId'), 'house-teacup');
+  for (let index = 1; index < spots.length; index++) {
+    walkNear(game, spots[index], fps);
+    for (let bite = 0; bite < 5 && game.run(patches + '[' + index + '].remaining') > 0; bite++) {
+      game.key('c'); game.advance(1.15, fps); game.keyUp('c'); game.advance(1, fps);
+    }
+    assert.equal(game.run(patches + '[' + index + '].remaining'), 0);
+  }
+  assert.equal(game.run('state.cottageCheese.phase'), 'clean');
+  assert.equal(game.run('state.status'), 'playing', 'Cleaning the spill cannot excuse a missing household item.');
+  assert.equal(game.run('state.player.carryingId'), 'house-teacup', 'Licking and vomiting preserve mouth-item ownership.');
+  game.run(`{const dest=layers.storageDestinations.find(d=>d.id==='kitchen-island-storage');
+    Object.assign(state.player,{x:dest.position.x,y:dest.position.y-18,facing:{x:0,y:1}});
+    maybeStore();}`);
+  assert.equal(game.run('state.status'), 'success');
+  assert.equal(game.run('state.ending.kind'), 'kisses');
+  game.key('r',{shiftKey:true}); game.keyUp('r'); game.advance(.8, fps);
+  near(game.run(remaining), full, 'Restart restores every spilled portion.');
+  assert.equal(game.run('state.family.grandma.calledForGuests'), false);
+  assert.equal(game.run('state.family.reprieveUsed'), 0);
+  assert.equal(game.run('state.cottageCheese.queasiness'), 0);
+  assert.equal(storage.get('kisses-story-plan-v1'), projectPlan);
+
+  // A call can reach Grandma but still be too late for her to reach the door.
+  game.run('setLornaEnabled(true);state.family.entryRemaining=1.6');
+  flash(game, fps);
+  assert.equal(game.run('state.family.grandma.calledForGuests'), true);
+  game.until('state.family.guestPhase==="inside"', 2, fps);
+  assert.equal(game.run('state.status'), 'failure');
+  assert.match(game.run('state.message'), /come inside/);
+  assert.equal(game.run('state.family.reprieveUsed'), 0);
+  assert.ok(game.run('state.family.granny.travelledDistance > 0'), 'The guests physically step in from the entrance.');
+  assert.ok(game.run('state.family.grandpa.travelledDistance > 0'));
+
+  // The same door admits a tidy house under pressure, with Grandma optional.
+  game.key('r',{shiftKey:true}); game.keyUp('r'); game.advance(.8, fps);
+  game.run(`for(const p of state.cottageCheese.patches.slice(1))p.remaining=0;
+    state.cottageCheese.patches[0].remaining=.5;state.family.entryRemaining=2;`);
+  game.key('c'); game.advance(.6, fps); game.keyUp('c');
+  assert.equal(game.run('houseIsTidy()'), true);
+  assert.equal(game.run('state.status'), 'playing');
+  game.until('state.family.guestPhase==="inside"', 2, fps);
+  assert.equal(game.run('state.ending.kind'), 'kisses');
+  assert.equal(game.run('state.family.reprieveUsed'), 0);
+
+  // A slow run may have a taxi at the entrance before Pa has finished his
+  // real passes. The spill belongs to the chapter after the clean rug.
+  const hoover = await gameHarness('?stage=hoover');
+  hoover.run('setLornaEnabled(true); state.family.visitorElapsed=state.family.config.grandpa.arrivalSeconds;');
+  hoover.until('state.family.guestPhase==="entrance"', 2, fps);
+  assert.equal(hoover.run('state.cottageCheese.phase'), 'waiting');
+  assert.equal(hoover.run('currentStoryTaskId()'), 'hoover');
+  hoover.run('setLornaEnabled(false)');
+  hoover.until('state.cottageCheese.phase==="spilled"', 60, fps);
+  assert.equal(hoover.run('state.family.hoover.mode'), 'finished');
+  assert.equal(hoover.run('state.family.guestPhase'), 'entrance');
+  assert.equal(hoover.run('currentStoryTaskId()'), 'finish');
+
+  const retry = await gameHarness('?stage=grandma');
+  retry.advance(.8, fps);
+  retry.key('c');
+  retry.until('state.cottageCheese.retchRemaining > 0', 3, fps);
+  retry.key('r',{shiftKey:true}); retry.keyUp('r'); retry.keyUp('c');
+  retry.advance(.8, fps);
+  assert.equal(retry.run('state.cottageCheese.needsRelease || state.cottageCheese.retchRemaining > 0'), false);
+  near(retry.run(remaining), full, 'Restart during a retch resets both the stomach and the floor.');
+  retry.run('Object.assign(state.player,state.family.config.pa.spawn)');
+  retry.key('c'); retry.advance(.5, fps); retry.keyUp('c');
+  near(retry.run(remaining), full, 'Holding C at the entrance cannot lick a kitchen patch.');
+}
+console.log('Grandma and the kitchen spill PASS: real reveal, run and chat, paced C/Square cleanup, vomit, ownership, practice and timed endings, pause and restart at 30/60/120 fps.');

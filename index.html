@@ -11,7 +11,7 @@
     <main class="app-shell">
       <section class="play-area" aria-label="Playable overhead house map">
         <div class="canvas-frame">
-          <canvas id="game-canvas" tabindex="-1" aria-label="Overhead greybox house. WASD to move Broichan, Shift to sprint, Space to jump up to 2 metres, C to sniff, search, crawl or hide, hold C to call Lucy, Q to drop, B for bum-tache, bark at the hoover on cue, hold T plus WASD to back up while tail sweeping, slide two fingers vertically to zoom, H for controls."></canvas>
+          <canvas id="game-canvas" tabindex="-1" aria-label="Overhead greybox house. WASD to move Broichan, Shift to sprint, Space to jump up to 2 metres, C to sniff, search, crawl, hide or lick a kitchen spill, hold C to call Lucy, Q to drop, B for bum-tache, bark at the hoover on cue, hold T plus WASD to back up while tail sweeping, slide two fingers vertically to zoom, H for controls."></canvas>
         </div>
 
         <nav class="furniture-mode" aria-label="Map mode">
@@ -162,6 +162,7 @@
             <a href="?stage=stilton">Stinky Stilton mini-game</a>
             <a href="?stage=stealth">4 · Bedroom retrieval</a>
             <a href="?stage=hoover">5 · Grandmaster Pa and the hoover</a>
+            <a href="?stage=grandma">6 · Grandma and the kitchen spill</a>
             <a href="./">Start from the beginning</a>
           </nav>
           <h2>Controls</h2>
@@ -183,7 +184,9 @@
           <p>Browse the open hamper with <kbd>WASD</kbd> or the arrow keys. Press <kbd>C</kbd> to sniff the selected food, then <kbd>E</kbd> to choose the Stilton. Guide three pieces down Broichan’s throat with <kbd>W</kbd> and <kbd>S</kbd> or the up and down arrows. Three wall hits make him vomit. Hold C beside the puddle to lick it up, then press C at the hamper for a fresh attempt. Once the last piece reaches his stomach, get back beside the girls before the automatic fart. Arrive early and he stands eagerly beside the girls with a raised, rapidly wagging tail. <kbd>F</kbd> unlocks only after that automatic fart sends the girls away. If the fart misses, press C at the hamper for another helping.</p>
           <p>Once the girls have left, back up with <kbd>T</kbd> + <kbd>WASD</kbd> so the visible tail touches every Lego block and sweeps it into the tub. The <a href="?scenario=girls">focused girls’ setup</a> also exercises bedroom tidying and the separate <a href="?scenario=girls&amp;position=cuddle">cuddle start</a>. Press <kbd>I</kbd> to show or hide the detailed character readouts.</p>
           <p>Floor cats flee to furniture when Broichan approaches. Perched Dusky, Columbo and Momo make him slow down and glance nervously as he passes. Once the Lego is cleared, hold <kbd>C</kbd> near a cat to call Lucy for that specific cat. The deterministic <a href="?scenario=cats">cats character scenario</a> places all three nearby for inspection.</p>
-          <p>The cats’ fight with the yako has left the living area messy. Grandma and Grandmaster Pa are Mistress’s parents and appear in the east lobby after the living-room and library tasks. Call Grandmaster Pa with the bum-tache (<kbd>B</kbd>); he clears the living-room rug while waiting for a misplaced object. Fetch it from Elizabeth’s bedroom and bring it to Grandmaster Pa before he hoovers. Master patrols up and down the corridor and into Elizabeth’s bedroom: avoid his yellow sight cone and press C to hide under Lucy’s bed. Being spotted makes Broichan drop what he is carrying in the wing before running back through the doorway. Grandma goes to help Mistress in the kitchen. Call her there with <kbd>B</kbd> before Master’s parents arrive by airport taxi: she can delay their entry for 15 seconds without draining Mistress’s tolerance. With pressure enabled, tidy everything, including the Lego and rug, before Granny and Grandpa enter or the game ends. Pressure OFF or a frozen timer pauses their taxi deadline while the household keeps moving. If the house is ready when they arrive, Mistress and Broichan celebrate with kisses. At the moving nozzle, wait for BARK, press <kbd data-hoover-key>V</kbd> once and use <kbd>WASD</kbd> to step outside the ring. A clean dodge gives Pa a brisk pass. You can also leave him hoovering and tidy elsewhere. Try the <a href="?scenario=grandma-pa">Grandma and Grandmaster Pa QA setup</a>.</p>
+          <p>The cats’ fight with the yako has left the living area messy. Grandma and Grandmaster Pa are Mistress’s parents. They appear in the east lobby after the living-room and library tasks. Call Grandmaster Pa with the bum-tache (<kbd>B</kbd>). He clears the rug while you fetch the Dyson from Elizabeth’s bedroom. Avoid Master’s yellow sight cone in the corridor. Press <kbd>C</kbd> to hide under highlighted furniture. If Master spots Broichan, he drops what he is carrying and runs back through the doorway.</p>
+          <p>Bring the Dyson to Pa. When the rug is clear, he starts hoovering. At the moving nozzle, wait for BARK, press <kbd data-hoover-key>V</kbd> once and use <kbd>WASD</kbd> to step outside the ring. A clean dodge gives Pa a brisk pass. You can also leave him hoovering and tidy elsewhere. Try the <a href="?scenario=grandma-pa">Grandma and Grandmaster Pa QA setup</a>.</p>
+          <p>Granny and Grandpa wait at the entrance after their airport taxi arrives. Face Grandma in the kitchen and press <kbd>B</kbd> or <kbd>Triangle</kbd> to send her running to the lobby. Her conversation buys up to 15 seconds. Mistress has knocked over Master’s cottage cheese and sauerkraut. Walk around the kitchen floor and hold <kbd>C</kbd> or <kbd>Square</kbd> beside each patch. Release when Broichan feels queasy or he’ll bring it back up. With pressure on, finish every chore before the guests come inside. In practice, clean the house at your own pace to earn Mistress’s kisses.</p>
           <p>Master notices a correctly aimed bum-tache within range, with a clear path for its light, whichever way he is facing. He usually gets on with tidying by himself, but may become stuck pondering an item or stop to look at his phone. Flash again to get his attention and recover useful help. Try: <a href="?scenario=james&amp;position=passage">sofa start</a>, <a href="?scenario=james&amp;position=passage&amp;pressure=1">sofa start under time pressure</a>, <a href="?scenario=james&amp;position=open">open room</a>, or <a href="?scenario=james&amp;position=wall">around a wall</a>. Each scatters eight items around the shared house; practice starts frozen and the pressure link starts Mistress and the clock.</p>
           <div class="d-pad" aria-label="Direction controls">
             <button class="move-button up" type="button" data-key="w" aria-label="Move up">▲</button>
@@ -340,6 +343,6 @@
         </section>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=297-full-speed-stun"></script>
+    <script type="module" src="src/game.js?v=298-grandma-supper"></script>
   </body>
 </html>

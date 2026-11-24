@@ -1,3 +1,4 @@
+import { COTTAGE_CHEESE } from './cottage-cheese.js?v=1';
 import { LEVEL_DATA } from './level-data.js?v=127-f05-collision';
 
 // Provisional, grounded in the design's cooking/preparing-for-visitors activity.
@@ -82,7 +83,7 @@ function drawFurnitureRebuke(context, lorna) {
   lines.forEach((text, index) => context.fillText(text, lorna.x, bottom - height + 11 + 13 * index));
 }
 
-export function drawLornaHousehold(context, { lorna, time = 0 } = {}) {
+export function drawLornaHousehold(context, { lorna, time = 0, spill } = {}) {
   if (!lorna) return;
   const angle = Math.atan2(lorna.facing.y, lorna.facing.x);
   const saucepan = lorna.saucepan;
@@ -104,9 +105,12 @@ export function drawLornaHousehold(context, { lorna, time = 0 } = {}) {
   context.lineTo(-9, 11); context.lineTo(-9, -11);
   context.closePath(); context.fill(); context.stroke();
   line(context, [[-2, -11], [12, -15], [22, -8]], '#cc9563', 5);
-  line(context, [[-2, 11], [12, 15], [22, 7]], '#cc9563', 5);
+  const bump = spill?.phase === 'spilled' && spill.age < COTTAGE_CHEESE.tipSeconds
+    ? Math.sin(Math.PI * spill.age / COTTAGE_CHEESE.tipSeconds) : 0;
+  const handX = 22 - 17 * bump, handY = 7 + 16 * bump;
+  line(context, [[-2, 11], [12, 15], [handX, handY]], '#cc9563', 5);
   ellipse(context, 22, -8, 3, 3, '#efc6a7');
-  ellipse(context, 22, 7, 3, 3, '#efc6a7');
+  ellipse(context, handX, handY, 3, 3, '#efc6a7');
   ellipse(context, 7, 0, 8, 7, '#efc6a7');
   ellipse(context, 3, 0, 6, 7.5, '#754c37');
   ellipse(context, -3, 0, 4.5, 5.5, '#754c37');
@@ -136,16 +140,18 @@ export function drawLornaHousehold(context, { lorna, time = 0 } = {}) {
   context.font = '800 10px system-ui, sans-serif';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  const label = 'MISTRESS · COOKING';
+  const spilled = spill && spill.phase !== 'waiting';
+  const label = spilled ? spill.age < 3 ? 'OH! HIS SUPPER!' : 'MISTRESS' : 'MISTRESS · COOKING';
+  const labelY = lorna.y + (spilled ? -39 : 25);
   const width = context.measureText(label).width + 12;
   context.fillStyle = '#6c452e';
   context.beginPath();
-  context.roundRect(lorna.x - width / 2, lorna.y + 25, width, 18, 4);
+  context.roundRect(lorna.x - width / 2, labelY, width, 18, 4);
   context.fill();
   context.fillStyle = '#fff5df';
-  context.fillText(label, lorna.x, lorna.y + 34);
+  context.fillText(label, lorna.x, labelY + 9);
   context.font = '700 9px system-ui, sans-serif';
-  context.fillText('Soup for the visitors', lorna.x, lorna.y + 51);
+  if (!spilled) context.fillText('Soup for the visitors', lorna.x, lorna.y + 51);
   drawFurnitureRebuke(context, lorna);
   context.restore();
 }

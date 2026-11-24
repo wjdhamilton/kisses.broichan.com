@@ -4,8 +4,8 @@ import { reactHouseholdToFart } from './household-fart.js?v=9-hoover-signposts';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=68-circle-bark';
-import { createGameHud } from './game-hud.js?v=45-clear-rug';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=69-kitchen-spill';
+import { createGameHud } from './game-hud.js?v=46-kitchen-spill';
 import { createGamepadInput } from './gamepad-input.js?v=4-shoulder-jump';
 import { mountGameInput } from './game-input.js?v=12-controller';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -32,11 +32,12 @@ import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCircleP
 import { girlsScenario } from "./girls-scenario.js?v=28-julia-lego-seat";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats, seededCatRandom } from "./cat-system.js?v=21-lego-chair-cat";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=11-character-fart";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=22-hoover-signposts";
-import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=9-bark-dodge";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=23-entrance";
+import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=10-kitchen-spill";
+import { SPILL_MESSAGE, createCottageCheese, tipCottageCheese, nearestCheesePatch, updateCottageCheese } from './cottage-cheese.js?v=1';
 import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=13-bark-dodge';
 import { isSightBlocked } from './visibility.js?v=1';
-import { createStoryStore } from './story-content.js?v=6-hoover-signposts';
+import { createStoryStore } from './story-content.js?v=7-kitchen-spill';
 import { createStoryPlanStore } from './story-plan.js?v=5-hoover-signposts';
 import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryTask, completeStoryTask, advanceStoryPanel,
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance, updateStoryDelay } from './story-progress.js?v=4-story-delay';
@@ -48,7 +49,7 @@ import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonH
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=11-stilton-panel';
 import { createStiltonAudio } from './stilton-audio.js?v=5-swallowing-game';
 import { mountStoryUI } from './story-ui.js?v=16-hoover-signposts';
-import { createLornaHousehold } from "./lorna-household.js?v=4-f05-collision";
+import { createLornaHousehold } from "./lorna-household.js?v=5-kitchen-spill";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=6-character-fart";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=9-clear-rug";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
@@ -56,7 +57,7 @@ import { createBroichanCallAudio } from "./broichan-call-audio.js?v=6-bark-dodge
 import { createCircusMusic } from './circus-music.js?v=8-entry-autoplay';
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
-import { LEVEL_DATA } from "./level-data.js?v=127-f05-collision";
+import { LEVEL_DATA } from "./level-data.js?v=128-inspection-props";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
 import { toleranceForState } from "./pressure-model.js?v=3-bounded-reprieve";
 import { DIRECT_IMPACT_BOUNCE_SECONDS, DIRECT_IMPACT_RECOVERY_SECONDS, IMPACT_RESPONSE_MIN_SPEED, collisionResponse, walkingSlide } from "./collision-response.js?v=67-full-speed-stun";
@@ -160,7 +161,7 @@ const storyPlanStore = createStoryPlanStore(placementStorage, { legacyContent: s
 let storyUI = null;
 const requestedStage = query.get('stage');
 const startAtStilton = !scenario && requestedStage === 'stilton';
-const missionStartRank = scenario ? 0 : ['rug', 'furniture', 'lego', 'stealth', 'hoover']
+const missionStartRank = scenario ? 0 : ['rug', 'furniture', 'lego', 'stealth', 'hoover', 'grandma']
   .indexOf(startAtStilton ? 'lego' : requestedStage) + 1;
 const hasFocusedGirlsObjectives = scenario === 'girls' || scenario === 'cats';
 const hasLivingRoomMission = !scenario || scenario === 'living-room';
@@ -831,7 +832,7 @@ function stiltonChallengeOpen() {
 }
 
 function playerControlLocked() {
-  return stiltonChallengeOpen() || stiltonCleanupActive() || Boolean(state.player.fartFright) || Boolean(state.player.jump) || isPlayerControlLocked(state.player) || Boolean(state.girls?.cuddledBy)
+  return stiltonChallengeOpen() || stiltonCleanupActive() || state.cottageCheese?.retchRemaining > 0 || Boolean(state.player.fartFright) || Boolean(state.player.jump) || isPlayerControlLocked(state.player) || Boolean(state.girls?.cuddledBy)
     || girlsRestrainingPlayer(state.girls) || hooverHoldsPlayer(state.family);
 }
 
@@ -954,6 +955,7 @@ function newState() {
   const familyConfig = hasFamily ? householdFamilyConfig() : null;
   const bedroomStealth = hasBedroomStealth ? createBedroomStealth(bedroomStealthConfig(activeLevel)) : null;
   const family = familyConfig ? createFamily(familyConfig) : null;
+  const cottageCheese = !scenario ? createCottageCheese() : null;
   const girls = hasFocusedGirlsObjectives || hasNormalLucy ? createGirlsEncounter(placeGirlsLego(girlsConfig)) : null;
   // The visible Lego start includes its refusal, hamper and first automatic
   // fart. Only starts after this chapter have already earned manual F.
@@ -987,8 +989,9 @@ function newState() {
       : restrictedQa ? activeLevel.qaSpawns.restricted
         : hideQa || hideCarryQa ? activeLevel.qaSpawns.hide
           : activeLevel.qaSpawns[scenario] ?? activeLevel.startingLocation.spawn);
+  const inspectionProps = ['completion', 'impact', 'carry', 'hide-carry', 'tolerance'].includes(scenario);
   const looseItems = scenario === "james" ? createJamesScenarioItems(jamesEncounter)
-    : hasFocusedGirlsObjectives ? [] : layers.looseObjects.map((item) => ({
+    : hasFocusedGirlsObjectives ? [] : layers.looseObjects.filter(item => !item.inspectionOnly || inspectionProps).map((item) => ({
     ...item,
     position: clonePoint(item.position),
     state: item.initialState ?? "loose",
@@ -1056,10 +1059,10 @@ function newState() {
   const originalItemCount = girls
     && hasFocusedGirlsObjectives
     ? (scenario === 'cats' ? catObjectiveCount : girls.lego.length + roomItemsRemaining(girls))
-    : looseItems.filter((item) => item.required).length + legoRemaining(girls) + roomItemsRemaining(girls);
+    : Number(Boolean(cottageCheese)) + looseItems.filter((item) => item.required).length + legoRemaining(girls) + roomItemsRemaining(girls);
   const remainingItemCount = girls && hasFocusedGirlsObjectives
     ? (scenario === 'cats' ? catObjectiveCount : legoRemaining(girls) + roomItemsRemaining(girls))
-    : looseItems.filter((item) => item.required && item.state !== "stored").length + legoRemaining(girls) + roomItemsRemaining(girls);
+    : Number(Boolean(cottageCheese)) + looseItems.filter((item) => item.required && item.state !== "stored").length + legoRemaining(girls) + roomItemsRemaining(girls);
   const initialTolerance = toleranceForState({
     remainingItems: remainingItemCount + (family ? 1 : 0) + furnitureCount,
     originalItems: originalItemCount + (family ? 1 : 0) + furnitureCount,
@@ -1230,6 +1233,7 @@ function newState() {
     furnitureRestoration,
     livingRoomMission,
     legoChapter,
+    cottageCheese,
     fartFog: [],
     bedroomStealth,
     householdSequence: !scenario ? createHouseholdSequence() : null,
@@ -1374,7 +1378,9 @@ function currentStoryTaskId() {
   if (state.legoChapter && !['waiting', 'complete'].includes(state.legoChapter.phase)) return state.legoChapter.currentSubtaskId;
   if (state.householdSequence && ['living-room', 'library-gathering', 'library'].includes(state.householdSequence.phase)) return 'lego';
   if (state.bedroomStealth?.phase === 'retrieving') return 'dyson';
-  if (state.bedroomStealth?.phase === 'delivered') return state.family?.hoover.mode === 'finished' ? 'finish' : 'hoover';
+  if (state.bedroomStealth?.phase === 'delivered') {
+    return state.family.hoover.mode === 'finished' && state.cottageCheese?.phase !== 'waiting' ? 'finish' : 'hoover';
+  }
   if (state.family) return state.family.pa.recruited
     ? state.family.hoover.mode === 'finished' ? 'finish' : 'hoover' : 'family';
   return scenario === 'girls' || scenario === 'cats' ? 'lego' : 'rug';
@@ -1491,7 +1497,7 @@ function completedItems() {
 
 function girlsRemainingItems() {
   return legoRemaining(state.girls) + roomItemsRemaining(state.girls)
-    + requiredItems().length - completedItems().length;
+    + requiredItems().length - completedItems().length + cheeseRemaining();
 }
 
 function catsRemainingForLucy() {
@@ -1500,10 +1506,14 @@ function catsRemainingForLucy() {
   return [...required].filter(id => !handled.has(id)).length;
 }
 
+function cheeseRemaining() {
+  return state.cottageCheese && state.cottageCheese.phase !== 'clean' ? 1 : 0;
+}
+
 function remainingObjectives() {
   if (scenario === 'cats') return catsRemainingForLucy();
   if (scenario === 'girls') return girlsRemainingItems();
-  return requiredItems().length - completedItems().length + legoRemaining(state.girls) + roomItemsRemaining(state.girls)
+  return girlsRemainingItems()
     + (state.family && state.family.hoover.mode !== 'finished' ? 1 : 0) + furnitureRemaining();
 }
 
@@ -1729,7 +1739,7 @@ function startSelectedMission() {
     // Setup is not elapsed play time and spends none of Grandma's reprieve.
     family.elapsed = 0;
   }
-  if (missionStartRank === 5) {
+  if (missionStartRank >= 5) {
     const [start, next] = family.config.hooverPath;
     const stand = nearbyClearPoint(start, point => canAutonomousStand(family.pa, point));
     if (stand) {
@@ -1743,12 +1753,24 @@ function startSelectedMission() {
     const item = state.looseItems.find(item => item.id === state.bedroomStealth.config.item.id);
     Object.assign(item, { state: 'stored', ownerId: null, position: { x: family.pa.x, y: family.pa.y } });
   }
+  if (missionStartRank === 6) {
+    for (const item of requiredItems()) Object.assign(item, { state: 'stored', ownerId: null });
+    for (const girl of girls.girls) girl.messDropRemaining = 0;
+    Object.assign(family.hoover, { mode: 'finished', completedCount: 1, progress: 1,
+      pathIndex: family.config.hooverPath.length });
+    family.hoover.dirt.length = 0;
+    family.pa.mode = 'finished';
+    Object.assign(family.milestones, { rugCleared: true, warned: true, hooverStarted: true, hooverFinished: true });
+    const kitchen = nearbyClearPoint(family.config.grandma.kitchenPoint, p => canAutonomousStand(family.grandma, p));
+    if (kitchen) Object.assign(family.grandma, kitchen, { mode: 'helping-lorna' });
+  }
   updateMission(0);
   const hamper = legoChapter?.hamper;
   const preferred = startAtStilton ? { x: hamper.x - 40, y: hamper.y }
     : missionStartRank === 3 ? girls.config.playerSpawn
     : missionStartRank === 4 ? { x: family.pa.x, y: family.pa.y + 60 }
-      : missionStartRank === 5 ? family.config.hooverPlayerStart : state.player;
+      : missionStartRank === 5 ? family.config.hooverPlayerStart
+      : missionStartRank === 6 ? { x: family.grandma.x, y: family.grandma.y + 58 } : state.player;
   const spawn = nearbyClearPoint(preferred, point => canStandAt(point.x, point.y, state.player.radius)
     && (!startAtStilton || canSearchHamper(legoChapter, point, { clear: !isSightBlocked(point, hamper, solids) })));
   if (!spawn) throw new Error('No clear starting point for the selected level.');
@@ -1777,7 +1799,7 @@ function startSelectedMission() {
   setMessage(['', 'Clear the rug.', 'The rug is clear. Catch Master’s eye to get the furniture sorted.',
     'The girls have got the Lego out. Clear the play area and sweep it into its tub.',
     'Grandma and Grandmaster Pa are here. Catch Grandmaster Pa’s eye to begin the bedroom retrieval.',
-    'The Dyson is delivered.'][missionStartRank]);
+    'The Dyson is delivered.', 'Listen! That’s the airport taxi at the door.'][missionStartRank]);
 }
 
 function resetGame() {
@@ -1967,6 +1989,11 @@ function moveWalkingFurnitureStep(dx, dy) {
 function updatePlayer(dt) {
   state.player.sprinting = false;
   if (state.player.fartFright && !state.player.fartFright.pending && !fartFrightReady()) cancelFartFright(state.player);
+  if (state.cottageCheese?.retchRemaining > 0) {
+    state.player.velocity = { x: 0, y: 0 };
+    cancelTapSteps();
+    return;
+  }
   if (stiltonChallengeOpen() || state.legoChapter?.waiting || stiltonCleanupActive()) {
     state.player.velocity = { x: 0, y: 0 }; state.player.action = null;
     if (state.legoChapter.waiting) {
@@ -2559,6 +2586,10 @@ function useDogAction() {
     }
     return;
   }
+  if (nearbyCottageCheese()) {
+    setMessage('Hold C or Square beside the cottage cheese and sauerkraut. Release to settle your stomach.');
+    return;
+  }
   if (state.player.fartFright && ['find', 'retry'].includes(state.legoChapter?.phase)
     && canSearchHamper(state.legoChapter, state.player,
       { clear: !isSightBlocked(state.player, state.legoChapter.hamper, solids) })) cancelFartFright(state.player);
@@ -2729,6 +2760,10 @@ function dropCarriedItem() {
 }
 
 function playerVisualPose() {
+  const spill = state.cottageCheese;
+  if (spill?.licking || spill?.retchRemaining > 0) {
+    return { kind: 'sniff', amount: 1, sniff: Math.sin(state.animationTime * 18), eating: !spill.retchRemaining };
+  }
   if (stiltonCleanupActive()) {
     const retching = state.legoChapter.spill.retchRemaining > 0;
     return { kind: 'sniff', amount: 1,
@@ -3037,6 +3072,24 @@ function stiltonSpillPoint() {
   return clonePoint(player);
 }
 
+function nearbyCottageCheese() {
+  if (state.cottageCheese?.phase !== 'spilled' || stiltonChallengeOpen() || state.legoChapter?.phase === 'cleanup'
+    || !canPerformAction(state.player)
+    || state.player.fartFright || state.girls?.cuddledBy || girlsRestrainingPlayer(state.girls)
+    || hooverHoldsPlayer(state.family) || (state.player.action && state.player.action.kind !== 'sniff')) return null;
+  return nearestCheesePatch(state.cottageCheese, state.player, patch => !isSightBlocked(state.player, patch, solids));
+}
+
+function startKitchenSpill() {
+  const room = layers.architecture.floorZones.find(zone => zone.id === 'kitchen').rect;
+  tipCottageCheese(state.cottageCheese, state.lorna, room, p => hasFloorAt(p.x, p.y, state.player.radius)
+    && !hitsSolid(p.x, p.y, 16));
+  const pot = state.cottageCheese.patches[0];
+  if (Math.hypot(state.player.x - pot.x, state.player.y - pot.y) > 220) {
+    beginMissionCameraCue(pot, { kind: 'spill', panSeconds: 0.6, holdSeconds: 2.1, message: SPILL_MESSAGE });
+  } else setMessage(SPILL_MESSAGE);
+}
+
 function canLickStiltonSpill() {
   const spill = state.legoChapter?.spill, player = state.player;
   return Boolean(spill && spill.retchRemaining <= 0 && canPerformAction(player)
@@ -3202,12 +3255,12 @@ function checkCompletion() {
 }
 
 function houseIsTidy() {
-  return completedItems().length === requiredItems().length
+  return !cheeseRemaining() && completedItems().length === requiredItems().length
     && legoRemaining(state.girls) === 0 && roomItemsRemaining(state.girls) === 0
     && (!state.family || state.family.hoover.mode === 'finished') && furnitureRemaining() === 0;
 }
 
-function startKissesEnding(guestsArrived = true) {
+function startKissesEnding(guestsInside = true) {
   state.status = 'success';
   state.ending = { kind: 'kisses', elapsed: 0 };
   cancelTapSteps();
@@ -3215,8 +3268,8 @@ function startKissesEnding(guestsArrived = true) {
   state.player.action = null;
   choir.stop();
   broichanCall.stop();
-  setMessage(guestsArrived
-    ? 'The house is tidy as Granny and Grandpa arrive! Mistress and Broichan exchange a wild flurry of kisses.'
+  setMessage(guestsInside
+    ? 'The house is tidy as Granny and Grandpa come inside! Mistress and Broichan exchange a wild flurry of kisses.'
     : 'The house is tidy! Mistress and Broichan exchange a wild flurry of kisses.');
 }
 
@@ -3244,6 +3297,7 @@ function update(dt) {
   if (state.status === 'mission-cue') {
     advanceLegoTip(state.girls, dt);
     state.cameraCue.elapsed += dt;
+    if (state.cameraCue.kind === 'spill') state.cottageCheese.age = Math.max(0, state.cameraCue.elapsed - state.cameraCue.panSeconds);
     if (state.cameraCue.elapsed >= state.cameraCue.panSeconds * 2 + state.cameraCue.holdSeconds) {
       state.camera = clonePoint(state.cameraCue.from);
       state.cameraCue = null;
@@ -3347,6 +3401,15 @@ function update(dt) {
     state.legoChapter?.waiting || state.player.fartFright || stiltonCleanupActive() ? playerVisualPose() : actionPose(state.player.action), dt,
     Math.hypot(state.player.x - animationStart.x, state.player.y - animationStart.y));
   checkRestrictedDetection();
+  const eatingPatch = sniffHeld() ? nearbyCottageCheese() : null;
+  if (eatingPatch && !movementHeld()) {
+    const dx = eatingPatch.x - state.player.x, dy = eatingPatch.y - state.player.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance > 1) state.player.facing = { x: dx / distance, y: dy / distance };
+  }
+  const cheeseEvent = updateCottageCheese(state.cottageCheese, dt, sniffHeld(), eatingPatch);
+  if (cheeseEvent === 'sick') setMessage('Too fast! Broichan brought his last mouthful back up. Release C or Square and take a breather.');
+  if (cheeseEvent === 'clean') setMessage('Kitchen floor licked clean! Check the remaining tidying before Granny and Grandpa come inside.');
   if (!stiltonChallengeOpen() && !stiltonCleanupActive() && !state.player.fartFright && !state.player.jump && !state.player.furnitureSurface && !state.player.forcedReturn && !girlsRestrainingPlayer(state.girls) && !hooverHoldsPlayer(state.family)) {
     maybePickUp();
     maybeStore();
@@ -3436,17 +3499,20 @@ function update(dt) {
     planRoute: requestActorRoute, blockerAt: dynamicBlockerAt, trafficStep,
     pressureRunning: timerRunning,
     arrivalTriggers: { 'library-cleared': Boolean(state.householdSequence?.parentsReady) },
-    isHouseTidy: houseIsTidy,
+    taxiAtDoor: Boolean(state.cottageCheese && state.family.hoover.mode === 'finished'),
     playerBusy: !canPerformAction(state.player) || Boolean(state.player.fartFright || state.girls?.cuddledBy)
       || girlsRestrainingPlayer(state.girls),
     onMessage: setMessage,
   }) : null;
-  if (familyStep?.guestsArrivedNow && state.family.config.endsOnGuestArrival !== false) {
-    if (familyStep.houseTidyAtArrival) startKissesEnding();
-    else if (timerRunning) fail('Granny and Grandpa have arrived by taxi before the house was tidy. Game over.');
+  if (state.family?.guestPhase === 'entrance' && state.family.hoover.mode === 'finished'
+    && state.cottageCheese?.phase === 'waiting') startKitchenSpill();
+  else if (familyStep?.guestsArrivedNow) setMessage('The airport taxi is here! Granny and Grandpa are waiting at the entrance.');
+  if (familyStep?.guestsEnteredNow && state.family.config.endsOnGuestEntry !== false) {
+    if (houseIsTidy()) startKissesEnding();
+    else fail('Granny and Grandpa have come inside before the house was tidy. Game over.');
     if (state.status !== 'playing') return;
   }
-  if (checkCompletion()) return;
+  if (state.status === 'mission-cue' || checkCompletion()) return;
   syncStoryGuidance();
   if (storyOverlayPaused()) return;
   if (timerRunning) state.timeLeft = Math.max(0, state.timeLeft - dt);
@@ -3477,7 +3543,7 @@ const { updateHud, updateFamilyHud, updateGirlsHud, updateCatsHud, updateJamesHu
   woodFrictionInput, toleranceFill, toleranceNote, debugTimerToggle, progressValue,
   cameraZoomOutput, statusText, carriedIndicator, carriedName, carriedIconContext,
   carriedIcon, dropButton, jamesPressureMode, requiredItems, completedItems,
-  girlsRemainingItems, furnitureRemaining, playerControlLocked,
+  girlsRemainingItems, furnitureRemaining, remainingObjectives, playerControlLocked,
   get storyGuidance() { return currentStoryGuidance(); },
   get catGuidance() { return catChallengeGuidance(state.catChallenge, state.story); },
   get storyPaused() { return storyOverlayPaused(); },
@@ -3730,7 +3796,7 @@ function performCharacterAction(kind, { held = false } = {}) {
     return;
   }
   if (state.player.fartFright) { setMessage('Broichan is investigating that noise. WASD settles him.'); return; }
-  if (stiltonChallengeOpen()) return;
+  if (stiltonChallengeOpen() || state.cottageCheese?.retchRemaining > 0) return;
   if (state.legoChapter?.phase === 'cleanup') {
     setMessage('Hold C beside the puddle to lick it up before retrying the Stilton.');
     return;

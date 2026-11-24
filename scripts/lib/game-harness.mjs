@@ -134,3 +134,16 @@ export async function gameHarness(search = '', {
     keyUp: (name, modifiers) => keyEvent('keyup', name, modifiers),
   };
 }
+
+// Exercise the retired sofa search and carrying mechanics in isolation on the
+// currently applied layout. Ordinary runs omit these inspection objects.
+export function addInspectionProp(run, id) {
+  run(`{
+    const template = layers.looseObjects.find(item => item.id === ${JSON.stringify(id)} && item.inspectionOnly);
+    if (!template || state.looseItems.some(item => item.id === template.id)) throw new Error('Invalid inspection prop');
+    state.looseItems.push({ ...template, position: { ...template.position }, state: template.initialState ?? 'loose', ownerId: null });
+    state.originalItemCount++;
+    state.toleranceThreshold = Math.max(state.toleranceThreshold, state.originalItemCount + (state.family ? 1 : 0)
+      + (state.furnitureRestoration?.jobs.length ?? 0) + 1);
+  }`);
+}

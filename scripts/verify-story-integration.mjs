@@ -154,7 +154,10 @@ for (const fps of [30, 60, 120]) {
   assert.equal(retrieval.run('currentStoryTaskId()'), 'hoover');
   assert.equal(retrieval.run('state.bedroomStealth.deliveries'), 1);
   assert.equal(retrieval.run('storyPanelsPending()'), false, 'Delivery hands off to Pa without a story popup.');
-  retrieval.run("state.family.hoover.mode='finished';syncStoryGuidance()");
+  retrieval.run("state.family.hoover.mode='finished';state.family.pa.mode='finished'");
+  retrieval.until("state.cottageCheese.phase==='spilled'", 2, fps);
+  retrieval.until("state.status==='playing'", 6, fps);
+  retrieval.run("syncStoryGuidance()");
   assert.equal(retrieval.run('currentStoryTaskId()'), 'finish');
   retrieval.advance(1, fps);
   assert.equal(retrieval.run('state.story.active.taskId'), 'finish');
@@ -163,7 +166,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(retrieval.run('checkCompletion()'), false, 'The final story signpost cannot bypass remaining household clutter.');
   retrieval.run(`for(const item of state.looseItems){item.state='stored';item.ownerId=null;}
     for(const girl of state.girls.girls)girl.roomItemsRemaining=0;
-    state.player.carryingId=null;checkCompletion();syncStoryGuidance();`);
+    state.player.carryingId=null;state.cottageCheese.phase='clean';checkCompletion();syncStoryGuidance();`);
   assert.equal(retrieval.run('state.status'), 'success', 'The existing tidy rule still starts the real Kisses ending.');
   assert.equal(retrieval.run('state.story.active'), null, 'The final completion panel also has a lead-in.');
   retrieval.advance(1, fps);

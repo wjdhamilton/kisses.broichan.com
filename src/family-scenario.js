@@ -13,9 +13,9 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
   return {
     id: qa ? 'grandma-pa' : 'ordinary',
     fullLoadSeconds: qa ? 150 : 180,
-    endsOnGuestArrival: true,
+    endsOnGuestEntry: true,
     label: qa ? 'Grandma and Grandmaster Pa inspection' : 'Family visiting',
-    instruction: 'Call Grandmaster Pa with B in the east lobby. He clears the rug and hoovers. Bark on cue and dodge, or carry on tidying. Grandma goes to Mistress in the kitchen: call her there with B before the taxi arrives to delay the guests briefly. Tidy before Granny and Grandpa enter.',
+    instruction: 'Call Grandmaster Pa with B in the east lobby. He clears the rug and hoovers. When the airport taxi arrives, Granny and Grandpa wait at the door. Face Grandma and press B to send her to chat while you tidy.',
     rug: { ...rug.rect, rotationDegrees: rug.rotationDegrees ?? 0 },
     pa: {
       id: 'pa', label: 'Grandmaster Pa', relation: "Mistress’s father", arrivalSeconds: qa || missionArrival ? 0 : 40,
@@ -46,6 +46,9 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
     },
     paSpeed: 140,
     visitorSpeed: 70,
+    grandmaRunSpeed: 235,
+    entrySeconds: 30,
+    entryWalkSeconds: 1.2,
     reprieveSeconds: 15,
     chatRange: 95,
     hooverWarningSeconds: 3,

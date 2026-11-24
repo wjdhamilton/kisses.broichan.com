@@ -1403,21 +1403,21 @@ assert.equal(normalGame.run('state.cats.requiredCatIds.length'), 3,
   'All three normal-game cats must be callable.');
 assert.deepEqual(normalGame.json('requiredItems().filter(item=>!item.playerOnly).map(item=>item.id).sort()'),
   ['house-atlas', 'house-slipper', 'house-storybook', 'house-teacup',
-    'loose-hand-towel', 'loose-mug', 'loose-paperback', 'loose-shoe'],
-  'The original four loose items and all four household props remain required.');
-assert.equal(normalGame.run('requiredItems().length'), 9,
-  'The bedroom retrieval adds one required object to the eight existing props.');
+    'loose-mug', 'loose-paperback'],
+  'Two loose items and all four household props remain required.');
+assert.equal(normalGame.run('requiredItems().length'), 7,
+  'The bedroom retrieval adds one required object to the six existing props.');
 assert.equal(normalGame.run('requiredItems().find(item=>item.playerOnly).state'), 'misplaced',
   'The later retrieval cannot be picked up before Pa requests it.');
-assert.equal(normalGame.run('state.originalItemCount'), 21,
-  'Ordinary play counts twelve Lego blocks, eight household props and the retrieval object.');
+assert.equal(normalGame.run('state.originalItemCount'), 20,
+  'Ordinary play counts twelve Lego blocks, six household props, the spill and the retrieval object.');
 assert.equal(normalGame.run('state.girls.girls.every(girl=>girl.mode==="mischief")'), true,
   'The girls begin roaming in ordinary play.');
 assert.equal(normalGame.run('state.girls.legoStage'), 'packed');
 assert.equal(normalGame.run('legoRemaining(state.girls)'), 12);
 assert.equal(normalGame.run('furnitureRemaining()'), 6,
   'The living-room aftermath joins ordinary play while the library task remains active.');
-assert.equal(normalGame.element('#progress-value').textContent, '0 / 27');
+assert.equal(normalGame.element('#progress-value').textContent, '0 / 26');
 assert.equal(normalGame.element('#girls-readout').hidden, false,
   'Detailed girl status stays available when the player opens character details.');
 assert.equal(normalGame.element('#info-toggle').attributes['aria-pressed'], undefined);
@@ -1591,8 +1591,11 @@ assert.equal(normalCompletionGame.run('state.cameraCue'),null,'Ordinary Lego tra
 assert.equal(normalCompletionGame.run('state.status'), 'playing');
 normalCompletionGame.run("state.looseItems.filter(item=>item.required).forEach(item=>{item.state='stored'});state.girls.lego.forEach(piece=>{piece.tidy=true})");
 normalCompletionGame.run("setLornaEnabled(true); state.family.config.granny.arrivalSeconds=0; state.family.config.grandpa.arrivalSeconds=0; update(1/60)");
+assert.equal(normalCompletionGame.run('state.family.guestPhase'), 'entrance');
+assert.equal(normalCompletionGame.run('state.status'), 'playing', 'Taxi arrival gives Broichan time to finish the spill.');
+normalCompletionGame.run("state.cottageCheese.phase='clean';state.family.entryRemaining=0.01;update(1/60)");
 assert.equal(normalCompletionGame.run('state.status'), 'success',
-  'A tidy house must win as both taxi guests appear, without requiring every cat to be moved.');
+  'A tidy house wins when the guests enter, without requiring every cat to be moved.');
 assert.equal(normalCompletionGame.run("state.cats.cats.every(cat=>cat.mode!=='cuddling-in-room')"), true);
 
 const authoredRouteFailures = JSON.parse(game.run(`(() => {

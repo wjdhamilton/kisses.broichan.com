@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { gameHarness } from './lib/game-harness.mjs';
+import { gameHarness, addInspectionProp } from './lib/game-harness.mjs';
 import { LEVEL_DATA } from '../src/level-data.js';
 import { locomotionPose } from '../src/broichan-locomotion.js';
 
@@ -70,6 +70,7 @@ for (const fps of [30, 60, 120]) {
 
 const sofa=LEVEL_DATA.layers.concealmentZones.find(zone=>zone.id==='living-grey-sofa-under');
 run('resetGame(); state.cats=null; finishOpening()');
+addInspectionProp(run, 'loose-shoe');
 run(`Object.assign(state.player,${JSON.stringify(sofa.entryPoint)});`);
 const sniffEvent = () => ({key:'c', code:'KeyC', repeat:false, target:{tagName:'BUTTON'},
   defaultPrevented:false, preventDefault(){this.defaultPrevented=true;}});
@@ -96,6 +97,7 @@ assert.equal(run('state.player.carryingId'),null);
 assert.equal(run('state.looseItems.find(item=>item.id==="loose-shoe").state'),'loose');
 
 run('resetGame(); state.cats=null; finishOpening()');
+addInspectionProp(run, 'loose-shoe');
 run(`Object.assign(state.player,${JSON.stringify(sofa.entryPoint)}); useDogAction(); useDogAction(); tap("w"); for(let i=0;i<12;i++) tap("s");`);
 assert.equal(run('state.player.crawlSpaceId'),null,'sofa original-side exit fails');
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));

@@ -42,8 +42,8 @@ export function createFamily(config = {}) {
     hoover: { mode: 'off', warningRemaining: 0, pathIndex: 0, progress: 0,
       position: null, completedCount: 0, dirt: createRugDirt(config.rug), challenge: createHooverChallenge() },
     reprieveRemaining: Math.min(15, Math.max(0, config.reprieveSeconds ?? FAMILY_PROTOTYPE.reprieveSeconds)),
-    reprieveUsed: 0, reprieveStarted: false, conversationComplete: false,
-    arrivalDelayArmed: false,
+    reprieveUsed: 0, reprieveStarted: false, conversationComplete: false, chatElapsed: 0,
+    guestPhase: 'travelling', entryRemaining: config.entrySeconds ?? 30,
     milestones: { paArrived: false, grandmaArrived: false, guestsArrived: false,
       recruited: false, grandmaCalled: false, pickedUp: false, stored: false, rugCleared: false,
       warned: false, hooverStarted: false, hooverFinished: false,
@@ -102,11 +102,10 @@ function changeMode(actor, mode) {
 function arrive(family, actor, context) {
   const config = family.config[actor.id] ?? {};
   if (config.arrivalTrigger && !context.arrivalTriggers?.[config.arrivalTrigger]) return;
-  const delay = family.arrivalDelayArmed && ['granny', 'grandpa'].includes(actor.id)
-    ? Math.min(15, Math.max(0, family.config.reprieveSeconds ?? FAMILY_PROTOTYPE.reprieveSeconds)) : 0;
-  const guest = ['granny', 'grandpa'].includes(actor.id);
-  if (guest && context.pressureRunning === false) return;
-  if ((guest ? family.visitorElapsed : family.elapsed) < (config.arrivalSeconds ?? 0) + delay) return;
+  const guest = actor.id === 'granny' || actor.id === 'grandpa';
+  if (guest && !context.taxiAtDoor && context.pressureRunning === false) return;
+  const clock = guest ? family.visitorElapsed : family.elapsed;
+  if (!(guest && context.taxiAtDoor) && clock < (config.arrivalSeconds ?? 0)) return;
   const desired = config.spawn ?? point(actor);
   // Only author-approved entry points are considered. An occupied doorway
   // delays arrival; it never creates an overlapping actor or a teleport inland.
@@ -117,14 +116,14 @@ function arrive(family, actor, context) {
   actor.y = spawn.y;
   actor.arrived = true;
   actor.spawnAdjusted = distance(spawn, desired) > 0.001;
-  changeMode(actor, 'arriving');
+  changeMode(actor, guest ? 'waiting' : 'arriving');
   if (actor.id === 'pa') {
     family.milestones.paArrived = true;
     say(actor, 'Hello! We came to see Granny and Grandpa.', context);
   } else if (actor.id === 'grandma') {
     family.milestones.grandmaArrived = true;
     say(actor, 'I’ll meet the airport taxi.', context);
-  } else say(actor, 'The taxi’s here. Lovely to see you!', context);
+  } else say(actor, 'Here we are! Let’s get our bags out of the taxi.', context);
 }
 
 function tryYield(family, actor, context, dt, speed) {
@@ -253,16 +252,17 @@ export function reactPaToReveal(family, context) {
 
 export function reactGrandmaToReveal(family, context) {
   const grandma = family?.grandma;
-  if (!family?.pa.recruited || !grandma?.arrived || grandma.mode !== 'helping-lorna'
+  if (!family?.pa.recruited || !grandma?.arrived || !['helping-lorna', 'to-kitchen'].includes(grandma.mode)
       || grandma.calledForGuests || !canJamesSeeReveal(grandma, context)) return null;
+  if (family.guestPhase !== 'entrance') {
+    if (family.guestPhase === 'travelling') say(grandma, 'Call me when their taxi gets here!', context);
+    return null;
+  }
   grandma.calledForGuests = true;
-  const firstGuest = Math.min(family.config.granny?.arrivalSeconds ?? 0,
-    family.config.grandpa?.arrivalSeconds ?? 0);
-  family.arrivalDelayArmed = family.config.endsOnGuestArrival !== false
-    && family.visitorElapsed < firstGuest && !family.granny.arrived && !family.grandpa.arrived;
   family.milestones.grandmaCalled = true;
+  changeMode(grandma, 'to-guests');
   grandma.facing = normalise({ x: context.origin.x - grandma.x, y: context.origin.y - grandma.y });
-  const message = 'I’ll greet Granny and Grandpa when their taxi arrives.';
+  const message = 'Granny! Grandpa! Wait there, I want to hear all about your flight!';
   say(grandma, message, context);
   return message;
 }
@@ -454,47 +454,69 @@ function updateVisitors(family, dt, context) {
     changeMode(grandma, 'helping-lorna');
     say(grandma, 'Lorna, what can I do to help?', context);
   }
-  const guestsHere = granny.arrived && grandpa.arrived;
-  if (grandma.calledForGuests && grandma.mode === 'helping-lorna') changeMode(grandma, 'to-guests');
-  if (grandma.mode === 'to-guests') moveTo(family, grandma, family.config.grandma.waitPoint,
-    dt, context, family.config.visitorSpeed ?? FAMILY_PROTOTYPE.visitorSpeed, 8);
-  for (const id of ['granny', 'grandpa']) {
-    const actor = family[id];
-    if (!actor.arrived || actor.mode !== 'arriving') continue;
-    const target = family.config[id]?.waitPoint ?? point(actor);
-    if (moveTo(family, actor, target, dt, context, family.config.visitorSpeed ?? FAMILY_PROTOTYPE.visitorSpeed)) changeMode(actor, 'waiting');
+  if (family.guestPhase === 'travelling' && granny.arrived && grandpa.arrived) {
+    family.guestPhase = 'entrance';
+    family.milestones.guestsArrived = true;
   }
-  family.milestones.guestsArrived = guestsHere;
-  const firstGuest = Math.min(family.config.granny?.arrivalSeconds ?? 0,
-    family.config.grandpa?.arrivalSeconds ?? 0);
-  if (family.arrivalDelayArmed && !family.reprieveStarted && family.visitorElapsed >= firstGuest) {
-    family.reprieveStarted = true;
-    family.milestones.grandmaChat = true;
-    say(grandma, 'I’ll keep them talking at the entrance for a moment!', context, 15);
-  }
-  const chatRange = family.config.chatRange ?? 95;
-  if (!family.reprieveStarted && grandma.calledForGuests && grandma.arrived && guestsHere
-      && [granny, grandpa].every(actor => distance(actor, grandma) <= chatRange
-        && !isSightBlocked(actor, grandma, context.solids ?? []))) {
-    family.reprieveStarted = true;
-    family.milestones.grandmaChat = true;
-    for (const actor of [grandma, granny, grandpa]) changeMode(actor, 'chatting');
-    say(grandma, 'How was your flight? Come and tell me everything!', context, 15);
+  if (family.guestPhase !== 'entrance') return 0;
+
+  const guests = [granny, grandpa];
+  const inEarshot = () => guests.every(actor => distance(actor, grandma) <= (family.config.chatRange ?? 95)
+    && !isSightBlocked(actor, grandma, context.solids ?? []));
+  if (grandma.calledForGuests && !family.reprieveStarted) {
+    if (!inEarshot()) {
+      const middle = { x: (granny.x + grandpa.x) / 2, y: (granny.y + grandpa.y) / 2 };
+      approach(family, grandma, middle, 50, dt, context, family.config.grandmaRunSpeed ?? 235);
+    }
+    if (inEarshot()) {
+      family.reprieveStarted = true;
+      family.milestones.grandmaChat = true;
+      for (const actor of [grandma, ...guests]) {
+        changeMode(actor, 'chatting');
+        const partner = actor === grandma ? granny : grandma;
+        actor.facing = normalise({ x: partner.x - actor.x, y: partner.y - actor.y });
+      }
+      say(grandma, 'How was your flight? Come and tell me everything!', context, 3);
+    }
   }
   let reprieveSeconds = 0;
-  if (family.reprieveStarted && !family.conversationComplete && context.pressureRunning !== false) {
-    reprieveSeconds = Math.min(dt, family.reprieveRemaining);
-    family.reprieveRemaining = Math.max(0, family.reprieveRemaining - reprieveSeconds);
-    family.reprieveUsed += reprieveSeconds;
-    if (family.reprieveRemaining === 0) {
+  if (grandma.mode === 'chatting') {
+    const together = inEarshot();
+    if (together) {
+      const before = family.chatElapsed;
+      family.chatElapsed += dt;
+      // Let the guests answer at the door while the kitchen keeps its own cues.
+      if (before < 3 && family.chatElapsed >= 3) say(granny, 'You should have seen the hills from the plane!', {}, 4);
+      if (before < 7 && family.chatElapsed >= 7) say(grandpa, 'And then we had to find our suitcase…', {}, 5);
+    }
+    if (together && context.pressureRunning !== false) {
+      reprieveSeconds = Math.min(dt, family.reprieveRemaining);
+      family.reprieveRemaining = Math.max(0, family.reprieveRemaining - reprieveSeconds);
+      family.reprieveUsed += reprieveSeconds;
+    }
+    if (!together || family.reprieveRemaining <= 1e-8) {
       family.conversationComplete = true;
       family.milestones.reprieveSpent = true;
-      if (guestsHere) {
-        changeMode(grandma, 'finished');
-        changeMode(granny, 'visiting');
-        changeMode(grandpa, 'visiting');
-        say(grandma, 'We’ve caught up. Let’s see everyone.', context);
-      }
+      changeMode(grandma, 'finished');
+      for (const actor of guests) changeMode(actor, 'waiting');
+      say(grandma, 'Lovely to see you both. I’ll let you get your coats off.', context);
+    }
+  }
+  if (context.pressureRunning !== false) {
+    const before = family.entryRemaining;
+    family.entryRemaining = Math.max(0, before - (dt - reprieveSeconds));
+    // The guests wait at their taxi spawn. On the last step through the door
+    // they walk to the existing lobby marks, using the same collision checks.
+    const stepTime = Math.min(before, family.config.entryWalkSeconds ?? 1.2) - family.entryRemaining;
+    if (stepTime > 0) for (const actor of guests) {
+      if (actor.mode !== 'entering') changeMode(actor, 'entering');
+      moveTo(family, actor, family.config[actor.id]?.waitPoint ?? point(actor), stepTime,
+        context, family.config.visitorSpeed ?? FAMILY_PROTOTYPE.visitorSpeed);
+    }
+    if (family.entryRemaining <= 1e-8) {
+      family.entryRemaining = 0;
+      family.guestPhase = 'inside';
+      for (const actor of guests) changeMode(actor, 'visiting');
     }
   }
   return reprieveSeconds;
@@ -502,12 +524,12 @@ function updateVisitors(family, dt, context) {
 
 function updateFamilyStep(family, dt, context) {
   const result = { reprieveSeconds: 0, hooverActive: false,
-    hooverCompleted: false, guestsArrivedNow: false, houseTidyAtArrival: false };
+    hooverCompleted: false, guestsArrivedNow: false, guestsEnteredNow: false };
   if (!family || !Number.isFinite(dt) || dt <= 0) return result;
   family.elapsed += dt;
   if (context.pressureRunning !== false) family.visitorElapsed += dt;
   const previousCompletions = family.hoover.completedCount;
-  const guestsWereHere = family.granny.arrived && family.grandpa.arrived;
+  const previousGuestPhase = family.guestPhase;
   for (const id of ids) {
     const actor = family[id];
     actor.moving = false;
@@ -515,10 +537,10 @@ function updateFamilyStep(family, dt, context) {
     actor.replanRemaining = Math.max(0, actor.replanRemaining - dt);
     if (!actor.arrived) arrive(family, actor, context);
   }
-  result.guestsArrivedNow = !guestsWereHere && family.granny.arrived && family.grandpa.arrived;
-  if (result.guestsArrivedNow) result.houseTidyAtArrival = Boolean(context.isHouseTidy?.());
   updatePa(family, dt, context);
   result.reprieveSeconds = updateVisitors(family, dt, context);
+  result.guestsArrivedNow = previousGuestPhase === 'travelling' && family.guestPhase !== 'travelling';
+  result.guestsEnteredNow = previousGuestPhase !== 'inside' && family.guestPhase === 'inside';
   result.hooverActive = family.hoover.mode === 'operating';
   result.hooverCompleted = family.hoover.completedCount > previousCompletions;
   cleanRugAtNozzle(family.hoover);
@@ -531,7 +553,7 @@ function updateFamilyStep(family, dt, context) {
 // continues in practice and while the pressure timer is explicitly frozen.
 export function updateFamily(family, dt, context = {}) {
   const result = { reprieveSeconds: 0, hooverActive: false,
-    hooverCompleted: false, guestsArrivedNow: false, houseTidyAtArrival: false };
+    hooverCompleted: false, guestsArrivedNow: false, guestsEnteredNow: false };
   if (!family || !Number.isFinite(dt) || dt <= 0) return result;
   let remaining = dt;
   while (remaining > 0.0000001) {
@@ -540,10 +562,8 @@ export function updateFamily(family, dt, context = {}) {
     result.reprieveSeconds += tick.reprieveSeconds;
     result.hooverActive = tick.hooverActive;
     result.hooverCompleted ||= tick.hooverCompleted;
-    if (tick.guestsArrivedNow) {
-      result.guestsArrivedNow = true;
-      result.houseTidyAtArrival = tick.houseTidyAtArrival;
-    }
+    result.guestsArrivedNow ||= tick.guestsArrivedNow;
+    result.guestsEnteredNow ||= tick.guestsEnteredNow;
     remaining -= step;
   }
   return result;

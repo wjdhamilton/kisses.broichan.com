@@ -1,9 +1,10 @@
+import { cheeseHint } from './cottage-cheese.js?v=1';
 import { hooverCue, hooverHoldsPlayer } from './hoover-attack.js?v=2-bark-dodge';
 import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=68-julia-lego-seat';
 import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=20-character-fart';
-import { familyActors, rugItemsRemaining } from './family-system.js?v=22-hoover-signposts';
+import { familyActors, rugItemsRemaining } from './family-system.js?v=23-entrance';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=9-clear-rug';
 import { bedroomMissionText } from './bedroom-stealth.js?v=13-bark-dodge';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
@@ -31,7 +32,21 @@ export function createGameHud(runtime) {
       hint: state.bedroomStealth.config.dialogue.inspectionCue,
     } : null;
     const displayMission = nextMission ?? inspectionCue;
-    const storyGuidance = runtime.storyGuidance;
+    const spill = state.cottageCheese;
+    const visitorsAtDoor = state.family?.guestPhase === 'entrance';
+    const finishPhase = visitorsAtDoor && spill && state.family.hoover.mode === 'finished';
+    const patchesLeft = spill?.patches.filter(p => p.remaining > 0).length ?? 0;
+    let storyGuidance = runtime.storyGuidance;
+    const finishHints = finishPhase && storyGuidance?.taskId === 'finish' ? storyGuidance : null;
+    if (finishPhase) {
+      const item = requiredItems().find(item => item.state !== 'stored');
+      const hint = spill.phase !== 'clean' ? cheeseHint(spill)
+        : item ? `Kitchen floor clean. Put away the ${item.label.toLowerCase()}.`
+          : runtime.remainingObjectives() ? 'Kitchen floor clean. Finish the remaining chores before Granny and Grandpa come inside.'
+            : 'Everything is tidy! Granny and Grandpa are about to come inside.';
+      storyGuidance = { taskId: 'finish', title: spill.phase === 'clean' ? 'The kitchen floor is clean'
+        : 'Master’s cottage cheese and sauerkraut', hint, hintLevel: finishHints?.hintLevel ?? 0 };
+    }
     missionStrip.hidden = (!mission && !displayMission && !storyGuidance) || editingFurniture || !['playing', 'mission-cue'].includes(state.status)
       || (!storyGuidance && !displayMission && mission?.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
     if (mission || displayMission || storyGuidance) {
@@ -43,9 +58,10 @@ export function createGameHud(runtime) {
       missionHintButton.textContent = !storyGuidance && retrievalHint ? state.bedroomStealth.config.dialogue.showLocation : 'Hint';
       missionHintButton.hidden = storyGuidance ? false : retrievalHint ? Boolean(state.player.carryingId || state.player.forcedReturn)
         : displayMission ? state.householdSequence?.phase !== 'library' || Boolean(state.bedroomStealth && state.bedroomStealth.phase !== 'waiting-for-pa') : mission.complete;
+      if (finishPhase && !finishHints) missionHintButton.hidden = true;
       missionHintButton.disabled = state.status === 'mission-cue' || runtime.storyPaused;
       missionStrip.dataset.phase = storyGuidance?.taskId ?? (state.bedroomStealth && state.bedroomStealth.phase !== 'waiting-for-pa' ? state.bedroomStealth.phase : displayMission ? (state.householdSequence?.phase ?? 'waiting-for-pa') : mission?.phase);
-      missionStrip.dataset.complete = String(state.bedroomStealth?.phase === 'delivered' || (!displayMission && mission?.complete));
+      missionStrip.dataset.complete = String(finishPhase ? spill.phase === 'clean' : state.bedroomStealth?.phase === 'delivered' || (!displayMission && mission?.complete));
       missionStrip.dataset.hintLevel = String(storyGuidance?.hintLevel ?? (displayMission ? state.householdSequence?.hintLevel ?? 0 : mission.hintLevel));
       missionStrip.dataset.storyTask = storyGuidance?.taskId ?? '';
     }
@@ -86,6 +102,19 @@ export function createGameHud(runtime) {
         else if (task === 'dyson' && nextMission && (state.player.carryingId || state.player.forcedReturn
           || state.bedroomStealth.girlAlert || state.bedroomStealth.objectDropped)) context = nextMission.hint;
       }
+      if (visitorsAtDoor) {
+        const family = state.family;
+        const timing = !tuning.lornaEnabled || state.debugTimerFrozen ? 'Entry clock paused.'
+          : family.grandma.mode === 'chatting' ? `After the chat, ${Math.ceil(family.entryRemaining)}s until they come inside.`
+            : `Coming inside in ${Math.ceil(family.entryRemaining)}s.`;
+        const grandma = family.grandma.mode === 'chatting'
+          ? `Grandma is chatting at the door · ${Math.ceil(family.reprieveRemaining)}s of chat left.`
+          : family.grandma.mode === 'to-guests' ? 'Grandma is running to the entrance.'
+          : family.grandma.calledForGuests ? 'Grandma has finished chatting.'
+          : family.grandma.arrived && family.pa.recruited ? 'Face Grandma and press B or Triangle to send her to chat.' : '';
+        context = [context, finishHints?.hintLevel > 0 ? finishHints.hint : '', 'Airport taxi here. Granny and Grandpa are at the entrance.', grandma, timing,
+          spill?.phase === 'spilled' ? `${patchesLeft} kitchen ${patchesLeft === 1 ? 'patch' : 'patches'} left.` : ''].filter(Boolean).join(' ');
+      }
       runtime.missionContext.hidden = !context;
       if (runtime.missionContext.textContent !== context) runtime.missionContext.textContent = context;
     }
@@ -103,7 +132,7 @@ export function createGameHud(runtime) {
     }
     if (state.legoChapter) missionStrip.dataset.legoChapter = JSON.stringify(state.legoChapter);
     missionStrip.dataset.legoPhase = state.legoChapter?.phase ?? '';
-    const actionBlocked = ['eat', 'cleanup'].includes(state.legoChapter?.phase) || state.player.fartFright || runtime.storyPaused || editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || hooverHoldsPlayer(state.family);
+    const actionBlocked = state.cottageCheese?.retchRemaining > 0 || ['eat', 'cleanup'].includes(state.legoChapter?.phase) || state.player.fartFright || runtime.storyPaused || editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || hooverHoldsPlayer(state.family);
     const fartEnabled = girlsFartAvailable(state.girls);
     for (const button of actionButtons) {
       if (button.dataset.dogAction === 'bark') {
@@ -141,7 +170,7 @@ export function createGameHud(runtime) {
     if (state.family) toleranceNote.textContent += ` · rug ${state.family.hoover.mode === 'finished' ? 'clean' : 'needs hoovering'}`;
     if (state.family?.grandma.mode === 'chatting') toleranceNote.textContent += ' · Grandma is keeping the visitors talking';
     if (!tuning.lornaEnabled) toleranceNote.textContent = state.family
-      ? 'Practice — tolerance drain and the taxi deadline are paused. Mistress is busy cooking; the household keeps moving.'
+      ? 'Practice — tolerance and the guest entry clock are paused. The household keeps moving.'
       : 'Mistress off — free practice. Patrol, forced returns and tolerance countdown are disabled.';
     debugTimerToggle.disabled = !tuning.lornaEnabled;
     debugTimerToggle.classList.toggle("is-frozen", state.debugTimerFrozen);
@@ -185,7 +214,8 @@ export function createGameHud(runtime) {
     const rugCount = rugItemsRemaining(family, state.looseItems).length;
     familyReadout.textContent = `GRANDMA & GRANDMASTER PA · Mistress’s parents\n${pa.arrived
       ? `Grandmaster Pa: ${pa.waitingForRoute ? 'waiting for a clear route' : pa.mode}${pa.recruited ? '' : ' — face him and press B'}`
-      : 'Grandma and Grandmaster Pa are in the lobby'} · rug: ${rugCount} loose items · hoover: ${hoover.mode}\nGrandma: ${grandma.mode}${grandma.mode === 'helping-lorna' && !grandma.calledForGuests ? ' — face her in the kitchen and press B' : ''} · ${family.granny.arrived ? 'Granny and Grandpa have arrived by airport taxi' : 'Granny and Grandpa are coming by airport taxi'}\nMistress is stirring a saucepan for the visitors. ${hooverCue(family)}`;
+      : 'Grandma and Grandmaster Pa are in the lobby'} · rug: ${rugCount} loose items · hoover: ${hoover.mode}\nGrandma: ${grandma.mode}${family.guestPhase === 'entrance' && grandma.mode === 'helping-lorna' && !grandma.calledForGuests ? ' — face her in the kitchen and press B' : ''} · ${family.guestPhase === 'inside' ? 'Granny and Grandpa have come inside' : family.guestPhase === 'entrance' ? 'Airport taxi here · guests at the entrance' : 'Granny and Grandpa are coming by airport taxi'}\nMistress is stirring a saucepan for the visitors. ${hooverCue(family)}`;
+    familyReadout.dataset.guestPhase = family.guestPhase;
     familyReadout.dataset.paMode = pa.mode;
     familyReadout.dataset.paRecruited = String(pa.recruited);
     familyReadout.dataset.grandmaMode = grandma.mode;

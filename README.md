@@ -6,9 +6,11 @@ Ordinary play opens on the cats' fox-demon aftermath. Clear the rug and catch Ma
 
 ## Jump to a level
 
-Open **Controls** with **H** or **?** and use **Jump to a level** to start at Clear the rug, Master and the furniture, Clear the Lego, Bedroom retrieval, or Grandmaster Pa and the hoover. Each choice starts a fresh ordinary run with earlier tasks completed and a fresh pressure window. The current mission sequence continues from that point; **Shift+R** restarts the chosen stage. **Start from the beginning** restores the normal opening. Saved furniture and movement settings are retained. The `?stage=` starts are separate from the focused `?scenario=` QA inspections.
+Open **Controls** with **H** or **?** and use **Jump to a level** to start at Clear the rug, Master and the furniture, Clear the Lego, Bedroom retrieval, Grandmaster Pa and the hoover, or Grandma and the kitchen spill. Each choice starts a fresh ordinary run with earlier tasks completed and a fresh pressure window. The current mission sequence continues from that point; **Shift+R** restarts the chosen stage. **Start from the beginning** restores the normal opening. Saved furniture and movement settings are retained. The `?stage=` starts are separate from the focused `?scenario=` QA inspections.
 
 Choose **Stinky Stilton mini-game** to start with Grandpa’s hamper open. Browse with **WASD** or the arrow keys, **C** to sniff and **E** to choose the Stilton. Steer each piece down the throat with **W/S** or the up and down arrows. Finishing the cheese starts the timed return to the girls. **Shift+R** opens a fresh hamper.
+
+Choose **Grandma and the kitchen spill** to start beside Grandma after the airport taxi arrives. Granny and Grandpa wait at the entrance. Face Grandma and press **B** or **Triangle** to send her running to chat. Walk between the patches of Master’s cottage cheese and sauerkraut and hold **C** or **Square** beside each one. Release when Broichan feels queasy. Eating too fast puts his last mouthful back on the floor. Finish every chore before the guests come inside, or play at your own pace with pressure off.
 
 ## PlayStation controller
 
@@ -28,7 +30,7 @@ Pair your DualSense or DUALSHOCK 4 in the Mac’s Bluetooth settings, focus the 
 | Left stick or D-pad, □, ✕ at the hamper | Browse / sniff / choose |
 | ✕ or left stick/D-pad up or down during the Stilton flight | Launch, then steer with up or down |
 
-Hold □ for sustained actions such as following the scent, licking up the Stilton or calling Lucy. Keyboard and mouse also work during play and are used in the editors.
+Hold □ for sustained actions such as following the scent, licking up the Stilton or kitchen spill, or calling Lucy. Keyboard and mouse also work during play and are used in the editors.
 
 ## Furniture editor
 
@@ -148,7 +150,7 @@ The architectural drawings check room and fitting dimensions. Furniture position
 
 The game uses the full browser viewport. Mistress's window of tolerance runs across the top, with compact tidy progress and live action feedback over the playfield. A permanent held-item slot at the top-left matches the HUD height; it is visibly empty until it displays the carried item's recognisable world icon and name. The controls panel is hidden by default; press `H` or click the corner help icon to show it. Opening the panel pauses movement and the internal pressure clock until it is closed.
 
-Controls: WASD to move, held Shift to sprint, tap `Space` to jump up to 2 metres over girls and furniture (except Elizabeth’s and Julia’s beds; a jump that cannot clear furniture can land on top and earn a rebuke from anyone watching), press `C` to sniff or enter a revealed crawl opening, `Q` to drop the item in Broichan's mouth, `Shift+R` to restart, and `H` to show or hide controls. Sprinting uses anisotropic traction for a 25 kg Broichan: strong longitudinal grip shortens braking and about-turns, while weaker lateral grip preserves cornering skid. The original 1.00× wood profile preserves more sideways velocity than brick; the slider adjusts this grip. Three items can be collected by running over them; the shoe begins hidden beneath the grey living-room sofa, counts as remaining mess from the start, and must be sniffed out and retrieved by crawling. WASD remains unchanged under furniture, although movement slows with sofa depth. Carry each item to its highlighted storage marker. A wrong storage place rejects the item visibly.
+Controls: WASD to move, held Shift to sprint, tap `Space` to jump up to 2 metres over girls and furniture (except Elizabeth’s and Julia’s beds; a jump that cannot clear furniture can land on top and earn a rebuke from anyone watching), press `C` to sniff or enter a revealed crawl opening, `Q` to drop the item in Broichan's mouth, `Shift+R` to restart, and `H` to show or hide controls. Sprinting uses anisotropic traction for a 25 kg Broichan: strong longitudinal grip shortens braking and about-turns, while weaker lateral grip preserves cornering skid. The original 1.00× wood profile preserves more sideways velocity than brick; the slider adjusts this grip. Walk over a loose item to pick it up. In the dedicated hidden-item inspection, sniff out the shoe beneath the grey living-room sofa and crawl in to retrieve it. WASD remains unchanged under furniture, although movement slows with sofa depth. Carry each item to its highlighted storage marker. A wrong storage place rejects the item visibly.
 
 Sprint collisions use the obstacle contact normal only at impact. Glancing hits preserve tangent movement and deflect Broichan along the obstacle, with a longer slide on wood than brick. Hitting within 45 degrees of head-on at full sprint speed rebounds Broichan, makes him drop any carried item, and leaves him sitting under spinning stars before control returns. At walking speed, glancing contact follows the face of the furniture. A head-on walk stops at contact.
 

@@ -130,6 +130,7 @@ for (const fps of [30, 60, 120]) {
 for (const fps of [30, 60, 120]) {
   const ordinary = await gameHarness('?stage=stealth');
   ordinary.advance(.1, fps);
+  assert.equal(ordinary.run('state.cottageCheese.phase'), 'waiting');
   tap(ordinary, 'b');
   ordinary.until("state.bedroomStealth.phase==='retrieving'", 3, fps);
   ordinary.until("state.status==='playing'", 5, fps);
@@ -176,6 +177,7 @@ for (const fps of [30, 60, 120]) {
   ordinary.until("state.family.hoover.mode==='warning'", 5, fps);
   ordinary.until("state.family.hoover.mode==='operating'", 40, fps);
   assert.equal(ordinary.run('state.family.hoover.challenge.phase'), 'idle');
+  assert.equal(ordinary.run('state.cottageCheese.phase'), 'waiting');
   tap(ordinary, 'v');
   assert.equal(ordinary.run('state.family.hoover.challenge.attempts'), 0, 'A distant bark cannot reach the nozzle.');
   ordinary.run('approachDelivery()'); ordinary.advance(1/fps, fps);
@@ -185,6 +187,8 @@ for (const fps of [30, 60, 120]) {
   assert.equal(ordinary.run('state.family.hoover.pathIndex'), ordinary.run('state.family.config.hooverPath.length'));
   assert.equal(ordinary.run('state.family.hoover.dirt.length'), 0);
   assert.equal(ordinary.run('state.family.hoover.challenge.successes'), 0);
+  ordinary.until("state.family.guestPhase==='entrance'", 1, fps);
+  assert.equal(ordinary.run('state.cottageCheese.patches.length'), 5);
   assert.equal(ordinary.run('currentStoryTaskId()'), 'finish');
 }
 

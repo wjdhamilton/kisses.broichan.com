@@ -133,6 +133,7 @@ export const LEVEL_DATA = {
   "looseObjects": [
     {
       "id": "loose-shoe",
+      "inspectionOnly": true,
       "label": "Loose shoe",
       "type": "shoe",
       "position": {x:sofa.x+sofa.width/2,y:sofa.y+sofa.height/2},
@@ -158,6 +159,7 @@ export const LEVEL_DATA = {
     },
     {
       "id": "loose-hand-towel",
+      "inspectionOnly": true,
       "label": "Hand towel",
       "type": "towel",
       "position": {

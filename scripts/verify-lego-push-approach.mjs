@@ -11,7 +11,7 @@ async function libraryGame(point) {
       x:340+index*30,y:1357,route:[],routeTarget:null}));
     updateCatChallenge(state.catChallenge,{cats:state.cats});
     Object.assign(state.player,${JSON.stringify(point)},{velocity:{x:0,y:0}});
-    globalThis.pushProp=state.looseItems.find(item=>item.id==='loose-shoe');
+    globalThis.pushProp=state.looseItems.find(item=>item.id==='house-teacup');
     Object.assign(pushProp,{state:'loose',ownerId:null,position:{x:state.player.x,y:state.player.y}});
     if(!claimItem(state.player,pushProp,'player'))throw new Error('Real carried-item fixture failed');
     if(!canStandAt(state.player.x,state.player.y,state.player.radius))throw new Error('Push fixture is not clear floor');`);
@@ -27,7 +27,7 @@ function checkBodies(game, previous, fps) {
   assert.ok(Math.hypot(player.x-previous.x,player.y-previous.y)
     <= GIRLS_PROTOTYPE.playCirclePushSpeed/fps+.001, 'A push moves continuously without teleporting.');
   assert.equal(game.run('pushProp.ownerId'), 'player');
-  assert.equal(game.run('state.player.carryingId'), 'loose-shoe');
+  assert.equal(game.run('state.player.carryingId'), 'house-teacup');
   assert.equal(game.run('state.catChallenge.deliveredIds.length'), 3);
   assert.equal(game.run('state.cats.cats.every(cat=>cat.mode==="busy-in-room"&&!cat.carriedBy)'), true);
   return player;

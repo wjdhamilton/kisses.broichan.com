@@ -223,8 +223,8 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.cats.cats.length'), 3);
   assert.equal(game.run('state.girls.girls.length'), 3);
   assert.ok(game.run('Boolean(state.family&&state.lorna&&state.james)'));
-  assert.equal(game.run('state.originalItemCount'), 20);
-  assert.equal(game.run('remainingObjectives()'), 27);
+  assert.equal(game.run('state.originalItemCount'), 18);
+  assert.equal(game.run('remainingObjectives()'), 25);
   assert.equal(game.run('state.debugTimerFrozen'), true);
   assert.equal(game.element('#mission-strip').hidden, false);
   assert.equal(game.element('#controls-panel').hidden, true);
@@ -311,7 +311,7 @@ for (const fps of [30, 60, 120]) {
   updateMission(0); updateHud();`);
   assert.equal(game.run('state.livingRoomMission.complete'), true);
   assert.equal(game.run('state.status'), 'playing', 'Stage completion never skips the rest of the house.');
-  assert.equal(game.run('houseIsTidy()'), false, 'Library, hidden objects and hoovering still matter after this stage.');
+  assert.equal(game.run('houseIsTidy()'), false, 'Library, household items and hoovering still matter after this stage.');
   assert.equal(game.element('#mission-hint-button').hidden, true);
   game.key('r', { shiftKey: true });
   assert.equal(game.run('furnitureRemaining()'), 6);
@@ -331,7 +331,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.james.recruited'), false);
   assert.equal(game.run('state.furnitureRestoration.openingSofaJob.restored'), false);
   assert.equal(game.run('furnitureRemaining()'), 6);
-  assert.equal(game.run('remainingObjectives()'), 28);
+  assert.equal(game.run('remainingObjectives()'), 27);
   const initialTolerance = game.run('state.tolerance');
   const initialPlayer = game.json('({x:state.player.x,y:state.player.y})');
   game.key('b'); game.key('w');
@@ -359,7 +359,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.livingRoomMission.phase'), 'ask-master');
   assert.equal(game.run('state.tolerance'), initialTolerance,
     'The pre-play scene cannot use up the three-minute tolerance window.');
-  assert.equal(game.run('remainingObjectives()'), 28,
+  assert.equal(game.run('remainingObjectives()'), 27,
     'Righting the sofa leaves six furniture jobs and the later retrieval in the shared objective.');
   installPositionHelpers(game);
   reveal(game, fps);

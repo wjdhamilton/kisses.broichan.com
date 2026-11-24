@@ -20,7 +20,8 @@ function consumerVisibility({ degrees = 0, heading = 0, distance = 80, solids = 
   if (jamesMode === 'lounging') { james.x = head.x-facing.x*14; james.y = head.y-facing.y*14; }
   const lucy = { ...body, id: 'lucy', mode: 'mischief', leftPlayArea: true };
   const challenge = createCatChallenge({ cats: [{ id: 'cat' }] }); challenge.available = true;
-  const family = createFamily({ endsOnGuestArrival: false });
+  const family = createFamily();
+  family.guestPhase = 'entrance';
   Object.assign(family.pa, body, { arrived: true, mode: 'waiting', recruited: true });
   Object.assign(family.grandma, body, { arrived: true, mode: 'helping-lorna' });
   return {
@@ -85,7 +86,7 @@ for (const fps of [30, 60, 120]) for (const name of Object.keys(routes)) {
       }
       if(${JSON.stringify(name)}==='Pa')Object.assign(state.family.pa,body,{mode:'waiting',arrived:true,recruited:false,recruitmentCount:0});
       if(${JSON.stringify(name)}==='Grandma'){
-        state.family.pa.recruited=true;
+        state.family.pa.recruited=true;state.family.guestPhase='entrance';
         Object.assign(state.family.grandma,body,{mode:'helping-lorna',arrived:true,calledForGuests:false});
       }
     }`);

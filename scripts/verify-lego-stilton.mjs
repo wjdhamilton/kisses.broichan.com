@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { gameHarness } from './lib/game-harness.mjs';
+import { gameHarness, addInspectionProp } from './lib/game-harness.mjs';
 import { chooseStilton, steerStilton } from './lib/stilton-flight.mjs';
 import { STILTON_FLIGHT } from '../src/stilton-challenge.js';
 
@@ -189,6 +189,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`${chapter}.phase`), 'try');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'Tipping Lego cannot unlock F.');
   assert.equal(game.run('state.family.pa.arrived'), false);
+  addInspectionProp(game.run, 'loose-hand-towel');
   game.run(`{
     const towel=state.looseItems.find(item=>item.id==='loose-hand-towel');
     if(!claimItem(state.player,towel,'player'))throw new Error('A real household carried prop is required');

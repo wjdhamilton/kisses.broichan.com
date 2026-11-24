@@ -10,7 +10,8 @@ for (const task of content.tasks) {
   if (['dyson', 'hoover'].includes(task.id)) {
     assert.deepEqual(task.intro, []);
     assert.deepEqual(task.completion, []);
-  } else assert.match(task.intro[0].text, /Placeholder/);
+  } else if (task.id === 'finish') assert.match(task.intro[0].text, /cottage cheese and sauerkraut/);
+  else assert.match(task.intro[0].text, /Placeholder/);
   assert.equal(task.hints.length, 3);
 }
 content.tasks[0].intro[0].text = '<img src=x onerror=alert(1)> & "James"\nSecond line';

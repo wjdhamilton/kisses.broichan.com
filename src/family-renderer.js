@@ -104,7 +104,8 @@ function drawPerson(context, actor, { time, items, drawItem }) {
   const carried = items.find(item => item.id === actor.carryingId);
   const walking = actor.moving ? Math.sin((actor.travelledDistance ?? time * 45) / 6) : 0;
   const chatting = actor.mode === 'chatting';
-  const gesture = chatting ? Math.sin(time * 4 + (grandma ? 0 : 2)) * 4
+  const running = grandma && actor.mode === 'to-guests';
+  const gesture = running ? Math.sin(time * 15) * 9 : chatting ? Math.sin(time * 4 + (grandma ? 0 : 2)) * 4
     : grandma && actor.mode === 'helping-lorna' ? Math.sin(time * 5) * 4 : walking * 3;
   const angle = Math.atan2(actor.facing?.y ?? 0, actor.facing?.x ?? 1);
   context.save();
@@ -144,12 +145,12 @@ function drawPerson(context, actor, { time, items, drawItem }) {
   }
 
   const reaching = carried || (pa && ['warning', 'hoovering'].includes(actor.mode));
-  const handX = reaching ? 20 : 7 + gesture;
-  const handY = reaching ? 7 : 16;
+  const handX = reaching ? 20 : (running ? 12 : 7) + gesture;
+  const handY = reaching ? 7 : running ? 23 : 16;
   line(context, [[1, -12], [handX, -handY]], palette.clothing, 5);
-  line(context, [[1, 12], [handX - (chatting ? gesture * 2 : 0), handY]], palette.clothing, 5);
+  line(context, [[1, 12], [handX - (chatting || running ? gesture * 2 : 0), handY]], palette.clothing, 5);
   ellipse(context, handX, -handY, 3.2, 3.2, SKIN);
-  ellipse(context, handX - (chatting ? gesture * 2 : 0), handY, 3.2, 3.2, SKIN);
+  ellipse(context, handX - (chatting || running ? gesture * 2 : 0), handY, 3.2, 3.2, SKIN);
   context.lineWidth = 1.3;
   ellipse(context, 8, 0, 8, 7.5, SKIN);
   if (grandma) {
@@ -181,9 +182,9 @@ function drawPerson(context, actor, { time, items, drawItem }) {
   context.restore();
   const suffix = pa ? PA_LABELS[actor.mode] ?? 'HELPING'
     : grandma ? ({ waiting: 'IN THE LOBBY', 'to-kitchen': 'TO MISTRESS',
-      'helping-lorna': 'HELPING MISTRESS', 'to-guests': 'TO THE GUESTS',
+      'helping-lorna': 'HELPING MISTRESS', 'to-guests': 'WAVING TO THE TAXI',
       chatting: 'BUYING TIME', finished: 'GUESTS WELCOMED' }[actor.mode] ?? 'AT THE ENTRANCE')
-      : '';
+      : chatting ? 'CHATTING AT THE DOOR' : ['visiting', 'entering'].includes(actor.mode) ? 'COMING INSIDE' : 'AT THE ENTRANCE';
   label(context, `${(actor.label ?? actor.id).toUpperCase()}${suffix ? ` · ${suffix}` : ''}`,
     actor.x, actor.y + 34, pa ? '#245d62' : grandma ? '#633a68' : '#374351', pa || grandma ? 10 : 9);
   speech(context, actor);

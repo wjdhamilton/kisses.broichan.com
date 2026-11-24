@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { gameHarness } from './lib/game-harness.mjs';
+import { gameHarness, addInspectionProp } from './lib/game-harness.mjs';
 import { CAT_CHALLENGE_STORY, createCatChallenge, updateCatChallenge,
   reactLucyToCatChallengeReveal, catChallengeGuidance } from '../src/cat-challenge.js';
 import { REVEAL_TIME, actionPose, startAction } from '../src/broichan-actions.js';
@@ -269,6 +269,7 @@ for (const fps of [30, 60, 120]) {
 
 for (const fps of [30, 60, 120]) {
   const game = await gameHarness('?stage=rug');
+  addInspectionProp(game.run, 'loose-shoe');
   assert.equal(game.run(`(() => {
     const zone=layers.concealmentZones.find(zone=>zone.itemIds?.includes('loose-shoe'));
     const lucy=state.girls.girls.find(girl=>girl.id==='lucy');
@@ -290,13 +291,13 @@ for (const fps of [30, 60, 120]) {
     state.catChallenge.available=true;state.catChallenge.recruited=true;
     state.girls.catChallenge=state.catChallenge;
     return true;
-  })()`), true, 'The mandatory hidden-shoe sniff has a real clear approach.');
+  })()`), true, 'The inspection hidden-shoe sniff has a real clear approach.');
   assert.equal(game.run('lucyCallAvailability(state.girls,state.cats,state.player).status'), 'unavailable',
     'A remote optional collection must not claim unrelated C actions.');
   assert.equal(game.run('state.looseItems.find(item=>item.id==="loose-shoe").state'), 'hidden');
   game.key('c'); game.advance(.25, fps); game.keyUp('c');
   assert.equal(game.run('state.looseItems.find(item=>item.id==="loose-shoe").state'), 'revealed',
-    'C still sniffs out the mandatory shoe while Lucy collects elsewhere.');
+    'C still sniffs out the inspection shoe while Lucy collects elsewhere.');
   assert.equal(game.run('state.looseItems.find(item=>item.id==="loose-shoe").ownerId'), null);
   assert.equal(game.run('state.player.jump'), null, 'Releasing C cannot start a jump.');
   assert.equal(game.run('state.catChallenge.complete'), false);
@@ -422,7 +423,7 @@ for (const fps of [30, 60, 120]) {
     for(const job of state.furnitureRestoration.jobs)job.restored=true;
     state.girls.legoStage='out';for(const block of state.girls.lego)block.tidy=true;
     for(const girl of state.girls.girls)girl.roomItemsRemaining=0;
-    state.family.hoover.mode='finished';checkCompletion();`);
+    state.family.hoover.mode='finished';state.cottageCheese.phase='clean';checkCompletion();`);
   assert.equal(game.run('state.status'), 'success', 'Pressure-free victory does not require optional cat collection.');
   assert.equal(storage.get('kisses-story-plan-v1'), '{"independent":"saved writing"}');
   game.key('r', { shiftKey: true }); game.keyUp('r');

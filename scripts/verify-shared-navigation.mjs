@@ -20,7 +20,9 @@ for (const fps of [30, 60, 120]) {
     state.cats.cats.forEach(cat => { cat.activityTimer = 0; cat.outingChance = 1; });
     state.family.config.granny.arrivalSeconds = 0;
     state.family.config.grandpa.arrivalSeconds = 0;
-    state.family.config.endsOnGuestArrival = false;
+    // Exercise their real entry walk during this five-second navigation sample.
+    state.family.entryRemaining = 3;
+    state.family.config.endsOnGuestEntry = false;
     setLornaEnabled(true);
     state.debugTimerFrozen = false;
   }`);

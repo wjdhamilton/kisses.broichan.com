@@ -54,14 +54,14 @@ export const DEFAULT_STORY_CONTENT = freeze({ version: 1, tasks: [
   ]),
   task('hoover', 'Grandmaster Pa and the hoover', 'Help Grandmaster Pa hoover the rug, or carry on tidying.', [
     'When the Dyson starts, step inside its ring and watch for the bark cue.',
-    'Put away remaining clutter while Grandmaster Pa works. Grandma can keep the visitors talking once; find her helping Mistress in the kitchen.',
-    'Face Grandma in clear view and press B before the visitors enter to ask for her bounded delay. Near the nozzle, bark on the cue and step outside the ring to quicken Pa’s pass.',
+    'Put away remaining clutter while Grandmaster Pa works. Grandma is helping Mistress in the kitchen until the airport taxi arrives.',
+    'Near the nozzle, bark on the cue and step outside the ring to quicken Pa’s pass.',
   ]),
-  task('finish', 'Finish the house', 'Finish putting the house in order before the visitors arrive.', [
+  task('finish', 'Finish the house', 'Finish putting the house in order before Granny and Grandpa come inside.', [
     'Check the remaining tidy count and put away anything still left out.',
-    'Hidden items may need a sniff beneath furniture. Grandma can delay the visitors once.',
-    'Press C at highlighted furniture to sniff or crawl. Face Grandma in the kitchen and press B for her bounded delay. With pressure on, a tidy house still waits for the visitors.',
-  ], 'house', '[Placeholder: finish the remaining household clutter before Granny and Grandpa arrive.]',
+    'Once the airport taxi is here, face Grandma and press B or Triangle to send her to the entrance.',
+    'Move around the kitchen. Hold C or Square beside the cottage cheese and sauerkraut, then release when Broichan feels queasy.',
+  ], 'house', 'The airport taxi has pulled up. While Granny and Grandpa get their bags, Mistress knocks over a big pot of Master’s cottage cheese and sauerkraut. Lick up the spill before they come inside! Grandma can keep them talking.',
   '[Placeholder: the house is ready. Mistress and Broichan celebrate with kisses.]'),
 ] });
 

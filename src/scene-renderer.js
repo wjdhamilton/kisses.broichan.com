@@ -1,3 +1,4 @@
+import { drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=1';
 import { drawRugDirt } from './hoover-rug.js?v=1';
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
   drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=20-controller';
@@ -13,8 +14,8 @@ import { isJamesWatchingBedrooms } from './james-recruitment.js?v=36-character-f
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=50-julia-lego-seat";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
-import { drawFamily } from "./family-renderer.js?v=9-circle-bark";
-import { drawLornaHousehold } from "./lorna-household.js?v=4-f05-collision";
+import { drawFamily } from "./family-renderer.js?v=10-entrance";
+import { drawLornaHousehold } from "./lorna-household.js?v=5-kitchen-spill";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=3-character-fart";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
 
@@ -641,6 +642,8 @@ export function createSceneRenderer(runtime) {
     }
 
     context.restore();
+    if (state.cottageCheese?.phase === 'spilled') drawCheeseMouthful(context, state.cottageCheese,
+      player, broichanAnchors(player, pose, state.animationTime).mouth);
     drawStunStars(player);
     if (pose.kind === 'hoover-attack' && (pose.mouthOpen > 0.2 || pose.headReach > 0.2)) {
       context.fillStyle = '#ffe5b5'; context.font = '900 14px system-ui, sans-serif'; context.textAlign = 'center';
@@ -699,7 +702,7 @@ export function createSceneRenderer(runtime) {
     context.fillText(state.status === "success"
       ? scenario === "james" ? "EVERYTHING PUT AWAY" : scenario === "girls" ? "LEGO TIDIED"
         : scenario === 'cats' ? 'ALL CATS HELPED' : "HOUSE READY"
-      : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
+      : state.family?.guestPhase === 'inside' ? 'GRANNY AND GRANDPA CAME INSIDE' : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
     context.fillStyle = "#f0f5f9";
     context.font = "500 15px system-ui, sans-serif";
     context.fillText("Press Shift+R or Restart to try again.", metrics.width / 2, metrics.height / 2 + 18);
@@ -727,6 +730,7 @@ export function createSceneRenderer(runtime) {
       return;
     }
     drawStaticEntities();
+    drawKitchenSpill(context, state.cottageCheese, state.lorna);
     if (state.legoChapter) drawStiltonHamper(context, { ...state.legoChapter.hamper,
       discovered: state.legoChapter.discovered,
       active: ['find', 'retry'].includes(state.legoChapter.phase), time: state.animationTime });
@@ -752,7 +756,7 @@ export function createSceneRenderer(runtime) {
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
     if (state.cats) drawCats(context, { system: state.cats, time: state.animationTime,
       furnitureItems: [...furniture, ...fixedFixtures] });
-    if (state.lorna) drawLornaHousehold(context, { lorna: state.lorna, time: state.animationTime });
+    if (state.lorna) drawLornaHousehold(context, { lorna: state.lorna, time: state.animationTime, spill: state.cottageCheese });
     if (state.family) drawFamily(context, { family: state.family, time: state.animationTime, items: state.looseItems,
       controller: runtime.controllerActive,
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });

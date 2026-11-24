@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { gameHarness } from './lib/game-harness.mjs';
+import { gameHarness, addInspectionProp } from './lib/game-harness.mjs';
 import { chooseStilton, steerStilton } from './lib/stilton-flight.mjs';
 import { gasTouchesGirl } from '../src/girls-encounter.js';
 import { LEGO_STILTON_STORY_CONTENT } from '../src/lego-stilton-story.js';
@@ -241,8 +241,10 @@ for (const fps of [30, 60, 120]) {
   game.run("state.story.hintLevels['lego-find']=2");
   assert.equal(game.run('currentStoryGuidance().hint'), expectedFindHints[2],
     'The search hint separates revealing the scent from steering.');
+  // Give him a load whose storage marker is away from the route to the hamper.
+  addInspectionProp(game.run, 'loose-hand-towel');
   const carried = game.run(`(()=>{
-    const item=state.looseItems.find(item=>item.state==='loose'&&!item.ownerId);
+    const item=state.looseItems.find(item=>item.id==='loose-hand-towel');
     if(!item||!claimItem(state.player,item,'player'))throw new Error('The scent needs a real carried-item fixture');
     return item.id;
   })()`);
