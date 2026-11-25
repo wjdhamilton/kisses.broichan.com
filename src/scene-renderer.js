@@ -19,6 +19,7 @@ import { drawFamily } from "./family-renderer.js?v=10-entrance";
 import { drawLornaHousehold } from "./lorna-household.js?v=8-kitchen-speech";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=3-character-fart";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
+import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=2-flush-oak';
 
 const MATERIALS = {
   carpet: "#a9a7a2",
@@ -97,7 +98,10 @@ export function createSceneRenderer(runtime) {
     context.restore();
   }
 
+  let floorSurfaces;
   function drawFloor(zone) {
+    if (floorSurfaces === undefined) floorSurfaces = createFloorSurfaceRenderer(context, runtime.layers.architecture);
+    if (floorSurfaces?.draw(zone)) return;
     context.fillStyle = MATERIALS[zone.material] || "#7f8992";
     context.fillRect(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height);
     context.fillStyle = "rgba(255,255,255,0.05)";
@@ -720,6 +724,7 @@ export function createSceneRenderer(runtime) {
     withWorldTransform(metrics, view);
     for (const zone of layers.architecture.floorZones) drawFloor(zone);
     for (const transition of layers.architecture.floorTransitions) drawFloor(transition);
+    floorSurfaces?.drawLibraryTrim();
     drawWalls();
     drawWindowsAndDoors();
     if (editingFurniture) {
