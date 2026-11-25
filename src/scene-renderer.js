@@ -20,7 +20,7 @@ import { drawLornaHousehold } from "./lorna-household.js?v=8-kitchen-speech";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=4-softer-seams";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
 import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=6-master-bath';
-import { createHouseFinishes } from './house-finishes.js?v=6-christmas-tree';
+import { createHouseFinishes } from './house-finishes.js?v=7-stool-grey';
 
 const MATERIALS = {
   carpet: "#a9a7a2",

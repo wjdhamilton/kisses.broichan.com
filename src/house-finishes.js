@@ -67,7 +67,7 @@ const ITEMS = {
   'boot-lobby-shoe-shelf': { tone: '#4c4b43', detail: 'woodEdge', edge: '#333734' },
 };
 const DINING_CHAIR = { ...WALNUT, detail: 'diningSeat' };
-const KITCHEN_STOOL = { tone: '#343431', detail: 'stool', edge: '#342b22', cornerRadius: 2 };
+const KITCHEN_STOOL = { tone: '#525457', detail: 'stool', edge: '#424447', cornerRadius: 2 };
 
 function finishFor(item) {
   if (item.id.startsWith('dining-chair-')) return DINING_CHAIR;
@@ -247,7 +247,7 @@ export function createHouseFinishes(context) {
       for (const fraction of [.33, .66]) rect('#6c583b', 1, h * fraction, w - 2, 1.7);
       rect('#d4b782', 1, 1, w - 2, 1.5);
     } else if (finish.detail === 'stool') {
-      // Both rows face the island; dark folded upholstery sits above the oak frame.
+      // Both rows face the island, with grey upholstery over the oak frame.
       if (item.id.startsWith('kitchen-stool-east-')) {
         context.translate(w, 0);
         context.rotate(Math.PI / 2);
@@ -256,9 +256,9 @@ export function createHouseFinishes(context) {
       const seatSize = Math.min(w * .88, h * .80);
       const seatLeft = (w - seatSize) / 2, seatTop = h * .15;
       rounded('#a57d4d', w * .13, h * .29, w * .74, h * .69, 1.4);
-      rounded('#464641', seatLeft, seatTop, seatSize, seatSize, 2);
-      rounded('#242522', w * .08, h * .035, w * .84, h * .21, 1.4);
-      rounded('#62625a', seatLeft + seatSize * .12, h * .26, seatSize * .76, .8, .4);
+      rounded('#626468', seatLeft, seatTop, seatSize, seatSize, 2);
+      rounded('#555657', w * .08, h * .035, w * .84, h * .21, 1.4);
+      rounded('#7b7e81', seatLeft + seatSize * .12, h * .26, seatSize * .76, .8, .4);
     } else if (finish.detail === 'metal' || finish.detail === 'upholstered') {
       const inset = trim * .14;
       rounded('rgba(225,223,204,.13)', inset, inset, w - inset * 2, h - inset * 2, trim * .26);
