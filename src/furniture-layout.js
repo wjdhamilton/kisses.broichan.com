@@ -177,13 +177,13 @@ export const FIXED_FURNITURE = [
     "kind": "sideboard",
     "rect": {
       "x": 843.3333333333334,
-      "y": 1646.6666666666667,
+      "y": 1627,
       "width": 35.25,
       "height": 120
     },
     "collides": true,
     "planId": "F39",
-    "placementNote": "Wall-fit review: west edge against living-dining-divider; dimensions retained."
+    "placementNote": "Against the divider inside the dining alcove; dimensions retained."
   },
   {
     "id": "dining-cupboard-door",
@@ -394,12 +394,12 @@ export const FIXED_FURNITURE = [
     "kind": "storage",
     "rect": {
       "x": 843.3333333333334,
-      "y": 1776.6666666666667,
+      "y": 1757,
       "width": 28.5,
       "height": 60
     },
     "collides": true,
-    "placementNote": "Wall-fit review: west edge against living-dining-divider; dimensions retained."
+    "placementNote": "Against the divider inside the dining alcove; dimensions retained."
   }
 ];
 export const MOVABLE_FURNITURE = [

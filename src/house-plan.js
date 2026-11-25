@@ -39,6 +39,11 @@ const passage = (id, x,y,w,h) => ({ id, label:id.replaceAll('-', ' '), rect:r(x,
 const livingEastWindowX = 518;
 const livingEastWindowWidth = 217 * SOURCE_PIXELS_PER_METRE / 100;
 const livingWestWindowEnd = livingEastWindowX - 67.7 * SOURCE_PIXELS_PER_METRE / 100;
+// Photo 04 shows the dining alcove framed by returns about as deep as F39.
+const livingDiningX = 615;
+const diningReturnX = livingDiningX + WALL_THICKNESS_SOURCE;
+const diningReturnProjection = 48 * SOURCE_PIXELS_PER_METRE / 100;
+const livingDiningPassageDepth = WALL_THICKNESS_SOURCE + diningReturnProjection;
 
 export const HOUSE_ARCHITECTURE = {
   floorZones: [
@@ -103,7 +108,9 @@ export const HOUSE_ARCHITECTURE = {
     wall('main-north',395,940,802,7),
     wall('main-south-west',410,1173,534,7),
     // Plan-labelled clear passages: 120 cm north and 87 cm south.
-    wall('living-dining-divider',615,1001,11,132.85),
+    wall('living-dining-divider',livingDiningX,1001,11,132.85),
+    wall('living-dining-north-return',diningReturnX,1001,diningReturnProjection,WALL_THICKNESS_SOURCE),
+    wall('living-dining-south-return',diningReturnX,1133.85-WALL_THICKNESS_SOURCE,diningReturnProjection,WALL_THICKNESS_SOURCE),
     // Counter outlines on the architectural drawing are furniture, not thick walls.
     wall('dining-kitchen-divider',780,1001,8,172),
     // The west bathroom wall continues north beyond the bathroom doorway,
@@ -166,8 +173,8 @@ export const HOUSE_ARCHITECTURE = {
   passages: [
     passage('reading-living-north-passage',357.635,947,13.365,51.3),
     passage('reading-living-south-passage',357.635,1090.5,13.365,63.9),
-    passage('living-dining-north-gap',615,947,11,54),
-    passage('living-dining-south-lane',615,1133.85,11,39.15),
+    passage('living-dining-north-gap',livingDiningX,947,livingDiningPassageDepth,54),
+    passage('living-dining-south-lane',livingDiningX,1133.85,livingDiningPassageDepth,39.15),
     passage('dining-kitchen-north-gap',780,947,8,54),
     passage('kitchen-service-north-gap',979,947,7,54),
   ],

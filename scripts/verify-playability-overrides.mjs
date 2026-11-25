@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {LEVEL_DATA as d} from '../src/level-data.js';
+import {DEFAULT_LEVEL_DATA} from '../src/furniture-defaults.js';
 import {UNITS_PER_CM as u,FURNITURE_MEASUREMENTS_CM} from '../src/furniture-measurements.js';
 import {entityCollider,circleTouchesSolid} from '../src/collision-geometry.js';
 import {furnitureWithPlayabilityOverrides,FURNITURE_PLAYABILITY_OVERRIDES} from '../src/playability-overrides.js';
@@ -134,6 +135,20 @@ for(const id of ['living-dining-north-gap','dining-kitchen-north-gap','kitchen-s
 }
 const southPassage=d.layers.architecture.passages.find(p=>p.id==='living-dining-south-lane').rect;
 assert.ok(Math.abs(southPassage.height/u-87)<1e-8);
+const diningDivider=d.layers.architecture.wallSegments.find(w=>w.id==='living-dining-divider').rect;
+const northPassage=d.layers.architecture.passages.find(p=>p.id==='living-dining-north-gap').rect;
+for (const [end, opening] of [['north', northPassage], ['south', southPassage]]) {
+ const jamb=d.layers.architecture.wallSegments.find(w=>w.id===`living-dining-${end}-return`).rect;
+ near(jamb.x,diningDivider.x+diningDivider.width,`The ${end} return projects from the dining face.`);
+ near(jamb.x+jamb.width,opening.x+opening.width,`The ${end} passage crosses the full return depth.`);
+ near(end==='north'?jamb.y:jamb.y+jamb.height,end==='north'?opening.y+opening.height:opening.y,
+  `The ${end} return stops at the clear opening.`);
+ for (const {layers} of [d, DEFAULT_LEVEL_DATA]) {
+  for (const item of layers.fixedFixtures.filter(item=>['F39','F70'].includes(item.planId))) {
+   assert.ok(!overlaps(jamb,item.rect),`${item.planId} clears the ${end} return.`);
+  }
+ }
+}
 const wallReview=JSON.parse(readFileSync(new URL('./fixtures/furniture-wall-attachments.json',import.meta.url)));
 for(const {id,targetId,side,fixture} of wallReview.anchors){
  const e=get(id),r=e.rect||e.circle,t=fixture?get(targetId).rect:d.layers.architecture.wallSegments.find(w=>w.id===targetId).rect;
