@@ -3,6 +3,7 @@ import { canJamesSeeReveal } from '../src/james-recruitment.js';
 import { createCatChallenge, reactLucyToCatChallengeReveal } from '../src/cat-challenge.js';
 import { createFamily, canPaSeeReveal, reactGrandmaToReveal } from '../src/family-system.js';
 import { REVEAL_TIME } from '../src/broichan-actions.js';
+import { bumtacheLightHitsCircle } from '../src/bumtache-light.js';
 import { gameHarness } from './lib/game-harness.mjs';
 
 const radians = degrees => degrees * Math.PI / 180;
@@ -105,4 +106,41 @@ for (const fps of [30, 60, 120]) for (const name of Object.keys(routes)) {
   }
 }
 
-console.log('Bum-tache target angles PASS: any audience-facing angle in eight beam headings, reclining James, shared James/Lucy/Pa/Grandma attention, aim/range/wall/crawl gates and real B reveal timing/ownership at 30/60/120 fps.');
+// Reproduce rear approaches on the applied house layout, with furniture solids.
+for (const fps of [30, 60, 120]) {
+  const sofa = await gameHarness('?stage=furniture');
+  sofa.run(`{
+    const { james, player } = state;
+    Object.assign(player, { x: james.x + 22, y: james.y - 50, facing: { x: 0, y: 1 } });
+  }`);
+  assert.equal(sofa.run('canStandAt(state.player.x, state.player.y, state.player.radius)'), true);
+  sofa.key('b');
+  const { bum, bumDirection, master, head } = sofa.json(`({
+    ...broichanAnchors(state.player, actionPose({ ...state.player.action, elapsed: ${REVEAL_TIME} }), state.animationTime),
+    master: state.james, head: { x: state.james.x, y: state.james.y + 7 }
+  })`);
+  assert.ok(bumtacheLightHitsCircle(bum, bumDirection, master, 12));
+  assert.equal(bumtacheLightHitsCircle(bum, bumDirection, head, 8), false, 'Master’s torso is lit from behind the sofa.');
+  sofa.advance(.30, fps); sofa.keyUp('b');
+  assert.equal(sofa.run('state.james.recruitmentCount'), 1, `A rear flash reaches Master on the sofa at ${fps} fps.`);
+
+  const library = await gameHarness('?stage=stealth');
+  library.run(`{
+    const lucy = state.girls.girls.find(girl => girl.id === 'lucy');
+    const chair = state.girls.config.seats.lucy.find(seat => seat.furnitureId === 'reading-chair');
+    const approach = chair.approaches[0];
+    const dx = chair.point.x - approach.x, dy = chair.point.y - approach.y;
+    const length = Math.hypot(dx, dy);
+    const facing = { x: dx / length, y: dy / length };
+    Object.assign(lucy, chair.point, { facing, mode: 'seated-on-furniture', seat: { ...chair, approach, remaining: 2 } });
+    Object.assign(state.player, approach, { facing });
+    state.catChallenge.available = true;
+  }`);
+  assert.equal(library.run('canStandAt(state.player.x, state.player.y, state.player.radius)'), true);
+  library.key('b');
+  for (let frame = 0; frame < Math.ceil(REVEAL_TIME * fps); frame++) library.run(`updatePlayer(${1 / fps})`);
+  library.keyUp('b');
+  assert.equal(library.run('state.catChallenge.recruitmentCount'), 1, `A rear flash reaches seated Lucy at ${fps} fps.`);
+}
+
+console.log('Bum-tache target angles PASS: any facing, rear approaches to the sofa and Reading Room chair, aim/range/wall/crawl gates and real reveal timing at 30/60/120 fps.');

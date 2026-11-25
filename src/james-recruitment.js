@@ -1,5 +1,5 @@
 import { circleTouchesSolid, localPoint } from "./collision-geometry.js?v=2-prepared-colliders";
-import { BUMTACHE_LIGHT, bumtacheLightHitsCircle } from "./bumtache-light.js?v=3-any-target-angle";
+import { BUMTACHE_LIGHT, bumtacheLightReachesActor } from "./bumtache-light.js?v=4-target-body";
 import { isSightBlocked } from "./visibility.js?v=1";
 import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=4-target-contact";
 import { isRoutePending, routePoints } from "./navigation-result.js?v=1";
@@ -411,14 +411,9 @@ function phoneRemark(james) {
 
 export function canJamesSeeReveal(james, { origin, direction, player, solids = [] }) {
   if (!james || !origin || !direction || player?.crawlSpaceId) return false;
-  const head = jamesHeadPosition(james);
-  if (!bumtacheLightHitsCircle(origin, direction, head, 8)) return false;
-  const sofaId = james.onSofaPhone ? sofaPose(james)?.sofaId
+  const seatId = james.onSofaPhone ? sofaPose(james)?.sofaId
     : james.mode === "lounging" ? james.config.lyingOnSolidId : null;
-  const visibleSolids = sofaId
-    ? solids.filter((solid) => solid.id !== sofaId)
-    : solids;
-  return !isSightBlocked(origin, head, visibleSolids);
+  return bumtacheLightReachesActor(james, jamesHeadPosition(james), { origin, direction, solids, seatId });
 }
 
 export function jamesHeadPosition(james) {
