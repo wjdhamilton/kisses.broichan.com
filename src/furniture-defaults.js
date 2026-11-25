@@ -1,7 +1,7 @@
 // Exact accepted browser export supplied 24 November 2026.
 // Keep layouts/accepted-furniture.json as the exact portable handoff.
-import { LEVEL_DATA } from './level-data.js?v=130-master-bath';
-import { parsePlacementDocument, applyFurniturePlacements } from './furniture-placements.js?v=117-master-bath';
+import { LEVEL_DATA } from './level-data.js?v=131-christmas-tree';
+import { parsePlacementDocument, applyFurniturePlacements } from './furniture-placements.js?v=118-christmas-tree';
 
 export const DEFAULT_PLACEMENT_DOCUMENT = {
   "format": "kisses-furniture-placements",

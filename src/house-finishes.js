@@ -1,4 +1,4 @@
-// Paint recipes for the photographed furniture. Stable IDs keep the finishes
+// Paint recipes for furniture and decorations. Stable IDs keep the finishes
 // on their pieces when the editor moves, resizes, or rotates them.
 const WORKTOP = { tone: '#d4d1cb', texture: 'stone', detail: 'worktop', edge: '#625e57' };
 const PALE_WOOD = { tone: '#b9a99a', texture: 'grain', detail: 'cabinet', edge: '#60574f' };
@@ -333,5 +333,46 @@ export function createHouseFinishes(context) {
     rect('#d0c4b4', front + 2.9, y + height * .53, depth - 4.9, 1);
   }
 
-  return { finishFor, drawItem, drawWall, drawMasterEnsuiteLedge };
+  function drawChristmasTree({ circle: { x, y, radius }, rotationDegrees = 0 }) {
+    context.save();
+    context.translate(x, y);
+    context.rotate(rotationDegrees * Math.PI / 180);
+    context.scale(radius, radius);
+
+    // Three tiers of branches viewed from above, with the topper at the centre.
+    for (const [reach, tips, turn, color] of [
+      [1, 13, .13, '#253d30'], [.82, 11, .37, '#325740'], [.60, 9, .16, '#456b4c'],
+    ]) {
+      context.beginPath();
+      for (let point = 0; point < tips * 2; point++) {
+        const angle = turn + point * Math.PI / tips;
+        const length = reach * (point % 2 ? .69 : .89 + .10 * Math.cos(point * 2));
+        context.lineTo(Math.cos(angle) * length, Math.sin(angle) * length);
+      }
+      context.closePath();
+      context.fillStyle = color;
+      context.fill();
+    }
+    for (const [bx, by, color] of [
+      [-.62, -.17, '#bd6557'], [-.24, -.61, '#e1be75'], [.37, -.53, '#bd6557'],
+      [.61, -.08, '#e1be75'], [.42, .38, '#bd6557'], [.03, .72, '#e1be75'], [-.43, .43, '#e1be75'],
+    ]) {
+      context.beginPath();
+      context.arc(bx, by, .065, 0, Math.PI * 2);
+      context.fillStyle = color;
+      context.fill();
+    }
+    context.beginPath();
+    for (let point = 0; point < 10; point++) {
+      const angle = point * Math.PI / 5 - Math.PI / 2;
+      const length = point % 2 ? .095 : .22;
+      context.lineTo(Math.cos(angle) * length, Math.sin(angle) * length);
+    }
+    context.closePath();
+    context.fillStyle = '#f1d28b';
+    context.fill();
+    context.restore();
+  }
+
+  return { finishFor, drawItem, drawWall, drawMasterEnsuiteLedge, drawChristmasTree };
 }

@@ -11,7 +11,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function furnitureCatalogue(level) {
   return [...level.layers.fixedFixtures, ...level.layers.furniture]
-    .filter(item => (item.planId || ['sink', 'toilet', 'bath', 'shower', 'shower-screen'].includes(item.kind)) && item.visible !== false);
+    .filter(item => (item.planId || ['sink', 'toilet', 'bath', 'shower', 'shower-screen', 'christmas-tree'].includes(item.kind))
+      && item.visible !== false);
 }
 
 export function canRotateFurniture(item) {

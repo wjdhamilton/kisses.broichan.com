@@ -1,4 +1,4 @@
-// Stable instance IDs F01-F73. Supplied centimetre sizes and identical groups
+// Stable instance IDs F01-F73 and decorations. Supplied centimetre sizes and identical groups
 // are resolved by furniture-measurements.js; blank sizes remain unchanged except
 // the explicitly requested fitted-run corrections recorded in FURNITURE_AUDIT.md.
 // Placements follow the old greybox plus Master's additions and later corrections;
@@ -760,6 +760,13 @@ export const MOVABLE_FURNITURE = [
     "collides": false,
     "namedLocation": true,
     "planId": "F38"
+  },
+  {
+    "id": "living-christmas-tree",
+    "label": "Christmas tree",
+    "kind": "christmas-tree",
+    "circle": { "x": 517, "y": 1872, "radius": 21 },
+    "collides": false
   },
   {
     "id": "dining-chair-west-north",

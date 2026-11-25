@@ -29,7 +29,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [x] Use James and Lorna in adult dialogue and Master and Mistress in Broichan’s perspective. Display story dialogue according to its speaker — implemented 19 November 2026.
 - [x] Use Dad and Mum in the girls’ dialogue — implemented 19 November 2026.
 
-- [ ] Add a Christmas tree for the game’s Christmas setting. Decide its placement and appearance.
+- [x] Add an editable Christmas tree in the southwest corner of the living room — implemented 25 November 2026.
 
 - [x] Implement approved living-room Task 1 as explicit major/subtask gameplay events, preserving the Master prologue, real refusal → rug storage → fresh B → actual furniture work, authored Task 1 copy, empty sequences, current-subtask hints and rug-and-furniture completion before the existing Lego transition. Early storage preserves work/ownership and skips obsolete requests; panels/skip/replay/editor cannot grant progress. Use two configurable shared phone reminders after repairs 2 and 4, retaining the focused QA contracts and independent saved writing — implemented 15 November 2026 on `codex/living-room-story-flow`.
 - [ ] Clarify the first stage’s objective in the opening guidance. The whole Living Wing needs tidied. Only Master can right overturned furniture, and Broichan can pick up all the loose items. Finish the stage once all overturned furniture in the Living Wing is righted and all its loose items are put away. Recorded 23 November 2026.

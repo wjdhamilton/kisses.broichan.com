@@ -1,5 +1,5 @@
 import { HOUSE_ARCHITECTURE, SANITARY_FIXTURES, SHOWER_SCREENS, planRect, planPoint } from './house-plan.js?v=127-master-bath';
-import { FIXED_FURNITURE, MOVABLE_FURNITURE } from './furniture-layout.js?v=3-linen-cupboard';
+import { FIXED_FURNITURE, MOVABLE_FURNITURE } from './furniture-layout.js?v=4-christmas-tree';
 import { bedroomDeskFurniture, bedroomDeskZones } from './bedroom-desks.js?v=2-character-fart';
 import { withMeasuredFurnitureSize } from './furniture-measurements.js?v=1-character-fart';
 

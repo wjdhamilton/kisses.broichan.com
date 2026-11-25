@@ -20,7 +20,7 @@ import { drawLornaHousehold } from "./lorna-household.js?v=8-kitchen-speech";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=4-softer-seams";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
 import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=6-master-bath';
-import { createHouseFinishes } from './house-finishes.js?v=5-kitchen-stools';
+import { createHouseFinishes } from './house-finishes.js?v=6-christmas-tree';
 
 const MATERIALS = {
   carpet: "#a9a7a2",
@@ -114,6 +114,10 @@ export function createSceneRenderer(runtime) {
   }
 
   function drawFinishedShape(item, color) {
+    if (item.kind === 'christmas-tree') {
+      houseFinishes.drawChristmasTree(item);
+      return;
+    }
     const finish = houseFinishes.finishFor(item);
     fillRectShape(item, finish?.tone ?? color, finish?.edge ?? '#394652', 2, finish);
   }
