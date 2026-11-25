@@ -81,6 +81,18 @@ for (const fps of [30, 60, 120]) {
   bedroom.keyUp('d');
   const atDoor = bedroom.run('state.player.x');
   assert.ok(atDoor >= doorEdge - 4 && atDoor <= doorEdge + 1e-6, `The linen door stops Broichan at ${fps} fps`);
+
+  const bathEdge = bedroom.run(`(() => {
+    const bath = fixturesById.get('master-ensuite-bath').rect;
+    const contactY = bath.y - state.player.radius;
+    Object.assign(state.player, { x: bath.x + bath.width / 2, y: contactY - 30, velocity: { x: 0, y: 0 } });
+    return contactY;
+  })()`);
+  bedroom.key('s');
+  bedroom.advance(1, fps);
+  bedroom.keyUp('s');
+  const atBath = bedroom.run('state.player.y');
+  assert.ok(atBath >= bathEdge - 4 && atBath <= bathEdge + 1e-6, `The bath stops Broichan at ${fps} fps`);
 }
 
 const sofa=LEVEL_DATA.layers.concealmentZones.find(zone=>zone.id==='living-grey-sofa-under');

@@ -1,4 +1,4 @@
-import { HOUSE_ARCHITECTURE, SANITARY_FIXTURES, SHOWER_SCREENS, planRect, planPoint } from './house-plan.js?v=126-closed-linen-cupboard';
+import { HOUSE_ARCHITECTURE, SANITARY_FIXTURES, SHOWER_SCREENS, planRect, planPoint } from './house-plan.js?v=127-master-bath';
 import { FIXED_FURNITURE, MOVABLE_FURNITURE } from './furniture-layout.js?v=3-linen-cupboard';
 import { bedroomDeskFurniture, bedroomDeskZones } from './bedroom-desks.js?v=2-character-fart';
 import { withMeasuredFurnitureSize } from './furniture-measurements.js?v=1-character-fart';
@@ -33,7 +33,7 @@ const bridges=internalOpenings.map(d=>({id:d.id+'-bridge',rect:{x:d.rect.x-30,y:
 
 export const LEVEL_DATA = {
  id:'house-greybox-01',name:'Kisses — House Greybox',
- sourceReference:'floor_plan.pdf — L(2-)003 revision G; master shower, girls doors, main bathroom and kitchen exceptions confirmed by Master; complete furniture worksheet F01-F71; F72 kitchen cupboards and F73 hob worktop from later browser corrections',
+ sourceReference:'floor_plan.pdf — L(2-)003 revision G; master bath and shower, girls doors, main bathroom and kitchen exceptions confirmed by Master; complete furniture worksheet F01-F71; F72 kitchen cupboards and F73 hob worktop from later browser corrections',
  sourceSha256:'503d867967d34f01472149e116b7f9f49f84a234e1c74608fc5558bd48e920c3',
  world:{width:1920,height:2010},
  layers:{

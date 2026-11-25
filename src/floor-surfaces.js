@@ -28,7 +28,7 @@ const UTILITY_TILE = { width: 37, columns: 4, rows: 4, joint: '#82817a',
   colours: ['#696b65', '#716f65', '#74736b', '#6b6d66', '#777568'] };
 const MASTER_TILE = { width: 44, columns: 5, rows: 4, joint: '#b9afa1',
   colours: ['#e1d9cc', '#e7ded0', '#e4dcd0', '#e9e0d2', '#ddd5c8'] };
-const MASTER_WET_FLOORS = new Set(['master-ensuite', 'master-shower', 'master-shower-access-floor']);
+const MASTER_WET_FLOORS = new Set(['master-ensuite', 'master-bath-bay']);
 const LINEN_OAK_FLOORS = new Set(['master-store', 'master-store-door-floor-infill', 'master-store-threshold']);
 
 const wrap = (value, period) => (value % period + period) % period;

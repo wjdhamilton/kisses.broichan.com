@@ -53,6 +53,7 @@ const ITEMS = {
   'master-ensuite-basin': { tone: '#eee9de', edge: '#81796d' },
   'master-ensuite-toilet': { tone: '#e5ded1', edge: '#8f8374' },
   'master-ensuite-shower': { tone: '#eee9df', edge: '#9a9386' },
+  'master-ensuite-bath': { tone: '#d6c9b8', edge: '#8f8374' },
   'elizabeth-bunk': { ...WHITE_WOOD, detail: 'bed', bedding: '#b3a59e', pillow: '#ddd3c8', turn: 3, ladder: true },
   'julia-bunk': { ...WHITE_WOOD, detail: 'bed', bedding: '#a8ada4', pillow: '#d9d8cb', turn: 1, ladder: true },
   'lucy-daybed': { ...WHITE_WOOD, detail: 'bed', bedding: '#baa59f', pillow: '#dfd3c7', turn: 1 },
@@ -317,8 +318,18 @@ export function createHouseFinishes(context) {
       if (y < r.y + r.height) rect('#87aa9b', r.x + r.width - 4, y, 4, r.y + r.height - y);
     }
     if (id === 'master-store-ensuite') rect('#cabfb0', r.x + r.width - 3, r.y, 3, r.height);
-    if (id === 'master-shower-south') rect('#cabfb0', r.x, r.y, r.width, 3);
+    if (id === 'master-bath-south') rect('#cabfb0', r.x, r.y, r.width, 3);
   }
 
-  return { finishFor, drawItem, drawWall };
+  function drawMasterEnsuiteLedge({ x, y, width, height }) {
+    // MES-3 shows the tiled ledge on the fixture wall, below the mirror.
+    const depth = 13, front = x + width - depth;
+    rect('#e9e0d1', front, y, depth, height);
+    rect('#a89b8b', front, y, 1.6, height);
+    rect('#f5ede0', front + 1.6, y, 1.3, height);
+    rect('#afb9b5', x + width - 2, y, 2, height);
+    rect('#d0c4b4', front + 2.9, y + height * .53, depth - 4.9, 1);
+  }
+
+  return { finishFor, drawItem, drawWall, drawMasterEnsuiteLedge };
 }

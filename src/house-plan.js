@@ -45,7 +45,7 @@ export const HOUSE_ARCHITECTURE = {
     floor('master-bedroom','MASTER BEDROOM','carpet',164,84,224,209),
     floor('master-store','MASTER STORE','carpet',224,299,42,60),
     floor('master-ensuite','MASTER EN-SUITE','bathroom-tile',272,299,116,60),
-    floor('master-shower','MASTER SHOWER','bathroom-tile',310,359,78,50),
+    floor('master-bath-bay','MASTER BATH BAY','bathroom-tile',310,359,78,50),
     floor('bedroom-corridor','BEDROOM CORRIDOR','oak',164,293,54,648),
     floor('elizabeth-bedroom',"ELIZABETH'S BEDROOM",'carpet',225,443,163,123),
     floor('elizabeth-ensuite',"ELIZABETH'S EN-SUITE",'bathroom-tile',225,369,79,68),
@@ -70,8 +70,7 @@ export const HOUSE_ARCHITECTURE = {
     wall('master-store-ensuite',266,299,6,60),
     wall('master-fixture-south',218,359,92,10),
     wall('elizabeth-ensuite-east',304,369,6,74),
-    // Master confirmed the unlabelled bay is the master bathroom shower.
-    wall('master-shower-south',310,409,78,7),
+    wall('master-bath-south',310,409,78,7),
     wall('elizabeth-corridor-north',218,369,7,89.6),
     wall('elizabeth-corridor-south',218,497.6,7,82.4),
     wall('elizabeth-ensuite-south',266,437,44,6),
@@ -165,7 +164,6 @@ export const HOUSE_ARCHITECTURE = {
   ],
   columns: [],
   passages: [
-    passage('master-shower-access',310,350,78,28),
     passage('reading-living-north-passage',357.635,947,13.365,51.3),
     passage('reading-living-south-passage',357.635,1090.5,13.365,63.9),
     passage('living-dining-north-gap',615,947,11,54),
@@ -224,15 +222,18 @@ HOUSE_ARCHITECTURE.floorTransitions = [
   {id:'elizabeth-cupboard-floor',material:'carpet',rect:r(310,416,78,28)},
   {id:'julia-cupboard-floor',material:'carpet',rect:r(309.3,703,78.7,27)},
   {id:'lucy-cupboard-floor',material:'carpet',rect:r(225,787,77.3,27)},
-  ...HOUSE_ARCHITECTURE.passages.map(a=>({id:a.id+'-floor',material:a.id==='master-shower-access'?'bathroom-tile':'brick',rect:a.rect})),
+  ...HOUSE_ARCHITECTURE.passages.map(a=>({id:a.id+'-floor',material:'brick',rect:a.rect})),
   ...HOUSE_ARCHITECTURE.doors.filter(a=>!a.exterior).map(a=>({id:a.id.replace(/-door$/,'-threshold'),material:a.id.includes('bathroom')||a.id.includes('utility')?'slate':a.id==='corridor-reading-door'?'oak':'carpet',rect:a.portal})),
 ];
 
 const fixture = (id,label,kind,x,y,w,h) => ({id,label,kind,rect:r(x,y,w,h),collides:true});
 export const SANITARY_FIXTURES = [
-  fixture('master-ensuite-shower','Master shower','shower',311,369,76,39),
+  // The west-wall orientation also keeps the original-layout option clear of the bath.
+  { ...fixture('master-ensuite-shower','Master shower','shower',263,310,59,39), rotationDegrees:90 },
   fixture('master-ensuite-toilet','Master toilet','toilet',352,305,33,16),
   fixture('master-ensuite-basin','Master basin','sink',364,334,20,23),
+  // MES-2 and MES-4 show the built-in bath spanning the south end of the bay.
+  fixture('master-ensuite-bath','Master bath','bath',310,376,78,33),
   fixture('elizabeth-ensuite-toilet','Elizabeth toilet','toilet',228,377,36,24),
   fixture('elizabeth-ensuite-basin','Elizabeth basin','sink',273,377,29,18),
   fixture('elizabeth-ensuite-shower','Elizabeth shower','shower',272,402,30,34),

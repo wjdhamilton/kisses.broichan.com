@@ -19,7 +19,7 @@ All dimensions supplied by Master are **centimetres**. There is one house-wide s
 - Rebuilt room boundaries, wall segments, internal and external openings, and house windows from the architectural plan. Kitchen counter outlines are not treated as thick structural walls.
 - Restored Elizabeth and Lucy's previous greybox corridor-door offsets. Julia's later browser marker overrides the earlier south-end position: her door is now centred on the west wall. The girls' en-suite doors remain separate.
 - Retraced the girls' toilet, basin and shower footprints and the Julia/Lucy interlocking partitions. Master confirmed that the main bathroom differs from the plan: its old greybox toilet, basin and east-wall shower arrangement is restored, with F64 inside the shower and F66 recessed in the south wall. The obsolete bath has been removed.
-- Master clarified that the unlabelled bay east of Elizabeth's en-suite is the **master shower**. It is connected to the master bathroom above.
+- The bay east of Elizabeth's en-suite holds the **master bath**, as shown in the November reference photos. The shower tray sits on the west side of the master en-suite.
 - Centred the master bed (F10) on the divider behind it (F08), correcting a 30 cm offset, and aligned the bedside tables (F11/F12) alongside it.
 - Rebuilt the library stair enclosure and its approaches. The stair flight depth is 90 cm; its enclosing guards are separate from the flight depth.
 - Updated collision, floor admission, storage approaches, hidden-item access, patrol/return routes, starts and Master's encounters to the corrected rooms.
@@ -31,7 +31,7 @@ F09, F14, F18 and F21 were old blocks whose dimensions did not fit the architect
 | ID | Treatment |
 | --- | --- |
 | F09 | Identifies the linen cupboard bay. Its shelves occupy the space, so the existing door is closed during play. |
-| F14 | Elizabeth's cupboards fit the bay below the master shower. |
+| F14 | Elizabeth's cupboards fit the bay below the master bath. |
 | F18 | Lower west cupboard bay, opening into Lucy's room. The earlier inventory incorrectly called it Julia's. |
 | F21 | Upper east cupboard bay, opening into Julia's room. The earlier inventory incorrectly called it Lucy's. |
 

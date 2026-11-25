@@ -14,7 +14,7 @@ const internalIds = [
   ...layers.architecture.doors.filter(door => !door.exterior && !door.closed).map(door => door.id),
   ...layers.architecture.passages.filter(passage => passage.traversable).map(passage => passage.id),
 ];
-assert.equal(internalIds.length, 18, 'Exercise every open internal passage and door in the accepted house.');
+assert.equal(internalIds.length, 17, 'Exercise every open internal passage and door in the accepted house.');
 
 function clearChain(points, radius, testSolids = solids, testFloors = floors) {
   const floorRadius = Math.min(radius, layers.collisionGeometry.playerRadius);

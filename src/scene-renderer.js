@@ -19,8 +19,8 @@ import { drawFamily } from "./family-renderer.js?v=10-entrance";
 import { drawLornaHousehold } from "./lorna-household.js?v=8-kitchen-speech";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=4-softer-seams";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
-import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=5-master-ensuite';
-import { createHouseFinishes } from './house-finishes.js?v=3-detail-photos';
+import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=6-master-bath';
+import { createHouseFinishes } from './house-finishes.js?v=4-master-bath';
 
 const MATERIALS = {
   carpet: "#a9a7a2",
@@ -271,8 +271,16 @@ export function createSceneRenderer(runtime) {
       line(w*.78,h*.35,w*.78,h*.65);
       line(w*.78,h/2,w*.65,h/2);
     } else if(fixture.kind==='bath') {
-      context.beginPath();context.roundRect(w*.07,h*.12,w*.86,h*.76,Math.min(w,h)*.28);context.fill();context.stroke();
-      oval(w*.13,h/2,2,2);
+      context.fillStyle='#beb09d';context.fillRect(0,0,w,h*.13);
+      context.fillStyle='#f5f0e8';context.strokeStyle='#a59a8a';
+      context.beginPath();context.roundRect(w*.025,h*.12,w*.95,h*.82,3);context.fill();context.stroke();
+      context.fillStyle='#dfd9cf';
+      context.beginPath();context.roundRect(w*.085,h*.23,w*.83,h*.59,Math.min(w,h)*.17);context.fill();context.stroke();
+      context.fillStyle='#ede8df';
+      context.beginPath();context.roundRect(w*.15,h*.34,w*.70,h*.40,Math.min(w,h)*.14);context.fill();
+      context.fillStyle='#b9afa0';oval(w*.19,h*.54,1.7,1.7);
+      context.strokeStyle='#94764c';context.lineWidth=2.1;
+      line(w*.05,h*.52,w*.14,h*.52);
     } else if(fixture.id==='master-ensuite-shower') {
       context.fillStyle='#f4efe5';
       context.fillRect(2,2,w-4,h-4);
@@ -333,6 +341,8 @@ export function createSceneRenderer(runtime) {
   }
 
   function drawStaticEntities(renderFurniture = runtime.furniture, renderFixtures = runtime.fixedFixtures) {
+    const ensuite = runtime.layers.architecture.floorZones.find(zone => zone.id === 'master-ensuite');
+    houseFinishes.drawMasterEnsuiteLedge(ensuite.rect);
     for (const item of renderFurniture.filter(item => item.kind === 'rug')) {
       drawFinishedShape(item, furnitureColor(item));
       if (item.id === 'living-rug' && !runtime.editingFurniture && runtime.state.family) {

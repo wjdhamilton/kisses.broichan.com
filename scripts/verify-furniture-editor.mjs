@@ -37,7 +37,7 @@ const storage = { getItem: key => memory.get(key), setItem: (key, value) => memo
 const store = createPlacementStore(LEVEL_DATA, storage);
 assert.deepEqual(applyFurniturePlacements(LEVEL_DATA, {}), LEVEL_DATA, 'No-op application must preserve every starting coordinate exactly');
 assert.equal(catalogue.filter(i => i.planId).length, 72, 'All F01–F73 except hidden F58 are selectable');
-assert.equal(catalogue.filter(i => !i.planId).length, 18, 'All sanitary fixtures and three shower screens are selectable');
+assert.equal(catalogue.filter(i => !i.planId).length, 19, 'All sanitary fixtures and three shower screens are selectable');
 assert.ok(catalogue.filter(i => !i.planId).every(i => placements.canRotateFurniture(i) && !placements.placementLocked(i)));
 assert.ok(!catalogue.some(item => item.planId === 'F58'));
 assert.deepEqual(furnitureDimensions(base('reading-keyboard')), { width: 133, depth: 23, measured: true });
