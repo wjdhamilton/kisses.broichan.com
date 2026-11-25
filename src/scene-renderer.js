@@ -20,7 +20,7 @@ import { drawLornaHousehold } from "./lorna-household.js?v=8-kitchen-speech";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=4-softer-seams";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
 import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=6-master-bath';
-import { createHouseFinishes } from './house-finishes.js?v=4-master-bath';
+import { createHouseFinishes } from './house-finishes.js?v=5-kitchen-stools';
 
 const MATERIALS = {
   carpet: "#a9a7a2",
@@ -62,6 +62,11 @@ export function createSceneRenderer(runtime) {
 
   function fillRectShape(shape, fill, stroke = null, lineWidth = 2, finish = null) {
     if (!shape.rect && !shape.circle && !shape.ellipse) return;
+    const curve = shape.circle ?? shape.ellipse;
+    const bounds = shape.rect ?? {
+      x: curve.x - (curve.radiusX ?? curve.radius), y: curve.y - (curve.radiusY ?? curve.radius),
+      width: 2 * (curve.radiusX ?? curve.radius), height: 2 * (curve.radiusY ?? curve.radius),
+    };
     context.save();
     if (shape.rotationDegrees) {
       const centerX = shape.rect ? shape.rect.x + shape.rect.width / 2 : (shape.circle ?? shape.ellipse).x;
@@ -85,6 +90,8 @@ export function createSceneRenderer(runtime) {
     } else if (shape.rect && shape.outline==='triangle') {
       const r=shape.rect;
       context.moveTo(r.x,r.y);context.lineTo(r.x+r.width,r.y);context.lineTo(r.x+r.width/2,r.y+r.height);context.closePath();
+    } else if (finish?.cornerRadius) {
+      context.roundRect(bounds.x, bounds.y, bounds.width, bounds.height, finish.cornerRadius);
     }
     else if (shape.rect) context.rect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
     else if (shape.circle) context.arc(shape.circle.x, shape.circle.y, shape.circle.radius, 0, Math.PI * 2);
@@ -101,12 +108,7 @@ export function createSceneRenderer(runtime) {
     }
     if (finish) {
       context.clip();
-      const outline = shape.circle ?? shape.ellipse;
-      const w = outline && (outline.radiusX ?? outline.radius) * 2;
-      const h = outline && (outline.radiusY ?? outline.radius) * 2;
-      houseFinishes.drawItem(shape, finish, shape.rect ?? {
-        x: outline.x - w / 2, y: outline.y - h / 2, width: w, height: h,
-      });
+      houseFinishes.drawItem(shape, finish, bounds);
     }
     context.restore();
   }

@@ -67,7 +67,7 @@ const ITEMS = {
   'boot-lobby-shoe-shelf': { tone: '#4c4b43', detail: 'woodEdge', edge: '#333734' },
 };
 const DINING_CHAIR = { ...WALNUT, detail: 'diningSeat' };
-const KITCHEN_STOOL = { tone: '#343431', detail: 'stool', edge: '#342b22' };
+const KITCHEN_STOOL = { tone: '#343431', detail: 'stool', edge: '#342b22', cornerRadius: 2 };
 
 function finishFor(item) {
   if (item.id.startsWith('dining-chair-')) return DINING_CHAIR;
@@ -253,10 +253,12 @@ export function createHouseFinishes(context) {
         context.rotate(Math.PI / 2);
         [w, h] = [h, w];
       }
-      rounded('#a57d4d', w * .18, h * .32, w * .64, h * .61, trim * .12);
-      rounded('#464641', w * .10, h * .22, w * .80, h * .62, trim * .14);
-      rounded('#242522', w * .12, h * .15, w * .76, h * .24, trim * .09);
-      rounded('#696961', w * .25, h * .40, w * .50, h * .06, .7);
+      const seatSize = Math.min(w * .88, h * .80);
+      const seatLeft = (w - seatSize) / 2, seatTop = h * .15;
+      rounded('#a57d4d', w * .13, h * .29, w * .74, h * .69, 1.4);
+      rounded('#464641', seatLeft, seatTop, seatSize, seatSize, 2);
+      rounded('#242522', w * .08, h * .035, w * .84, h * .21, 1.4);
+      rounded('#62625a', seatLeft + seatSize * .12, h * .26, seatSize * .76, .8, .4);
     } else if (finish.detail === 'metal' || finish.detail === 'upholstered') {
       const inset = trim * .14;
       rounded('rgba(225,223,204,.13)', inset, inset, w - inset * 2, h - inset * 2, trim * .26);
