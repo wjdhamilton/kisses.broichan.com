@@ -177,19 +177,42 @@ for (const fps of [30, 60, 120]) {
     const delivery=state.cottageCheese.delivery, room=delivery.kitchen;
     const bridge=layers.collisionGeometry.doorwayBridges.find(b=>b.id==='dining-kitchen-north-gap-bridge').rect;
     let previous=clonePoint(master), maxStep=0, clear=true, crossed=false;
+    let approachSteps=0, slowestStride=Infinity, reachingWithPot=false;
     const startedOutside=master.x < room.x;
     for(let i=0; i < 18*${fps} && delivery.phase!=='leave'; i++){
+      const approaching=delivery.phase==='carry' && delivery.stand &&
+        Math.hypot(master.x-delivery.stand.x,master.y-delivery.stand.y) <= KITCHEN_DELIVERY.setDownDistance;
+      const before=master.travelledDistance;
+      if (approaching) {
+        const pot=dinnerPotPosition(delivery,master);
+        const hand={x:master.x+19*master.facing.x,y:master.y+19*master.facing.y};
+        reachingWithPot ||= Math.hypot(hand.x-pot.x,hand.y-pot.y)>1 && Math.hypot(pot.x-delivery.counter.x,pot.y-delivery.counter.y)>1;
+      }
       update(1/${fps});
+      if (approaching) {
+        approachSteps++;
+        slowestStride=Math.min(slowestStride,(master.travelledDistance-before)*${fps});
+      }
       maxStep=Math.max(maxStep,Math.hypot(master.x-previous.x,master.y-previous.y));
       clear &&= canAutonomousStand(master,master);
       if(previous.x < room.x && master.x >= room.x) crossed ||= master.y >= bridge.y && master.y <= bridge.y+bridge.height;
       previous=clonePoint(master);
     }
-    return {maxStep,clear,crossed,startedOutside,atCounter:Math.hypot(master.x-delivery.counter.x,master.y-delivery.counter.y)};
+    const atCounter=Math.hypot(master.x-delivery.counter.x,master.y-delivery.counter.y);
+    for (let i=0; i<Math.ceil(.1*${fps}); i++) {
+      const before=master.travelledDistance;
+      update(1/${fps});
+      slowestStride=Math.min(slowestStride,(master.travelledDistance-before)*${fps});
+      clear &&= canAutonomousStand(master,master);
+    }
+    const departing=Math.hypot(master.x-delivery.counter.x,master.y-delivery.counter.y)>atCounter+12;
+    return {maxStep,clear,crossed,startedOutside,atCounter,approachSteps,slowestStride,reachingWithPot,departing};
   })()`);
   assert.ok(trace.startedOutside && trace.crossed && trace.clear);
   assert.ok(trace.maxStep <= KITCHEN_DELIVERY.speed/fps + 1e-6);
   assert.ok(trace.atCounter < 48);
+  assert.ok(trace.approachSteps > 1 && trace.reachingWithPot && trace.departing);
+  near(trace.slowestStride, KITCHEN_DELIVERY.speed, 'Master keeps his full walking pace through the set-down and turn.');
   assert.equal(game.run('state.james===master'), true);
   assert.deepEqual(game.json('dinnerLines'), [MASTER_DINNER_LINE]);
   assert.deepEqual(game.json('mistressLines'), [MISTRESS_YUK]);

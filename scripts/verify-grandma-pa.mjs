@@ -48,7 +48,9 @@ function drawingContext() {
   assert.equal(normal.grandma.arrivalSeconds, 0);
   assert.equal(normal.pa.arrivalTrigger, 'library-cleared');
   assert.equal(normal.grandma.arrivalTrigger, 'library-cleared');
-  assert.equal(normal.granny.arrivalSeconds, 180);
+  assert.equal(normal.fullLoadSeconds, 600);
+  assert.equal(normal.granny.arrivalSeconds, 600);
+  assert.equal(normal.grandpa.arrivalSeconds, 600.8);
   assert.equal(qa.granny.arrivalSeconds, 85);
   assert.equal(createHouseholdClutter(normal).length, 4);
   for (const setup of [normal, qa]) {
@@ -571,6 +573,12 @@ const normal = await gameHarness('');
 // harness's deterministic generator, making this arrival fixture intermittent.
 normal.run('state.girls.random=Math.random; state.cats.random=Math.random');
 assertActiveCast(normal);
+assert.equal(normal.run('state.timeLeft'), 600, 'Ordinary play starts with ten minutes.');
+assert.equal(normal.run('state.toleranceFullLoadSeconds'), 600, 'Mistress gives the same budget at full mess.');
+assert.equal(normal.run('state.family.config.granny.arrivalSeconds'), 600, 'The scheduled taxi uses the ten-minute budget.');
+assert.equal(normal.element('#guest-entry-clock').hidden, false, 'The taxi clock is visible from the opening.');
+assert.equal(normal.element('#guest-entry-time').textContent, '10:00');
+assert.equal(normal.element('#guest-clock-label').textContent, 'Airport taxi arrives in');
 assert.deepEqual(normal.json('requiredItems().filter(item=>!item.playerOnly).map(item=>item.id).sort()'),
   ['house-atlas', 'house-slipper', 'house-storybook', 'house-teacup',
     'loose-mug', 'loose-paperback'],
@@ -597,6 +605,40 @@ advanceChecked(normal, 1);
 assert.equal(normal.run('state.family.pa.arrived'), false,
   'Grandma and Grandmaster Pa must not appear at the start of ordinary play.');
 assert.ok(normal.run('state.tolerance<100'), 'Ordinary configured family play must use live pressure.');
+{
+  const lego = await gameHarness('?stage=lego');
+  const clock = lego.element('#guest-entry-clock'), time = lego.element('#guest-entry-time');
+  const start = lego.element('#guest-clock-start');
+  assert.equal(clock.hidden, false);
+  assert.equal(clock.dataset.state, 'paused');
+  lego.advance(2);
+  lego.run('updateHud()');
+  assert.equal(time.textContent, '10:00', 'Practice displays the time without spending it.');
+  start.listeners.click();
+  assert.equal(clock.dataset.state, 'running');
+  assert.equal(start.hidden, true);
+  lego.run('state.family.visitorElapsed = 210;');
+  lego.advance(1);
+  lego.run('updateHud()');
+  assert.equal(lego.run('state.status'), 'playing');
+  assert.equal(lego.run('state.family.guestPhase'), 'travelling', 'The old taxi deadline must not end the Lego chapter.');
+  assert.equal(time.textContent, '6:29', 'The visible Lego countdown follows the running taxi clock.');
+  lego.run('setControlsOpen(true)');
+  lego.advance(2);
+  lego.run('setControlsOpen(false)');
+  assert.equal(time.textContent, '6:29', 'Controls pause the same countdown.');
+  lego.run('state.family.visitorElapsed = 599.9');
+  lego.advance(0.05);
+  assert.equal(lego.run('state.family.granny.arrived'), false);
+  lego.advance(0.9);
+  lego.run('updateHud()');
+  assert.equal(lego.run('state.family.guestPhase'), 'entrance', 'The scheduled taxi arrives after ten active minutes.');
+  assert.equal(lego.run('state.status'), 'playing', 'The taxi still gives the player a chance to tidy.');
+  assert.equal(time.textContent, '0:30');
+  assert.equal(lego.element('#guest-clock-label').textContent, 'Guests come inside in');
+  lego.run('resetGame()');
+  assert.equal(time.textContent, '10:00');
+}
 normal.run('state.timeLeft=0');
 advanceChecked(normal, 0.1);
 assert.equal(normal.run('state.status'), 'playing', 'An elapsed arrival horizon must not become a second failure clock.');

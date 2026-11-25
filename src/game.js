@@ -4,8 +4,8 @@ import { reactHouseholdToFart } from './household-fart.js?v=9-hoover-signposts';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=72-live-kitchen';
-import { createGameHud } from './game-hud.js?v=49-mistress-dialogue';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=77-worktop-stride';
+import { createGameHud } from './game-hud.js?v=50-taxi-clock';
 import { createGamepadInput } from './gamepad-input.js?v=4-shoulder-jump';
 import { mountGameInput } from './game-input.js?v=12-controller';
 import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=3-exterior-boundary';
@@ -25,7 +25,7 @@ import { furnitureLandingAt, furnitureOutsideDistance, rebukeFurnitureLanding } 
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=13-surfaces";
 import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=39-head-led-hop";
-import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=37-live-kitchen";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=38-worktop-stride";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=7-f05-collision";
 import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=68-julia-lego-seat";
@@ -33,10 +33,10 @@ import { girlsScenario } from "./girls-scenario.js?v=28-julia-lego-seat";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats, seededCatRandom } from "./cat-system.js?v=21-lego-chair-cat";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=11-character-fart";
 import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=24-entry-warning";
-import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=10-kitchen-spill";
+import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=11-ten-minute-pressure";
 import { SPILL_MESSAGE, createCottageCheese, tipCottageCheese, nearestCheesePatch, updateCottageCheese, cottageLickWave } from './cottage-cheese.js?v=3-heaped-pot';
 import { MASTER_DINNER_LINE, MISTRESS_YUK, MISTRESS_POTS_LINE, KITCHEN_DELIVERY,
-  createKitchenDelivery, dinnerPotPosition } from './kitchen-delivery.js?v=2-live-house';
+  createKitchenDelivery, dinnerPotPosition } from './kitchen-delivery.js?v=3-worktop-stride';
 import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=13-bark-dodge';
 import { isSightBlocked } from './visibility.js?v=1';
 import { createStoryStore } from './story-content.js?v=7-kitchen-spill';
@@ -105,6 +105,7 @@ const missionLocationButton = document.querySelector('#mission-location-button')
 const missionContext = document.querySelector('#mission-context');
 const entryClock = document.querySelector('#guest-entry-clock');
 const entryTime = document.querySelector('#guest-entry-time');
+const entryClockLabel = document.querySelector('#guest-clock-label');
 const entryClockNote = document.querySelector('#guest-clock-note');
 const entryClockStart = document.querySelector('#guest-clock-start');
 const catChallengeStrip = document.querySelector('#cat-challenge-strip');
@@ -844,7 +845,7 @@ function playerControlLocked() {
 }
 
 function householdFamilyConfig() {
-  const config = familyScenario(scenario === 'grandma-pa' ? 'qa' : scenario === 'living-room' ? 'living-room' : 'normal', activeLevel);
+  const config = familyScenario(scenario || 'ordinary', activeLevel);
   if (hasBedroomStealth) {
     const stealth = bedroomStealthConfig(activeLevel);
     config.retrieval = { itemId: stealth.item.id, dialogue: stealth.dialogue, hooverItem: stealth.item };
@@ -866,7 +867,7 @@ function scenarioConfig() {
   const pressure = activeLevel.pressure;
   if (hasFamily) {
     const familyConfig = householdFamilyConfig();
-    return { time: pressure.pressureHorizonSeconds, threshold: 30,
+    return { time: scenario ? pressure.pressureHorizonSeconds : familyConfig.fullLoadSeconds, threshold: 30,
       fullLoadSeconds: familyConfig.fullLoadSeconds,
       label: hasLivingRoomMission ? 'The cats drove out the fox-demon. Help put the living room right.' : familyConfig.instruction };
   }
@@ -3618,7 +3619,7 @@ function update(dt) {
 
 const { updateHud, updateFamilyHud, updateGirlsHud, updateCatsHud, updateJamesHud } = createGameHud({
   scenario, tuning, missionStrip, missionTitle, missionHint, missionHintButton, missionLocationButton, missionContext,
-  entryClock, entryTime, entryClockNote, entryClockStart,
+  entryClock, entryTime, entryClockLabel, entryClockNote, entryClockStart,
   catChallengeStrip, catChallengeTitle, catChallengeHint, catChallengeHintButton,
   actionButtons, controlsPanel, characterReadout, familyReadout, girlsReadout,
   catsReadout, jamesReadout, toleranceValue, toleranceTitle, woodFrictionValue,

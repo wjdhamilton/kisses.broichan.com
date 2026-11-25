@@ -77,7 +77,7 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 - [x] Show the Dyson’s actual location with a bounded camera cue when Grandmaster Pa requests it, add a “Show Dyson” replay at its current loose/dropped position, and emphasise C hiding in the cue and at usable furniture entrances. Pause actors and pressure during the tour and return to Broichan — completed 11 November 2026; 0.65-second pans and 2.2-second hold are provisional.
 - [ ] Decide why the Dyson was left in Elizabeth’s bedroom and polish its final appearance. The identity and Grandmaster Pa’s request are now settled; the prop remains greybox artwork.
 - [ ] Playtest the whole turn near the roughly three-minute target, including Master's provisional 125-unit/second household travel, 480-unit directional sight, 2.4–4.5-second job pauses and the girls’ three-second call warning, narrow-corridor avoidance/hiding and full-cast congestion. Preserve accepted furniture/geometry while tuning.
-- [ ] Playtest the full ordinary sequence, including Pa’s hoover, the kitchen spill and Grandma’s conversation, for a satisfying turn within roughly three minutes.
+- [ ] Playtest the full ordinary sequence, including Pa’s hoover, the kitchen spill and Grandma’s conversation, with the ten-minute pressure setting.
 - [ ] List the categories of things that can be left lying around, and separately list the things that could be misplaced in the bedroom wing — recorded 5 September 2026.
 
 - [ ] Develop Mistress’s responses as her window of tolerance narrows beyond the implemented mess-driven drain, Grandmaster Pa’s rug work and Grandma’s one-use conversation reprieve — recorded 5 September 2026.

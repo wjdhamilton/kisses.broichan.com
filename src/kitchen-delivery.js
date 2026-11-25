@@ -4,7 +4,7 @@ export const MASTER_DINNER_LINE = "I've made us a big pot of cottage cheese and 
 export const MISTRESS_YUK = 'yuk';
 export const MISTRESS_POTS_LINE = 'Oh, Broichan, you never pick up your pots!';
 export const KITCHEN_DELIVERY = Object.freeze({
-  speed: 215, liftSeconds: 0.45, announceSeconds: 3.8, lowerSeconds: 0.55,
+  speed: 215, liftSeconds: 0.45, announceSeconds: 3.8, setDownDistance: 24,
   yukSeconds: 1.6, maxExitWait: 4, potsLineSeconds: 3.4,
 });
 
@@ -23,7 +23,7 @@ export function createKitchenDelivery(table, mistress, kitchen, diningDoor) {
     entry: { x: diningDoor.x + diningDoor.width - 10, y: diningDoor.y + diningDoor.height / 2 },
     exit: { x: diningDoor.x + 8, y: diningDoor.y + diningDoor.height / 2 },
     tableId: table.id, counterId: mistress.fixtureId, kitchen,
-    stand: null, approachIndex: 0, blockedSeconds: 0,
+    stand: null, approachIndex: 0, blockedSeconds: 0, approachPath: [],
   };
 }
 
@@ -57,8 +57,11 @@ export function dinnerPotPosition(delivery, master) {
   const hand = { x: master.x + 19 * master.facing.x, y: master.y + 19 * master.facing.y };
   if (delivery.phase === 'lift') return mix(delivery.source, hand,
     Math.min(1, delivery.elapsed / KITCHEN_DELIVERY.liftSeconds));
-  if (delivery.phase === 'lower') return mix(hand, delivery.counter,
-    Math.min(1, delivery.elapsed / KITCHEN_DELIVERY.lowerSeconds));
+  if (delivery.phase === 'carry' && delivery.announced && delivery.stand) {
+    const gap = Math.hypot(master.x - delivery.stand.x, master.y - delivery.stand.y);
+    const reach = Math.max(0, 1 - gap / KITCHEN_DELIVERY.setDownDistance);
+    return mix(hand, delivery.counter, reach);
+  }
   return hand;
 }
 
@@ -79,6 +82,15 @@ export function advanceKitchenDelivery(delivery, master, dt, { walk, canStand, o
     const target = entering && canStand(delivery.entry) ? delivery.entry
       : serviceStand(delivery, fetching ? delivery.pickup : delivery.worktop, pot,
         point => canStand(point, pot, fetching ? delivery.tableId : delivery.counterId));
+    if (!fetching) {
+      // Remember the aisle he actually used so he can turn back in stride.
+      // The walk controller checks each return step against the live house.
+      if (!within(master, delivery.kitchen)) delivery.approachPath.length = 0;
+      const last = delivery.approachPath.at(-1);
+      if (!last || Math.hypot(master.x - last.x, master.y - last.y) >= 12) {
+        delivery.approachPath.push({ x: master.x, y: master.y });
+      }
+    }
     const wasSearching = master.routePending;
     const reached = target && walk(target);
     delivery.blockedSeconds = master.moving || reached ? 0 : delivery.blockedSeconds + dt;
@@ -87,16 +99,18 @@ export function advanceKitchenDelivery(delivery, master, dt, { walk, canStand, o
       onEvent('announce');
     }
     if (reached && !entering) {
-      face(master, pot);
-      if (fetching) { enter('lift'); onEvent('lift'); }
-      else if (delivery.announced && !delivery.speechLeft) enter('lower');
+      if (fetching) {
+        face(master, pot);
+        enter('lift'); onEvent('lift');
+      } else if (delivery.announced) {
+        enter('leave'); onEvent('placed');
+        walk(delivery.exit, delivery.approachPath.reverse());
+      }
     } else if (!entering && wasSearching && master.waitingForPath && !master.routePending && master.replanRemaining > 0) {
       delivery.stand = null; delivery.approachIndex = (delivery.approachIndex + 1) % 16;
     }
   } else if (phase === 'lift' && delivery.elapsed >= KITCHEN_DELIVERY.liftSeconds) {
     enter('carry');
-  } else if (phase === 'lower' && delivery.elapsed >= KITCHEN_DELIVERY.lowerSeconds) {
-    enter('leave'); onEvent('placed');
   } else if (phase === 'leave') {
     walk(delivery.exit);
     const outside = !within(master, delivery.kitchen);

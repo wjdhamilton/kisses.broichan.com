@@ -1,5 +1,5 @@
 import { drawCheesePot, drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=3-heaped-pot';
-import { dinnerPotPosition } from './kitchen-delivery.js?v=2-live-house';
+import { dinnerPotPosition } from './kitchen-delivery.js?v=3-worktop-stride';
 import { drawRugDirt } from './hoover-rug.js?v=1';
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
   drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=20-controller';
@@ -11,7 +11,7 @@ import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
 import { broichanAnchors, drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=39-head-led-hop";
 import { drawJames } from "./james-renderer.js?v=17-live-kitchen";
-import { isJamesWatchingBedrooms } from './james-recruitment.js?v=37-live-kitchen';
+import { isJamesWatchingBedrooms } from './james-recruitment.js?v=38-worktop-stride';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=50-julia-lego-seat";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
@@ -755,7 +755,7 @@ export function createSceneRenderer(runtime) {
       solids, furnitureItems: [...furniture, ...fixedFixtures], circularFog: true });
     const dinner = state.cottageCheese?.phase === 'delivering' ? state.cottageCheese.delivery : null;
     if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
-      carryingPot: dinner && ['lift', 'carry', 'lower'].includes(dinner.phase),
+      carryingPot: dinner && ['lift', 'carry'].includes(dinner.phase),
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
     if (state.cats) drawCats(context, { system: state.cats, time: state.animationTime,
       furnitureItems: [...furniture, ...fixedFixtures] });

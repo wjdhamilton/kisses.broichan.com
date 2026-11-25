@@ -20,32 +20,39 @@ export function createGameHud(runtime) {
     girlsRemainingItems, furnitureRemaining, playerControlLocked, drawCarriedItemIcon,
   } = runtime;
 
-  function updateEntryClock(visible) {
-    const { entryClock, entryTime, entryClockNote, entryClockStart, state } = runtime;
+  function updateGuestClock() {
+    const { entryClock, entryTime, entryClockLabel, entryClockNote, entryClockStart, state } = runtime;
     if (!entryClock) return;
-    entryClock.hidden = !visible;
-    if (!visible) return;
     const { family } = state;
-    const ticks = Math.max(1, Math.ceil(family.entryRemaining * 10 - 1e-7));
+    const taxi = !scenario && family?.guestPhase === 'travelling'
+      && ['opening', 'playing', 'mission-cue'].includes(state.status);
+    const entry = family?.guestPhase === 'entrance' && state.status === 'playing'
+      && state.cottageCheese?.phase !== 'delivering' && state.cameraCue?.kind !== 'spill';
+    entryClock.hidden = !(taxi || entry) || runtime.storyPaused || runtime.editingFurniture || !controlsPanel.hidden;
+    if (entryClock.hidden) return;
+    const label = taxi ? 'Airport taxi arrives in' : 'Guests come inside in';
+    const remaining = taxi ? family.config.granny.arrivalSeconds - family.visitorElapsed : family.entryRemaining;
+    const ticks = Math.max(entry ? 1 : 0, Math.ceil(remaining * 10 - 1e-7));
     const seconds = Math.ceil(ticks / 10);
-    const time = ticks <= 100 ? `0:${(ticks / 10).toFixed(1).padStart(4, '0')}`
+    const time = entry && ticks <= 100 ? `0:${(ticks / 10).toFixed(1).padStart(4, '0')}`
       : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     let mode = 'running', note = '';
-    if (!tuning.lornaEnabled || state.debugTimerFrozen) {
+    if (!tuning.lornaEnabled || state.debugTimerFrozen || state.status !== 'playing') {
       mode = 'paused';
       note = tuning.lornaEnabled ? 'Timer paused' : 'Practice · paused';
-    } else if (family.grandma.mode === 'chatting') {
+    } else if (entry && family.grandma.mode === 'chatting') {
       mode = 'chat';
       note = `Grandma chatting · ${Math.ceil(family.reprieveRemaining)}s left`;
-    } else if (seconds <= FAMILY_PROTOTYPE.entryWarningSeconds) {
+    } else if (entry && seconds <= FAMILY_PROTOTYPE.entryWarningSeconds) {
       mode = 'urgent';
       note = 'They’re about to come in!';
-    } else if (seconds <= 10) {
+    } else if (entry && seconds <= 10) {
       mode = 'warning';
       note = 'Last ten seconds!';
     }
     if (entryClock.dataset.state !== mode) entryClock.dataset.state = mode;
     if (entryTime.textContent !== time) entryTime.textContent = time;
+    if (entryClockLabel.textContent !== label) entryClockLabel.textContent = label;
     if (entryClockNote.textContent !== note) entryClockNote.textContent = note;
     entryClockStart.hidden = tuning.lornaEnabled || state.debugTimerFrozen;
   }
@@ -64,9 +71,7 @@ export function createGameHud(runtime) {
     const displayMission = nextMission ?? inspectionCue;
     const spill = state.cottageCheese;
     const visitorsAtDoor = state.family?.guestPhase === 'entrance';
-    updateEntryClock(visitorsAtDoor && spill?.phase !== 'delivering' && state.cameraCue?.kind !== 'spill'
-      && state.status === 'playing' && !runtime.storyPaused
-      && !editingFurniture && controlsPanel.hidden);
+    updateGuestClock();
     const finishPhase = visitorsAtDoor && spill && state.family.hoover.mode === 'finished';
     const patchesLeft = spill?.patches.filter(p => p.remaining > 0).length ?? 0;
     let storyGuidance = runtime.storyGuidance;

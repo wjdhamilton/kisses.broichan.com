@@ -3,7 +3,7 @@ import { BUMTACHE_LIGHT, bumtacheLightHitsCircle } from "./bumtache-light.js?v=3
 import { isSightBlocked } from "./visibility.js?v=1";
 import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=4-target-contact";
 import { isRoutePending, routePoints } from "./navigation-result.js?v=1";
-import { advanceKitchenDelivery, KITCHEN_DELIVERY } from './kitchen-delivery.js?v=2-live-house';
+import { advanceKitchenDelivery, KITCHEN_DELIVERY } from './kitchen-delivery.js?v=3-worktop-stride';
 
 export const JAMES_RECRUITMENT = Object.freeze({
   radius: 17,
@@ -765,7 +765,7 @@ function reached(james, target, reach, context) {
   return distance(james, target) <= reach && !isSightBlocked(james, target, context.solids ?? []);
 }
 
-function moveTo(james, target, reach, dt, context) {
+function moveTo(james, target, reach, dt, context, initialRoute = null) {
   if (context.trafficStep?.(james, target, dt, james.config.speed ?? JAMES_RECRUITMENT.speed, reach)) {
     james.waitingForPath = !james.moving;
     return false;
@@ -776,7 +776,7 @@ function moveTo(james, target, reach, dt, context) {
   }
   const targetChanged = !james.routeTarget || distance(james.routeTarget, target) > 4;
   if (targetChanged) {
-    james.route = [];
+    james.route = initialRoute ?? [];
     james.routeTarget = { ...target };
     james.routePending = false;
     james.replanRemaining = 0;
@@ -1164,8 +1164,13 @@ export function updateJames(james, dt, context) {
         james.speechRemaining = 0;
       }
       const speed = james.config.speed ?? JAMES_RECRUITMENT.speed;
+      const distanceAtStart = james.travelledDistance;
       advanceKitchenDelivery(dinner, james, dt, {
-        walk: (target, reach = 2) => moveTo(james, target, reach, dt * KITCHEN_DELIVERY.speed / speed, context),
+        walk: (target, initialRoute) => {
+          // The approach and the turn can share a frame. Spend its stride once.
+          const remaining = Math.max(0, dt * KITCHEN_DELIVERY.speed - (james.travelledDistance - distanceAtStart));
+          return moveTo(james, target, 2, remaining / speed, context, initialRoute);
+        },
         canStand: (point, pot, fixtureId) => walkable(james, context, point)
           && (!pot || !isSightBlocked(point, pot, (context.solids ?? []).filter(solid => solid.id !== fixtureId))),
         onEvent: context.onDinnerEvent,
