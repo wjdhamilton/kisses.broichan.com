@@ -20,7 +20,7 @@ import { drawLornaHousehold } from "./lorna-household.js?v=8-kitchen-speech";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=4-softer-seams";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
 import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=6-master-bath';
-import { createHouseFinishes } from './house-finishes.js?v=7-stool-grey';
+import { createHouseFinishes } from './house-finishes.js?v=8-continuous-worktop';
 
 const MATERIALS = {
   carpet: "#a9a7a2",
@@ -355,11 +355,12 @@ export function createSceneRenderer(runtime) {
         drawRugDirt(context, runtime.state.family.hoover.dirt);
       }
     }
+    const joinedWorktops = houseFinishes.drawJoinedKitchenWorktops(renderFixtures);
     for (const fixture of renderFixtures.filter(e=>e.visible!==false).sort((a,b)=>(a.kind==="shower"?-1:0)-(b.kind==="shower"?-1:0))) {
       if (fixture.id === 'master-cupboard-band' && !runtime.editingFurniture) continue;
       context.save();
       if (fixture.areaOnly) context.globalAlpha=0.25;
-      if (!['coat-hooks','towel-rail','drying-rack'].includes(fixture.kind)) {
+      if (!joinedWorktops.has(fixture) && !['coat-hooks','towel-rail','drying-rack'].includes(fixture.kind)) {
         drawFinishedShape(fixture, fixtureColor(fixture));
       }
       drawFixtureDetail(fixture);

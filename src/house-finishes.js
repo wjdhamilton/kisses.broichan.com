@@ -175,6 +175,52 @@ export function createHouseFinishes(context) {
     context.fill();
   }
 
+  function drawJoinedKitchenWorktops(fixtures) {
+    const tops = fixtures.filter(item => item.visible !== false && item.rect && !item.rotationDegrees
+      && finishFor(item) === WORKTOP).sort((a, b) => a.rect.y - b.rect.y);
+    const runs = [];
+    for (const top of tops) {
+      const run = runs.at(-1);
+      const previous = run?.at(-1).rect;
+      const { x, y, width } = top.rect;
+      if (previous && Math.abs(previous.y + previous.height - y) < 1e-6
+        && Math.min(previous.x + previous.width, x + width) > Math.max(previous.x, x)) {
+        run.push(top);
+      } else {
+        runs.push([top]);
+      }
+    }
+
+    const joined = new Set();
+    for (const run of runs) {
+      if (run.length < 2) continue;
+      // Trace only the perimeter and use one stone pattern across the run.
+      const first = run[0].rect;
+      context.save();
+      context.beginPath();
+      context.moveTo(first.x, first.y);
+      for (const top of run) {
+        const { x, y, width, height } = top.rect;
+        context.lineTo(x + width, y);
+        context.lineTo(x + width, y + height);
+        joined.add(top);
+      }
+      for (let index = run.length - 1; index >= 0; index--) {
+        const { x, y, height } = run[index].rect;
+        context.lineTo(x, y + height);
+        context.lineTo(x, y);
+      }
+      context.closePath();
+      context.strokeStyle = WORKTOP.edge;
+      context.lineWidth = 2;
+      context.stroke();
+      context.fillStyle = texturePaint(WORKTOP.tone, WORKTOP.texture);
+      context.fill();
+      context.restore();
+    }
+    return joined;
+  }
+
   function drawItem(item, finish, { x, y, width: w, height: h }) {
     // The caller has already clipped to the accepted outline and rotated
     // furniture with its footprint. All seams and insets live in that space.
@@ -374,5 +420,5 @@ export function createHouseFinishes(context) {
     context.restore();
   }
 
-  return { finishFor, drawItem, drawWall, drawMasterEnsuiteLedge, drawChristmasTree };
+  return { finishFor, drawItem, drawWall, drawMasterEnsuiteLedge, drawChristmasTree, drawJoinedKitchenWorktops };
 }
