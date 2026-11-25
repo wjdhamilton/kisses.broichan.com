@@ -19,8 +19,8 @@ import { drawFamily } from "./family-renderer.js?v=10-entrance";
 import { drawLornaHousehold } from "./lorna-household.js?v=8-kitchen-speech";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=4-softer-seams";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
-import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=4-carpet-and-slate';
-import { createHouseFinishes } from './house-finishes.js?v=2';
+import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=5-master-ensuite';
+import { createHouseFinishes } from './house-finishes.js?v=3-detail-photos';
 
 const MATERIALS = {
   carpet: "#a9a7a2",
@@ -154,6 +154,19 @@ export function createSceneRenderer(runtime) {
     context.lineWidth = 2;
     for (const door of layers.architecture.doors) {
       const { portal } = door;
+      if (door.closed) {
+        const { x, y, width, height } = portal;
+        context.fillStyle = '#d9d4c8';
+        context.fillRect(x, y, width, height);
+        context.strokeStyle = '#83796b';
+        context.lineWidth = 1.5;
+        context.strokeRect(x + 1, y + 1, width - 2, height - 2);
+        context.fillStyle = '#655f54';
+        context.fillRect(x + 2, y + height * .20, 3, 1.4);
+        context.strokeStyle = '#68a5e7';
+        context.lineWidth = 2;
+        continue;
+      }
       if (!door.exterior && !editingFurniture) {
         // Paint the jamb ends and leave the existing floor join visible.
         const { x, y, width, height } = portal;
@@ -166,7 +179,7 @@ export function createSceneRenderer(runtime) {
           context.fillRect(x, y, width, 3);
           context.fillRect(x, y + height - 3, width, 3);
         }
-        context.fillStyle = '#85796c';
+        context.fillStyle = door.id === 'master-ensuite-door' ? '#aaa6a1' : '#85796c';
         if (horizontal) context.fillRect(x + 3, y + height * .5, width - 6, 1);
         else context.fillRect(x + width * .5, y + 3, 1, height - 6);
         continue;
@@ -229,7 +242,11 @@ export function createSceneRenderer(runtime) {
     context.lineWidth=1.5;
     const line=(x1,y1,x2,y2)=>{context.beginPath();context.moveTo(x1,y1);context.lineTo(x2,y2);context.stroke();};
     const oval=(x,y,rx,ry)=>{context.beginPath();context.ellipse(x,y,rx,ry,0,0,Math.PI*2);context.fill();context.stroke();};
-    if(fixture.kind==='toilet' && fixture.cistern==='north') {
+    if(fixture.id==='master-ensuite-toilet') {
+      context.fillStyle='#f1eee6';context.strokeStyle='#948c80';
+      oval(w*.49,h*.5,w*.40,h*.39);
+      context.fillStyle='#d8d2c6';oval(w*.47,h*.5,w*.25,h*.23);
+    } else if(fixture.kind==='toilet' && fixture.cistern==='north') {
       context.fillRect(w*.08,0,w*.84,h*.25);context.strokeRect(w*.08,0,w*.84,h*.25);
       oval(w/2,h*.62,w*.40,h*.33);
       context.beginPath();context.ellipse(w/2,h*.62,w*.23,h*.18,0,0,Math.PI*2);context.stroke();
@@ -239,6 +256,12 @@ export function createSceneRenderer(runtime) {
       context.strokeRect(cisternEast?w*.76:0,h*.08,w*.24,h*.84);
       oval(cisternEast?w*.39:w*.61,h/2,w*.33,h*.40);
       context.beginPath();context.ellipse(cisternEast?w*.39:w*.61,h/2,w*.18,h*.23,0,0,Math.PI*2);context.stroke();
+    } else if(fixture.id==='master-ensuite-basin') {
+      context.fillStyle='#d9d2c6';context.strokeStyle='#a39a8c';
+      context.fillRect(w*.14,h*.12,w*.58,h*.76);
+      context.strokeRect(w*.14,h*.12,w*.58,h*.76);
+      context.strokeStyle='#9a7954';context.lineWidth=2;
+      line(w*.84,h*.5,w*.60,h*.5);
     } else if(fixture.id==='bathroom-sink') {
       context.beginPath();context.roundRect(w*.12,h*.12,w*.76,h*.76,2);context.fill();context.stroke();
       oval(w*.5,h*.54,w*.28,h*.29);
@@ -250,6 +273,15 @@ export function createSceneRenderer(runtime) {
     } else if(fixture.kind==='bath') {
       context.beginPath();context.roundRect(w*.07,h*.12,w*.86,h*.76,Math.min(w,h)*.28);context.fill();context.stroke();
       oval(w*.13,h/2,2,2);
+    } else if(fixture.id==='master-ensuite-shower') {
+      context.fillStyle='#f4efe5';
+      context.fillRect(2,2,w-4,h-4);
+      context.fillStyle='rgba(137,173,170,.14)';
+      context.fillRect(2,2,w*.58,h-4);
+      context.strokeStyle='#92a8a4';
+      line(w*.58,2,w*.58,h-2);
+      context.strokeStyle='#a0917d';
+      context.strokeRect(w*.47,h*.23,4,4);
     } else if(fixture.id==='bathroom-shower') {
       context.strokeStyle='#b5c0ba';context.strokeRect(2,2,w-4,h-4);
       line(w-4,3,w-4,h-3);
@@ -308,6 +340,7 @@ export function createSceneRenderer(runtime) {
       }
     }
     for (const fixture of renderFixtures.filter(e=>e.visible!==false).sort((a,b)=>(a.kind==="shower"?-1:0)-(b.kind==="shower"?-1:0))) {
+      if (fixture.id === 'master-cupboard-band' && !runtime.editingFurniture) continue;
       context.save();
       if (fixture.areaOnly) context.globalAlpha=0.25;
       if (!['coat-hooks','towel-rail','drying-rack'].includes(fixture.kind)) {

@@ -120,7 +120,7 @@ export const HOUSE_ARCHITECTURE = {
   ],
   doors: [
     door('master-corridor-door','Master / corridor',164,293,39,6,164,293,'north'),
-    door('master-store-door','Master store',218,321,6,36,218,357,'west'),
+    { ...door('master-store-door','Master store',218,321,6,36,218,357,'west'), closed:true },
     door('master-ensuite-door','Master en-suite',315,293,37,6,315,293,'north'),
     // Master corrected the plan: use v66 door offsets within the corrected rooms.
     // Elizabeth: 26 old world units below her north wall; Lucy: 22 units.

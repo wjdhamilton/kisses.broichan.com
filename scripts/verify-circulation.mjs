@@ -1,5 +1,6 @@
-import { entityCollider, circleTouchesSolid } from "../src/collision-geometry.js";
+import { circleTouchesSolid } from "../src/collision-geometry.js";
 import { LEVEL_DATA } from "../src/level-data.js";
+import { makeWorldSolids } from "../src/runtime-world.js";
 
 const { layers, startingLocation } = LEVEL_DATA;
 const radius = layers.collisionGeometry.playerRadius;
@@ -12,13 +13,7 @@ function rectsOverlap(a, b) {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
-const solids = [
-  ...layers.collisionGeometry.structuralSolids.map((rect) => ({ type: "rect", ...rect })),
-  ...[...layers.collisionGeometry.closedFixtureIds, ...layers.collisionGeometry.furnitureSolidIds]
-    .map((id) => entitiesById.get(id))
-    .filter(Boolean)
-    .map(entityCollider),
-];
+const solids = makeWorldSolids(layers, layers.furniture, entitiesById);
 const floors = [
   ...layers.collisionGeometry.walkableRegions,
   ...layers.collisionGeometry.doorwayBridges.map((bridge) => bridge.rect),
@@ -53,8 +48,8 @@ const inaccessible = layers.architecture.floorZones.filter((zone) => !reachable.
   point.y >= zone.rect.y + radius && point.y <= zone.rect.y + zone.rect.height - radius
 )));
 
-if (inaccessible.length) {
-  throw new Error(`Inaccessible room zones: ${inaccessible.map((zone) => zone.id).join(", ")}`);
+if (inaccessible.length !== 1 || inaccessible[0].id !== 'master-store') {
+  throw new Error(`Only the shut linen cupboard should be inaccessible. Inaccessible zones: ${inaccessible.map((zone) => zone.id).join(", ")}`);
 }
 
 function sampleSegment(from, to) {
@@ -73,7 +68,7 @@ function assertOpenRoute(label, points) {
   }
 }
 
-const doorwayRoutes = layers.architecture.doors.filter(d=>!d.exterior).map(d=>{
+const doorwayRoutes = layers.architecture.doors.filter(d=>!d.exterior&&!d.closed).map(d=>{
  const a=d.portal, c={x:a.x+a.width/2,y:a.y+a.height/2};
  return [d.id, a.width>a.height ? [{x:c.x,y:a.y-20},{x:c.x,y:a.y+a.height+20}] : [{x:a.x-20,y:c.y},{x:a.x+a.width+20,y:c.y}]];
 });
@@ -95,4 +90,4 @@ for(const id of ['master-cupboard-divider','library-bookcase','library-north-she
 }
 const north=entitiesById.get('library-north-shelving').rect,south=entitiesById.get('library-south-shelving').rect;
 if(Math.abs((south.y-north.y-north.height)/.75-142)>1e-8)throw Error('Lower library aisle must be 142 cm');
-console.log(`Circulation PASS: ${layers.architecture.floorZones.length} room zones reached; ${doorwayRoutes.length} internal doors and all passages crossed; library 142 cm aisle.`);
+console.log(`Circulation PASS: ${layers.architecture.floorZones.length - inaccessible.length} room zones reached; linen cupboard closed; ${doorwayRoutes.length} open internal doors and all passages crossed; library 142 cm aisle.`);

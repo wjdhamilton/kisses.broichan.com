@@ -183,7 +183,7 @@ const layers = DEFAULT_LEVEL_DATA.layers;
 const runtime = createRuntimeWorld(layers);
 const fixturesById = new Map(layers.fixedFixtures.map(item => [item.id, item]));
 const originalSolids = layers.collisionGeometry.structuralSolids.map((shape, index) => ({ id: `wall-${index}`, type: 'rect', ...shape }));
-for (const door of layers.architecture.doors.filter(door => door.exterior)) {
+for (const door of layers.architecture.doors.filter(door => door.exterior || door.closed)) {
   originalSolids.push({ id: door.id, type: 'rect', ...door.portal });
 }
 for (const id of layers.collisionGeometry.closedFixtureIds) {

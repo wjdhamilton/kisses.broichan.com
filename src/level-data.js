@@ -1,5 +1,5 @@
-import { HOUSE_ARCHITECTURE, SANITARY_FIXTURES, SHOWER_SCREENS, planRect, planPoint } from './house-plan.js?v=125-character-fart';
-import { FIXED_FURNITURE, MOVABLE_FURNITURE } from './furniture-layout.js?v=2-f05-collision';
+import { HOUSE_ARCHITECTURE, SANITARY_FIXTURES, SHOWER_SCREENS, planRect, planPoint } from './house-plan.js?v=126-closed-linen-cupboard';
+import { FIXED_FURNITURE, MOVABLE_FURNITURE } from './furniture-layout.js?v=3-linen-cupboard';
 import { bedroomDeskFurniture, bedroomDeskZones } from './bedroom-desks.js?v=2-character-fart';
 import { withMeasuredFurnitureSize } from './furniture-measurements.js?v=1-character-fart';
 
@@ -28,7 +28,7 @@ const lucyEntryWidth=lucyDesk.x-lucyBed.x-24;
 const lucyEntry={x:lucyBed.x+12+lucyEntryWidth/2,y:lucyBed.y-4};
 const elizabethDoor=architecture.doors.find(e=>e.id==='elizabeth-bedroom-door').portal;
 const elizabethDoorY=elizabethDoor.y+elizabethDoor.height/2;
-const internalOpenings=[...architecture.doors.filter(d=>!d.exterior).map(d=>({id:d.id,rect:d.portal})),...architecture.passages];
+const internalOpenings=[...architecture.doors.filter(d=>!d.exterior&&!d.closed).map(d=>({id:d.id,rect:d.portal})),...architecture.passages];
 const bridges=internalOpenings.map(d=>({id:d.id+'-bridge',rect:{x:d.rect.x-30,y:d.rect.y-30,width:d.rect.width+60,height:d.rect.height+60}}));
 
 export const LEVEL_DATA = {

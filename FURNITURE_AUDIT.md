@@ -30,7 +30,7 @@ F09, F14, F18 and F21 were old blocks whose dimensions did not fit the architect
 
 | ID | Treatment |
 | --- | --- |
-| F09 | Identifies the whole master store bay. Its internal contents are unspecified; the bay is enterable through the plan's door. No new cupboard arrangement is invented. |
+| F09 | Identifies the linen cupboard bay. Its shelves occupy the space, so the existing door is closed during play. |
 | F14 | Elizabeth's cupboards fit the bay below the master shower. |
 | F18 | Lower west cupboard bay, opening into Lucy's room. The earlier inventory incorrectly called it Julia's. |
 | F21 | Upper east cupboard bay, opening into Julia's room. The earlier inventory incorrectly called it Lucy's. |
@@ -69,7 +69,7 @@ No height, photograph, scan or identical-design relationship has been invented.
 
 The game, generated drawing and furniture worksheet now use the same measured footprints. There is no hidden chair placement/size override. Bookcases, keyboard and chair block movement and sight using those footprints; the stool remains passable. The BOOKS destination is attached to F01, with a clear approach from the upper corridor. No library hiding or crawl volume has been added.
 
-Elsewhere, shower trays and their simplified door/screen marks are passable. Solid sanitary fixtures block normally. F09 represents an enterable storage area rather than a solid invented cabinet. Existing sofa and Lucy-bed crawl/hiding behaviour is retained at the new furniture positions.
+Elsewhere, shower trays and their simplified door/screen marks are passable. Solid sanitary fixtures block normally. The closed F09 door blocks movement and sight. Existing sofa and Lucy-bed crawl/hiding behaviour is retained at the new furniture positions.
 
 ### Architectural plan, runtime and browser differences
 
@@ -158,7 +158,7 @@ On Master's returned worksheet, blank cells mean acceptable as is. An empty Iden
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | F07 | West-wall storage | 100 | 30 |  |  |  | `master-west-storage` |
 | F08 | Cupboard divider |  |  |  |  |  | `master-cupboard-divider` |
-| F09 | Master store bay (contents unspecified) |  |  |  |  |  | `master-cupboard-band` |
+| F09 | Master linen cupboard |  |  |  |  |  | `master-cupboard-band` |
 | F10 | Bed |  |  |  |  |  | `master-bed` |
 | F11 | West bedside table |  |  |  |  |  | `master-bedside-west` |
 | F12 | East bedside table |  |  |  |  |  | `master-bedside-east` |

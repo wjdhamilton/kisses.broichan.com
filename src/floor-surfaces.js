@@ -26,6 +26,10 @@ const SLATE = { width: 37, columns: 4, rows: 4, joint: '#5d5d5c',
   colours: ['#454748', '#494b4b', '#4d4e4d', '#484a48', '#50504e'] };
 const UTILITY_TILE = { width: 37, columns: 4, rows: 4, joint: '#82817a',
   colours: ['#696b65', '#716f65', '#74736b', '#6b6d66', '#777568'] };
+const MASTER_TILE = { width: 44, columns: 5, rows: 4, joint: '#b9afa1',
+  colours: ['#e1d9cc', '#e7ded0', '#e4dcd0', '#e9e0d2', '#ddd5c8'] };
+const MASTER_WET_FLOORS = new Set(['master-ensuite', 'master-shower', 'master-shower-access-floor']);
+const LINEN_OAK_FLOORS = new Set(['master-store', 'master-store-door-floor-infill', 'master-store-threshold']);
 
 const wrap = (value, period) => (value % period + period) % period;
 
@@ -170,6 +174,44 @@ function paintSlate(surface, material) {
   }
 }
 
+function paintMasterTile(surface, material) {
+  const cell = material.width * PIXELS_PER_UNIT;
+  for (let row = 0; row < material.rows; row++) {
+    for (let column = 0; column < material.columns; column++) {
+      const random = surfaceRandom(material, column, row);
+      const x = column * cell, y = row * cell;
+      surface.save();
+      surface.translate(x, y);
+      surface.beginPath();
+      surface.rect(2, 2, cell - 3, cell - 3);
+      surface.clip();
+      surface.fillStyle = material.colours[Math.floor(random() * material.colours.length)];
+      surface.fillRect(0, 0, cell, cell);
+      const wash = surface.createLinearGradient(0, 0, cell, cell);
+      wash.addColorStop(0, 'rgba(253,247,233,.38)');
+      wash.addColorStop(.59, 'rgba(253,247,233,0)');
+      wash.addColorStop(1, 'rgba(138,114,90,.12)');
+      surface.fillStyle = wash;
+      surface.fillRect(0, 0, cell, cell);
+      // Pale diagonal calcite-like veins, scaled to the large tiles in MES-2.
+      for (let vein = 0; vein < 3; vein++) {
+        const start = random() * cell, depth = random() * cell * .8;
+        const across = cell * (.28 + random() * .45);
+        const down = (random() - .25) * cell * .53;
+        surface.beginPath();
+        surface.moveTo(start, depth);
+        surface.lineTo(start + across * .33, depth + down * .42);
+        surface.lineTo(start + across * .51, depth + down * .37);
+        surface.quadraticCurveTo(start + across * .68, depth + down * .79, start + across, depth + down);
+        surface.lineWidth = vein === 0 ? 3.3 : 1.45;
+        surface.strokeStyle = vein === 0 ? 'rgba(169,123,91,.19)' : 'rgba(153,114,87,.13)';
+        surface.stroke();
+      }
+      surface.restore();
+    }
+  }
+}
+
 export function createFloorSurfaceRenderer(context, architecture) {
   const owner = context.canvas?.ownerDocument;
   if (!owner) return null;
@@ -205,9 +247,11 @@ export function createFloorSurfaceRenderer(context, architecture) {
   ]));
   const bathroom = architecture.floorZones.find(floor => floor.id === 'bathroom').rect;
   const utility = architecture.floorZones.find(floor => floor.id === 'utility').rect;
+  const master = architecture.floorZones.find(floor => floor.id === 'master-ensuite').rect;
   // The two service thresholds carry their own room finish right to the lobby.
   const bathroomSlate = pattern(makeTile(SLATE, paintSlate), { ...worldScale, e: bathroom.x, f: bathroom.y });
   const utilityTile = pattern(makeTile(UTILITY_TILE, paintSlate), { ...worldScale, e: utility.x, f: utility.y });
+  const masterTile = pattern(makeTile(MASTER_TILE, paintMasterTile), { ...worldScale, e: master.x, f: master.y });
 
   const mainRoom = architecture.floorZones.find(floor => floor.id === 'kitchen').rect;
   const north = mainRoom.y, south = mainRoom.y + mainRoom.height;
@@ -240,6 +284,20 @@ export function createFloorSurfaceRenderer(context, architecture) {
   return {
     draw(zone) {
       const { material } = zone;
+      if (MASTER_WET_FLOORS.has(zone.id)) {
+        fill(masterTile, zone.rect);
+        return true;
+      }
+      if (LINEN_OAK_FLOORS.has(zone.id)) {
+        fill(corridorOak, zone.rect);
+        return true;
+      }
+      if (zone.id === 'master-ensuite-threshold') {
+        const { x, y, width, height } = zone.rect;
+        fill(carpetPatterns.master, { x, y, width, height: height / 2 });
+        fill(masterTile, { x, y: y + height / 2, width, height: height / 2 });
+        return true;
+      }
       if (material === 'carpet') {
         const room = zone.id === 'wing-south-floor-infill' ? 'lucy' : zone.id.split('-')[0];
         fill(carpetPatterns[room] ?? carpetPatterns.master, zone.rect);

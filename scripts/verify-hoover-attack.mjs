@@ -184,10 +184,16 @@ for (const fps of [30, 60, 120]) {
   assert.equal(ordinary.run("state.looseItems.find(i=>i.id==='house-teacup').state"), 'stored',
     'The player can complete another delivery while Pa hoovers.');
   // Walk away from the teacup's storage at the island and through the dining
-  // doorway. A cuddle releases the held movement key, just as it does in play.
+  // doorway. A cuddle releases movement. Hop over a girl who still blocks the
+  // aisle once Broichan can move again.
   for (let attempt = 0; attempt < 6 && ordinary.run('state.player.x > 980'); attempt++) {
     ordinary.until('!playerControlLocked()', 5, fps);
+    const before = ordinary.run('state.player.x');
     ordinary.key('a'); ordinary.advance(.55, fps); ordinary.keyUp('a');
+    if (ordinary.run('!playerControlLocked()') && ordinary.run('state.player.x') >= before - 4) {
+      tap(ordinary, ' ');
+      ordinary.advance(.65, fps);
+    }
   }
   assert.ok(ordinary.run('state.player.x <= 980'), 'Broichan can clear the northern aisle.');
   ordinary.until("state.family.hoover.mode==='finished'", 45, fps);

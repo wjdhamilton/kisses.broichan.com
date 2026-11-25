@@ -34,7 +34,7 @@ export const FIXED_FURNITURE = [
   },
   {
     "id": "master-cupboard-band",
-    "label": "Master store bay - contents unspecified",
+    "label": "Master linen cupboard",
     "kind": "cupboard",
     "rect": {
       "x": 180,

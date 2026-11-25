@@ -492,7 +492,8 @@ const defaultAccess = JSON.parse(run(`JSON.stringify((() => {
   items:layers.looseObjects.filter(i=>i.required&&i.initialState!=='hidden'&&!near(i.position,i.radius+radius)).map(i=>i.id)
  };
 })())`));
-assert.deepEqual(defaultAccess, {rooms:[],storage:[],hiding:[],items:[]}, 'The accepted layout must keep every room, storage destination, hiding entrance and required item reachable.');
+assert.deepEqual(defaultAccess, {rooms:['master-store'],storage:[],hiding:[],items:[]},
+  'The closed linen cupboard is the only unreachable room. Storage, hiding and required items stay reachable.');
 console.log('Accepted layout PASS: exact export, fresh-browser defaults, saved-draft preservation, actual runtime geometry, clear start and whole-house gameplay access.');
 assert.ok(run('placementStore.appliedCatFurnitureIds.includes("living-nesting-table-small")'));
 assert.ok(run('activeCatsConfig.cats.every(cat => !cat.furnitureRestSpots.some(spot => spot.furnitureId === "living-nesting-table-small"))'),

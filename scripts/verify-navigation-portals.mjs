@@ -11,10 +11,10 @@ const solids = createRuntimeWorld(layers).geometry.solids;
 const floors = [...layers.collisionGeometry.walkableRegions, ...layers.collisionGeometry.doorwayBridges.map(bridge => bridge.rect)];
 const factory = createNavigationPortals({ architecture: layers.architecture, collisionGeometry: layers.collisionGeometry, bounds });
 const internalIds = [
-  ...layers.architecture.doors.filter(door => !door.exterior).map(door => door.id),
+  ...layers.architecture.doors.filter(door => !door.exterior && !door.closed).map(door => door.id),
   ...layers.architecture.passages.filter(passage => passage.traversable).map(passage => passage.id),
 ];
-assert.equal(internalIds.length, 19, 'Exercise every authored internal opening in the accepted house.');
+assert.equal(internalIds.length, 18, 'Exercise every open internal passage and door in the accepted house.');
 
 function clearChain(points, radius, testSolids = solids, testFloors = floors) {
   const floorRadius = Math.min(radius, layers.collisionGeometry.playerRadius);
@@ -44,8 +44,8 @@ for (const radius of [12, 13, 14, 17]) {
     assert.ok(chains.some(chain => clearChain(chain.points, radius)), `${id}: an actual full-circle crossing remains clear at radius ${radius}.`);
     assert.ok(chains.every(chain => Object.isFrozen(chain) && Object.isFrozen(chain.points) && chain.points.every(Object.isFrozen)));
   }
-  for (const door of layers.architecture.doors.filter(door => door.exterior)) {
-    assert.ok(!hints.portals.some(portal => portal.id.startsWith(`${door.id}:`)), `${door.id}: never offer an exterior crossing.`);
+  for (const door of layers.architecture.doors.filter(door => door.exterior || door.closed)) {
+    assert.ok(!hints.portals.some(portal => portal.id.startsWith(`${door.id}:`)), `${door.id}: never offer a closed door as a crossing.`);
     assert.ok(!hints.refineRegions.some(region => region.id === door.id));
   }
 }

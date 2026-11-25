@@ -7,11 +7,9 @@ import { furnitureWithPlayabilityOverrides } from './playability-overrides.js?v=
 export function makeWorldSolids(layers, furniture, fixturesById) {
   const geometry = layers.collisionGeometry;
   const solids = geometry.structuralSolids.map((shape, index) => ({ id: `wall-${index}`, type: 'rect', ...shape }));
-  // Exterior door apertures are cut out of the rendered walls, but the doors
-  // are closed during indoor play. Keep them solid even where an internal
-  // navigation bridge overlaps the outside edge of the house.
+  // Keep closed doors solid even where the floor extends through the opening.
   for (const door of layers.architecture?.doors ?? []) {
-    if (door.exterior) solids.push({ id: door.id, type: 'rect', ...door.portal });
+    if (door.exterior || door.closed) solids.push({ id: door.id, type: 'rect', ...door.portal });
   }
   for (const id of geometry.closedFixtureIds) {
     const shape = entityCollider(fixturesById.get(id));

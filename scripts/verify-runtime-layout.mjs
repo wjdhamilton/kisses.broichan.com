@@ -49,6 +49,7 @@ assert.ok(Math.abs(run('state.player.x')-554)<1e-9, 'fine positioning tap must m
 // beyond floor padding and east endpoint touched the first kitchen stool.
 const kitchenFloor=LEVEL_DATA.layers.architecture.floorZones.find(z=>z.id==='kitchen').rect;
 const lobbyFloor=LEVEL_DATA.layers.architecture.floorZones.find(z=>z.id==='boot-lobby').rect;
+const linenDoor=LEVEL_DATA.layers.architecture.doors.find(d=>d.id==='master-store-door').portal;
 run(`state.player.x=${kitchenFloor.x+20}; state.player.y=${kitchenFloor.y+28}; for(let i=0;i<4;i++) tap("w"); for(let i=0;i<${Math.ceil((lobbyFloor.x-kitchenFloor.x+24)/4)};i++) tap("d")`);
 assert.ok(run('state.player.x')>lobbyFloor.x,`kitchen passage ended at ${run('state.player.x')}, ${run('state.player.y')}; needed > ${lobbyFloor.x}`);
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
@@ -66,6 +67,20 @@ for (const fps of [30, 60, 120]) {
   readingRoom.keyUp('a');
   const x = readingRoom.run('state.player.x');
   assert.ok(x >= edge - 1e-6 && x <= edge + 4, `WASD must stop at the piano stool at ${fps} fps`);
+
+  const bedroom = await gameHarness('?scenario=master-bathroom');
+  const doorEdge = bedroom.run(`(() => {
+    const door = ${JSON.stringify(linenDoor)};
+    const contactX = door.x - state.player.radius;
+    Object.assign(state.player, { x: contactX - 14, y: door.y + door.height / 2,
+      velocity: { x: 0, y: 0 }, facing: { x: 1, y: 0 } });
+    return contactX;
+  })()`);
+  bedroom.key('d');
+  bedroom.advance(1, fps);
+  bedroom.keyUp('d');
+  const atDoor = bedroom.run('state.player.x');
+  assert.ok(atDoor >= doorEdge - 4 && atDoor <= doorEdge + 1e-6, `The linen door stops Broichan at ${fps} fps`);
 }
 
 const sofa=LEVEL_DATA.layers.concealmentZones.find(zone=>zone.id==='living-grey-sofa-under');

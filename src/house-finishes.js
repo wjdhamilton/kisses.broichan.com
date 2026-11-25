@@ -7,6 +7,7 @@ const WHITE_WOOD = { tone: '#e2ded1', detail: 'woodEdge', edge: '#817a70' };
 const SHELF = { tone: '#ad895f', texture: 'grain', detail: 'books', edge: '#6c533e' };
 const RED_SEAT = { tone: '#8c3539', texture: 'cloth', detail: 'seat', cushion: '#a54b4f', trim: '#ccab80' };
 const FLORAL_SEAT = { tone: '#bca995', texture: 'floral', detail: 'seat', cushion: '#c9b4a2' };
+const BLACK_CHEST = { tone: '#242422', detail: 'upholstered', edge: '#201f1e' };
 
 const ITEMS = {
   'kitchen-island': WORKTOP,
@@ -45,6 +46,13 @@ const ITEMS = {
   'master-bedside-west': WALNUT,
   'master-bedside-east': WALNUT,
   'master-cupboard-divider': WHITE_WOOD,
+  'master-west-storage': { ...WALNUT, tone: '#664a33', edge: '#443226' },
+  'master-changing-chest': BLACK_CHEST,
+  'back-corridor-chest-a': BLACK_CHEST,
+  'back-corridor-chest-b': BLACK_CHEST,
+  'master-ensuite-basin': { tone: '#eee9de', edge: '#81796d' },
+  'master-ensuite-toilet': { tone: '#e5ded1', edge: '#8f8374' },
+  'master-ensuite-shower': { tone: '#eee9df', edge: '#9a9386' },
   'elizabeth-bunk': { ...WHITE_WOOD, detail: 'bed', bedding: '#b3a59e', pillow: '#ddd3c8', turn: 3, ladder: true },
   'julia-bunk': { ...WHITE_WOOD, detail: 'bed', bedding: '#a8ada4', pillow: '#d9d8cb', turn: 1, ladder: true },
   'lucy-daybed': { ...WHITE_WOOD, detail: 'bed', bedding: '#baa59f', pillow: '#dfd3c7', turn: 1 },
@@ -58,7 +66,7 @@ const ITEMS = {
   'boot-lobby-shoe-shelf': { tone: '#4c4b43', detail: 'woodEdge', edge: '#333734' },
 };
 const DINING_CHAIR = { ...WALNUT, detail: 'diningSeat' };
-const KITCHEN_STOOL = { tone: '#393b39', detail: 'upholstered', edge: '#a68b62' };
+const KITCHEN_STOOL = { tone: '#343431', detail: 'stool', edge: '#342b22' };
 
 function finishFor(item) {
   if (item.id.startsWith('dining-chair-')) return DINING_CHAIR;
@@ -237,6 +245,17 @@ export function createHouseFinishes(context) {
     } else if (finish.detail === 'bench') {
       for (const fraction of [.33, .66]) rect('#6c583b', 1, h * fraction, w - 2, 1.7);
       rect('#d4b782', 1, 1, w - 2, 1.5);
+    } else if (finish.detail === 'stool') {
+      // Both rows face the island; dark folded upholstery sits above the oak frame.
+      if (item.id.startsWith('kitchen-stool-east-')) {
+        context.translate(w, 0);
+        context.rotate(Math.PI / 2);
+        [w, h] = [h, w];
+      }
+      rounded('#a57d4d', w * .18, h * .32, w * .64, h * .61, trim * .12);
+      rounded('#464641', w * .10, h * .22, w * .80, h * .62, trim * .14);
+      rounded('#242522', w * .12, h * .15, w * .76, h * .24, trim * .09);
+      rounded('#696961', w * .25, h * .40, w * .50, h * .06, .7);
     } else if (finish.detail === 'metal' || finish.detail === 'upholstered') {
       const inset = trim * .14;
       rounded('rgba(225,223,204,.13)', inset, inset, w - inset * 2, h - inset * 2, trim * .26);
@@ -297,6 +316,8 @@ export function createHouseFinishes(context) {
       const y = Math.max(r.y, lobby.y + lobby.height);
       if (y < r.y + r.height) rect('#87aa9b', r.x + r.width - 4, y, 4, r.y + r.height - y);
     }
+    if (id === 'master-store-ensuite') rect('#cabfb0', r.x + r.width - 3, r.y, 3, r.height);
+    if (id === 'master-shower-south') rect('#cabfb0', r.x, r.y, r.width, 3);
   }
 
   return { finishFor, drawItem, drawWall };
