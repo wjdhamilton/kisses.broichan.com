@@ -25,7 +25,7 @@ function polygonFor(item) {
 
 // Swept separating-axis test: check the whole translation, not just the drop
 // position. Even one pointer event spanning a thin wall must stop at its near face.
-function polygonHit(points, wall, movement) {
+function polygonHit(points, wall, movement, overlapExit) {
   const axes = [{ x: 1, y: 0 }, { x: 0, y: 1 }];
   for (let i = 0; i < points.length; i++) {
     const a = points[i], b = points[(i + 1) % points.length];
@@ -54,9 +54,12 @@ function polygonHit(points, wall, movement) {
     if (near > enter) { enter = near; normal = speed > 0 ? { x: -axis.x, y: -axis.y } : axis; }
     exit = Math.min(exit, far);
   }
-  // Some accepted built-ins start recessed into a wall. Preserve that position,
-  // permitting escape/tangential motion but never deeper movement through it.
-  if (overlapping) return dot(movement, escapeNormal) < -EPSILON ? { time: 0, normal: escapeNormal } : null;
+  // A recessed piece may already overlap a wall. Use the specified interior
+  // face when present, otherwise the shortest way out of the overlap.
+  if (overlapping) {
+    const normal = overlapExit ?? escapeNormal;
+    return dot(movement, normal) < -EPSILON ? { time: 0, normal } : null;
+  }
   if (enter > 1 || exit <= Math.max(0, enter) + 1e-12 || enter < -EPSILON || !normal) return null;
   return { time: Math.max(0, enter), normal };
 }
@@ -127,8 +130,8 @@ export function moveFurnitureAgainstWalls(item, target, walls) {
     const placed = positionedFurniture(item, position);
     const points = placed.rect || (placed.ellipse && placed.rotationDegrees % 180) ? polygonFor(placed) : null;
     let first = null;
-    for (const { rect: wall } of walls) {
-      const hit = points ? polygonHit(points, wall, movement) : ellipseHit(placed, wall, movement);
+    for (const { rect: wall, overlapExit } of walls) {
+      const hit = points ? polygonHit(points, wall, movement, overlapExit) : ellipseHit(placed, wall, movement);
       if (hit && (!first || hit.time < first.time)) first = hit;
     }
     const time = first?.time ?? 1;

@@ -421,6 +421,51 @@ uiStore.undo(); assert.deepEqual(uiStore.draft, {}); uiStore.redo();
 assert.equal(uiStore.draft['living-grey-sofa'].rotationDegrees, 13); uiStore.undo();
 console.log('Furniture input PASS: real controller selection, drag/click distinction, multiple zooms and camera positions, shape picking, cm nudges, gesture undo and optional wall snap.');
 
+// F66's accepted recess is on the inside face of an exterior wall.
+{
+  const id = 'bathroom-south-shelves';
+  const shelf = base(id), origin = furnitureOrigin(shelf);
+  const southWall = LEVEL_DATA.layers.architecture.wallSegments.find(wall => wall.id === 'kitchen-south-step').rect;
+  const dragShelf = (distance) => {
+    select(id);
+    const view = ui.viewFor(bounds), current = uiStore.items().find(item => item.id === id);
+    const { x, y, width, height } = current.rect;
+    const clientX = bounds.left + view.offsetX + (x + width / 2) * view.scale;
+    const clientY = bounds.top + view.offsetY + (y + height / 2) * view.scale;
+    event('#game-canvas', 'pointerdown', { clientX, clientY });
+    event('#game-canvas', 'pointermove', { clientX, clientY: clientY + distance * view.scale });
+    event('#game-canvas', 'pointerup');
+  };
+  select(id);
+  event('#furniture-zoom-in', 'click');
+  event('#furniture-zoom-in', 'click');
+  dragShelf(36);
+  assert.deepEqual(uiStore.draft, {}, 'A recessed F66 cannot be dragged out through the south face.');
+  event('window', 'keydown', { key: 'ArrowUp' });
+  event('window', 'keyup', { key: 'ArrowUp' });
+  assert.equal(uiStore.draft[id].y, origin.y - .75, 'An inward nudge pulls F66 out of its recess.');
+  uiStore.undo();
+  dragShelf(-28);
+  assert.ok(Math.abs(uiStore.draft[id].y - (origin.y - 28)) < 1e-8);
+  element('#furniture-snap').checked = true;
+  dragShelf(100);
+  element('#furniture-snap').checked = false;
+  assert.ok(Math.abs(uiStore.draft[id].y + shelf.rect.height - southWall.y) < 1e-8,
+    'After recovery, a fast outward drag stops F66 at the bathroom face.');
+  uiStore.discard();
+
+  const outside = { ...origin, y: southWall.y + southWall.height + 120 };
+  uiStore.import(placementDocument(LEVEL_DATA, { [id]: outside, 'living-grey-sofa': sofaMove }));
+  dragShelf(-165);
+  assert.ok(uiStore.draft[id].y + shelf.rect.height < southWall.y);
+  assert.deepEqual(uiStore.draft['living-grey-sofa'], sofaMove);
+  uiStore.undo();
+  assert.deepEqual(uiStore.draft[id], outside, 'Returning an old outside draft is a single undoable move.');
+  assert.deepEqual(uiStore.applied, {});
+  uiStore.discard();
+}
+console.log('F66 PASS: inward drag and nudge, blocked outward drag, recovery of an outside draft and isolated undo.');
+
 // Run the actual game through the shared loader; the editor-controller fixture
 // above keeps its own DOM/events so the two mutable contexts remain isolated.
 const { run, listeners: engineEvents } = await gameHarness('', { drawing });

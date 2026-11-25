@@ -1,4 +1,4 @@
-import { moveFurnitureAgainstWalls, resizeFurnitureAgainstWalls, furnitureResizeHandles, resizeFurnitureFromHandle, furniturePlacement, canRotateFurnitureAgainstWalls } from './furniture-wall-collision.js?v=1-character-fart';
+import { moveFurnitureAgainstWalls, resizeFurnitureAgainstWalls, furnitureResizeHandles, resizeFurnitureFromHandle, furniturePlacement, canRotateFurnitureAgainstWalls } from './furniture-wall-collision.js?v=2-recessed-shelf';
 import { furnitureBounds, furnitureOrigin, furnitureDimensions, containsFurniturePoint,
   placementLocked, canRotateFurniture, canEditJumpBlock, furnitureCatalogue, constrainFurnitureOrigin, snapFurnitureToWalls } from './furniture-placements.js?v=116-jump-flags';
 
@@ -50,6 +50,12 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
       { x: -margin, y: -margin, width: width + 2 * margin, height: margin },
       { x: -margin, y: height, width: width + 2 * margin, height: margin },
     ].map(rect => ({ rect }))];
+  // F66's approved footprint sits across this wall. Treat the exterior side
+  // as part of the wall for its drags and nudges, so even a saved shelf outside
+  // can be pulled back in through the room face.
+  const shelfMoveWalls = walls.map(wall => wall.id === 'kitchen-south-step'
+    ? { ...wall, rect: { ...wall.rect, height: height + margin - wall.rect.y }, overlapExit: { x: 0, y: -1 } }
+    : wall);
   for (const room of rooms) roomPicker.append(option(room.id, room.label));
 
   function refresh() {
@@ -147,7 +153,7 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
     // Sweep from the last accepted position. A rejected cursor position must
     // never become the start of the next collision check.
     const current = items().find(candidate => candidate.id === item.id);
-    const allowed = moveFurnitureAgainstWalls(current, next, walls);
+    const allowed = moveFurnitureAgainstWalls(current, next, item.id === 'bathroom-south-shelves' ? shelfMoveWalls : walls);
     const message = Math.hypot(allowed.x - next.x, allowed.y - next.y) > 1e-6
       ? 'Wall reached — move along it or through a clear opening.' : '';
     if (notice.textContent !== message) notice.textContent = message;
