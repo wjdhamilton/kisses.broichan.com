@@ -154,8 +154,9 @@ for (const fps of [30, 60, 120]) {
   const game = await gameHarness('?stage=grandma', { storage, navigator: { getGamepads: () => [pad] } });
   const square = down => { pad.buttons[2].pressed = down; game.run('gamepadInput.poll()'); };
   const clock = game.element('#guest-entry-clock'), time = game.element('#guest-entry-time');
-  game.run(`gamepadInput.poll(); const dinnerLines=[], mistressLines=[], master=state.james;
-    stiltonAudio.speakMaster=line=>dinnerLines.push(line); stiltonAudio.speakMistress=line=>mistressLines.push(line)`);
+  game.run('gamepadInput.poll(); const master=state.james');
+  assert.ok(game.run("['speakMaster','speakMistress','speakGrandpa'].every(method => !(method in stiltonAudio))"),
+    'The ordinary spill stage uses captions without synthesized voices.');
   game.advance(.1, fps);
   assert.equal(game.run('scenario'), null);
   assert.equal(game.run('state.family.guestPhase'), 'entrance');
@@ -177,7 +178,7 @@ for (const fps of [30, 60, 120]) {
     const delivery=state.cottageCheese.delivery, room=delivery.kitchen;
     const bridge=layers.collisionGeometry.doorwayBridges.find(b=>b.id==='dining-kitchen-north-gap-bridge').rect;
     let previous=clonePoint(master), maxStep=0, clear=true, crossed=false;
-    let approachSteps=0, slowestStride=Infinity, reachingWithPot=false;
+    let approachSteps=0, slowestStride=Infinity, reachingWithPot=false, announced=false;
     const startedOutside=master.x < room.x;
     for(let i=0; i < 18*${fps} && delivery.phase!=='leave'; i++){
       const approaching=delivery.phase==='carry' && delivery.stand &&
@@ -189,6 +190,7 @@ for (const fps of [30, 60, 120]) {
         reachingWithPot ||= Math.hypot(hand.x-pot.x,hand.y-pot.y)>1 && Math.hypot(pot.x-delivery.counter.x,pot.y-delivery.counter.y)>1;
       }
       update(1/${fps});
+      announced ||= master.speech === MASTER_DINNER_LINE && master.speechRemaining > 0;
       if (approaching) {
         approachSteps++;
         slowestStride=Math.min(slowestStride,(master.travelledDistance-before)*${fps});
@@ -206,7 +208,7 @@ for (const fps of [30, 60, 120]) {
       clear &&= canAutonomousStand(master,master);
     }
     const departing=Math.hypot(master.x-delivery.counter.x,master.y-delivery.counter.y)>atCounter+12;
-    return {maxStep,clear,crossed,startedOutside,atCounter,approachSteps,slowestStride,reachingWithPot,departing};
+    return {maxStep,clear,crossed,startedOutside,atCounter,approachSteps,slowestStride,reachingWithPot,departing,announced};
   })()`);
   assert.ok(trace.startedOutside && trace.crossed && trace.clear);
   assert.ok(trace.maxStep <= KITCHEN_DELIVERY.speed/fps + 1e-6);
@@ -214,8 +216,8 @@ for (const fps of [30, 60, 120]) {
   assert.ok(trace.approachSteps > 1 && trace.reachingWithPot && trace.departing);
   near(trace.slowestStride, KITCHEN_DELIVERY.speed, 'Master keeps his full walking pace through the set-down and turn.');
   assert.equal(game.run('state.james===master'), true);
-  assert.deepEqual(game.json('dinnerLines'), [MASTER_DINNER_LINE]);
-  assert.deepEqual(game.json('mistressLines'), [MISTRESS_YUK]);
+  assert.ok(trace.announced, 'Master’s announcement remains visible before he sets down the pot.');
+  assert.equal(game.run('state.lorna.kitchenSpeech.text'), MISTRESS_YUK);
   assert.deepEqual(game.json('dinnerPotPosition(state.cottageCheese.delivery,master)'),game.json('state.lorna.potCounter'));
   game.run('updateHud()'); assert.ok(game.element('#status-text').textContent.includes('“yuk”'));
   assert.match(game.run('state.message'), /pot on the counter beside Mistress/);
@@ -224,7 +226,6 @@ for (const fps of [30, 60, 120]) {
   assert.ok(game.run('state.cottageCheese.delivery.tipped'), 'Mistress tips the pot once her reply is finished.');
   assert.equal(game.run('state.lorna.kitchenSpeech'), null);
   assert.deepEqual(game.json('[state.family.entryRemaining,state.tolerance,state.james.carryingId]'), doorsBeforeIntro);
-  assert.deepEqual(game.json('dinnerLines'), [MASTER_DINNER_LINE]);
   game.run('setLornaEnabled(false)');
   assert.equal(clock.hidden, false);
   assert.equal(clock.dataset.state, 'paused'); assert.equal(time.textContent, '0:30');
@@ -319,7 +320,7 @@ for (const fps of [30, 60, 120]) {
     assert.equal(game.run(patches + '[' + index + '].remaining'), 0);
   }
   assert.equal(game.run('state.cottageCheese.phase'), 'clean');
-  assert.deepEqual(game.json('mistressLines'), [MISTRESS_YUK, MISTRESS_POTS_LINE]);
+  assert.equal(game.run('state.lorna.kitchenSpeech.text'), MISTRESS_POTS_LINE);
   assert.equal(game.run('state.status'), 'playing', 'Cleaning the spill cannot excuse a missing household item.');
   assert.equal(game.run('state.player.carryingId'), 'house-teacup', 'Licking and vomiting preserve mouth-item ownership.');
   game.run(`{const dest=layers.storageDestinations.find(d=>d.id==='kitchen-island-storage');
@@ -342,10 +343,10 @@ for (const fps of [30, 60, 120]) {
   game.advance(.5, fps); game.run('updateHud()');
   assert.equal(clock.dataset.state, 'paused'); assert.equal(time.textContent, '0:09.9');
   assert.equal(game.element('#guest-clock-start').hidden, true);
-  game.run('toggleDebugTimer();state.family.entryRemaining=1.6; const doorCalls=[]; stiltonAudio.speakGrandpa=line=>doorCalls.push(line)');
+  game.run('toggleDebugTimer();state.family.entryRemaining=1.6');
   flash(game, fps);
   assert.equal(game.run('state.family.grandma.calledForGuests'), true);
-  assert.deepEqual(game.json('doorCalls'), [GRANDPA_ENTRY_LINE]);
+  assert.equal(game.run('state.family.grandpa.speech'), GRANDPA_ENTRY_LINE);
   game.run('updateHud()');
   assert.equal(clock.dataset.state, 'urgent');
   assert.match(time.textContent, /^0:0\d\.\d$/);

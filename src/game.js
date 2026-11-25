@@ -4,7 +4,7 @@ import { reactHouseholdToFart } from './household-fart.js?v=9-hoover-signposts';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=76-flush-oak';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=78-house-finishes';
 import { createGameHud } from './game-hud.js?v=50-taxi-clock';
 import { createGamepadInput } from './gamepad-input.js?v=4-shoulder-jump';
 import { mountGameInput } from './game-input.js?v=12-controller';
@@ -49,7 +49,7 @@ import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-roo
 import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, chooseStiltonHamperItem,
   updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=19-pipe-flight';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=11-stilton-panel';
-import { createStiltonAudio } from './stilton-audio.js?v=8-mistress-dialogue';
+import { createStiltonAudio } from './stilton-audio.js?v=9-effects';
 import { mountStoryUI } from './story-ui.js?v=16-hoover-signposts';
 import { createLornaHousehold } from "./lorna-household.js?v=8-kitchen-speech";
 import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=6-character-fart";
@@ -3115,7 +3115,6 @@ function startKitchenDelivery() {
 
 function mistressSays(text, seconds) {
   state.lorna.kitchenSpeech = { text, remaining: seconds };
-  stiltonAudio.speakMistress(text);
 }
 
 function onDinnerEvent(event) {
@@ -3128,7 +3127,6 @@ function onDinnerEvent(event) {
     state.james.speech = MASTER_DINNER_LINE;
     state.james.speechRemaining = KITCHEN_DELIVERY.announceSeconds;
     setMessage(`Master says, “${MASTER_DINNER_LINE}”`);
-    stiltonAudio.speakMaster(MASTER_DINNER_LINE);
   } else if (event === 'placed') {
     setMessage('Master leaves the pot on the counter beside Mistress and heads out.');
     mistressSays(MISTRESS_YUK, KITCHEN_DELIVERY.yukSeconds);
@@ -3326,7 +3324,7 @@ function startKissesEnding(guestsInside = true) {
   state.player.action = null;
   choir.stop();
   broichanCall.stop();
-  stiltonAudio.stop({ keepSpeech: Boolean(state.lorna?.kitchenSpeech) });
+  stiltonAudio.stop();
   setMessage(guestsInside
     ? 'The house is tidy as Granny and Grandpa come inside! Mistress and Broichan exchange a wild flurry of kisses.'
     : 'The house is tidy! Mistress and Broichan exchange a wild flurry of kisses.');
@@ -3339,7 +3337,7 @@ function fail(reason) {
   state.player.action = null;
   choir.stop();
   broichanCall.stop();
-  stiltonAudio.stop({ keepSpeech: Boolean(state.lorna?.kitchenSpeech) });
+  stiltonAudio.stop();
   clearMovementKeys();
   setMessage(reason);
 }
@@ -3575,7 +3573,6 @@ function update(dt) {
     playerBusy: !canPerformAction(state.player) || Boolean(state.player.fartFright || state.girls?.cuddledBy)
       || girlsRestrainingPlayer(state.girls),
     onMessage: setMessage,
-    onEntryWarning: stiltonAudio.speakGrandpa,
   }) : null;
   if (state.family?.guestPhase === 'entrance' && state.family.hoover.mode === 'finished'
     && state.cottageCheese?.phase === 'waiting') startKitchenDelivery();

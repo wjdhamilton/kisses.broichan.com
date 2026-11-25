@@ -302,7 +302,6 @@ for (const [width, height] of [[1000, 800], [360, 640]]) {
 }
 
 const previousAudioContext = globalThis.AudioContext, contexts = [], nodes = [];
-const previousSpeech = globalThis.speechSynthesis, previousUtterance = globalThis.SpeechSynthesisUtterance;
 const fartBytes = readFileSync(new URL('../assets/audio/stilton-fart.wav', import.meta.url));
 assert.equal(fartBytes.toString('ascii', 0, 4), 'RIFF'); assert.equal(fartBytes.toString('ascii', 8, 12), 'WAVE');
 assert.equal(fartBytes.readUInt16LE(20), 1); assert.equal(fartBytes.readUInt16LE(22), 1);
@@ -371,13 +370,8 @@ class AudioContextFixture {
 
 try {
   globalThis.AudioContext = AudioContextFixture;
-  const lines = [], voice = { lang: 'en-GB', localService: true };
-  let cancellations = 0;
-  globalThis.speechSynthesis = { getVoices: () => [voice], speak: line => lines.push(line), cancel: () => cancellations++ };
-  globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
   const audio = createStiltonAudio({ fetchAudio });
   assert.equal(audio.gurk(), false);
-  assert.equal(audio.speakGrandpa('Before unlock'), false);
   assert.equal(contexts.length, 0, 'Constructing the game must not create an audio context.');
   assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.meow(), false); assert.equal(audio.gurgle(), false);
   assert.equal(audio.gag(), false);
@@ -410,38 +404,9 @@ try {
   assert.ok(gurkSources.every(node => node.stops[0][0] === 10 + STILTON_SOUND.gurkDuration));
   assert.ok(STILTON_SOUND.gurkDuration < STILTON_SOUND.gurgleDuration);
   audio.stop();
-  assert.equal(audio.speakGrandpa('Right then, shall we go in?'), true);
-  assert.equal(lines.at(-1).voice, voice);
-  assert.equal(lines.at(-1).text, 'Right then, shall we go in?');
-  assert.ok(lines.at(-1).volume > 0);
-  audio.stop(); assert.equal(cancellations, 1, 'Pausing cuts off speech from the lobby.');
-  assert.equal(audio.speakMaster('Supper is ready'), true);
-  assert.equal(lines.at(-1).text, 'Supper is ready');
-  assert.ok(lines.at(-1).pitch > lines[0].pitch, 'Master and Grandpa have distinct voices.');
-  lines[0].onend(); // A cancelled utterance can finish after the new one starts.
-  audio.setMuted(true); assert.equal(cancellations, 2, 'Master mute also silences the new line.');
-  assert.equal(audio.speakGrandpa('While muted'), false);
-  assert.equal(audio.speakMaster('While muted'), false);
-  assert.equal(audio.speakMistress('yuk'), false);
+  audio.setMuted(true);
   assert.equal(audio.gurk(), false);
   audio.setMuted(false);
-  assert.equal(audio.speakGrandpa('Finished line'), true);
-  lines.at(-1).onend();
-  audio.stop(); assert.equal(cancellations, 2, 'Finished speech leaves the device voice free.');
-  assert.equal(audio.speakMaster('Supper is ready'), true);
-  const supper = lines.at(-1);
-  assert.equal(audio.speakMistress('yuk'), true);
-  assert.equal(lines.at(-1).text, 'yuk');
-  assert.ok(lines.at(-1).pitch > supper.pitch);
-  assert.equal(cancellations, 2, 'A slow device voice can finish Master’s announcement before playing her reply.');
-  supper.onend();
-  audio.stop({ keepSpeech: true });
-  assert.equal(cancellations, 2, 'An ending lets Mistress finish her line.');
-  audio.stop(); assert.equal(cancellations, 3, 'A subsequent pause still stops her voice.');
-  globalThis.speechSynthesis.speak = () => { throw new Error('Device voice unavailable'); };
-  assert.equal(audio.speakGrandpa('Still captioned'), false, 'A device voice failure cannot interrupt entry.');
-  assert.equal(audio.speakMistress('Still captioned'), false);
-  audio.stop(); assert.equal(cancellations, 3);
   const beforeGag = nodes.length;
   assert.equal(audio.gag(), true);
   const gag = nodes.slice(beforeGag).find(node => node.kind === 'oscillator');
@@ -495,8 +460,6 @@ try {
   assert.equal(late.fart(), false); assert.equal(nodes.length, beforeLate, 'Late loading cannot resurrect a disposed sound.');
 } finally {
   globalThis.AudioContext = previousAudioContext;
-  globalThis.speechSynthesis = previousSpeech;
-  globalThis.SpeechSynthesisUtterance = previousUtterance;
 }
 
 // Exercise the production callbacks used by panels, Controls, editing, blur

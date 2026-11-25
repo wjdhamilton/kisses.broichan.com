@@ -14,6 +14,19 @@ const LIBRARY_PASSAGES = [
 ];
 const PARQUET_INFILL = new Set(LIBRARY_PASSAGES.map(({ id }) => id + '-floor'));
 
+// Bedroom photos 05–09 show closely related greige short-pile carpets.
+// Keep just the room-to-room colour differences visible in the wider views.
+const CARPETS = {
+  master: '#b6a79e',
+  elizabeth: '#ada29f',
+  julia: '#a99d98',
+  lucy: '#b7a89e',
+};
+const SLATE = { width: 37, columns: 4, rows: 4, joint: '#5d5d5c',
+  colours: ['#454748', '#494b4b', '#4d4e4d', '#484a48', '#50504e'] };
+const UTILITY_TILE = { width: 37, columns: 4, rows: 4, joint: '#82817a',
+  colours: ['#696b65', '#716f65', '#74736b', '#6b6d66', '#777568'] };
+
 const wrap = (value, period) => (value % period + period) % period;
 
 function surfaceRandom(material, column, row) {
@@ -123,6 +136,40 @@ function paintPlanks(surface, material) {
   }
 }
 
+function paintCarpet(surface, material) {
+  const random = surfaceRandom(material, 0, 0);
+  for (let i = 0; i < 7300; i++) {
+    const x = random() * surface.canvas.width;
+    const y = random() * surface.canvas.height;
+    surface.fillStyle = i % 2 ? 'rgba(249,233,222,.18)' : 'rgba(73,56,49,.15)';
+    surface.fillRect(x, y, 1.3 + random() * 2.6, 1.2 + random() * 3);
+  }
+}
+
+function paintSlate(surface, material) {
+  const cell = material.width * PIXELS_PER_UNIT;
+  for (let row = 0; row < material.rows; row++) {
+    for (let column = 0; column < material.columns; column++) {
+      const random = surfaceRandom(material, column, row);
+      const x = column * cell, y = row * cell;
+      surface.fillStyle = material.colours[Math.floor(random() * material.colours.length)];
+      surface.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+      const cleft = surface.createLinearGradient(x, y, x + cell, y + cell * .64);
+      cleft.addColorStop(0, 'rgba(224,217,198,.11)');
+      cleft.addColorStop(.4, 'rgba(224,217,198,0)');
+      cleft.addColorStop(.66, 'rgba(23,24,25,.08)');
+      cleft.addColorStop(1, 'rgba(23,24,25,.19)');
+      surface.fillStyle = cleft;
+      surface.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+      for (let i = 0; i < 20; i++) {
+        const px = x + 4 + random() * (cell - 31), py = y + 4 + random() * (cell - 11);
+        surface.fillStyle = i % 2 ? 'rgba(218,213,194,.07)' : 'rgba(20,23,25,.12)';
+        surface.fillRect(px, py, 5 + random() * 22, 1 + random() * 3);
+      }
+    }
+  }
+}
+
 export function createFloorSurfaceRenderer(context, architecture) {
   const owner = context.canvas?.ownerDocument;
   if (!owner) return null;
@@ -152,6 +199,15 @@ export function createFloorSurfaceRenderer(context, architecture) {
   const oakTile = makeTile(PLANK, paintPlanks);
   const corridorOak = pattern(oakTile, alongCorridor);
   const patterns = { brick: mainBrick, 'dark-brick': lobbyBrick, 'herringbone-oak': parquet, oak: corridorOak };
+  const worldScale = { a: scale, d: scale };
+  const carpetPatterns = Object.fromEntries(Object.entries(CARPETS).map(([room, joint]) => [
+    room, pattern(makeTile({ width: 8, columns: 12, rows: 12, joint }, paintCarpet), worldScale),
+  ]));
+  const bathroom = architecture.floorZones.find(floor => floor.id === 'bathroom').rect;
+  const utility = architecture.floorZones.find(floor => floor.id === 'utility').rect;
+  // The two service thresholds carry their own room finish right to the lobby.
+  const bathroomSlate = pattern(makeTile(SLATE, paintSlate), { ...worldScale, e: bathroom.x, f: bathroom.y });
+  const utilityTile = pattern(makeTile(UTILITY_TILE, paintSlate), { ...worldScale, e: utility.x, f: utility.y });
 
   const mainRoom = architecture.floorZones.find(floor => floor.id === 'kitchen').rect;
   const north = mainRoom.y, south = mainRoom.y + mainRoom.height;
@@ -184,6 +240,15 @@ export function createFloorSurfaceRenderer(context, architecture) {
   return {
     draw(zone) {
       const { material } = zone;
+      if (material === 'carpet') {
+        const room = zone.id === 'wing-south-floor-infill' ? 'lucy' : zone.id.split('-')[0];
+        fill(carpetPatterns[room] ?? carpetPatterns.master, zone.rect);
+        return true;
+      }
+      if (material === 'slate') {
+        fill(zone.id.startsWith('utility') || zone.rect.x >= utility.x ? utilityTile : bathroomSlate, zone.rect);
+        return true;
+      }
       if (!patterns[material]) return false;
       fill(patterns[material], zone.rect);
       if (material === 'brick') {

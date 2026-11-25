@@ -17,9 +17,10 @@ import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=5
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
 import { drawFamily } from "./family-renderer.js?v=10-entrance";
 import { drawLornaHousehold } from "./lorna-household.js?v=8-kitchen-speech";
-import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=3-character-fart";
+import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=4-softer-seams";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
-import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=2-flush-oak';
+import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=4-carpet-and-slate';
+import { createHouseFinishes } from './house-finishes.js?v=2';
 
 const MATERIALS = {
   carpet: "#a9a7a2",
@@ -51,6 +52,7 @@ export function createSceneRenderer(runtime) {
     restrictedRegions, watchers, placementStore, canvasMetrics,
     viewFor, concealedItemsIn, playerCarriedItemPose,
   } = runtime;
+  const houseFinishes = createHouseFinishes(context);
 
   function withWorldTransform(metrics, view) {
     context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
@@ -58,7 +60,7 @@ export function createSceneRenderer(runtime) {
     context.scale(view.scale, view.scale);
   }
 
-  function fillRectShape(shape, fill, stroke = null, lineWidth = 2) {
+  function fillRectShape(shape, fill, stroke = null, lineWidth = 2, finish = null) {
     if (!shape.rect && !shape.circle && !shape.ellipse) return;
     context.save();
     if (shape.rotationDegrees) {
@@ -71,6 +73,7 @@ export function createSceneRenderer(runtime) {
     context.beginPath();
     if (shape.bedDesk) {
       const r = shape.rect, straight = shape.bedDesk.straight, cap = r.height - straight;
+      context.save();
       context.translate(r.x, r.y);
       if (shape.bedDesk.direction < 0) { context.translate(0, r.height); context.scale(1, -1); }
       context.moveTo(0, 0); context.lineTo(r.width, 0); context.lineTo(r.width, straight);
@@ -78,6 +81,7 @@ export function createSceneRenderer(runtime) {
       context.lineTo(cap, r.height);
       context.arc(cap, straight, cap, Math.PI / 2, Math.PI);
       context.closePath();
+      context.restore();
     } else if (shape.rect && shape.outline==='triangle') {
       const r=shape.rect;
       context.moveTo(r.x,r.y);context.lineTo(r.x+r.width,r.y);context.lineTo(r.x+r.width/2,r.y+r.height);context.closePath();
@@ -95,7 +99,21 @@ export function createSceneRenderer(runtime) {
     if (shape.circle?.neckRadius) {
       context.beginPath();context.arc(shape.circle.x,shape.circle.y,shape.circle.neckRadius,0,Math.PI*2);context.stroke();
     }
+    if (finish) {
+      context.clip();
+      const outline = shape.circle ?? shape.ellipse;
+      const w = outline && (outline.radiusX ?? outline.radius) * 2;
+      const h = outline && (outline.radiusY ?? outline.radius) * 2;
+      houseFinishes.drawItem(shape, finish, shape.rect ?? {
+        x: outline.x - w / 2, y: outline.y - h / 2, width: w, height: h,
+      });
+    }
     context.restore();
+  }
+
+  function drawFinishedShape(item, color) {
+    const finish = houseFinishes.finishFor(item);
+    fillRectShape(item, finish?.tone ?? color, finish?.edge ?? '#394652', 2, finish);
   }
 
   let floorSurfaces;
@@ -112,31 +130,63 @@ export function createSceneRenderer(runtime) {
   }
 
   function drawWalls() {
-    const { layers } = runtime;
+    const { wallSegments, floorZones, columns } = runtime.layers.architecture;
+    const { rect: lobby } = floorZones.find(zone => zone.id === 'boot-lobby');
+    for (const wall of wallSegments) houseFinishes.drawWall(wall, lobby);
     context.fillStyle = SHAPES.wall;
-    for (const wall of layers.architecture.wallSegments) context.fillRect(wall.rect.x, wall.rect.y, wall.rect.width, wall.rect.height);
-    for (const column of layers.architecture.columns) context.fillRect(column.rect.x, column.rect.y, column.rect.width, column.rect.height);
+    for (const column of columns) context.fillRect(column.rect.x, column.rect.y, column.rect.width, column.rect.height);
   }
 
   function drawWindowsAndDoors() {
-    const { layers } = runtime;
+    const { layers, editingFurniture } = runtime;
     for (const window of layers.architecture.windows) {
-      context.fillStyle = "#a7d7ee";
-      context.fillRect(window.rect.x, window.rect.y, window.rect.width, window.rect.height);
-      context.strokeStyle = "#344b60";
+      const { x, y, width, height } = window.rect;
+      context.fillStyle = "#abc2c8";
+      context.fillRect(x, y, width, height);
+      context.fillStyle = "#e5e3d7";
+      if (width > height) context.fillRect(x, y + 1, width, 1.5);
+      else context.fillRect(x + 1, y, 1.5, height);
+      context.strokeStyle = "#5b6769";
       context.lineWidth = 2;
-      context.strokeRect(window.rect.x, window.rect.y, window.rect.width, window.rect.height);
+      context.strokeRect(x, y, width, height);
     }
     context.strokeStyle = "#68a5e7";
     context.lineWidth = 2;
     for (const door of layers.architecture.doors) {
-      const portal = door.portal;
+      const { portal } = door;
+      if (!door.exterior && !editingFurniture) {
+        // Paint the jamb ends and leave the existing floor join visible.
+        const { x, y, width, height } = portal;
+        const horizontal = width > height;
+        context.fillStyle = '#e9e3d8';
+        if (horizontal) {
+          context.fillRect(x, y, 3, height);
+          context.fillRect(x + width - 3, y, 3, height);
+        } else {
+          context.fillRect(x, y, width, 3);
+          context.fillRect(x, y + height - 3, width, 3);
+        }
+        context.fillStyle = '#85796c';
+        if (horizontal) context.fillRect(x + 3, y + height * .5, width - 6, 1);
+        else context.fillRect(x + width * .5, y + 3, 1, height - 6);
+        continue;
+      }
       context.strokeRect(portal.x + 1, portal.y + 1, Math.max(1, portal.width - 2), Math.max(1, portal.height - 2));
       context.fillStyle = "#68a5e7";
       context.beginPath();
       context.arc(door.hinge.x, door.hinge.y, 3, 0, Math.PI * 2);
       context.fill();
     }
+  }
+
+  function drawOutlinedLabel(text, x, y) {
+    context.save();
+    context.lineWidth = 2.5;
+    context.lineJoin = 'round';
+    context.strokeStyle = 'rgba(36,35,30,.8)';
+    context.strokeText(text, x, y);
+    context.fillText(text, x, y);
+    context.restore();
   }
 
   function fixtureColor(fixture) {
@@ -170,6 +220,10 @@ export function createSceneRenderer(runtime) {
     }
     context.translate(r.x,r.y);
     const w=r.width,h=r.height;
+    if (Math.min(w, h) < 8) {
+      context.restore();
+      return;
+    }
     context.strokeStyle="#536879";
     context.fillStyle="#f1f6f8";
     context.lineWidth=1.5;
@@ -185,6 +239,10 @@ export function createSceneRenderer(runtime) {
       context.strokeRect(cisternEast?w*.76:0,h*.08,w*.24,h*.84);
       oval(cisternEast?w*.39:w*.61,h/2,w*.33,h*.40);
       context.beginPath();context.ellipse(cisternEast?w*.39:w*.61,h/2,w*.18,h*.23,0,0,Math.PI*2);context.stroke();
+    } else if(fixture.id==='bathroom-sink') {
+      context.beginPath();context.roundRect(w*.12,h*.12,w*.76,h*.76,2);context.fill();context.stroke();
+      oval(w*.5,h*.54,w*.28,h*.29);
+      line(w*.5,h*.17,w*.5,h*.35);
     } else if(fixture.kind==='sink') {
       oval(w/2,h/2,w*.34,h*.32);
       line(w*.78,h*.35,w*.78,h*.65);
@@ -192,32 +250,51 @@ export function createSceneRenderer(runtime) {
     } else if(fixture.kind==='bath') {
       context.beginPath();context.roundRect(w*.07,h*.12,w*.86,h*.76,Math.min(w,h)*.28);context.fill();context.stroke();
       oval(w*.13,h/2,2,2);
+    } else if(fixture.id==='bathroom-shower') {
+      context.strokeStyle='#b5c0ba';context.strokeRect(2,2,w-4,h-4);
+      line(w-4,3,w-4,h-3);
+      oval(w*.5,h*.79,2.8,2.8);
     } else if(fixture.kind==='shower') {
       context.strokeRect(3,3,w-6,h-6);
       line(3,3,w-3,h-3);line(w-3,3,3,h-3);
       oval(w/2,h/2,3,3);
     } else if(fixture.kind==='drying-rack') {
+      context.strokeStyle='#c0bfb1';
       context.strokeRect(2,2,w-4,h-4);
+      context.strokeStyle='#9b9c90';
       for(let x=7;x<w-3;x+=7)line(x,3,x,h-3);
     } else if(fixture.kind==='coat-hooks') {
       line(0,3,w,3);
       for(let x=6;x<w;x+=12){line(x,3,x,h*.55);context.beginPath();context.arc(x+3,h*.55,3,0,Math.PI);context.stroke();}
     } else if(fixture.kind==='towel-rail') {
-      line(2,0,2,h);line(w-2,0,w-2,h);
-      for(let y=5;y<h;y+=9)line(2,y,w-2,y);
+      context.fillStyle='#303936';context.fillRect(1,1,w-2,h-2);
+      context.strokeStyle='#687470';
+      for(let y=5;y<h-2;y+=5)line(2,y,w-2,y);
     } else if(fixture.kind==='counter'||fixture.kind==='cupboard'||fixture.builtIn) {
-      if(w>h){for(let x=38;x<w;x+=38)line(x,2,x,h-2);}
-      else {for(let y=38;y<h;y+=38)line(2,y,w-2,y);}
       if(fixture.worktopFeature==='sink') {
-        oval(w/2,h/2,Math.min(w*.22,14),Math.min(h*.22,14));
-        line(w*.5,h*.25,w*.5,h*.4);
+        // The sink is set into the worktop. Cabinet divisions run below it.
+        const horizontal = w > h;
+        const bw = Math.min(w - 8, horizontal ? 31 : 22), bh = Math.min(h - 8, horizontal ? 24 : 28);
+        const bx = (w - bw) / 2, by = (h - bh) / 2;
+        context.fillStyle='#b2bbb9';context.strokeStyle='#656e6d';
+        context.beginPath();context.roundRect(bx-1,by-1,bw+2,bh+2,3);context.fill();context.stroke();
+        context.fillStyle='#8d9997';
+        context.beginPath();context.roundRect(bx+2,by+2,bw-4,bh-4,2);context.fill();
+        context.fillStyle='#cdd1cd';oval(w/2,h/2,2.2,2.2);
+        context.strokeStyle='#626d6b';
+        if (horizontal) line(w/2,by-5,w/2,by+3);
+        else line(bx-4,h/2,bx+3,h/2);
       } else if(fixture.worktopFeature==='hob') {
         const hw=Math.min(w-8,40),hh=Math.min(h-8,42),hx=(w-hw)/2,hy=(h-hh)/2;
-        context.fillStyle='#2b343d';context.fillRect(hx,hy,hw,hh);
-        context.strokeStyle='#cad3da';
+        context.fillStyle='#292d2c';
+        context.beginPath();context.roundRect(hx,hy,hw,hh,2);context.fill();
+        context.strokeStyle='#a5a9a1';
         for(const x of [.27,.73])for(const y of [.27,.73]){
           context.beginPath();context.arc(hx+hw*x,hy+hh*y,Math.min(hw,hh)*.16,0,Math.PI*2);context.stroke();
         }
+      } else if (!houseFinishes.finishFor(fixture)) {
+        if(w>h){for(let x=38;x<w;x+=38)line(x,2,x,h-2);}
+        else {for(let y=38;y<h;y+=38)line(2,y,w-2,y);}
       }
     }
     context.restore();
@@ -225,7 +302,7 @@ export function createSceneRenderer(runtime) {
 
   function drawStaticEntities(renderFurniture = runtime.furniture, renderFixtures = runtime.fixedFixtures) {
     for (const item of renderFurniture.filter(item => item.kind === 'rug')) {
-      fillRectShape(item, furnitureColor(item), '#394652', 2);
+      drawFinishedShape(item, furnitureColor(item));
       if (item.id === 'living-rug' && !runtime.editingFurniture && runtime.state.family) {
         drawRugDirt(context, runtime.state.family.hoover.dirt);
       }
@@ -234,13 +311,13 @@ export function createSceneRenderer(runtime) {
       context.save();
       if (fixture.areaOnly) context.globalAlpha=0.25;
       if (!['coat-hooks','towel-rail','drying-rack'].includes(fixture.kind)) {
-        fillRectShape(fixture, fixtureColor(fixture), "#394652", 2);
+        drawFinishedShape(fixture, fixtureColor(fixture));
       }
       drawFixtureDetail(fixture);
       context.restore();
       if (fixture.kind === "stairs") {
         const r=fixture.rect;
-        context.strokeStyle="#657584";
+        context.strokeStyle="#795f46";
         context.lineWidth=1;
         context.beginPath();
         // 90 cm tread depth; the remaining enclosure depth is its two guards.
@@ -252,7 +329,9 @@ export function createSceneRenderer(runtime) {
         context.stroke();
       }
     }
-    for (const item of (renderFurniture === runtime.furniture ? renderFurniture : bedroomDeskFurniture(renderFurniture)).filter(e=>e.kind!=="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
+    for (const item of (renderFurniture === runtime.furniture ? renderFurniture : bedroomDeskFurniture(renderFurniture)).filter(e=>e.kind!=="rug")) {
+      drawFinishedShape(item, furnitureColor(item));
+    }
   }
 
   function drawConcealmentZones() {
@@ -265,7 +344,7 @@ export function createSceneRenderer(runtime) {
       if (!furniture?.rect) continue;
 
       if (zone.partialBedCrawl) {
-        fillRectShape({ rect: zone.traversalRect, rotationDegrees: zone.traversalRect.rotationDegrees }, 'rgba(26, 93, 88, 0.62)');
+        fillRectShape({ rect: zone.traversalRect, rotationDegrees: zone.traversalRect.rotationDegrees }, 'rgba(26,93,88,.33)');
         context.save(); context.setLineDash([4, 3]);
         for (const entry of zone.entries) {
           fillRectShape({ rect: entry.region, rotationDegrees: entry.region.rotationDegrees }, 'rgba(129,241,204,0.18)', '#81f1cc', 1.5);
@@ -274,7 +353,7 @@ export function createSceneRenderer(runtime) {
         const centre = { x: (zone.entries[0].point.x + zone.entries[1].point.x) / 2,
           y: (zone.entries[0].point.y + zone.entries[1].point.y) / 2 };
         context.save(); context.fillStyle = '#c6ffe9'; context.font = '800 8px system-ui, sans-serif';
-        context.textAlign = 'center'; context.fillText('C', centre.x, centre.y + 3); context.restore();
+        context.textAlign = 'center'; drawOutlinedLabel('C', centre.x, centre.y + 3); context.restore();
         continue;
       }
       const r = furniture.rect, cx = r.x + r.width / 2, cy = r.y + r.height / 2;
@@ -284,7 +363,7 @@ export function createSceneRenderer(runtime) {
       context.beginPath(); context.rect(r.x, r.y, r.width, r.height); context.clip();
       context.translate(cx, cy); context.rotate(-angle); context.translate(-cx, -cy);
       fillRectShape({ rect: zone.traversalRect, rotationDegrees: zone.traversalRect.rotationDegrees },
-        isHideZone ? "rgba(26, 93, 88, 0.62)" : "rgba(19, 33, 43, 0.62)");
+        isHideZone ? "rgba(26,93,88,.33)" : "rgba(19,33,43,.45)");
       context.restore();
 
       const pulse = 0.5 + Math.sin(performance.now() / 230) * 0.15;
@@ -306,7 +385,7 @@ export function createSceneRenderer(runtime) {
       context.textBaseline = "middle";
       const labelX = zone.entryRegion ? zone.entryRegion.x + zone.entryRegion.width / 2 : zone.entryPoint.x;
       const labelY = zone.entryRegion ? zone.entryRegion.y - 9 : zone.entryPoint.y + zone.entryRadius + 10;
-      context.fillText(isHideZone ? "C • HIDE" : "C • CRAWL", labelX, labelY);
+      drawOutlinedLabel(isHideZone ? "C • HIDE" : "C • CRAWL", labelX, labelY);
     }
   }
 
@@ -314,12 +393,12 @@ export function createSceneRenderer(runtime) {
     const { layers, editingFurniture } = runtime;
     const labelSize = Math.max(11, 15 / view.scale * 0.62);
     context.font = `800 ${labelSize}px system-ui, sans-serif`;
-    context.fillStyle = "rgba(20, 31, 42, 0.8)";
     context.textAlign = "center";
     context.textBaseline = "middle";
     for (const zone of layers.architecture.floorZones) {
       if (zone.rect.width < 130 || zone.rect.height < 90) continue;
       if (editingFurniture && context.measureText(zone.label).width > zone.rect.width - 8) continue;
+      context.fillStyle = zone.material === 'slate' || zone.material === 'dark-brick' ? '#f0e9dd' : 'rgba(20,31,42,.83)';
       context.fillText(zone.label, zone.rect.x + zone.rect.width / 2, zone.rect.y + 20);
     }
     const bed = renderedFurnitureById.get("broichan-bed");
@@ -444,7 +523,7 @@ export function createSceneRenderer(runtime) {
     context.font = "800 9px system-ui, sans-serif";
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(wasRejected ? "WRONG" : destination.shortLabel, 0, 1);
+    drawOutlinedLabel(wasRejected ? "WRONG" : destination.shortLabel, 0, 1);
     context.restore();
   }
 
@@ -669,7 +748,7 @@ export function createSceneRenderer(runtime) {
           : pose.kind === "bumtache" ? "BUM-TACHE!" : pose.kind === "sweep" ? "TAIL SWEEP"
           : pose.kind === "fart" ? "FART!" : "BROICHAN";
     const labelHeight = pose.kind === "bumtache" ? 48 : player.impactRecovery > 0 ? 38 : 28;
-    context.fillText(playerLabel, player.x, player.y - labelHeight - jumpHeight);
+    drawOutlinedLabel(playerLabel, player.x, player.y - labelHeight - jumpHeight);
   }
 
   function drawOverlay(metrics) {

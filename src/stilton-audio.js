@@ -10,7 +10,6 @@ export const STILTON_SOUND = Object.freeze({ fartDuration: 0.5, fartVolume: 0.92
 
 export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) } = {}) {
   let context = null, muted = false;
-  let spokenLine = null;
   const recordings = Object.fromEntries(['fart', 'toot', 'meow'].map(kind => [kind, { buffer: null, loading: null }]));
   const active = new Set();
 
@@ -52,32 +51,8 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
     for (const node of sound.nodes) node.disconnect();
   }
 
-  function stop({ keepSpeech = false } = {}) {
+  function stop() {
     for (const sound of [...active]) release(sound);
-    if (spokenLine && !keepSpeech) {
-      spokenLine = null;
-      globalThis.speechSynthesis.cancel();
-    }
-  }
-
-  function speakLine(text, pitch) {
-    const synth = globalThis.speechSynthesis;
-    if (muted || context?.state !== 'running' || !synth || !globalThis.SpeechSynthesisUtterance) return false;
-    try {
-      const line = new globalThis.SpeechSynthesisUtterance(text);
-      line.lang = 'en-GB';
-      const voice = synth.getVoices().find(candidate => candidate.localService && candidate.lang === line.lang);
-      if (voice) line.voice = voice;
-      line.pitch = pitch;
-      line.volume = 0.75;
-      line.onend = line.onerror = () => { if (spokenLine === line) spokenLine = null; };
-      spokenLine = line;
-      synth.speak(line);
-      return true;
-    } catch {
-      spokenLine = null;
-      return false;
-    }
   }
 
   function sound(duration, volume, { envelope = true } = {}) {
@@ -178,8 +153,7 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
 
   return { unlock, fart: () => playRecording('fart'), toot: () => playRecording('toot'), meow,
     gurgle, gurk: () => gurgle(0.35, STILTON_SOUND.gurkDuration), gag,
-    speakGrandpa: text => speakLine(text, 0.82), speakMaster: text => speakLine(text, 1),
-    speakMistress: text => speakLine(text, 1.15), stop, dispose,
+    stop, dispose,
     setMuted(value) { muted = Boolean(value); if (muted) stop(); },
     get muted() { return muted; }, get activeCount() { return active.size; } };
 }
