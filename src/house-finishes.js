@@ -19,7 +19,7 @@ const ITEMS = {
   'bathroom-toilet-bowl': { tone: '#e7e3da', edge: '#5d605b' },
   'bathroom-sink': { tone: '#8a7358', texture: 'grain', edge: '#51473a' },
   'bathroom-shower': { tone: '#535958', edge: '#87938f' },
-  'living-rug': { tone: '#73685f', texture: 'rug', detail: 'binding', edge: '#665c53' },
+  'living-rug': { tone: '#694858', texture: 'rug', edge: 'rgba(47,36,45,.64)' },
   'living-grey-sofa': { tone: '#545451', texture: 'cloth', detail: 'seat', cushion: '#747574', cushions: 3 },
   'living-red-recliner': RED_SEAT,
   'living-green-loveseat': { tone: '#495449', texture: 'cloth', detail: 'seat', cushion: '#657063', cushions: 2, turn: 2 },
@@ -90,32 +90,7 @@ function makeTexture(context, tone, texture, vertical) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  const hues = ['#7a5b50', '#5f7071', '#8b805a', '#9d786b', '#635f69', '#aa9778'];
-  if (texture === 'rug') {
-    // Short runs of coloured yarn in the large angled weave seen in photos 01–03.
-    for (let row = 0; row < 36; row++) {
-      for (let column = 0; column < 4; column++) {
-        const x = column * 72, y = row * 8;
-        brush.beginPath();
-        brush.moveTo(x, y);
-        brush.lineTo(x + 36, y + 35);
-        brush.lineTo(x + 72, y);
-        brush.strokeStyle = hues[Math.floor(random() * hues.length)];
-        brush.lineWidth = 4.5;
-        brush.stroke();
-        if (y + 38 > tile.height) {
-          brush.save();
-          brush.translate(0, -tile.height);
-          brush.beginPath();
-          brush.moveTo(x, y);
-          brush.lineTo(x + 36, y + 35);
-          brush.lineTo(x + 72, y);
-          brush.stroke();
-          brush.restore();
-        }
-      }
-    }
-  } else if (texture === 'floral') {
+  if (texture === 'floral') {
     for (let i = 0; i < 47; i++) {
       const x = 8 + random() * 270, y = 9 + random() * 265;
       brush.fillStyle = i % 2 ? 'rgba(127,69,66,.27)' : 'rgba(88,99,69,.29)';
@@ -155,6 +130,10 @@ function makeTexture(context, tone, texture, vertical) {
 }
 
 export function createHouseFinishes(context) {
+  const rugImage = context.canvas?.ownerDocument?.createElement('img');
+  // The overhead texture has the rug's photographed east edge on the right.
+  if (rugImage) rugImage.src = new URL('../assets/living-room-rug.webp', import.meta.url).href;
+
   const textures = new Map();
   function texturePaint(tone, texture, vertical = false) {
     if (!texture) return tone;
@@ -225,6 +204,11 @@ export function createHouseFinishes(context) {
     // The caller has already clipped to the accepted outline and rotated
     // furniture with its footprint. All seams and insets live in that space.
     context.translate(x, y);
+    if (finish.texture === 'rug') {
+      if (rugImage?.naturalWidth) context.drawImage(rugImage, 0, 0, w, h);
+      else rect(finish.tone, 0, 0, w, h);
+      return;
+    }
     rect(texturePaint(finish.tone, finish.texture, h > w && finish.texture === 'grain'), 0, 0, w, h);
     const trim = Math.min(w, h);
     if (trim < 6) return;
