@@ -1,4 +1,4 @@
-// Real CC0 mega-fart, toot and startled-cat recordings, with synthesized swallowing cues.
+// Recorded gameplay effects, with synthesized swallowing cues.
 // No context is created before unlock(); loading never replays missed sounds.
 export const STILTON_SOUND = Object.freeze({ fartDuration: 0.5, fartVolume: 0.92,
   fartUrl: new URL('../assets/audio/stilton-fart.wav?v=1-real-recording', import.meta.url).href,
@@ -8,9 +8,24 @@ export const STILTON_SOUND = Object.freeze({ fartDuration: 0.5, fartVolume: 0.92
   meowUrl: new URL('../assets/audio/cat-fart-meow.wav?v=1-real-recording', import.meta.url).href,
   gurgleDuration: 0.52, gurkDuration: 0.24, gurgleVolume: 0.2, gagDuration: 0.24, gagVolume: 0.19 });
 
-export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) } = {}) {
+const JULIA_CHASE_RECORDINGS = ['juliaChase1', 'juliaChase2'];
+const JULIA_CHASE_VOLUME = 0.9;
+const MASTER_WARNING_RECORDINGS = ['masterWarning1', 'masterWarning2'];
+const MASTER_VOICE_VOLUME = 0.9;
+const RECORDINGS = Object.freeze({
+  fart: { url: STILTON_SOUND.fartUrl, volume: STILTON_SOUND.fartVolume },
+  toot: { url: STILTON_SOUND.tootUrl, volume: STILTON_SOUND.tootVolume },
+  meow: { url: STILTON_SOUND.meowUrl, volume: STILTON_SOUND.meowVolume },
+  juliaChase1: { url: new URL('../assets/audio/julia-chase-1.wav', import.meta.url).href, volume: JULIA_CHASE_VOLUME, speaker: 'julia' },
+  juliaChase2: { url: new URL('../assets/audio/julia-chase-2.wav?v=2-natural', import.meta.url).href, volume: JULIA_CHASE_VOLUME, speaker: 'julia' },
+  masterWarning1: { url: new URL('../assets/audio/master-warning-1.wav', import.meta.url).href, volume: MASTER_VOICE_VOLUME, speaker: 'master' },
+  masterWarning2: { url: new URL('../assets/audio/master-warning-2.wav', import.meta.url).href, volume: MASTER_VOICE_VOLUME, speaker: 'master' },
+  masterGoodDog: { url: new URL('../assets/audio/master-good-dog.wav', import.meta.url).href, volume: MASTER_VOICE_VOLUME, speaker: 'master' },
+});
+
+export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url), random = Math.random } = {}) {
   let context = null, muted = false;
-  const recordings = Object.fromEntries(['fart', 'toot', 'meow'].map(kind => [kind, { buffer: null, loading: null }]));
+  const recordings = Object.fromEntries(Object.keys(RECORDINGS).map(kind => [kind, { buffer: null, loading: null }]));
   const active = new Set();
 
   function loadRecording(kind, ctx) {
@@ -19,8 +34,8 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
     if (recording.loading?.context === ctx) return recording.loading.promise;
     const loading = { context: ctx, promise: null };
     recording.loading = loading;
-    loading.promise = Promise.resolve().then(() => fetchAudio(STILTON_SOUND[`${kind}Url`])).then(response => {
-      if (!response.ok) throw new Error('Fart recording unavailable');
+    loading.promise = Promise.resolve().then(() => fetchAudio(RECORDINGS[kind].url)).then(response => {
+      if (!response.ok) throw new Error('Sound recording unavailable');
       return response.arrayBuffer();
     }).then(bytes => ctx.decodeAudioData(bytes)).then(buffer => {
       if (context !== ctx) return null;
@@ -81,9 +96,16 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
     if (muted || !context || context.state !== 'running') return false;
     const buffer = recordings[kind].buffer;
     if (!buffer) { void loadRecording(kind, context); return false; }
+    const { speaker, volume } = RECORDINGS[kind];
+    if (speaker) {
+      for (const entry of active) {
+        if (entry.speaker === speaker) release(entry);
+      }
+    }
     const duration = buffer.duration;
-    const entry = sound(duration + delay, STILTON_SOUND[`${kind}Volume`] * volumeScale, { envelope: false });
+    const entry = sound(duration + delay, volume * volumeScale, { envelope: false });
     if (!entry) return false;
+    entry.speaker = speaker;
     try {
       const now = context.currentTime;
       const recording = entry.source(context.createBufferSource());
@@ -151,7 +173,14 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url) }
     return played;
   }
 
+  function playRandomRecording(takes) {
+    return playRecording(takes[Math.floor(random() * takes.length)]);
+  }
+
   return { unlock, fart: () => playRecording('fart'), toot: () => playRecording('toot'), meow,
+    juliaChase: () => playRandomRecording(JULIA_CHASE_RECORDINGS),
+    masterWarning: () => playRandomRecording(MASTER_WARNING_RECORDINGS),
+    masterGoodDog: () => playRecording('masterGoodDog'),
     gurgle, gurk: () => gurgle(0.35, STILTON_SOUND.gurkDuration), gag,
     stop, dispose,
     setMuted(value) { muted = Boolean(value); if (muted) stop(); },

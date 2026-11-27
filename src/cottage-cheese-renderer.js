@@ -1,4 +1,4 @@
-import { COTTAGE_CHEESE, cottageLickWave } from './cottage-cheese.js?v=3-heaped-pot';
+import { COTTAGE_CHEESE, cottageLickWave } from './cottage-cheese.js?v=4-kitchen-trip';
 
 function oval(ctx, x, y, rx, ry, color, angle = 0) {
   ctx.fillStyle = color;
@@ -7,7 +7,7 @@ function oval(ctx, x, y, rx, ry, color, angle = 0) {
   ctx.fill();
 }
 
-// The same green-banded pot travels from Master's hands to the counter to the floor.
+// Follow the same green-banded pot from the dining table to the kitchen floor.
 export function drawCheesePot(ctx, x, y, angle = 0) {
   ctx.save();
   ctx.translate(x, y);
@@ -26,16 +26,17 @@ export function drawCheesePot(ctx, x, y, angle = 0) {
   ctx.restore();
 }
 
-export function drawKitchenSpill(ctx, spill, mistress) {
+export function drawKitchenSpill(ctx, spill) {
   const first = spill?.patches[0];
   if (!first) return;
+  const from = spill.origin;
   const tip = Math.min(1, spill.age / COTTAGE_CHEESE.tipSeconds);
   ctx.save();
   for (const [i, patch] of spill.patches.entries()) {
     const spread = Math.min(1, Math.max(0, (tip - 0.16 - i * 0.09) * 3));
     if (!patch.remaining || !spread) continue;
     ctx.save();
-    ctx.translate(first.x + (patch.x - first.x) * spread, first.y + (patch.y - first.y) * spread);
+    ctx.translate(from.x + (patch.x - from.x) * spread, from.y + (patch.y - from.y) * spread);
     ctx.rotate(i * 1.9);
     // Limit the footprint on cramped edited floors where several portions share a spot.
     const fullSize = Math.min(1.55, Math.sqrt(patch.amount / 1.65));
@@ -68,9 +69,7 @@ export function drawKitchenSpill(ctx, spill, mistress) {
     ctx.restore();
   }
 
-  // Mistress knocks the pot off the counter. The soup stays on the hob.
-  const end = { x: first.x - 14, y: first.y - 8 };
-  const from = mistress.potCounter;
+  const end = { x: from.x + (first.x - from.x) * 0.65, y: from.y + (first.y - from.y) * 0.65 };
   drawCheesePot(ctx, from.x + (end.x - from.x) * tip,
     from.y + (end.y - from.y) * tip - Math.sin(tip * Math.PI) * 16, tip * 1.75);
   ctx.restore();

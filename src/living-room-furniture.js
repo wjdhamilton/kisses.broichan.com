@@ -1,5 +1,5 @@
-import { entityCollider, circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
-import { furnitureBounds, furnitureOrigin, positionedFurniture } from './furniture-placements.js?v=115-character-fart';
+import { entityCollider, circleTouchesSolid, worldVector } from './collision-geometry.js?v=2-prepared-colliders';
+import { furnitureBounds, furnitureLocalPoint, furnitureOrigin, positionedFurniture } from './furniture-placements.js?v=115-character-fart';
 
 // These pieces have no crawl spaces. Cats avoid damaged pieces until Master
 // restores them. Homes come from the applied layout; the aftermath is per-run.
@@ -15,10 +15,10 @@ const centre = entity => {
   const b = furnitureBounds(entity);
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
-const envelope = (a, b) => {
+const envelope = (a, b, bounds = item => solidBounds(entityCollider(item))) => {
   // Elliptical furniture deliberately uses the shared conservative circular
   // collider, so reserve its full collision extent during the whole move.
-  const left = solidBounds(entityCollider(a)), right = solidBounds(entityCollider(b));
+  const left = bounds(a), right = bounds(b);
   const x = Math.min(left.x, right.x), y = Math.min(left.y, right.y);
   return { type: 'rect', x, y,
     width: Math.max(left.x + left.width, right.x + right.width) - x,
@@ -226,4 +226,104 @@ export function restoreLivingRoomFurniture(set, job, { actors = [], items = [], 
     pending.needsApproach = !pending.position;
   }
   return true;
+}
+
+const triangle = item => [[0, 0], [1, 0], [0.5, 1]].map(([u, v]) => furnitureLocalPoint(item, { u, v }));
+
+function rugFurnitureBounds(item) {
+  if (item.outline !== 'triangle') return solidBounds(entityCollider(item));
+  const corners = triangle(item), xs = corners.map(p => p.x), ys = corners.map(p => p.y);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+function rugOverlap(item, rug) {
+  const shape = entityCollider(item);
+  if (shape.type === 'circle') return circleTouchesSolid(shape.x, shape.y, shape.radius, rug);
+  const axes = rect => [{ x: 1, y: 0 }, { x: 0, y: 1 }].map(axis => worldVector(axis, rect));
+  const dot = (a, b) => a.x * b.x + a.y * b.y;
+  const b = axes(rug);
+  const extent = (rect, basis, axis) =>
+    (Math.abs(dot(basis[0], axis)) * rect.width + Math.abs(dot(basis[1], axis)) * rect.height) / 2;
+  if (item.outline === 'triangle') {
+    const corners = triangle(item);
+    const centre = { x: rug.x + rug.width / 2, y: rug.y + rug.height / 2 };
+    const normals = corners.map((p, i) => {
+      const next = corners[(i + 1) % corners.length];
+      return { x: p.y - next.y, y: next.x - p.x };
+    });
+    return [...normals, ...b].every(axis => {
+      const projections = corners.map(p => dot(p, axis)), middle = dot(centre, axis), half = extent(rug, b, axis);
+      return Math.min(...projections) < middle + half - EPSILON && Math.max(...projections) > middle - half + EPSILON;
+    });
+  }
+  const centreOffset = { x: shape.x + shape.width / 2 - rug.x - rug.width / 2,
+    y: shape.y + shape.height / 2 - rug.y - rug.height / 2 };
+  const a = axes(shape);
+  return [...a, ...b].every(axis =>
+    Math.abs(dot(centreOffset, axis)) < extent(shape, a, axis) + extent(rug, b, axis) - EPSILON);
+}
+
+export function furnitureOnRug(furniture, rug) {
+  if (!rug) return [];
+  const shape = { ...rug, type: rug.rotationDegrees ? 'rotated-rect' : 'rect' };
+  // Pa handles the same loose living-room furniture as Master. The sofas and
+  // their attached crawl, seating and resting geometry stay in place.
+  return furniture.filter(item => LIVING_ROOM_FURNITURE_IDS.includes(item.id)
+    && item.visible !== false && rugOverlap(item, shape));
+}
+
+export function planRugFurnitureMove(item, rug, pa, { furniture, solids, isFloorClear }) {
+  const shape = { ...rug, type: rug.rotationDegrees ? 'rotated-rect' : 'rect' };
+  const origin = furnitureOrigin(item);
+  const bounds = rugFurnitureBounds(item);
+  const obstacles = otherSolids(furniture, solids, item.id);
+  const smallTables = furniture.filter(other => other.id !== item.id && !other.collides
+    && LIVING_ROOM_FURNITURE_IDS.includes(other.id)).map(rugFurnitureBounds);
+  const candidates = [];
+  for (let i = 0; i < 16; i += 1) {
+    const angle = i * Math.PI / 8;
+    const direction = worldVector({ x: Math.cos(angle), y: Math.sin(angle) }, shape);
+    const offset = (p, length) => ({ x: p.x + direction.x * length, y: p.y + direction.y * length });
+    let low = 0, high = Math.hypot(rug.width + bounds.width, rug.height + bounds.height);
+    // Along a straight push the two convex footprints stop overlapping once.
+    while (high - low > 0.25) {
+      const middle = (low + high) / 2;
+      if (rugOverlap(positionedFurniture(item, offset(origin, middle)), shape)) low = middle;
+      else high = middle;
+    }
+    const length = high + 2;
+    const end = positionedFurniture(item, offset(origin, length));
+    const sweep = envelope(item, end, rugFurnitureBounds);
+    if (obstacles.some(solid => overlaps(sweep, solidBounds(solid))) || !floorFits(sweep, isFloorClear)
+      || smallTables.some(table => overlaps(rugFurnitureBounds(end), table)
+        || (!overlaps(bounds, table) && overlaps(sweep, table)))) continue;
+    // Try several grips across the trailing edge so a nearby chair or wall
+    // does not rule out an otherwise clear push.
+    const support = (Math.abs(direction.x) * bounds.width + Math.abs(direction.y) * bounds.height) / 2;
+    const back = offset({ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }, -support - pa.radius - 3);
+    const grips = [0, -0.26, 0.26].map(fraction => {
+      const side = fraction * (Math.abs(direction.y) * bounds.width + Math.abs(direction.x) * bounds.height);
+      return { x: back.x - direction.y * side, y: back.y + direction.x * side };
+    });
+    const approaches = [];
+    for (const start of grips) {
+      const steps = Math.ceil(length / 6);
+      if (!Array.from({ length: steps + 1 }, (_, n) => offset(start, length * n / steps))
+        .every(p => clearPoint(p, pa.radius, obstacles, isFloorClear))) continue;
+      approaches.push({ id: item.id, origin, direction, length, start, travelled: 0,
+        score: length + Math.hypot(pa.x - start.x, pa.y - start.y) / 4 });
+    }
+    if (approaches.length && (!item.collides || preservesCirculation(item, end, obstacles, isFloorClear))) {
+      candidates.push(...approaches);
+    }
+  }
+  return candidates;
+}
+
+export function rugFurnitureSweepClear(item, next, actors, items) {
+  const sweep = envelope(item, next, rugFurnitureBounds);
+  return !actors.some(actor => circleTouchesSolid(actor.x, actor.y, actor.radius, sweep))
+    && !items.some(item => ['loose', 'revealed'].includes(item.state)
+      && circleTouchesSolid(item.position.x, item.position.y, item.radius, sweep));
 }

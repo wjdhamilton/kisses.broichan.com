@@ -10,7 +10,7 @@ export const FAMILY_PROTOTYPE = Object.freeze({
   radius: 17, paSpeed: 140, visitorSpeed: 70, reprieveSeconds: 15,
   entryWarningSeconds: 4,
   recruitmentReaction: 0.8, postStoreSeconds: 0.45, routeRetrySeconds: 0.45,
-  blockedRetargetSeconds: 3, hooverWarningSeconds: 3, hooverSpeed: 43,
+  blockedRetargetSeconds: 3, hooverWarningSeconds: 3, hooverSpeed: 43, furniturePushSpeed: 62,
 });
 export const GRANDPA_ENTRY_LINE = 'Right then, shall we go in?';
 
@@ -54,7 +54,7 @@ export function createFamily(config = {}) {
   Object.assign(family.pa, {
     recruited: false, recruitmentCount: 0, carryingId: null, targetItemId: null,
     completedCount: 0, reactionRemaining: 0, workPauseRemaining: 0,
-    deferredItems: {},
+    deferredItems: {}, furnitureJob: null, furnitureRetryAt: 0, deferredFurnitureApproaches: [],
   });
   Object.assign(family.grandma, { calledForGuests: false });
   return family;
@@ -320,6 +320,37 @@ function updateHooverPosition(family, context) {
   family.hoover.position = point(pa);
 }
 
+function moveRugFurniture(family, dt, context, speed) {
+  const pa = family.pa, job = pa.furnitureJob;
+  if (!job.started) {
+    job.started = moveTo(family, pa, job.start, dt, context, speed, 0.6);
+    if (!pa.moving && pa.trafficWaiting) pa.blockedFor += dt;
+  }
+  if (job.started) {
+    pa.facing = job.direction;
+    const step = Math.min(job.length - job.travelled, FAMILY_PROTOTYPE.furniturePushSpeed * dt);
+    const next = { x: pa.x + job.direction.x * step, y: pa.y + job.direction.y * step };
+    if (traverseClear(family, pa, pa, next, context) && context.pushRugFurniture(job, step)) {
+      job.travelled += step;
+      Object.assign(pa, next, { moving: true, waitingForRoute: false, blockedFor: 0,
+        travelledDistance: pa.travelledDistance + step });
+      if (job.travelled >= job.length - 0.0001) {
+        pa.furnitureJob = null;
+        pa.deferredFurnitureApproaches = [];
+        changeMode(pa, 'seeking');
+      }
+      return;
+    }
+    pa.waitingForRoute = true;
+    pa.blockedFor += dt;
+  }
+  if (pa.blockedFor > FAMILY_PROTOTYPE.blockedRetargetSeconds) {
+    pa.deferredFurnitureApproaches.push({ id: job.id, point: job.start, until: family.elapsed + 5 });
+    pa.furnitureJob = null;
+    changeMode(pa, 'seeking');
+  }
+}
+
 function updatePa(family, dt, context) {
   const pa = family.pa;
   if (!pa.arrived) return;
@@ -373,6 +404,19 @@ function updatePa(family, dt, context) {
       const message = family.config.retrieval?.dialogue?.waiting;
       if (message) say(pa, message, context);
     } else if (!target && !rugItems.length && !pa.carryingId && retrievalReady) {
+      const rugFurniture = context.rugFurniture ?? [];
+      if (rugFurniture.length) {
+        if (family.elapsed >= pa.furnitureRetryAt) {
+          pa.furnitureRetryAt = family.elapsed + FAMILY_PROTOTYPE.routeRetrySeconds;
+          pa.deferredFurnitureApproaches = pa.deferredFurnitureApproaches.filter(approach => approach.until > family.elapsed);
+          const job = context.planRugFurniture(pa, rugFurniture);
+          if (job) {
+            pa.furnitureJob = job;
+            changeMode(pa, 'moving-furniture');
+          }
+        }
+        return;
+      }
       family.milestones.rugCleared = true;
       changeMode(pa, 'warning');
       family.hoover.mode = 'warning';
@@ -392,6 +436,8 @@ function updatePa(family, dt, context) {
         say(pa, 'I’ll try another way round.', context);
       }
     }
+  } else if (pa.mode === 'moving-furniture') {
+    moveRugFurniture(family, dt, context, speed);
   } else if (pa.mode === 'storing') {
     const item = (context.items ?? []).find(candidate => candidate.id === pa.carryingId);
     if (!ownsItem(pa, item, 'pa')) { pa.carryingId = null; changeMode(pa, 'seeking'); return; }

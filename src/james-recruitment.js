@@ -3,7 +3,7 @@ import { BUMTACHE_LIGHT, bumtacheLightReachesActor } from "./bumtache-light.js?v
 import { isSightBlocked } from "./visibility.js?v=1";
 import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=4-target-contact";
 import { isRoutePending, routePoints } from "./navigation-result.js?v=1";
-import { advanceKitchenDelivery, KITCHEN_DELIVERY } from './kitchen-delivery.js?v=3-worktop-stride';
+import { advanceKitchenDelivery, KITCHEN_DELIVERY } from './kitchen-delivery.js?v=4-kitchen-trip';
 
 export const JAMES_RECRUITMENT = Object.freeze({
   radius: 17,
@@ -124,7 +124,7 @@ export function reactJamesToBedroomSighting(james, position) {
   duty.interventions += 1;
   duty.blockedSeconds = 0;
   changeMode(james, 'intervening-bedroom-wing');
-  say(james, duty.config.dialogue?.boundary ?? "Back back back! Get back you naughty snorter!", null, 4);
+  say(james, duty.config.dialogue?.boundary ?? "Back back back! Get back you naughty snorter!", null, 0);
   return true;
 }
 
@@ -134,7 +134,7 @@ export function finishJamesBedroomReturn(james) {
   james.bedroomWatch.blockedSeconds = 0;
   james.bedroomWatch.callQuietRemaining = james.bedroomWatch.config.girlCall?.quietSeconds ?? 0;
   changeMode(james, dutyTravelMode(james.bedroomWatch));
-  say(james, james.bedroomWatch.config.dialogue?.returned ?? "that's a good dog", null, 4);
+  say(james, james.bedroomWatch.config.dialogue?.returned ?? "that's a good dog", null, 0);
   return true;
 }
 

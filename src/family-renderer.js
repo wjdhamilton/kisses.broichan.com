@@ -91,6 +91,7 @@ function speech(context, actor) {
 const PA_LABELS = {
   arriving: 'ARRIVING', waiting: 'B TO GET ATTENTION', reaction: 'RIGHT, I CAN HELP',
   'waiting-for-object': 'WAITING FOR THE OBJECT', seeking: 'CLEARING THE RUG', storing: 'PUTTING AWAY', 'after-store': 'ITEM AWAY',
+  'moving-furniture': 'MOVING FURNITURE',
   warning: 'HOOVER STARTING', hoovering: 'HOOVERING', finished: 'RUG FINISHED',
 };
 
@@ -144,7 +145,7 @@ function drawPerson(context, actor, { time, items, drawItem }) {
     line(context, [[-5, -7], [-5, 7]], palette.accent, 1.8);
   }
 
-  const reaching = carried || (pa && ['warning', 'hoovering'].includes(actor.mode));
+  const reaching = carried || (pa && (actor.furnitureJob?.started || ['warning', 'hoovering'].includes(actor.mode)));
   const handX = reaching ? 20 : (running ? 12 : 7) + gesture;
   const handY = reaching ? 7 : running ? 23 : 16;
   line(context, [[1, -12], [handX, -handY]], palette.clothing, 5);

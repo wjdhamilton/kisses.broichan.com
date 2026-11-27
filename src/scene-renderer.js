@@ -1,5 +1,5 @@
-import { drawCheesePot, drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=3-heaped-pot';
-import { dinnerPotPosition } from './kitchen-delivery.js?v=3-worktop-stride';
+import { drawCheesePot, drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=4-hand-spill';
+import { dinnerPotPosition, kitchenTripAmount } from './kitchen-delivery.js?v=4-kitchen-trip';
 import { drawRugDirt } from './hoover-rug.js?v=1';
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
   drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=20-controller';
@@ -10,13 +10,13 @@ import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './conceal
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
 import { broichanAnchors, drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=39-head-led-hop";
-import { drawJames } from "./james-renderer.js?v=17-live-kitchen";
+import { drawJames } from "./james-renderer.js?v=18-kitchen-trip";
 import { isJamesWatchingBedrooms } from './james-recruitment.js?v=38-worktop-stride';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=50-julia-lego-seat";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
-import { drawFamily } from "./family-renderer.js?v=10-entrance";
-import { drawLornaHousehold } from "./lorna-household.js?v=8-kitchen-speech";
+import { drawFamily } from "./family-renderer.js?v=11-furniture";
+import { drawLornaHousehold } from "./lorna-household.js?v=9-kitchen-trip";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=4-softer-seams";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
 import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=6-master-bath';
@@ -865,7 +865,7 @@ export function createSceneRenderer(runtime) {
       return;
     }
     drawStaticEntities();
-    drawKitchenSpill(context, state.cottageCheese, state.lorna);
+    drawKitchenSpill(context, state.cottageCheese);
     if (state.legoChapter) drawStiltonHamper(context, { ...state.legoChapter.hamper,
       discovered: state.legoChapter.discovered,
       active: ['find', 'retry'].includes(state.legoChapter.phase), time: state.animationTime });
@@ -887,14 +887,16 @@ export function createSceneRenderer(runtime) {
     for (const item of state.looseItems) drawLooseItem(item);
     if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime,
       solids, furnitureItems: [...furniture, ...fixedFixtures], circularFog: true });
-    const dinner = state.cottageCheese?.phase === 'delivering' ? state.cottageCheese.delivery : null;
+    const dinner = state.cottageCheese?.delivery;
+    const potInUse = state.cottageCheese?.phase === 'delivering';
     if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
-      carryingPot: dinner && ['lift', 'carry'].includes(dinner.phase),
+      carryingPot: potInUse && ['lift', 'carry', 'trip'].includes(dinner.phase),
+      trip: kitchenTripAmount(dinner),
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
     if (state.cats) drawCats(context, { system: state.cats, time: state.animationTime,
       furnitureItems: [...furniture, ...fixedFixtures] });
     if (state.lorna) drawLornaHousehold(context, { lorna: state.lorna, time: state.animationTime, spill: state.cottageCheese });
-    if (dinner) {
+    if (potInUse) {
       const pot = dinnerPotPosition(dinner, state.james);
       drawCheesePot(context, pot.x, pot.y);
     }

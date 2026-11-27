@@ -15,6 +15,11 @@ const restart = game => tap(game, 'r', { shiftKey: true });
 for (const fps of [30, 60, 120]) {
   const game = await gameHarness('?stage=hoover', { storyPanels: true, storage: new Map() });
   const initialDirt = game.json('state.family.hoover.dirt');
+  const sofa = game.json("furnitureById.get('living-grey-sofa')");
+  const applied = game.json('placementStore.applied');
+  const movable = 'furnitureOnRug(furniture,state.family.config.rug)';
+  const rugPieces = game.json(movable);
+  assert.deepEqual(rugPieces.map(item => item.id), ['living-ottoman', 'living-nesting-table-large', 'living-nesting-table-small']);
   assert.ok(initialDirt.length >= 8);
   assert.equal(game.run('state.bedroomStealth.deliveries'), 1);
   assert.equal(game.run('rugItemsRemaining(state.family,state.looseItems).length'), 0);
@@ -42,12 +47,23 @@ for (const fps of [30, 60, 120]) {
     game.key('v', { repeat: true }); game.keyUp('v');
     assert.equal(game.run('barks'), barks, label + ' does not replay a held key');
   };
-  assert.equal(game.run('storyPanelsPending()'), false, 'The shortcut goes straight to Pa’s warning.');
-  game.advance(1/fps, fps);
-  assert.equal(game.run('state.family.hoover.mode'), 'warning');
+  assert.equal(game.run('storyPanelsPending()'), false, 'The shortcut starts with live rug clearance.');
+  game.until("state.family.pa.furnitureJob?.travelled>2", 3, fps);
+  assert.equal(game.run('state.family.hoover.mode'), 'off', 'Pa must finish moving furniture before the warning.');
+  assert.ok(game.run(movable + '.length') > 0);
+  const moving = game.json(`(() => {
+    const job = state.family.pa.furnitureJob;
+    return {job, origin:furnitureOrigin(furnitureById.get(job.id))};
+  })()`);
+  assert.ok(Math.hypot(moving.origin.x - moving.job.origin.x, moving.origin.y - moving.job.origin.y) > 2);
+  assert.ok(moving.job.travelled < moving.job.length, 'Furniture moves with Pa over multiple frames.');
+  game.until("state.family.hoover.mode==='warning'", 15, fps);
+  assert.equal(game.run(movable + '.length'), 0);
+  assert.deepEqual(game.json("furnitureById.get('living-grey-sofa')"), sofa);
+  assert.deepEqual(game.json('placementStore.applied'), applied);
   tap(game, 'v'); assert.equal(game.run('barks'), 0, 'Startup warning is not a bark window.');
   assert.deepEqual(game.json('state.family.hoover.dirt'), initialDirt);
-  game.until(phaseIs('windup'), 5, fps);
+  game.until(phaseIs('windup'), 9, fps);
   assert.equal(game.run('playerControlLocked()'), false);
   assert.equal(game.run('state.story.seen.includes("subtask-11:intro")'), true);
   // Use a real prop and ordinary pickup. Its owner must survive every pose and pause.
@@ -102,11 +118,12 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(challenge+'.snapRemaining'), 0);
   assert.equal(game.run('sounding || heldKeys.size > 0'), false);
   assert.deepEqual(game.json('state.family.hoover.dirt'), initialDirt);
+  assert.deepEqual(game.json(movable), rugPieces, 'Restart restores the applied furniture.');
   assert.equal(game.run('storyPlanStore.exportPlan()'), writing);
 
   const missed = await gameHarness('?stage=hoover');
   missed.run('setLornaEnabled(true)');
-  missed.until(phaseIs('bark'), 7, fps);
+  missed.until(phaseIs('bark'), 20, fps);
   const tolerance = missed.run('state.tolerance');
   missed.key('v'); // Keep V held while the nozzle passes a stationary dog.
   missed.until(phaseIs('recover'), 2, fps);
@@ -117,11 +134,27 @@ for (const fps of [30, 60, 120]) {
   missed.key('v'); missed.key('v', { repeat: true });
   assert.equal(missed.run(challenge+'.attempts'), 1, 'Holding the key cannot earn a retry.');
   missed.keyUp('v');
-  missed.until(phaseIs('rest'), 2, fps);
+  missed.until(phaseIs('rest'), 8, fps);
   tap(missed, 'v');
   assert.equal(missed.run(challenge+'.miss'), 'late');
   restart(missed);
   assert.equal(missed.run('playerControlLocked()'), false);
+}
+
+{
+  const blocked = await gameHarness('?stage=hoover');
+  blocked.until("state.family.pa.furnitureJob?.travelled>2", 3);
+  const home = blocked.json(dogPosition);
+  const first = blocked.run('state.family.pa.furnitureJob.id');
+  const origin = () => blocked.json(`furnitureOrigin(furnitureById.get(${JSON.stringify(first)}))`);
+  const before = origin();
+  blocked.run(`Object.assign(state.player, ${JSON.stringify(before)})`);
+  blocked.advance(.3);
+  assert.deepEqual(origin(), before, 'Pa must wait if Broichan is in the furniture sweep.');
+  assert.equal(blocked.run('state.family.hoover.mode'), 'off');
+  blocked.run(`Object.assign(state.player, ${JSON.stringify(home)})`);
+  blocked.until("state.family.hoover.mode==='warning'", 15);
+  assert.notDeepEqual(origin(), before, 'Pa resumes clearing the rug when Broichan moves away.');
 }
 
 // Enter from the ordinary bedroom mission. Only the approaches are arranged
@@ -174,7 +207,7 @@ for (const fps of [30, 60, 120]) {
     Object.assign(state.player,activeLevel.qaSpawns.kitchen);
   }`);
   assert.equal(ordinary.run('state.player.carryingId'), 'house-teacup');
-  ordinary.until("state.family.hoover.mode==='warning'", 5, fps);
+  ordinary.until("state.family.hoover.mode==='warning'", 35, fps);
   ordinary.until("state.family.hoover.mode==='operating'", 40, fps);
   assert.equal(ordinary.run('state.family.hoover.challenge.phase'), 'idle');
   assert.equal(ordinary.run('state.cottageCheese.phase'), 'waiting');
@@ -183,19 +216,22 @@ for (const fps of [30, 60, 120]) {
   ordinary.run('approachDelivery()'); ordinary.advance(1/fps, fps);
   assert.equal(ordinary.run("state.looseItems.find(i=>i.id==='house-teacup').state"), 'stored',
     'The player can complete another delivery while Pa hoovers.');
-  // Walk away from the teacup's storage at the island and through the dining
-  // doorway. A cuddle releases movement. Hop if the aisle is still blocked,
-  // and allow another walking attempt when a girl clears the aisle ahead.
-  for (let attempt = 0; attempt < 10 && ordinary.run('state.player.x > 980'); attempt++) {
-    ordinary.until('!playerControlLocked()', 5, fps);
-    const before = ordinary.run('state.player.x');
-    ordinary.key('a'); ordinary.advance(.55, fps); ordinary.keyUp('a');
-    if (ordinary.run('!playerControlLocked()') && ordinary.run('state.player.x') >= before - 4) {
-      tap(ordinary, ' ');
-      ordinary.advance(.65, fps);
+  // Walk out of the dining aisle and turn south into the living room, leaving
+  // the passage clear for Master and the girls to pass in either direction.
+  for (const [key, axis, end, direction] of [['a', 'x', 788, -1], ['s', 'y', 1640, 1]]) {
+    const position = `state.player.${axis}`;
+    const cleared = `(${position} - ${end}) * ${direction} >= 0`;
+    for (let attempt = 0; attempt < 10 && !ordinary.run(cleared); attempt++) {
+      ordinary.until('!playerControlLocked()', 5, fps);
+      const before = ordinary.run(position);
+      ordinary.key(key); ordinary.advance(.55, fps); ordinary.keyUp(key);
+      if (ordinary.run('!playerControlLocked()') && (ordinary.run(position) - before) * direction < 4) {
+        tap(ordinary, ' ');
+        ordinary.advance(.65, fps);
+      }
     }
+    assert.ok(ordinary.run(cleared), 'Broichan can clear the dining aisle.');
   }
-  assert.ok(ordinary.run('state.player.x <= 980'), 'Broichan can clear the northern aisle.');
   ordinary.until("state.family.hoover.mode==='finished'", 45, fps);
   assert.equal(ordinary.run('state.family.hoover.pathIndex'), ordinary.run('state.family.config.hooverPath.length'));
   assert.equal(ordinary.run('state.family.hoover.dirt.length'), 0);
@@ -204,7 +240,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(ordinary.run('state.cottageCheese.phase'), 'delivering');
   assert.equal(ordinary.run('state.cottageCheese.patches.length'), 0);
   ordinary.until("state.cottageCheese.delivery.phase==='lift'", 40, fps);
-  ordinary.until("state.cottageCheese.phase==='spilled'", 18, fps);
+  ordinary.until("state.cottageCheese.phase==='spilled'", 35, fps);
   assert.equal(ordinary.run('state.cottageCheese.patches.length'), 5);
   assert.equal(ordinary.run('currentStoryTaskId()'), 'finish');
 }

@@ -141,3 +141,28 @@ hits several cats, the voices start 70 ms apart and share that total gain.
 Trusted input warms the sample; missing/late loads never replay an old reaction.
 Master mute, story/Controls/editing/hidden pauses, restart and disposal use the
 existing effects lifecycle. Music can remain off while the meow is audible.
+
+## Julia’s chase voice
+
+`julia-chase-1.wav` and `julia-chase-2.wav` come from Julia’s two supplied edits
+in `source/Julia-going-to-catch-you-2-1.m4a` and
+`source/Julia-going-to-catch-you-2-2.m4a`. The game copies are mono 48 kHz PCM16
+with a 95 Hz high-pass filter, matched levels and a 5 ms fade-in. Take 1 has a
+30 ms fade-out. Take 2 uses the clearer left channel of the source with a
+50 ms fade-out and retains its room sound. Both keep the source timing and pitch.
+
+Julia plays one random take when her first chase route starts. The recordings
+use the effects controls and are warmed on input. A new chase replaces any of
+Julia’s previous chase lines that is still playing.
+
+## Master’s family-wing voice
+
+`master-warning-1.wav`, `master-warning-2.wav` and `master-good-dog.wav`
+come from the supplied recordings `source/master-1.m4a`, `source/master-2.m4a`
+and `source/master-good-dog.m4a`. The game copies are mono 48 kHz PCM16 with
+a 95 Hz high-pass filter, matched warning levels, a 5 ms fade-in and a 30 ms
+fade-out. The two warnings have their leading silence shortened.
+
+Master plays one random warning when he catches Broichan in the family wing.
+The praise plays once Broichan reaches the safe doorway. A new Master line
+replaces any of his previous lines that is still playing.

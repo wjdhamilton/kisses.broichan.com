@@ -18,12 +18,11 @@ const snapshot = '({spill:state.cottageCheese,family:state.family,tolerance:stat
 const projectPlan = readFileSync(new URL('../story/plan.json', import.meta.url), 'utf8');
 assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /href="\?stage=grandma"[^>]*>[^<]*Grandma/);
 
-// In a cramped edited kitchen Mistress has one checked standing spot. The
-// entire pot must still be reachable beside her.
+// A cramped kitchen can keep the whole spill at Master's feet.
 {
   const spill = createCottageCheese();
-  const mistress = { x: 50, y: 50, facing: { x: -1, y: 0 } };
-  tipCottageCheese(spill, mistress, { x: 0, y: 0, width: 100, height: 100 }, () => false);
+  const master = { x: 50, y: 50, facing: { x: -1, y: 0 } };
+  tipCottageCheese(spill, master, { x: 31, y: 50 }, { x: 0, y: 0, width: 100, height: 100 }, () => false);
   assert.equal(spill.patches.length, 1);
   assert.deepEqual([spill.patches[0].x, spill.patches[0].y], [50, 50]);
   near(spill.patches[0].remaining, 18, 'A tight layout keeps the full amount of food.');
@@ -33,8 +32,8 @@ assert.equal(MASTER_DINNER_LINE, "I've made us a big pot of cottage cheese and s
 assert.equal(MISTRESS_YUK, 'yuk');
 assert.equal(MISTRESS_POTS_LINE, 'Oh, Broichan, you never pick up your pots!');
 
-// A saved kitchen layout owns both ends of the journey. Broichan can walk
-// during the carry and can even block Master's exit after the pot is safe.
+// An applied layout still determines the carry route. Broichan remains
+// controllable while watching and may stand in the doorway after the trip.
 {
   const table = DEFAULT_LEVEL_DATA.layers.furniture.find(piece => piece.id === 'dining-table');
   const hob = DEFAULT_LEVEL_DATA.layers.fixedFixtures.find(piece => piece.id === 'kitchen-west-hob-run');
@@ -53,10 +52,10 @@ assert.equal(MISTRESS_POTS_LINE, 'Oh, Broichan, you never pick up your pots!');
   const x = game.run('state.player.x');
   game.key('d'); game.advance(.15); game.keyUp('d');
   assert.ok(game.run('state.player.x') > x + 8, 'The camera follows the pot while Broichan keeps moving.');
-  game.until('state.cottageCheese.delivery.phase==="leave"', 12);
+  game.until('state.cottageCheese.delivery.phase==="trip"', 12);
   game.run('Object.assign(state.player,state.cottageCheese.delivery.exit)');
-  game.until('state.cottageCheese.phase==="spilled"', KITCHEN_DELIVERY.maxExitWait + .1);
-  assert.equal(game.run('state.cottageCheese.delivery.phase'), 'leave', 'A blocked exit cannot delay a pot already on the counter.');
+  game.until('state.cottageCheese.phase==="spilled"', KITCHEN_DELIVERY.dropSeconds + .1);
+  assert.equal(game.run('state.cottageCheese.delivery.phase'), 'trip', 'The spill comes from the trip even with the doorway occupied.');
   const atDoor = game.run('state.player.x');
   game.key('a'); game.advance(.18); game.keyUp('a');
   assert.equal(game.run('state.cameraCue.kind'), 'spill');
@@ -83,6 +82,7 @@ assert.equal(MISTRESS_POTS_LINE, 'Oh, Broichan, you never pick up your pots!');
   game.until('state.cottageCheese.delivery.phase==="done"', 12);
   assert.ok(game.run('state.james.x < state.cottageCheese.delivery.kitchen.x'),
     'The empty-handed Master walks back through the dining doorway.');
+  walkNear(game, game.json(patches + '[0]'), 60);
   game.run('for(const p of state.cottageCheese.patches) p.remaining=0; state.cottageCheese.patches[0].remaining=.1');
   game.key('c'); game.until('state.status==="success"', 1); game.keyUp('c');
   game.run('syncStoryGuidance();updateHud()');
@@ -114,9 +114,16 @@ function walkNear(game, target, fps) {
       game.until('!state.girls.cuddledBy', 4, fps);
     }
     const { x, y } = game.json('({x:state.player.x,y:state.player.y})');
-    const dx = target.x - x, dy = target.y - y;
-    const close = Math.hypot(dx, dy) < 23;
-    for (const [key, needed] of [['d', dx > 6], ['a', dx < -6], ['s', dy > 6], ['w', dy < -6]]) {
+    const close = Math.hypot(target.x - x, target.y - y) < 23;
+    const waypoint = close ? target : game.json(`(() => {
+      const target = ${JSON.stringify(target)};
+      if (canAutonomousTraverse(state.player, state.player, target)) return target;
+      return planActorRoute(state.player, target)?.findLast(point =>
+        canAutonomousTraverse(state.player, state.player, point)) ?? target;
+    })()`);
+    const dx = waypoint.x - x, dy = waypoint.y - y;
+    const tolerance = waypoint.x === target.x && waypoint.y === target.y ? 6 : 2;
+    for (const [key, needed] of [['d', dx > tolerance], ['a', dx < -tolerance], ['s', dy > tolerance], ['w', dy < -tolerance]]) {
       if (needed && !close && !held.has(key)) { game.key(key); held.add(key); }
       if ((!needed || close) && held.delete(key)) game.keyUp(key);
     }
@@ -178,52 +185,43 @@ for (const fps of [30, 60, 120]) {
     const delivery=state.cottageCheese.delivery, room=delivery.kitchen;
     const bridge=layers.collisionGeometry.doorwayBridges.find(b=>b.id==='dining-kitchen-north-gap-bridge').rect;
     let previous=clonePoint(master), maxStep=0, clear=true, crossed=false;
-    let approachSteps=0, slowestStride=Infinity, reachingWithPot=false, announced=false;
+    let announced=false, heardReplyBeforeTrip=false, carryAtTrip=false, finalStride=0;
     const startedOutside=master.x < room.x;
-    for(let i=0; i < 18*${fps} && delivery.phase!=='leave'; i++){
-      const approaching=delivery.phase==='carry' && delivery.stand &&
-        Math.hypot(master.x-delivery.stand.x,master.y-delivery.stand.y) <= KITCHEN_DELIVERY.setDownDistance;
+    for(let i=0; i < 18*${fps} && delivery.phase!=='trip'; i++){
       const before=master.travelledDistance;
-      if (approaching) {
-        const pot=dinnerPotPosition(delivery,master);
-        const hand={x:master.x+19*master.facing.x,y:master.y+19*master.facing.y};
-        reachingWithPot ||= Math.hypot(hand.x-pot.x,hand.y-pot.y)>1 && Math.hypot(pot.x-delivery.counter.x,pot.y-delivery.counter.y)>1;
-      }
       update(1/${fps});
       announced ||= master.speech === MASTER_DINNER_LINE && master.speechRemaining > 0;
-      if (approaching) {
-        approachSteps++;
-        slowestStride=Math.min(slowestStride,(master.travelledDistance-before)*${fps});
+      if (delivery.phase === 'carry' && state.lorna.kitchenSpeech?.text === MISTRESS_YUK) {
+        updateHud();
+        heardReplyBeforeTrip ||= statusText.textContent.includes('“yuk”');
+      }
+      if (delivery.phase === 'trip') {
+        const pot=dinnerPotPosition(delivery,master);
+        carryAtTrip = Math.hypot(pot.x-master.x,pot.y-master.y) < 21
+          && Math.hypot(pot.x-delivery.counter.x,pot.y-delivery.counter.y) > 25;
+        finalStride = (master.travelledDistance-before)*${fps};
       }
       maxStep=Math.max(maxStep,Math.hypot(master.x-previous.x,master.y-previous.y));
       clear &&= canAutonomousStand(master,master);
       if(previous.x < room.x && master.x >= room.x) crossed ||= master.y >= bridge.y && master.y <= bridge.y+bridge.height;
       previous=clonePoint(master);
     }
-    const atCounter=Math.hypot(master.x-delivery.counter.x,master.y-delivery.counter.y);
-    for (let i=0; i<Math.ceil(.1*${fps}); i++) {
-      const before=master.travelledDistance;
-      update(1/${fps});
-      slowestStride=Math.min(slowestStride,(master.travelledDistance-before)*${fps});
-      clear &&= canAutonomousStand(master,master);
-    }
-    const departing=Math.hypot(master.x-delivery.counter.x,master.y-delivery.counter.y)>atCounter+12;
-    return {maxStep,clear,crossed,startedOutside,atCounter,approachSteps,slowestStride,reachingWithPot,departing,announced};
+    return {maxStep,clear,crossed,startedOutside,carryAtTrip,finalStride,announced,heardReplyBeforeTrip};
   })()`);
   assert.ok(trace.startedOutside && trace.crossed && trace.clear);
   assert.ok(trace.maxStep <= KITCHEN_DELIVERY.speed/fps + 1e-6);
-  assert.ok(trace.atCounter < 48);
-  assert.ok(trace.approachSteps > 1 && trace.reachingWithPot && trace.departing);
-  near(trace.slowestStride, KITCHEN_DELIVERY.speed, 'Master keeps his full walking pace through the set-down and turn.');
+  assert.ok(trace.carryAtTrip);
+  near(trace.finalStride, KITCHEN_DELIVERY.speed, 'Master is walking at full pace as he trips.');
   assert.equal(game.run('state.james===master'), true);
-  assert.ok(trace.announced, 'Master’s announcement remains visible before he sets down the pot.');
-  assert.equal(game.run('state.lorna.kitchenSpeech.text'), MISTRESS_YUK);
-  assert.deepEqual(game.json('dinnerPotPosition(state.cottageCheese.delivery,master)'),game.json('state.lorna.potCounter'));
-  game.run('updateHud()'); assert.ok(game.element('#status-text').textContent.includes('“yuk”'));
-  assert.match(game.run('state.message'), /pot on the counter beside Mistress/);
+  assert.ok(trace.announced);
+  assert.ok(trace.heardReplyBeforeTrip, 'Lorna replies while Master is still carrying the pot.');
+  assert.equal(game.run('state.lorna.kitchenSpeech'), null, 'Her reply has finished when he trips.');
   assert.equal(game.run(patches + '.length'), 0);
+  game.until('state.cottageCheese.phase==="spilled"', KITCHEN_DELIVERY.dropSeconds + .1, fps);
+  assert.equal(game.run('state.cottageCheese.delivery.phase'), 'trip');
+  assert.deepEqual(game.json('state.cottageCheese.origin'), game.json('dinnerPotPosition(state.cottageCheese.delivery,master)'));
+  assert.match(game.run('state.message'), /Master tripped and spilled/);
   readyKitchen(game, fps);
-  assert.ok(game.run('state.cottageCheese.delivery.tipped'), 'Mistress tips the pot once her reply is finished.');
   assert.equal(game.run('state.lorna.kitchenSpeech'), null);
   assert.deepEqual(game.json('[state.family.entryRemaining,state.tolerance,state.james.carryingId]'), doorsBeforeIntro);
   game.run('setLornaEnabled(false)');
@@ -238,6 +236,8 @@ for (const fps of [30, 60, 120]) {
   assert.ok(Math.hypot(spots[0].x-spots.at(-1).x, spots[0].y-spots.at(-1).y) > 2*COTTAGE_CHEESE.reach);
   assert.equal(game.run(patches + '.every(p => hasFloorAt(p.x,p.y,state.player.radius) && !hitsSolid(p.x,p.y,state.player.radius))'), true);
   assert.equal(game.run('houseIsTidy()'), false);
+  walkNear(game, spots[0], fps);
+  game.run('state.player.facing={x:state.family.grandma.x-state.player.x,y:state.family.grandma.y-state.player.y}');
   game.element('#guest-clock-start').listeners.click();
   assert.equal(clock.dataset.state, 'running'); assert.equal(game.element('#guest-clock-start').hidden, true);
   const outside = game.json('[state.family.granny,state.family.grandpa].map(a=>[a.x,a.y])');
@@ -361,6 +361,9 @@ for (const fps of [30, 60, 120]) {
 
   // The same door admits a tidy house under pressure, with Grandma optional.
   game.key('r',{shiftKey:true}); game.keyUp('r'); readyKitchen(game, fps);
+  game.run('setLornaEnabled(false)');
+  walkNear(game, game.json(patches + '[0]'), fps);
+  game.run('setLornaEnabled(true)');
   game.run(`for(const p of state.cottageCheese.patches.slice(1))p.remaining=0;
     state.cottageCheese.patches[0].remaining=.5;state.family.entryRemaining=2;`);
   game.key('c'); game.advance(.7, fps); game.keyUp('c');
@@ -396,12 +399,13 @@ for (const fps of [30, 60, 120]) {
   assert.equal(hoover.run('currentStoryTaskId()'), 'finish');
 
   const retry = await gameHarness('?stage=grandma');
-  retry.advance(3, fps);
+  retry.until('state.cottageCheese.delivery?.speechLeft > 0', 4, fps);
   assert.ok(retry.run('state.message').includes(MASTER_DINNER_LINE));
   retry.key('r',{shiftKey:true}); retry.keyUp('r'); retry.advance(.1, fps);
   assert.equal(retry.run(patches + '.length'), 0);
   assert.ok(retry.run('state.cameraCue.elapsed') <= .1);
   readyKitchen(retry, fps);
+  walkNear(retry, retry.json(patches + '[0]'), fps);
   retry.run('let gurks=0; stiltonAudio.gurk=()=>gurks++');
   retry.key('c');
   retry.until('gurks===1', 2, fps);
@@ -423,6 +427,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(retry.run('state.family.grandma.calledForGuests'), false);
   assert.match(retry.run('state.message'), /Face her in the kitchen and press B or Triangle/);
   retry.key('r',{shiftKey:true}); retry.keyUp('r'); readyKitchen(retry, fps);
+  walkNear(retry, retry.json(patches + '[0]'), fps);
   retry.key('c');
   retry.until('gurks===2', 2, fps);
   const atGurk = retry.run('state.cottageCheese.age');

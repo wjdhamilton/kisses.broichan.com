@@ -5,6 +5,9 @@ const warning = 'Back back back! Get back you naughty snorter!';
 const praise = "that's a good dog";
 for (const fps of [30, 60, 120]) {
   const game = await gameHarness('?scenario=stealth');
+  game.run(`globalThis.masterLines = [];
+    stiltonAudio.masterWarning = () => masterLines.push('warning');
+    stiltonAudio.masterGoodDog = () => masterLines.push('praise');`);
   game.advance(.1, fps);
   game.key('b'); game.advance(1.3, fps); game.keyUp('b');
   assert.equal(game.run('state.bedroomStealth.phase'), 'retrieving');
@@ -20,19 +23,24 @@ for (const fps of [30, 60, 120]) {
   }`);
   assert.ok(game.run('state.player.forcedReturn'));
   assert.equal(game.run('state.james.speech'), warning, 'The catch must use the requested words.');
+  assert.equal(game.run('state.james.speechRemaining'), 0, 'The warning has no overhead bubble.');
   assert.equal(game.run('state.message'), warning, 'The visible status must also show James’s line.');
+  assert.deepEqual(game.json('masterLines'), ['warning'], 'Master voices the catch once.');
   game.advance(.5, fps);
   assert.ok(game.run('state.player.forcedReturn'), 'The barrier must delay the physical return.');
   assert.equal(game.run('state.james.speech'), warning, 'James must not praise before Broichan returns.');
+  assert.deepEqual(game.json('masterLines'), ['warning'], 'A blocked route cannot replay the warning or start praise.');
   game.run("solids.splice(solids.findIndex(solid=>solid.id==='dialogue-return-block'),1)");
   game.until('!state.player.forcedReturn', 20, fps);
   assert.equal(game.run('state.bedroomStealth.returns'), 1);
   assert.equal(game.run('state.james.speech'), praise);
-  assert.ok(game.run('state.james.speechRemaining>0'), 'Praise must remain visible in the speech bubble.');
+  assert.equal(game.run('state.james.speechRemaining'), 0, 'The praise has no overhead bubble.');
   assert.equal(game.run('state.message'), praise);
+  assert.deepEqual(game.json('masterLines'), ['warning', 'praise'], 'Master praises once at the doorway.');
   assert.equal(game.run('state.player.y'), game.run('state.bedroomStealth.config.forcedReturn.safeReturnPoint.y'));
-  game.run('state.james.speechRemaining=0');
   assert.equal(game.run('finishJamesBedroomReturn(state.james)'), false, 'Repeating completion must not replay praise.');
   assert.equal(game.run('state.james.speechRemaining'), 0);
+  game.advance(.5, fps);
+  assert.deepEqual(game.json('masterLines'), ['warning', 'praise']);
 }
-console.log('James boundary dialogue PASS: exact configured warning, blocked-return timing, visible praise only after physical compliance and one-time completion at 30/60/120 fps.');
+console.log('James boundary dialogue PASS: status text, no overhead bubbles, blocked-return timing, and one voice cue per transition at 30/60/120 fps.');

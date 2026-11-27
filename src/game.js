@@ -4,14 +4,14 @@ import { reactHouseholdToFart } from './household-fart.js?v=9-hoover-signposts';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=85-living-room-rug';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=87-kitchen-trip';
 import { createGameHud } from './game-hud.js?v=50-taxi-clock';
 import { createGamepadInput } from './gamepad-input.js?v=4-shoulder-jump';
 import { mountGameInput } from './game-input.js?v=12-controller';
-import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=4-closed-cupboard';
-import { BUILTIN_JUMP_BLOCKS, createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, placeJamesEncounter } from "./furniture-placements.js?v=118-christmas-tree";
-import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=122-dining-wall-returns";
-import { mountFurnitureEditor } from "./furniture-editor.js?v=118-christmas-tree";
+import { createRuntimeWorld, makeWorldSolids } from './runtime-world.js?v=5-moving-furniture';
+import { BUILTIN_JUMP_BLOCKS, createPlacementStore, applyFurniturePlacements, furnitureLocalPoint, furnitureOrigin, positionedFurniture, placeJamesEncounter } from "./furniture-placements.js?v=118-christmas-tree";
+import { DEFAULT_PLACEMENTS } from "./furniture-defaults.js?v=123-kitchen-return";
+import { mountFurnitureEditor } from "./furniture-editor.js?v=119-measure";
 import { entityCollider, circleTouchesSolid, sweptCircleTouchesSolid, contactNormal, localPoint } from "./collision-geometry.js?v=3-swept-circles";
 import { createCollisionWorld } from './collision-world.js?v=1';
 import { createNavigationQueue } from './navigation-queue.js?v=1';
@@ -25,21 +25,21 @@ import { furnitureLandingAt, furnitureOutsideDistance, rebukeFurnitureLanding } 
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=13-surfaces";
 import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=39-head-led-hop";
-import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=39-target-body";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=41-kitchen-trip";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=7-f05-collision";
-import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=68-julia-lego-seat";
+import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=70-chase-jump";
 import { girlsScenario } from "./girls-scenario.js?v=28-julia-lego-seat";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats, seededCatRandom } from "./cat-system.js?v=21-lego-chair-cat";
-import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=11-character-fart";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=25-target-body";
-import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=11-ten-minute-pressure";
-import { SPILL_MESSAGE, createCottageCheese, tipCottageCheese, nearestCheesePatch, updateCottageCheese, cottageLickWave } from './cottage-cheese.js?v=3-heaped-pot';
+import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=12-dining-sideboard";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=26-furniture";
+import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=12-furniture";
+import { SPILL_MESSAGE, createCottageCheese, tipCottageCheese, nearestCheesePatch, updateCottageCheese, cottageLickWave } from './cottage-cheese.js?v=4-kitchen-trip';
 import { MASTER_DINNER_LINE, MISTRESS_YUK, MISTRESS_POTS_LINE, KITCHEN_DELIVERY,
-  createKitchenDelivery, dinnerPotPosition } from './kitchen-delivery.js?v=3-worktop-stride';
+  createKitchenDelivery, dinnerPotPosition } from './kitchen-delivery.js?v=4-kitchen-trip';
 import { bedroomStealthConfig, createBedroomStealth, createRetrievalItem, retrievalDestination, bedroomGirlSighting } from './bedroom-stealth.js?v=13-bark-dodge';
 import { isSightBlocked } from './visibility.js?v=1';
-import { createStoryStore } from './story-content.js?v=7-kitchen-spill';
+import { createStoryStore } from './story-content.js?v=8-kitchen-trip';
 import { createStoryPlanStore } from './story-plan.js?v=5-hoover-signposts';
 import { createStoryProgress, syncStoryTask, syncStoryEvents, syncOptionalStoryTask, completeStoryTask, advanceStoryPanel,
   skipStoryPanels, replayStoryTask, requestStoryHint, storyTaskGuidance, updateStoryDelay } from './story-progress.js?v=4-story-delay';
@@ -49,17 +49,18 @@ import { LIVING_ROOM_STORY_CONTENT, livingRoomStoryGuidance } from './living-roo
 import { LEGO_STILTON_CONFIG, createLegoChapter, canSearchHamper, searchStiltonHamper, chooseStiltonHamperItem,
   updateLegoChapter, addStiltonFog, legoChapterGuidance } from './lego-stilton.js?v=19-pipe-flight';
 import { LEGO_STILTON_STORY_CONTENT } from './lego-stilton-story.js?v=11-stilton-panel';
-import { createStiltonAudio } from './stilton-audio.js?v=9-effects';
+import { createStiltonAudio } from './stilton-audio.js?v=12-julia-natural';
 import { mountStoryUI } from './story-ui.js?v=16-hoover-signposts';
-import { createLornaHousehold } from "./lorna-household.js?v=8-kitchen-speech";
-import { createLivingRoomFurniture, restoreLivingRoomFurniture } from "./living-room-furniture.js?v=6-character-fart";
+import { createLornaHousehold } from "./lorna-household.js?v=9-kitchen-trip";
+import { createLivingRoomFurniture, restoreLivingRoomFurniture, furnitureOnRug,
+  planRugFurnitureMove, rugFurnitureSweepClear } from "./living-room-furniture.js?v=7-rug-clearance";
 import { createLivingRoomMission, updateLivingRoomMission, requestLivingRoomHint, jamesRecruitmentBlock, createHouseholdSequence, updateHouseholdSequence, HOUSEHOLD_SEQUENCE, LIVING_ROOM_CHAPTER_CONFIG } from "./living-room-mission.js?v=9-clear-rug";
 import { createBumtacheAudio } from "./bumtache-audio.js?v=3-display-cutoff";
 import { createBroichanCallAudio } from "./broichan-call-audio.js?v=6-bark-dodge";
 import { createCircusMusic } from './circus-music.js?v=8-entry-autoplay';
 import { cameraZoomFromScroll, clampCameraZoom } from "./camera-zoom.js?v=2-player-centred";
 import { furnitureWithPlayabilityOverrides } from "./playability-overrides.js?v=3-source-plan";
-import { LEVEL_DATA } from "./level-data.js?v=132-dining-wall-returns";
+import { LEVEL_DATA } from "./level-data.js?v=133-kitchen-return";
 import { PLAYER_MASS_KG, SPRINT_SPEED, WALK_SPEED, SNIFF_SPEED, nextVelocity, nextMovementFacing } from "./movement-physics.js?v=92-running-turns";
 import { toleranceForState } from "./pressure-model.js?v=3-bounded-reprieve";
 import { DIRECT_IMPACT_BOUNCE_SECONDS, DIRECT_IMPACT_RECOVERY_SECONDS, IMPACT_RESPONSE_MIN_SPEED, collisionResponse, walkingSlide } from "./collision-response.js?v=67-full-speed-stun";
@@ -132,7 +133,7 @@ let editorUI = null;
 const runtimeWorld = createRuntimeWorld(layers);
 const navigationQueue = createNavigationQueue({ budgetMs: 2, maxSteps: 256, now: () => performance.now() });
 const navigationPortalFactories = new Map();
-const navigationGapRegions = new Map();
+let navigationGapRegions = new Map();
 let navigationOriginRevisions = new WeakMap();
 const stiltonScentGeometry = new WeakMap();
 let navigationFallbackRetries = new WeakMap();
@@ -433,6 +434,7 @@ function requestActorRoute(actor, target, options = {}) {
   const goal = { x: target.x, y: target.y };
   const radius = actor.radius ?? 14;
   const sourceSolids = solids, sourceLength = solids.length;
+  const gapRegions = navigationGapRegions;
   const originRevision = navigationOriginRevisions.get(actor) ?? 0;
   const intent = options.trafficKey ?? navigationIntent(actor);
   const ignored = new Set([actorId(actor), ...(options.ignoreActorIds ?? [])]);
@@ -531,14 +533,14 @@ function requestActorRoute(actor, target, options = {}) {
     const hints = factory.forRadius(radius);
     const gapKey = `${radius}:${cellSize}`;
     const getRefineRegions = function* () {
-      const cached = navigationGapRegions.get(gapKey);
+      const cached = gapRegions.get(gapKey);
       if (cached?.source === sourceSolids && cached.length === sourceLength) return cached.regions;
       const regions = yield* createGapRefinementRegions({ solids: snapshotSolids, radius, cellSize,
         bounds: { x: 0, y: 0, width: world.width, height: world.height } });
       // Only immutable geometry hints are shared. Every route still checks its
       // own frozen body snapshot and rechecks live bodies during movement.
       if (sourceSolids === solids && sourceLength === solids.length) {
-        navigationGapRegions.set(gapKey, { source: sourceSolids, length: sourceLength, regions });
+        gapRegions.set(gapKey, { source: sourceSolids, length: sourceLength, regions });
       }
       return regions;
     };
@@ -1550,6 +1552,40 @@ function restoreMissionFurniture(job, james) {
   return true;
 }
 
+function nextRugFurnitureJob(pa, remaining) {
+  return remaining.filter(item => !state.furnitureRestoration?.jobs.some(job => job.id === item.id && !job.restored))
+    .flatMap(item => planRugFurnitureMove(item, state.family.config.rug, pa, {
+      furniture, solids, isFloorClear: hasFloorAt,
+    }))
+    .sort((a, b) => a.score - b.score)
+    .find(job => canAutonomousStand(pa, job.start) && !pa.deferredFurnitureApproaches.some(approach =>
+      approach.id === job.id && Math.hypot(approach.point.x - job.start.x, approach.point.y - job.start.y) < 1));
+}
+
+function pushRugFurniture(job, step, { checkOccupants = true } = {}) {
+  const item = furnitureById.get(job.id);
+  const travelled = job.travelled + step;
+  const next = positionedFurniture(item, {
+    x: job.origin.x + job.direction.x * travelled,
+    y: job.origin.y + job.direction.y * travelled,
+  });
+  if (checkOccupants && !rugFurnitureSweepClear(item, next, floorActors(), state.looseItems)) return false;
+  const before = furnitureOrigin(item), after = furnitureOrigin(next);
+  const offset = { x: after.x - before.x, y: after.y - before.y };
+  const shift = p => { p.x += offset.x; p.y += offset.y; };
+  for (const cat of state.cats?.cats ?? []) {
+    if (activeCatFurnitureSpot(cat)?.furnitureId === item.id) shift(cat);
+    for (const spot of [...cat.furnitureRestSpots, cat.cuddleFurnitureSpot]) {
+      if (spot?.furnitureId !== item.id) continue;
+      shift(spot.perch);
+      spot.accessPoints.forEach(shift);
+    }
+  }
+  runtimeWorld.moveFurniture(next);
+  if (next.collides) navigationGapRegions = new Map();
+  return true;
+}
+
 function beginMissionCameraCue(target, { kind = 'library', panSeconds = HOUSEHOLD_SEQUENCE.panSeconds,
   holdSeconds = HOUSEHOLD_SEQUENCE.holdSeconds, message = HOUSEHOLD_SEQUENCE.libraryPrompt } = {}) {
   state.cameraCue = { kind, elapsed: 0, from: clonePoint(state.camera), target: clonePoint(target), panSeconds, holdSeconds };
@@ -1766,6 +1802,12 @@ function startSelectedMission() {
   if (missionStartRank === 6) {
     for (const item of requiredItems()) Object.assign(item, { state: 'stored', ownerId: null });
     for (const girl of girls.girls) girl.messDropRemaining = 0;
+    // The post-hoover shortcut starts with Pa's work already done.
+    let job = nextRugFurnitureJob(family.pa, furnitureOnRug(furniture, family.config.rug));
+    while (job) {
+      pushRugFurniture(job, job.length, { checkOccupants: false });
+      job = nextRugFurnitureJob(family.pa, furnitureOnRug(furniture, family.config.rug));
+    }
     Object.assign(family.hoover, { mode: 'finished', completedCount: 1, progress: 1,
       pathIndex: family.config.hooverPath.length });
     family.hoover.dirt.length = 0;
@@ -2309,7 +2351,7 @@ function beginBedroomWingReturn(watcher, region) {
   // teleports the dog. Master's catch has already released mouth ownership.
   requestPlayerReturnRoute();
   if (watcher.id === 'james') {
-    reactJamesToBedroomSighting(state.james, state.player);
+    if (reactJamesToBedroomSighting(state.james, state.player)) stiltonAudio.masterWarning();
     state.bedroomStealth.detections += 1;
   }
   setMessage(watcher.id === 'james' ? state.james.speech : dropped ? state.bedroomStealth.config.dialogue.caughtWithItem
@@ -2418,7 +2460,7 @@ function updateForcedReturn(dt) {
       player.crawlSpaceId = null;
       if (returningWatcherId === 'james') {
         state.bedroomStealth.returns += 1;
-        finishJamesBedroomReturn(state.james);
+        if (finishJamesBedroomReturn(state.james)) stiltonAudio.masterGoodDog();
         setMessage(state.james.speech);
       } else setMessage("Broichan is back at the bedroom-corridor doorway. Player control restored.");
       return;
@@ -2891,7 +2933,7 @@ function scentRouteFromPlayer(path) {
     candidates.push({point,index,distance:Math.hypot(point.x-player.x,point.y-player.y)});
   }
   candidates.sort((a,b)=>a.distance-b.distance);
-  for(const join of candidates.slice(0,16)) {
+  for(const join of candidates) {
     if(!actorSegmentClear(player,player,join.point,[]))continue;
     const steps=Math.max(1,Math.ceil(join.distance/3));
     let clear=true;
@@ -3127,21 +3169,22 @@ function onDinnerEvent(event) {
     state.james.speech = MASTER_DINNER_LINE;
     state.james.speechRemaining = KITCHEN_DELIVERY.announceSeconds;
     setMessage(`Master says, “${MASTER_DINNER_LINE}”`);
-  } else if (event === 'placed') {
-    setMessage('Master leaves the pot on the counter beside Mistress and heads out.');
+  } else if (event === 'reply') {
+    state.james.speechRemaining = 0;
+    setMessage('Master is carrying the pot through the kitchen.');
     mistressSays(MISTRESS_YUK, KITCHEN_DELIVERY.yukSeconds);
-  } else if (event === 'tip') {
-    startKitchenSpill();
+  } else if (event === 'spill') {
+    startKitchenSpill(dinnerPotPosition(delivery, state.james), delivery.kitchen);
   }
 }
 
-function startKitchenSpill() {
-  const room = layers.architecture.floorZones.find(zone => zone.id === 'kitchen').rect;
-  tipCottageCheese(state.cottageCheese, state.lorna, room, p => hasFloorAt(p.x, p.y, state.player.radius)
-    && !hitsSolid(p.x, p.y, 16));
-  // The camera is already at the counter. Hold through the tip, then return
-  // to Broichan wherever he has walked while watching the pot fall.
-  state.cameraCue = { kind: 'spill', target: clonePoint(state.lorna.potCounter), from: clonePoint(state.player),
+function startKitchenSpill(origin, room) {
+  const kitchenHelpers = [state.lorna, state.family.grandma];
+  tipCottageCheese(state.cottageCheese, state.james, origin, room, p => hasFloorAt(p.x, p.y, state.player.radius)
+    && !hitsSolid(p.x, p.y, 16) && kitchenHelpers.every(actor => Math.hypot(p.x - actor.x, p.y - actor.y) >= 30)
+    && !isSightBlocked(state.james, p, solids));
+  // Hold on the dropped pot, then return to Broichan's live position.
+  state.cameraCue = { kind: 'spill', target: clonePoint(origin), from: clonePoint(state.player),
     panSeconds: 0.6, holdSeconds: 1.2, elapsed: 0.6 };
   setMessage(SPILL_MESSAGE);
 }
@@ -3489,7 +3532,7 @@ function update(dt) {
       cats: state.cats,
       solids,
       callHeld: sniffHeld(),
-      playerBusy: Boolean(stiltonChallengeOpen() || stiltonCleanupActive() || state.player.jump || state.player.furnitureSurface || state.player.forcedReturn || hooverHoldsPlayer(state.family) || girlsShouldCallInWing()),
+      playerBusy: Boolean(stiltonChallengeOpen() || stiltonCleanupActive() || state.player.furnitureSurface || state.player.forcedReturn || hooverHoldsPlayer(state.family) || girlsShouldCallInWing()),
       isWalkable: (point, radius) => hasFloorAt(point.x, point.y, Math.min(radius, layers.collisionGeometry.playerRadius)),
       planRoute: requestGirlRoute,
       trafficStep,
@@ -3498,6 +3541,7 @@ function update(dt) {
       canActorStand: canAutonomousStand,
       canActorTraverse: canAutonomousTraverse,
       blockerAt: dynamicBlockerAt,
+      onJuliaChaseStarted: () => stiltonAudio.juliaChase(),
       onLucySummoned: (cat) => {
         broichanCall.play();
         setMessage(`Broichan snorts and whines loudly. Lucy is coming to move ${cat.label}.`);
@@ -3542,7 +3586,7 @@ function update(dt) {
       sofaAvailable: jamesSofaAvailable,
       clearSofa: id => shooCatsFromFurniture(state.cats, id, { solids, canStand: canAutonomousStand,
         onShoo: cat => setMessage(`Master shoos ${cat.label} off the sofa before sitting down.`) }),
-      solids, bounds: jamesConfig.navigation.bounds, config: jamesConfig,
+      solids, geometryRevision: runtimeWorld.revision, bounds: jamesConfig.navigation.bounds, config: jamesConfig,
       dynamicActors: floorActors().filter(actor => actor.id !== 'james' && actor.id !== 'player'),
       planRoute: requestActorRoute,
       trafficStep,
@@ -3564,7 +3608,10 @@ function update(dt) {
   if (state.status === 'mission-cue' || storyOverlayPaused()) return;
   const timerRunning = tuning.lornaEnabled && !state.debugTimerFrozen && !kitchenIntroductionActive();
   const familyStep = state.family ? updateFamily(state.family, dt, {
-    player: state.player, items: state.looseItems, destinations: layers.storageDestinations, solids,
+    player: state.player, items: state.looseItems, destinations: layers.storageDestinations,
+    get solids() { return solids; },
+    get rugFurniture() { return furnitureOnRug(furniture, state.family.config.rug); },
+    planRugFurniture: nextRugFurnitureJob, pushRugFurniture,
     canStand: canAutonomousStand, canTraverse: canAutonomousTraverse,
     planRoute: requestActorRoute, blockerAt: dynamicBlockerAt, trafficStep,
     pressureRunning: timerRunning,

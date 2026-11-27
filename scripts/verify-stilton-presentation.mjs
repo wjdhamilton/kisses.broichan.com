@@ -329,12 +329,37 @@ assert.equal(meowBytes.readUInt16LE(22),1); assert.equal(meowBytes.readUInt32LE(
 assert.equal(meowBytes.readUInt32LE(40)/2/48000,STILTON_SOUND.meowDuration);
 assert.equal(meowBytes.readInt16LE(44),0); assert.equal(meowBytes.readInt16LE(meowBytes.length-2),0);
 const decodedMeow = { duration: STILTON_SOUND.meowDuration };
-const bytesFor = url => url.includes('cat-fart-meow') ? meowBytes : url.includes('broichan-toot') ? tootBytes : fartBytes;
+function voiceFixture(filename) {
+  const bytes = readFileSync(new URL(`../assets/audio/${filename}`, import.meta.url));
+  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(bytes.readUInt16LE(22), 1);
+  assert.equal(bytes.readUInt32LE(24), 48000);
+  assert.equal(bytes.readInt16LE(44), 0);
+  assert.equal(bytes.readInt16LE(bytes.length - 2), 0);
+  return { filename, bytes, decoded: { duration: bytes.readUInt32LE(40) / 2 / 48000 } };
+}
+const juliaTakes = ['julia-chase-1.wav', 'julia-chase-2.wav'].map(voiceFixture);
+const masterWarnings = ['master-warning-1.wav', 'master-warning-2.wav'].map(voiceFixture);
+const masterPraise = voiceFixture('master-good-dog.wav');
+const recordingFixtures = [
+  { filename: 'stilton-fart.wav', bytes: fartBytes, decoded: decodedRecording },
+  { filename: 'broichan-toot.wav', bytes: tootBytes, decoded: decodedToot },
+  { filename: 'cat-fart-meow.wav', bytes: meowBytes, decoded: decodedMeow },
+  ...juliaTakes,
+  ...masterWarnings,
+  masterPraise,
+];
+function bytesFor(url) {
+  const file = new URL(url).pathname.split('/').at(-1);
+  const recording = recordingFixtures.find(fixture => fixture.filename === file);
+  assert.ok(recording, `Unexpected recording URL: ${url}`);
+  return recording.bytes;
+}
 let fetches = 0, decodes = 0;
 const recordingResponse = (bytes = fartBytes) => ({ ok: true,
   arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
 const fetchAudio = async url => {
-  assert.match(url, /(?:stilton-fart|broichan-toot|cat-fart-meow)\.wav/); fetches++;
+  fetches++;
   return recordingResponse(bytesFor(url));
 };
 class AudioParamFixture {
@@ -362,22 +387,29 @@ class AudioContextFixture {
   createBufferSource() { return new AudioNodeFixture('recording'); }
   createBiquadFilter() { return new AudioNodeFixture('filter'); }
   decodeAudioData(bytes) {
-    const toot=Buffer.from(bytes).equals(tootBytes),meow=Buffer.from(bytes).equals(meowBytes);
-    assert.deepEqual(Buffer.from(bytes), meow ? meowBytes : toot ? tootBytes : fartBytes); decodes++;
-    return Promise.resolve(meow ? decodedMeow : toot ? decodedToot : decodedRecording);
+    const decodedBytes = Buffer.from(bytes);
+    const recording = recordingFixtures.find(fixture => fixture.bytes.equals(decodedBytes));
+    assert.ok(recording, 'Decode receives a bundled effect.');
+    decodes++;
+    return Promise.resolve(recording.decoded);
   }
 }
 
 try {
   globalThis.AudioContext = AudioContextFixture;
-  const audio = createStiltonAudio({ fetchAudio });
+  let random = 0.25;
+  const audio = createStiltonAudio({ fetchAudio, random: () => random });
   assert.equal(audio.gurk(), false);
   assert.equal(contexts.length, 0, 'Constructing the game must not create an audio context.');
   assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.meow(), false); assert.equal(audio.gurgle(), false);
   assert.equal(audio.gag(), false);
+  assert.equal(audio.juliaChase(), false);
+  assert.equal(audio.masterWarning(), false);
+  assert.equal(audio.masterGoodDog(), false);
   assert.equal(contexts.length, 0, 'Automatic sounds cannot queue before the first trusted gesture.');
   await Promise.all([audio.unlock(), audio.unlock()]);
-  assert.equal(contexts.length, 1); assert.equal(fetches, 3); assert.equal(decodes, 3,
+  assert.equal(contexts.length, 1); assert.equal(fetches, recordingFixtures.length);
+  assert.equal(decodes, recordingFixtures.length,
     'Concurrent trusted gestures share each fetched/decoded recording.');
   assert.equal(nodes.length, 0, 'Unlocking never replays missed effects.');
   assert.equal(audio.fart(), true); assert.equal(audio.activeCount, 1);
@@ -430,6 +462,33 @@ try {
   const summedGain=meowNodes.filter(node=>node.kind==='gain').reduce((sum,node)=>sum+node.gain.value,0);
   assert.ok(Math.abs(summedGain-STILTON_SOUND.meowVolume)<1e-9,'Multiple meows share headroom instead of clipping.');
   audio.stop();assert.equal(audio.activeCount,0,'Pause also stops pending and playing meows.');
+  const firstChase = nodes.length;
+  assert.equal(audio.juliaChase(), true);
+  random = 0.75;
+  assert.equal(audio.juliaChase(), true);
+  const chaseVoices = nodes.slice(firstChase).filter(node => node.kind === 'recording');
+  assert.deepEqual(chaseVoices.map(node => node.buffer), juliaTakes.map(take => take.decoded),
+    'Each random draw selects exactly one of Julia’s supplied recordings.');
+  assert.deepEqual(chaseVoices[0].stops.at(-1), [], 'A new chase replaces a still-playing chase line.');
+  assert.equal(audio.activeCount, 1);
+  audio.setMuted(true);
+  assert.deepEqual(chaseVoices[1].stops.at(-1), []);
+  assert.equal(audio.juliaChase(), false);
+  audio.setMuted(false);
+  const beforeMaster = nodes.length;
+  random = 0.25;
+  assert.equal(audio.masterWarning(), true);
+  random = 0.75;
+  assert.equal(audio.masterWarning(), true);
+  assert.equal(audio.masterGoodDog(), true);
+  const masterVoices = nodes.slice(beforeMaster).filter(node => node.kind === 'recording');
+  assert.deepEqual(masterVoices.map(node => node.buffer),
+    [...masterWarnings.map(take => take.decoded), masterPraise.decoded],
+    'Master chooses one warning from the two recordings and plays the dedicated praise.');
+  assert.ok(masterVoices.slice(0, 2).every(node => node.disconnected),
+    'Master’s own lines replace each other instead of overlapping.');
+  assert.equal(audio.activeCount, 1);
+  audio.stop();
   assert.equal(audio.fart(), true); audio.setMuted(true);
   assert.equal(audio.activeCount, 0); assert.equal(audio.muted, true);
   assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.meow(), false); assert.equal(audio.gurgle(), false);
@@ -438,7 +497,7 @@ try {
   const previousNodeCount = nodes.length;
   assert.equal(audio.fart(), false); assert.equal(audio.toot(), false); assert.equal(audio.meow(), false); assert.equal(audio.gurgle(), false);
   await audio.unlock(); assert.equal(nodes.length, previousNodeCount, 'Resuming a browser context cannot replay an earlier automatic sound.');
-  assert.equal(fetches, 3, 'Pause and resume reuse all warmed recordings.');
+  assert.equal(fetches, recordingFixtures.length, 'Pause and resume reuse all warmed recordings.');
   assert.equal(audio.fart(), true); await audio.dispose();
   assert.equal(audio.activeCount, 0); assert.equal(contexts[0].state, 'closed');
   let attempts = 0;

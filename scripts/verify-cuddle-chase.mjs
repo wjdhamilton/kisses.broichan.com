@@ -51,11 +51,13 @@ function fixture(firstGirl = 'lucy', extras = {}) {
 }
 
 for (const fps of [30, 60, 120]) for (const id of ids) for (const aggressive of [false, true]) {
-  const f = fixture(id, { cuddleChaseAggressive: aggressive });
+  let voiceStarts = 0;
+  const f = fixture(id, { cuddleChaseAggressive: aggressive, onJuliaChaseStarted: () => voiceStarts++ });
   f.step(1 / fps);
   assert.equal(f.girl.mode, 'chasing-cuddle');
-  assert.equal(f.girl.speech, "I'm going to catch you!");
-  assert.equal(f.girl.speechRemaining, 1.5, 'A new pursuit announces itself once.');
+  assert.equal(f.girl.speech, id === 'julia' ? '' : "I'm going to catch you!");
+  assert.equal(f.girl.speechRemaining, id === 'julia' ? 0 : 1.5);
+  assert.equal(voiceStarts, id === 'julia' ? 1 : 0, 'Only Julia announces a new pursuit with audio.');
   assert.ok(f.girl.x > 0, 'A visible girl should physically pursue a distant dog.');
   f.until(() => f.encounter.cuddledBy !== null, 3, fps);
   assert.equal(f.encounter.cuddledBy, id);
@@ -92,10 +94,11 @@ for (const fps of [30, 60, 120]) for (const id of ids) for (const aggressive of 
 }
 
 // Announce only when the first usable route starts. Incremental search waits
-// and later approach replans must not restart or replace the active bubble.
+// and later approach replans must not repeat the voice or replace the bubble.
 for (const id of ids) for (const aggressive of [false, true]) {
-  let ready = false, routeRequests = 0;
+  let ready = false, routeRequests = 0, voiceStarts = 0;
   const f = fixture(id, { cuddleChaseAggressive: aggressive,
+    onJuliaChaseStarted: () => voiceStarts++,
     planRoute(_girl, target) {
       routeRequests++;
       return ready ? [{ ...target }] : { status: 'pending' };
@@ -107,11 +110,13 @@ for (const id of ids) for (const aggressive of [false, true]) {
   assert.ok(f.girl.pendingChaseRoute);
   assert.equal(f.girl.speech, 'An earlier remark.', 'A pending initial route is not yet a physical pursuit.');
   assert.equal(f.girl.speechRemaining, .7);
+  assert.equal(voiceStarts, 0);
   ready = true;
   updateGirlCuddleChase(f.girl, f.encounter, .1, f.context);
   assert.equal(f.girl.mode, 'chasing-cuddle');
-  assert.equal(f.girl.speech, "I'm going to catch you!");
-  assert.equal(f.girl.speechRemaining, 1.5, 'The initial route may complete after a pending search.');
+  assert.equal(f.girl.speech, id === 'julia' ? '' : "I'm going to catch you!");
+  assert.equal(f.girl.speechRemaining, id === 'julia' ? 0 : 1.5);
+  assert.equal(voiceStarts, id === 'julia' ? 1 : 0, 'The announcement starts with the first usable route.');
   const requestsBeforeReplan = routeRequests;
   f.girl.speechRemaining = .4;
   f.girl.routeReplanRemaining = 0;
@@ -126,13 +131,15 @@ for (const id of ids) for (const aggressive of [false, true]) {
   updateGirlCuddleChase(f.girl, f.encounter, .1, f.context);
   assert.equal(f.girl.speech, 'A newer remark.', 'Replanning must not overwrite a later line.');
   assert.equal(f.girl.speechRemaining, .2);
+  assert.equal(voiceStarts, id === 'julia' ? 1 : 0, 'Replanning must not repeat the voice.');
   f.context.cuddleChaseEnabled = false;
   updateGirlCuddleChase(f.girl, f.encounter, .1, f.context);
   assert.equal(f.girl.cuddleChase, null);
   f.context.cuddleChaseEnabled = true;
   updateGirlCuddleChase(f.girl, f.encounter, 1, f.context);
-  assert.equal(f.girl.speech, "I'm going to catch you!", 'A genuinely new pursuit may announce itself again.');
-  assert.equal(f.girl.speechRemaining, 1.5);
+  assert.equal(f.girl.speech, id === 'julia' ? '' : "I'm going to catch you!");
+  assert.equal(f.girl.speechRemaining, id === 'julia' ? 0 : 1.5);
+  assert.equal(voiceStarts, id === 'julia' ? 2 : 0, 'A genuinely new pursuit may play the voice again.');
 }
 
 for (const fps of [30, 60, 120]) {
@@ -385,9 +392,9 @@ for (const fps of [30, 60, 120]) {
   }
 }
 
-function placeRuntimeAudience(game, radii = [80, 100, 120, 150], direct = false) {
+function placeRuntimeAudience(game, radii = [80, 100, 120, 150], direct = false, id = 'lucy') {
   game.run(`{
-    const girl=state.girls.girls.find(girl=>girl.id==='lucy');
+    const girl=state.girls.girls.find(girl=>girl.id===${JSON.stringify(id)});
     const player=state.player;
     const point=${JSON.stringify(radii)}.flatMap(radius=>Array.from({length:16},(_,index)=>({
       x:player.x+Math.cos(index*Math.PI/8)*radius,y:player.y+Math.sin(index*Math.PI/8)*radius})))
@@ -402,12 +409,58 @@ function placeRuntimeAudience(game, radii = [80, 100, 120, 150], direct = false)
     state.player.action=null;state.player.velocity={x:0,y:0};
   }`);
 }
+
 for (const fps of [30, 60, 120]) {
   const game = await gameHarness('?stage=furniture');
-  placeRuntimeAudience(game); game.advance(.1, fps);
+  game.run(`{
+    globalThis.juliaVoiceStarts = 0;
+    stiltonAudio.juliaChase = () => juliaVoiceStarts++;
+    const girl = state.girls.girls.find(girl => girl.id === 'julia');
+    const player = state.player;
+    const starts = [1545, 1560, 1575].flatMap(y => [540, 555, 570, 585].map(x => ({ x, y })));
+    const from = starts.find(point => {
+      const end = { x: point.x + 150, y: point.y }, behind = { x: point.x - 95, y: point.y };
+      return canStandAt(point.x, point.y, 14) && canStandAt(end.x, end.y, 14)
+        && canAutonomousStand(girl, behind) && canJumpTraverse(point, end)
+        && !isSightBlocked(behind, end, solids);
+    });
+    if (!from) throw new Error('A clear floor jump with Julia in sight is required.');
+    Object.assign(player, from, { facing: { x: 1, y: 0 }, action: null, velocity: { x: 0, y: 0 } });
+    Object.assign(girl, { x: from.x - 95, y: from.y, mode: 'mischief',
+      roamActivityRemaining: Infinity, wanderPause: Infinity });
+  }`);
+  const julia = 'state.girls.girls.find(girl => girl.id === "julia")';
+  game.until(`${julia}.mode === 'chasing-cuddle'`, 2, fps);
+  assert.equal(game.run('juliaVoiceStarts'), 1);
+  game.key(' '); game.keyUp(' ');
+  assert.equal(game.run('Boolean(state.player.jump && !state.player.jump.landingFurnitureId)'), true);
+  game.advance(1 / fps, fps);
+  assert.equal(game.run(`${julia}.cuddleChase?.announced`), true, 'A jump retains the announced pursuit.');
+  assert.equal(game.run('state.girls.cuddledBy'), null, 'A jump cannot start a cuddle in the air.');
+  game.until('!state.player.jump', 1, fps);
+  game.advance(.4, fps);
+  assert.equal(game.run(`${julia}.mode`), 'chasing-cuddle', 'Julia resumes the same pursuit after landing.');
+  assert.equal(game.run('juliaVoiceStarts'), 1, 'Landing cannot replay Julia’s announcement.');
+}
+
+for (const id of ['elizabeth', 'lucy']) {
+  const game = await gameHarness('?stage=furniture');
+  game.run(`globalThis.juliaVoiceStarts = 0;
+    stiltonAudio.juliaChase = () => juliaVoiceStarts++;
+    state.girls.girls.find(girl => girl.id === 'julia').mode = 'playing';`);
+  placeRuntimeAudience(game, undefined, false, id);
+  game.until(`state.girls.girls.some(girl => girl.id === '${id}' && girl.mode === 'chasing-cuddle')`, 3);
+  assert.equal(game.run('juliaVoiceStarts'), 0, `${id} cannot trigger Julia’s recording in the game.`);
+}
+
+for (const fps of [30, 60, 120]) {
+  const game = await gameHarness('?stage=furniture');
+  game.run('globalThis.juliaVoiceStarts=0;stiltonAudio.juliaChase=()=>juliaVoiceStarts++');
+  placeRuntimeAudience(game, undefined, false, 'julia');
+  game.until('state.girls.girls.some(girl=>girl.id==="julia"&&girl.mode==="chasing-cuddle")', 3, fps);
   assert.equal(game.run('state.livingRoomMission.furnitureWorkStarted'), false);
-  assert.equal(game.run('state.girls.girls.some(girl=>girl.mode==="chasing-cuddle")'), true,
-    'A free girl must pursue Broichan before James has started furniture work.');
+  assert.equal(game.run('juliaVoiceStarts'), 1, 'Ordinary gameplay plays Julia’s chase voice on the first pursuit route.');
+  assert.equal(game.run('state.girls.girls.find(girl=>girl.id==="julia").speechRemaining'), 0);
   const paused = game.json('({girls:state.girls,items:state.looseItems,player:state.player})');
   game.run('controlsPanel.hidden=false'); game.advance(2, fps);
   assert.deepEqual(game.json('({girls:state.girls,items:state.looseItems,player:state.player})'), paused);

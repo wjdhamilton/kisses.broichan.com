@@ -56,10 +56,10 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
     chatRange: 95,
     hooverWarningSeconds: 3,
     hooverSpeed: 43,
-    hooverPlayerStart: onRug(0.27, 0.72),
+    hooverPlayerStart: onRug(0.396, 0.38),
     // Four physical passes through the exposed rug; all points follow an
-    // applied translation, resize or rotation. Blocked points are approached
-    // from alternatives without moving furniture or crossing other actors.
+    // applied translation, resize or rotation. Pa clears the loose furniture
+    // before the warning, then steers around other actors during the passes.
     hooverPath: [onRug(0.20, 0.40), onRug(0.67, 0.40), onRug(0.67, 0.61),
       onRug(0.20, 0.61), onRug(0.20, 0.80), onRug(0.67, 0.80)],
     itemPlacements: [onRug(0.29, 0.53), onRug(0.57, 0.73)],

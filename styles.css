@@ -824,7 +824,9 @@ body { overflow: hidden; background: #101720; }
   padding: 9px 12px; border: 1px solid #4c657a; border-radius: 7px;
   background: #21364a; color: #edf6ff; cursor: pointer; font-size: 0.8rem;
 }
-.furniture-mode button[aria-pressed="true"] { background: #f4d69a; color: #202c38; border-color: #f4d69a; font-weight: 750; }
+.furniture-mode button[aria-pressed="true"], .furniture-editor button[aria-pressed="true"] {
+  background: #f4d69a; color: #202c38; border-color: #f4d69a; font-weight: 750;
+}
 #furniture-pending { font-size: 0.7rem; color: #f4d69a; padding: 0 5px; }
 #furniture-pending:empty { display: none; }
 .furniture-editor {
@@ -844,6 +846,7 @@ body { overflow: hidden; background: #101720; }
 .furniture-selection { border: 1px solid #485d71; border-radius: 8px; padding: 12px; margin-top: 14px; min-height: 118px; }
 #furniture-dimensions { white-space: pre-line; margin-bottom: 6px; }
 #furniture-position { font-size: 0.68rem; margin: 0; }
+#furniture-measure-result { white-space: pre-line; }
 .furniture-editor .furniture-snap, .furniture-editor .furniture-cat-rest, .furniture-editor .furniture-option {
   display: flex; align-items: center; gap: 6px; margin: 15px 0;
 }

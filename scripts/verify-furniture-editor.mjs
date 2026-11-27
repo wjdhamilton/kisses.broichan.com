@@ -427,6 +427,41 @@ uiStore.undo(); assert.deepEqual(uiStore.draft, {}); uiStore.redo();
 assert.equal(uiStore.draft['living-grey-sofa'].rotationDegrees, 13); uiStore.undo();
 console.log('Furniture input PASS: real controller selection, drag/click distinction, multiple zooms and camera positions, shape picking, cm nudges, gesture undo and optional wall snap.');
 
+// The ruler shares the map transform, snaps to the draft and cannot move it.
+{
+  select('living-rug');
+  const history = [uiStore.canUndo, uiStore.canRedo];
+  const rug = base('living-rug').rect;
+  const clickPoint = (point, altKey = false) => {
+    const view = ui.viewFor(bounds);
+    const pointer = { clientX: bounds.left + view.offsetX + point.x * view.scale,
+      clientY: bounds.top + view.offsetY + point.y * view.scale, altKey };
+    event('#game-canvas', 'pointerdown', pointer);
+    event('#game-canvas', 'pointerup', pointer);
+  };
+  event('#furniture-measure', 'click');
+  assert.equal(element('#furniture-measure-result').hidden, false);
+  clickPoint({ x: rug.x + .5, y: rug.y + .5 });
+  assert.equal(element('#furniture-measure-result').textContent, 'Pick the second point.');
+  event('window', 'keydown', { key: 'd' });
+  event('#furniture-zoom-in', 'click');
+  clickPoint({ x: rug.x + rug.width - .5, y: rug.y + rug.height - .5 });
+  assert.match(element('#furniture-measure-result').textContent, /East–west 290 cm · North–south 198 cm/);
+  ui.draw(drawing);
+  event('window', 'keydown', { key: 'ArrowRight' });
+  event('window', 'keyup', { key: 'ArrowRight' });
+  assert.deepEqual(uiStore.draft, {}, 'Measuring and pressing arrows cannot move furniture.');
+  clickPoint({ x: rug.x, y: rug.y }, true);
+  clickPoint({ x: rug.x + 22.5, y: rug.y + 30 }, true);
+  assert.equal(element('#furniture-measure-result').textContent,
+    'East–west 30 cm · North–south 40 cm\nStraight line 50 cm');
+  event('window', 'keydown', { key: 'Escape' });
+  assert.match(element('#furniture-measure-result').textContent, /Pick two points/);
+  event('window', 'keydown', { key: 'Escape' });
+  assert.equal(element('#furniture-measure-result').hidden, true);
+  assert.deepEqual([uiStore.canUndo, uiStore.canRedo], history, 'Measuring preserves undo and redo.');
+}
+
 // F66's accepted recess is on the inside face of an exterior wall.
 {
   const id = 'bathroom-south-shelves';

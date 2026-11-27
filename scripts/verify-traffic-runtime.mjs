@@ -3,6 +3,7 @@ import { gameHarness } from './lib/game-harness.mjs';
 
 async function realCorridor() {
   const game = await gameHarness('?stage=hoover');
+  game.until("state.family.hoover.mode === 'warning'", 15);
   game.run(`{
     // Keep Pa on his passes while we audit Master's ordinary patrol speed.
     state.family.config.hooverSpeed = 1;

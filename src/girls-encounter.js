@@ -31,7 +31,7 @@ import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
 } from './girls-roaming.js?v=15-stilton-followups';
-import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=10-stilton-followups';
+import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=12-chase-jump';
 
 // Keep the established encounter API for the game, renderer and verification
 // scripts. Behaviour modules share helpers without importing this facade.
@@ -849,6 +849,7 @@ function canGirlFollowSegment(girl, from, to, encounter, context) {
 }
 
 function advanceGirlRoute(girl, encounter, dt, context) {
+  if (girl.mode === 'chasing-cuddle' && context.player?.jump) return 0;
   const speed = girl.mode === 'going-to-room' && girl.fartFleeing && !girl.carriedToRoomCatId
     ? GIRLS_PROTOTYPE.fartFleeSpeed
     : encounter.legoStage === 'gathering' ? GIRLS_PROTOTYPE.legoGatherSpeed

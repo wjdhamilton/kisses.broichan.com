@@ -4,8 +4,9 @@ export const MASTER_DINNER_LINE = "I've made us a big pot of cottage cheese and 
 export const MISTRESS_YUK = 'yuk';
 export const MISTRESS_POTS_LINE = 'Oh, Broichan, you never pick up your pots!';
 export const KITCHEN_DELIVERY = Object.freeze({
-  speed: 215, liftSeconds: 0.45, announceSeconds: 3.8, setDownDistance: 24,
-  yukSeconds: 1.6, maxExitWait: 4, potsLineSeconds: 3.4,
+  speed: 215, liftSeconds: 0.45, announceSeconds: 3.8,
+  replyAfter: 0.6, yukSeconds: 1.6, tripDistance: 50, dropSeconds: 0.23,
+  tripSeconds: 0.65, potsLineSeconds: 3.4,
 });
 
 const within = (point, rect) => point.x >= rect.x && point.x <= rect.x + rect.width
@@ -15,7 +16,7 @@ const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
 export function createKitchenDelivery(table, mistress, kitchen, diningDoor) {
   const counter = mistress.potCounter, facing = mistress.facing;
   return {
-    phase: 'fetch', elapsed: 0, announced: false, tipped: false, speechLeft: 0,
+    phase: 'fetch', elapsed: 0, kitchenSeconds: 0, replyAt: null, speechLeft: 0,
     source: furnitureLocalPoint(table, { u: 0.93, v: 0.04 }),
     pickup: furnitureLocalPoint(table, { u: 1, v: 0, offsetX: 15, offsetY: -24 }),
     counter, worktop: { x: counter.x - 36 * facing.x - 14 * facing.y,
@@ -51,22 +52,21 @@ function serviceStand(delivery, preferred, pot, canServe) {
   return null;
 }
 
+export function kitchenTripAmount(delivery) {
+  return delivery?.phase === 'trip' ? Math.sin(Math.PI * Math.min(1, delivery.elapsed / KITCHEN_DELIVERY.tripSeconds)) : 0;
+}
+
 export function dinnerPotPosition(delivery, master) {
   if (delivery.phase === 'fetch') return delivery.source;
-  if (delivery.phase === 'leave' || delivery.phase === 'done') return delivery.counter;
-  const hand = { x: master.x + 19 * master.facing.x, y: master.y + 19 * master.facing.y };
+  const reach = 19 + 8 * kitchenTripAmount(delivery);
+  const hand = { x: master.x + reach * master.facing.x, y: master.y + reach * master.facing.y };
   if (delivery.phase === 'lift') return mix(delivery.source, hand,
     Math.min(1, delivery.elapsed / KITCHEN_DELIVERY.liftSeconds));
-  if (delivery.phase === 'carry' && delivery.announced && delivery.stand) {
-    const gap = Math.hypot(master.x - delivery.stand.x, master.y - delivery.stand.y);
-    const reach = Math.max(0, 1 - gap / KITCHEN_DELIVERY.setDownDistance);
-    return mix(hand, delivery.counter, reach);
-  }
   return hand;
 }
 
 export function advanceKitchenDelivery(delivery, master, dt, { walk, canStand, onEvent }) {
-  const phase = delivery.phase;
+  const { phase, elapsed } = delivery;
   delivery.elapsed += dt;
   delivery.speechLeft = Math.max(0, delivery.speechLeft - dt);
   function enter(next) {
@@ -78,7 +78,7 @@ export function advanceKitchenDelivery(delivery, master, dt, { walk, canStand, o
     const pot = fetching ? delivery.source : delivery.counter;
     // Reach the real threshold first. A blockage farther round the island
     // should not leave Master standing back at the dining table.
-    const entering = !fetching && !delivery.announced && !within(master, delivery.kitchen);
+    const entering = !fetching && !within(master, delivery.kitchen);
     const target = entering && canStand(delivery.entry) ? delivery.entry
       : serviceStand(delivery, fetching ? delivery.pickup : delivery.worktop, pot,
         point => canStand(point, pot, fetching ? delivery.tableId : delivery.counterId));
@@ -94,32 +94,41 @@ export function advanceKitchenDelivery(delivery, master, dt, { walk, canStand, o
     const wasSearching = master.routePending;
     const reached = target && walk(target);
     delivery.blockedSeconds = master.moving || reached ? 0 : delivery.blockedSeconds + dt;
-    if (!fetching && !delivery.announced && within(master, delivery.kitchen)) {
-      delivery.announced = true; delivery.speechLeft = KITCHEN_DELIVERY.announceSeconds;
-      onEvent('announce');
-    }
-    if (reached && !entering) {
-      if (fetching) {
-        face(master, pot);
-        enter('lift'); onEvent('lift');
-      } else if (delivery.announced) {
-        enter('leave'); onEvent('placed');
-        walk(delivery.exit, delivery.approachPath.reverse());
+    if (!fetching && within(master, delivery.kitchen)) {
+      delivery.kitchenSeconds += dt;
+      if (delivery.replyAt == null && delivery.kitchenSeconds >= KITCHEN_DELIVERY.replyAfter) {
+        delivery.replyAt = delivery.kitchenSeconds;
+        delivery.speechLeft = 0;
+        onEvent('reply');
       }
+      const replyClear = delivery.replyAt != null
+        && delivery.kitchenSeconds - delivery.replyAt >= KITCHEN_DELIVERY.yukSeconds - 1e-8;
+      if (replyClear && delivery.stand
+        && Math.hypot(master.x - delivery.stand.x, master.y - delivery.stand.y) <= KITCHEN_DELIVERY.tripDistance) {
+        enter('trip');
+        return;
+      }
+    }
+    if (reached && fetching) {
+      face(master, pot);
+      enter('lift'); onEvent('lift');
     } else if (!entering && wasSearching && master.waitingForPath && !master.routePending && master.replanRemaining > 0) {
       delivery.stand = null; delivery.approachIndex = (delivery.approachIndex + 1) % 16;
     }
   } else if (phase === 'lift' && delivery.elapsed >= KITCHEN_DELIVERY.liftSeconds) {
     enter('carry');
+    delivery.speechLeft = KITCHEN_DELIVERY.announceSeconds;
+    onEvent('announce');
+  } else if (phase === 'trip') {
+    if (elapsed < KITCHEN_DELIVERY.dropSeconds && delivery.elapsed >= KITCHEN_DELIVERY.dropSeconds) {
+      onEvent('spill');
+    }
+    if (delivery.elapsed >= KITCHEN_DELIVERY.tripSeconds) {
+      enter('leave');
+      walk(delivery.exit, delivery.approachPath.reverse());
+    }
   } else if (phase === 'leave') {
     walk(delivery.exit);
-    const outside = !within(master, delivery.kitchen);
-    const waitOver = delivery.elapsed >= KITCHEN_DELIVERY.maxExitWait;
-    if (delivery.elapsed >= KITCHEN_DELIVERY.yukSeconds && (outside || waitOver)) {
-      // The pot is already in Mistress's reach, even if someone is blocking
-      // Master's walk out. He can finish leaving while Broichan cleans up.
-      if (!delivery.tipped) { delivery.tipped = true; onEvent('tip'); }
-      if (outside) enter('done');
-    }
+    if (!within(master, delivery.kitchen)) enter('done');
   }
 }

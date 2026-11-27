@@ -9,16 +9,13 @@ export const planPoint = (x, y) => ({ x: 80 + (x - 164) * SOURCE_TO_WORLD, y: 80
 export const planRect = (x, y, width, height) => ({ ...planPoint(x, y), width: width * SOURCE_TO_WORLD, height: height * SOURCE_TO_WORLD });
 const r = planRect;
 const p = planPoint;
-// Master corrected the trace: use one wall thickness throughout the greybox.
-// Retain the existing thin corridor partition width; this is not a new claim
-// that the thick dimension-line bands on the PDF are physical wall build-ups.
+// Use the thin corridor partition width unless a wall has a measured width.
 export const WALL_THICKNESS_SOURCE = 7;
 export const WALL_THICKNESS = WALL_THICKNESS_SOURCE * SOURCE_TO_WORLD;
 const wallFloorFills = [];
 const doorFloorFills = [];
 const floor = (id, label, material, x, y, w, h) => ({ id, label, material, rect: r(x,y,w,h) });
-const wall = (id, x,y,w,h,axis=w>=h?'x':'y') => {
-  const t=WALL_THICKNESS_SOURCE;
+const wall = (id, x,y,w,h,axis=w>=h?'x':'y',t=WALL_THICKNESS_SOURCE) => {
   // Fill the space released by thinning internal walls with the adjacent
   // room's floor finish. Room and furniture coordinates do not get rescaled.
   if(axis==='x'&&h>t)wallFloorFills.push({id:id+'-floor-infill',rect:r(x,y+t,w,h-t)});
@@ -44,6 +41,13 @@ const livingDiningX = 615;
 const diningReturnX = livingDiningX + WALL_THICKNESS_SOURCE;
 const diningReturnProjection = 48 * SOURCE_PIXELS_PER_METRE / 100;
 const livingDiningPassageDepth = WALL_THICKNESS_SOURCE + diningReturnProjection;
+// Retain the kitchen face of the divider so the fitted worktops still meet it.
+const kitchenDividerEastX = 787;
+const kitchenDividerWidth = 16 * SOURCE_PIXELS_PER_METRE / 100;
+const kitchenDividerWestX = kitchenDividerEastX - kitchenDividerWidth;
+const kitchenReturnProjection = 60 * SOURCE_PIXELS_PER_METRE / 100;
+// The return spans the existing gap from the partition head to the island.
+const kitchenReturnDepth = 12 * SOURCE_PIXELS_PER_METRE / 100;
 
 export const HOUSE_ARCHITECTURE = {
   floorZones: [
@@ -112,7 +116,8 @@ export const HOUSE_ARCHITECTURE = {
     wall('living-dining-north-return',diningReturnX,1001,diningReturnProjection,WALL_THICKNESS_SOURCE),
     wall('living-dining-south-return',diningReturnX,1133.85-WALL_THICKNESS_SOURCE,diningReturnProjection,WALL_THICKNESS_SOURCE),
     // Counter outlines on the architectural drawing are furniture, not thick walls.
-    wall('dining-kitchen-divider',780,1001,8,172),
+    wall('dining-kitchen-divider',kitchenDividerWestX,1001,788-kitchenDividerWestX,172,'y',kitchenDividerWidth),
+    wall('dining-kitchen-north-return',kitchenDividerEastX,1001,kitchenReturnProjection,kitchenReturnDepth,'x',kitchenReturnDepth),
     // The west bathroom wall continues north beyond the bathroom doorway,
     // to the same 120 cm corridor clearance as the other kitchen partition.
     wall('kitchen-service-divider',979,1001,7,143),
@@ -175,7 +180,7 @@ export const HOUSE_ARCHITECTURE = {
     passage('reading-living-south-passage',357.635,1090.5,13.365,63.9),
     passage('living-dining-north-gap',livingDiningX,947,livingDiningPassageDepth,54),
     passage('living-dining-south-lane',livingDiningX,1133.85,livingDiningPassageDepth,39.15),
-    passage('dining-kitchen-north-gap',780,947,8,54),
+    passage('dining-kitchen-north-gap',kitchenDividerWestX,947,kitchenDividerWidth+kitchenReturnProjection,54),
     passage('kitchen-service-north-gap',979,947,7,54),
   ],
 };

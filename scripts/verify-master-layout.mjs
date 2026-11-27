@@ -112,7 +112,8 @@ assert.deepEqual(kitchenService,planRect(979,1001,7,143),'The bathroom west wall
 assert.ok(Math.abs(kitchenService.y-kitchenNorthGap.y-kitchenNorthGap.height)<1e-8,'The wall starts at the end of the 120 cm north passage.');
 assert.deepEqual(d.layers.collisionGeometry.structuralSolids,a.wallSegments.map(w=>w.rect));
 assert.equal(new Set(a.wallSegments.map(w=>w.id)).size,a.wallSegments.length);
-for(const wall of a.wallSegments)assert.ok(Math.abs(wall.rect[wall.axis==='x'?'height':'width']-WALL_THICKNESS)<1e-8,`${wall.id}: all walls use the same thickness.`);
+const wallDepths = { 'dining-kitchen-divider': 16 * UNITS_PER_CM, 'dining-kitchen-north-return': 12 * UNITS_PER_CM };
+for(const wall of a.wallSegments)assert.ok(Math.abs(wall.rect[wall.axis==='x'?'height':'width']-(wallDepths[wall.id]??WALL_THICKNESS))<1e-8,`${wall.id}: wall thickness must match the layout.`);
 for(const door of a.doors)assert.ok(Math.abs(Math.min(door.portal.width,door.portal.height)-WALL_THICKNESS)<1e-8,`${door.id}: door frame matches wall depth.`);
 for(const window of a.windows){
  const r=window.rect;

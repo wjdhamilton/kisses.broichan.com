@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=128-entry-clock" />
+    <link rel="stylesheet" href="styles.css?v=129-furniture-measure" />
   </head>
   <body>
     <main class="app-shell">
@@ -23,6 +23,8 @@
           <p class="eyebrow">GAMEPLAY PAUSED</p>
           <h1>Furniture draft</h1>
           <p id="furniture-save-status" role="status"></p>
+          <button id="furniture-measure" type="button" aria-pressed="false">Measure</button>
+          <p id="furniture-measure-result" role="status" hidden></p>
           <label for="furniture-picker">Furniture</label>
           <select id="furniture-picker"></select>
           <section class="furniture-selection" aria-live="polite">
@@ -194,7 +196,7 @@
           <p>Floor cats flee to furniture when Broichan approaches. Perched Dusky, Columbo and Momo make him slow down and glance nervously as he passes. Once the Lego is cleared, hold <kbd>C</kbd> near a cat to call Lucy for that specific cat. The deterministic <a href="?scenario=cats">cats character scenario</a> places all three nearby for inspection.</p>
           <p>The cats’ fight with the yako has left the living area messy. Grandma and Grandmaster Pa are Mistress’s parents. They appear in the east lobby after the living-room and library tasks. Call Grandmaster Pa with the bum-tache (<kbd>B</kbd>). He clears the rug while you fetch the Dyson from Elizabeth’s bedroom. Avoid Master’s yellow sight cone in the corridor. Press <kbd>C</kbd> to hide under highlighted furniture. If Master spots Broichan, he drops what he is carrying and runs back through the doorway.</p>
           <p>Bring the Dyson to Pa. When the rug is clear, he starts hoovering. At the moving nozzle, wait for BARK, press <kbd data-hoover-key>V</kbd> once and use <kbd>WASD</kbd> to step outside the ring. A clean dodge gives Pa a brisk pass. You can also leave him hoovering and tidy elsewhere. Try the <a href="?scenario=grandma-pa">Grandma and Grandmaster Pa QA setup</a>.</p>
-          <p>Granny and Grandpa wait at the entrance while Master brings supper into the kitchen. When Mistress spills it, the large clock shows how long you have before the guests come inside. Face Grandma and press <kbd>B</kbd> or <kbd>Triangle</kbd> to send her running. Her conversation holds the clock for up to 15 seconds. Walk around the kitchen floor and hold <kbd>C</kbd> or <kbd>Square</kbd> beside each heap of cottage cheese and sauerkraut. At the gurk, let go and move to another heap or Broichan will bring it back up. Finish every chore to earn Mistress’s kisses. In practice you can choose <strong>Start timer</strong> when you’re ready.</p>
+          <p>Granny and Grandpa wait at the entrance while Master brings supper into the kitchen. When he trips and spills the pot, the large clock shows how long you have before the guests come inside. Face Grandma and press <kbd>B</kbd> or <kbd>Triangle</kbd> to send her running. Her conversation holds the clock for up to 15 seconds. Walk around the kitchen floor and hold <kbd>C</kbd> or <kbd>Square</kbd> beside each heap of cottage cheese and sauerkraut. At the gurk, let go and move to another heap or Broichan will bring it back up. Finish every chore to earn Mistress’s kisses. In practice you can choose <strong>Start timer</strong> when you’re ready.</p>
           <p>Master notices a correctly aimed bum-tache within range, with a clear path for its light, whichever way he is facing. He usually gets on with tidying by himself, but may become stuck pondering an item or stop to look at his phone. Flash again to get his attention and recover useful help. Try: <a href="?scenario=james&amp;position=passage">sofa start</a>, <a href="?scenario=james&amp;position=passage&amp;pressure=1">sofa start under time pressure</a>, <a href="?scenario=james&amp;position=open">open room</a>, or <a href="?scenario=james&amp;position=wall">around a wall</a>. Each scatters eight items around the shared house; practice starts frozen and the pressure link starts Mistress and the clock.</p>
           <div class="d-pad" aria-label="Direction controls">
             <button class="move-button up" type="button" data-key="w" aria-label="Move up">▲</button>
@@ -351,6 +353,6 @@
         </section>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=318-living-room-rug"></script>
+    <script type="module" src="src/game.js?v=326-julia-natural"></script>
   </body>
 </html>

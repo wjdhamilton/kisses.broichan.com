@@ -52,10 +52,24 @@ export function createRuntimeWorld(initialLayers) {
     if (collision.revision !== previousRevision) navigationStaticCache.clear();
   }
 
+  function moveFurniture(item) {
+    const { furniture, furnitureById, solids } = geometry;
+    furniture[furniture.findIndex(previous => previous.id === item.id)] = item;
+    furnitureById.set(item.id, item);
+    if (!item.collides) return;
+    const index = solids.findIndex(solid => solid.id === item.id);
+    solids[index] = { id: item.id, ...entityCollider(item) };
+    // Live traversal checks the moved obstacle. Keep local traffic decisions
+    // and in-flight route snapshots for actors elsewhere in the house.
+    collision.rebuild(solids);
+    navigationStaticCache.clear();
+  }
+
   rebuild(initialLayers);
   return {
     get geometry() { return geometry; },
-    rebuild, syncSolids, navigationStaticCache,
+    get revision() { return collision.revision; },
+    rebuild, syncSolids, moveFurniture, navigationStaticCache,
     hitsSolid(solids, x, y, radius, ignoredSolidIds) {
       syncSolids(solids);
       return collision.hitsSolid(x, y, radius, ignoredSolidIds);

@@ -62,6 +62,15 @@ export function updateGirlCuddleChase(girl, encounter, dt, context) {
     stopGirlCuddleChase(girl, encounter);
     return;
   }
+  if (player.jump) {
+    // Keep the pursuit and its announcement while Broichan is in the air.
+    // A pending search targeted his old position, so recheck from the landing.
+    if (girl.pendingChaseRoute || (girl.mode === 'chasing-cuddle' && girl.pendingRouteReplan)) {
+      cancelGirlNavigation(girl);
+    }
+    if (girl.cuddleChase) girl.routeReplanRemaining = 0;
+    return;
+  }
   const visible = distance(girl, player) <= (girl.cuddleChase ? tuning.loseRange : tuning.noticeRange)
     && !isSightBlocked(girl, player, context.solids ?? []);
   const chase = girl.cuddleChase;
@@ -152,7 +161,12 @@ export function updateGirlCuddleChase(girl, encounter, dt, context) {
     speed: tuning.speed, searching: !visible };
   startRoute(girl, 'chasing-cuddle', route);
   girl.routeReplanRemaining = tuning.replanSeconds;
-  if (firstPursuitRoute) {
+  if (!firstPursuitRoute) return;
+  if (girl.id === 'julia') {
+    girl.speech = '';
+    girl.speechRemaining = 0;
+    context.onJuliaChaseStarted?.();
+  } else {
     girl.speech = tuning.dialogue;
     girl.speechRemaining = 1.5;
   }

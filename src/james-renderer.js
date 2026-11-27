@@ -92,7 +92,7 @@ const LABELS = {
   'intervening-bedroom-wing': 'OUT OF THE BEDROOMS!',
 };
 
-export function drawJames(ctx, { james, items = [], time = 0, drawItem, carryingPot = false }) {
+export function drawJames(ctx, { james, items = [], time = 0, drawItem, carryingPot = false, trip = 0 }) {
   if (!james) return;
   const reacting = james.reactionRemaining > 0;
   const pondering = james.mode === "pondering";
@@ -178,11 +178,15 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem, carrying
     ctx.restore();
   } else {
   // Shoes and trouser legs advance out of phase, underneath a blue shirt.
-  const footSpread = restoring ? 11 : 7;
-  line(ctx, [[-5, -6], [-12 + walk * 4, -footSpread]], "#485360", 6);
-  line(ctx, [[-5, 6], [-12 - walk * 4, footSpread]], "#485360", 6);
-  ellipse(ctx, -12 + walk * 4, -footSpread, 4.5, 3, "#27313c", "#18242d");
-  ellipse(ctx, -12 - walk * 4, footSpread, 4.5, 3, "#27313c", "#18242d");
+  const footSpread = (restoring ? 11 : 7) + trip * 5;
+  const leadFoot = -12 + walk * 4 + trip * 18;
+  const rearFoot = -12 - walk * 4 - trip * 11;
+  line(ctx, [[-5, -6], [leadFoot, -footSpread]], "#485360", 6);
+  line(ctx, [[-5, 6], [rearFoot, footSpread]], "#485360", 6);
+  ellipse(ctx, leadFoot, -footSpread, 4.5, 3, "#27313c", "#18242d");
+  ellipse(ctx, rearFoot, footSpread, 4.5, 3, "#27313c", "#18242d");
+  ctx.translate(7 * trip, 0);
+  ctx.rotate(-0.22 * trip);
   ellipse(ctx, -1, 0, 10.5, 12, "#6a91b0", "#334e68");
   line(ctx, [[-7, -7], [-7, 7]], "#85a5be", 1.3);
 
@@ -230,6 +234,11 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem, carrying
     skinEllipse(ctx, 15, -4, 3, 3);
     line(ctx, [[1, 10], [11, 12], [17, 4]], "#496f8d", 5);
     skinEllipse(ctx, 17, 4, 3, 3);
+  } else if (trip > 0 && !carryingPot) {
+    line(ctx, [[1, -10], [10, -18], [18, -19]], "#496f8d", 5);
+    line(ctx, [[1, 10], [10, 18], [18, 19]], "#496f8d", 5);
+    skinEllipse(ctx, 18, -19, 3, 3);
+    skinEllipse(ctx, 18, 19, 3, 3);
   } else if (carried || carryingPot) {
     line(ctx, [[1, -10], [12, -10], [18, -4]], "#496f8d", 5);
     line(ctx, [[1, 10], [12, 10], [18, 4]], "#496f8d", 5);

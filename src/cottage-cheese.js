@@ -5,22 +5,23 @@ export const COTTAGE_CHEESE = Object.freeze({
   patches: [[24, 34, 5], [73, 18, 3.3], [113, -22, 3.6], [161, 17, 3.4], [161, -56, 2.7]],
 });
 
-export const SPILL_MESSAGE = 'The airport taxi is here! Granny and Grandpa are still at the entrance. Mistress knocked over a big pot of Master’s cottage cheese and sauerkraut in the kitchen.';
+export const SPILL_MESSAGE = 'Master tripped and spilled his cottage cheese and sauerkraut in the kitchen! Granny and Grandpa are still at the entrance.';
 
 export function createCottageCheese() {
   return { phase: 'waiting', patches: [], age: 0, queasiness: 0, mouthful: 0,
     licking: null, lickSeconds: 0, warned: false, retchRemaining: 0, needsRelease: false };
 }
 
-export function tipCottageCheese(spill, mistress, room, clear) {
+export function tipCottageCheese(spill, master, origin, room, clear) {
   if (!spill || !['waiting', 'delivering'].includes(spill.phase)) return;
-  const away = { x: -mistress.facing.x, y: -mistress.facing.y };
+  spill.origin = origin;
+  const direction = master.facing;
   const usable = p => p.x >= room.x + 14 && p.x <= room.x + room.width - 14
     && p.y >= room.y + 14 && p.y <= room.y + room.height - 14
-    && Math.hypot(p.x - mistress.x, p.y - mistress.y) >= 30 && clear(p);
+    && Math.hypot(p.x - master.x, p.y - master.y) >= 30 && clear(p);
   for (const [forward, side, amount] of COTTAGE_CHEESE.patches) {
-    const want = { x: mistress.x + forward * away.x - side * away.y,
-      y: mistress.y + forward * away.y + side * away.x };
+    const want = { x: origin.x + forward * direction.x - side * direction.y,
+      y: origin.y + forward * direction.y + side * direction.x };
     const spaced = p => spill.patches.every(q => Math.hypot(q.x - p.x, q.y - p.y) >= 43);
     let point = want;
     if (!usable(want) || !spaced(want)) {
@@ -36,9 +37,8 @@ export function tipCottageCheese(spill, mistress, room, clear) {
         }
       }
     }
-    // Mistress already stands on checked floor. If an edited kitchen leaves
-    // only her own spot clear, the first portion lands at her feet.
-    if (!point && !spill.patches.length) point = { x: mistress.x, y: mistress.y };
+    // If an edited kitchen has no other clear floor, the pot lands at Master's feet.
+    if (!point && !spill.patches.length) point = { x: master.x, y: master.y };
     if (point) spill.patches.push({ ...point, amount, remaining: amount });
     else {
       // A cramped edited kitchen can share a patch, retaining the whole pot.

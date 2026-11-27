@@ -1,6 +1,6 @@
-// Exact accepted browser export supplied 24 November 2026.
+// Accepted browser export supplied 27 November 2026, with F52 moved clear of the kitchen return.
 // Keep layouts/accepted-furniture.json as the exact portable handoff.
-import { LEVEL_DATA } from './level-data.js?v=132-dining-wall-returns';
+import { LEVEL_DATA } from './level-data.js?v=133-kitchen-return';
 import { parsePlacementDocument, applyFurniturePlacements } from './furniture-placements.js?v=118-christmas-tree';
 
 export const DEFAULT_PLACEMENT_DOCUMENT = {
@@ -66,11 +66,15 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
     },
     "dining-display-cabinet": {
       "x": 843.4747023809524,
-      "y": 1626.828262093695
+      "y": 1621.1626359135591,
+      "width": 35.25,
+      "height": 130.3121459592145
     },
     "dining-extra-display-cabinet": {
       "x": 843.3333333333334,
-      "y": 1752.6692708333335
+      "y": 1752.6692708333335,
+      "width": 28.5,
+      "height": 64.57084356117825
     },
     "elizabeth-ensuite-basin": {
       "x": 182.72937593005955,
@@ -99,6 +103,26 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "y": 1608.3333333333335,
       "blocksJump": true
     },
+    "kitchen-stool-east-north": {
+      "x": 1304.684465083711,
+      "y": 1642.3081079273668
+    },
+    "kitchen-stool-east-south": {
+      "x": 1306.90177826819,
+      "y": 1683.2254010495344
+    },
+    "kitchen-stool-north-east": {
+      "x": 1289.484685769134,
+      "y": 1616.988594969474
+    },
+    "kitchen-stool-north-middle": {
+      "x": 1216.1335156643381,
+      "y": 1619.0596007993456
+    },
+    "kitchen-stool-north-west": {
+      "x": 1174.0833333333335,
+      "y": 1618.5954533295571
+    },
     "library-bookcase": {
       "x": 176.6332463137361,
       "y": 1603.1354370405577,
@@ -119,6 +143,12 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
     "living-black-recliner": {
       "x": 614.9316311683023,
       "y": 1838.0781520221553
+    },
+    "living-christmas-tree": {
+      "x": 453.8125059006799,
+      "y": 1858.4312541304757,
+      "width": 77.45103615936598,
+      "height": 77.45103615936598
     },
     "living-corner-storage": {
       "x": 801.6666666666667,
@@ -185,8 +215,7 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "x": 245.01349448355305,
       "y": 456.6801611502198,
       "width": 98.30634436622718,
-      "height": 65,
-      "rotationDegrees": 90
+      "height": 65
     },
     "reading-chair": {
       "x": 91.64975644174328,

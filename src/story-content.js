@@ -61,7 +61,7 @@ export const DEFAULT_STORY_CONTENT = freeze({ version: 1, tasks: [
     'Check the remaining tidy count and put away anything still left out.',
     'Once the airport taxi is here, face Grandma and press B or Triangle to send her to the entrance.',
     'Move around the kitchen. Hold C or Square beside the cottage cheese and sauerkraut, then release when Broichan feels queasy.',
-  ], 'house', 'The airport taxi has pulled up. While Granny and Grandpa get their bags, Mistress knocks over a big pot of Master’s cottage cheese and sauerkraut. Lick up the spill before they come inside! Grandma can keep them talking.',
+  ], 'house', 'The airport taxi has pulled up. While Granny and Grandpa get their bags, Master trips in the kitchen and spills his pot of cottage cheese and sauerkraut. Lick up the spill before they come inside! Grandma can keep them talking.',
   '[Placeholder: the house is ready. Mistress and Broichan celebrate with kisses.]'),
 ] });
 

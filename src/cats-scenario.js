@@ -276,7 +276,7 @@ const normalCats = Object.freeze([
     initialTimer: 8,
   }),
   configure(CAT_CHARACTERS.momo, {
-    spawn: p(650, 1090),
+    spawn: p(654, 1090),
     preferredLocations: [point(750, 1090), point(650, 1120)],
     furnitureRestSpots: SHARED_CAT_FURNITURE_SPOTS,
     spawnFallbacks: [p(750, 1090), p(630, 970)],

@@ -190,7 +190,7 @@ export const FIXED_FURNITURE = [
     "label": "Dining built-in cupboard door",
     "kind": "cupboard-door",
     "rect": {
-      "x": 1080.6666666666667,
+      "x": 1080.3333333333333,
       "y": 1863,
       "width": 26,
       "height": 4

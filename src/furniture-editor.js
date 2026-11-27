@@ -1,6 +1,8 @@
 import { moveFurnitureAgainstWalls, resizeFurnitureAgainstWalls, furnitureResizeHandles, resizeFurnitureFromHandle, furniturePlacement, canRotateFurnitureAgainstWalls } from './furniture-wall-collision.js?v=2-recessed-shelf';
 import { furnitureBounds, furnitureOrigin, furnitureDimensions, containsFurniturePoint,
-  placementLocked, canRotateFurniture, canEditJumpBlock, furnitureCatalogue, constrainFurnitureOrigin, snapFurnitureToWalls } from './furniture-placements.js?v=118-christmas-tree';
+  placementLocked, canRotateFurniture, canEditJumpBlock, furnitureCatalogue, furnitureLocalPoint,
+  constrainFurnitureOrigin, snapFurnitureToWalls } from './furniture-placements.js?v=118-christmas-tree';
+import { UNITS_PER_CM } from './furniture-measurements.js?v=1-character-fart';
 
 // The map and hit testing both use CSS pixels. Device-pixel ratio is applied only
 // by the renderer; it must never enter a pointer-to-world conversion.
@@ -21,7 +23,9 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
   const undo = $('#furniture-undo'), redo = $('#furniture-redo'), apply = $('#furniture-apply'), discard = $('#furniture-discard');
   const rotationControls = $('#furniture-rotation-controls'), rotationInput = $('#furniture-rotation');
   const status = $('#furniture-save-status'), notice = $('#furniture-notice'), pending = $('#furniture-pending');
+  const measureButton = $('#furniture-measure'), measureResult = $('#furniture-measure-result');
   let active = false, selectedId = null, drag = null, space = false, nudgeKeys = new Set();
+  let measuring = false, measureStart = null, measureEnd = null, measurePreview = null;
   let camera = { x: 960, y: 1005, scale: 1 }, lastView = null;
   const items = () => store.items();
   const selected = () => items().find(item => item.id === selectedId);
@@ -74,7 +78,7 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
       const oldSize = furniturePlacement(originalItems.get(item.id)), newSize = furniturePlacement(item);
       const resized = newSize.width !== oldSize.width || newSize.height !== oldSize.height;
       dimensions.textContent = `${size.diameter != null ? `Ø ${number(size.diameter)}` : `${number(size.width)} × ${number(size.depth)}`} cm · ${resized ? 'draft size' : size.measured ? 'supplied size' : 'current footprint'}\n${placementLocked(item) ? 'Architectural marker · locked' : `Drag edge handles to resize · ${canRotateFurniture(item) ? 'rotation' : 'rotation locked'} (${item.rotationDegrees ?? 0}°)`}`;
-      position.textContent = `Map position: ${number(origin.x / 0.75)}, ${number(origin.y / 0.75)} cm`;
+      position.textContent = `Map position: ${number(origin.x / UNITS_PER_CM)}, ${number(origin.y / UNITS_PER_CM)} cm`;
     } else {
       dimensions.textContent = 'Click a piece or choose its F-number above.';
       position.textContent = '';
@@ -104,10 +108,55 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
   }
   store.subscribe(refresh);
 
+  const mapCursor = () => measuring ? 'crosshair' : active ? 'grab' : '';
+
+  function refreshMeasurement() {
+    measureButton.setAttribute('aria-pressed', String(measuring));
+    measureResult.hidden = !measuring;
+    if (measureEnd) {
+      const eastWest = Math.abs(measureEnd.x - measureStart.x) / UNITS_PER_CM;
+      const northSouth = Math.abs(measureEnd.y - measureStart.y) / UNITS_PER_CM;
+      measureResult.textContent = `East–west ${number(eastWest)} cm · North–south ${number(northSouth)} cm\nStraight line ${number(Math.hypot(eastWest, northSouth))} cm`;
+    } else {
+      measureResult.textContent = measureStart ? 'Pick the second point.' : 'Pick two points. Nearby edges snap. Hold Alt to place freely.';
+    }
+  }
+
+  function setMeasuring(next) {
+    measuring = next;
+    measureStart = measureEnd = measurePreview = null;
+    canvas.style.cursor = mapCursor();
+    refreshMeasurement();
+  }
+
+  function measurementPoint(point, freePlacement) {
+    if (freePlacement) return point;
+    const uv = [{ u: 0, v: 0 }, { u: 1, v: 0 }, { u: 1, v: 1 }, { u: 0, v: 1 }];
+    const outlines = [
+      ...baseline.layers.architecture.wallSegments, ...baseline.layers.architecture.columns,
+      ...items().filter(item => item.rect),
+    ].map(item => uv.map(local => furnitureLocalPoint(item, local)));
+    let closestCorner = null, closestEdge = point;
+    let cornerDistance = 5 / camera.scale, edgeDistance = 8 / camera.scale;
+    for (const outline of outlines) {
+      for (const [index, a] of outline.entries()) {
+        const distance = Math.hypot(point.x - a.x, point.y - a.y);
+        if (distance < cornerDistance) { closestCorner = a; cornerDistance = distance; }
+        const b = outline[(index + 1) % outline.length];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy)));
+        const edge = { x: a.x + t * dx, y: a.y + t * dy };
+        const gap = Math.hypot(point.x - edge.x, point.y - edge.y);
+        if (gap < edgeDistance) { closestEdge = edge; edgeDistance = gap; }
+      }
+    }
+    return closestCorner ?? closestEdge;
+  }
+
   function finishGesture(cancel = false) {
     if (cancel) store.cancel(); else store.commit();
     if (drag && canvas.hasPointerCapture?.(drag.pointerId)) canvas.releasePointerCapture(drag.pointerId);
-    drag = null; nudgeKeys.clear(); canvas.style.cursor = active ? 'grab' : '';
+    drag = null; nudgeKeys.clear(); canvas.style.cursor = mapCursor();
   }
   function setMode(next) {
     if (active === next) return;
@@ -121,7 +170,7 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
     document.body.classList.toggle('editing-furniture', active);
     panel.hidden = !active;
     play.setAttribute('aria-pressed', String(!active)); edit.setAttribute('aria-pressed', String(active));
-    canvas.style.cursor = active ? 'grab' : '';
+    setMeasuring(false);
     canvas.setAttribute('aria-label', active ? 'Furniture map. Click and drag furniture; arrow keys nudge; drag empty floor or use WASD to pan; scroll to zoom.' : playCanvasLabel);
     onMode(active); refresh(); canvas.focus({ preventScroll: true });
   }
@@ -177,6 +226,11 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
   const command = fn => () => { finishGesture(); notice.textContent = ''; fn(); refresh(); };
   play.addEventListener('click', () => setMode(false));
   edit.addEventListener('click', () => setMode(true));
+  measureButton.addEventListener('click', () => {
+    finishGesture();
+    setMeasuring(!measuring);
+    canvas.focus({ preventScroll: true });
+  });
   picker.addEventListener('change', () => select(picker.value, true));
   catRest.addEventListener('change', () => {
     finishGesture(); notice.textContent = '';
@@ -230,6 +284,15 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
     if (!active || ![0, 1].includes(event.button) || drag) return;
     event.preventDefault(); canvas.focus({ preventScroll: true }); finishGesture();
     const point = worldPoint(event);
+    if (measuring && !space && event.button === 0) {
+      const anchor = measurementPoint(point, event.altKey);
+      if (!measureStart || measureEnd) {
+        measureStart = anchor;
+        measureEnd = measurePreview = null;
+      } else measureEnd = anchor;
+      refreshMeasurement();
+      return;
+    }
     // Match the drawing order: rugs below fixtures, then freestanding pieces.
     const all = items(), movableIds = new Set(baseline.layers.furniture.map(item => item.id));
     const ordered = [...all.filter(i => i.kind === 'rug'), ...all.filter(i => !movableIds.has(i.id)),
@@ -245,6 +308,9 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
     canvas.setPointerCapture(event.pointerId); canvas.style.cursor = pan ? 'grabbing' : 'move';
   });
   canvas.addEventListener('pointermove', event => {
+    if (active && measuring && measureStart && !measureEnd && !drag) {
+      measurePreview = measurementPoint(worldPoint(event), event.altKey);
+    }
     if (!active || !drag || event.pointerId !== drag.pointerId) return;
     const dx = event.clientX - drag.clientX, dy = event.clientY - drag.clientY;
     if (!drag.moved && Math.hypot(dx, dy) < 3) return;
@@ -267,6 +333,7 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
   canvas.addEventListener('pointerup', event => { if (drag?.pointerId === event.pointerId) finishGesture(); });
   canvas.addEventListener('pointercancel', event => { if (drag?.pointerId === event.pointerId) finishGesture(true); });
   canvas.addEventListener('lostpointercapture', () => { if (drag) finishGesture(true); });
+  canvas.addEventListener('pointerleave', () => { measurePreview = null; });
   canvas.addEventListener('wheel', event => {
     if (!active) return;
     event.preventDefault();
@@ -288,13 +355,19 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
       }
       return;
     }
-    if (key === 'escape') { event.preventDefault(); if (drag || nudgeKeys.size) finishGesture(true); else select(null); return; }
+    if (key === 'escape') {
+      event.preventDefault();
+      if (drag || nudgeKeys.size) finishGesture(true);
+      else if (measuring) setMeasuring(Boolean(measureStart));
+      else select(null);
+      return;
+    }
     const direction = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[key];
     if (direction) {
-      event.preventDefault(); if (drag) return;
+      event.preventDefault(); if (drag || measuring) return;
       const item = selected(); if (!item || placementLocked(item)) return;
       if (!nudgeKeys.size) store.begin(); nudgeKeys.add(key);
-      const origin = furnitureOrigin(item), step = event.shiftKey ? 7.5 : 0.75;
+      const origin = furnitureOrigin(item), step = (event.shiftKey ? 10 : 1) * UNITS_PER_CM;
       moveOrigin(item, { x: origin.x + direction[0] * step, y: origin.y + direction[1] * step });
       return;
     }
@@ -311,7 +384,7 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
   });
   window.addEventListener('blur', () => { if (active) finishGesture(); space = false; });
 
-  refresh();
+  refresh(); refreshMeasurement();
   return {
     setMode,
     viewFor(metrics) {
@@ -337,10 +410,32 @@ export function mountFurnitureEditor({ document, window, canvas, baseline, store
         }
       }
       const item = selected();
-      if (item && !placementLocked(item)) for (const handle of furnitureResizeHandles(item)) {
+      if (item && !measuring && !placementLocked(item)) for (const handle of furnitureResizeHandles(item)) {
         context.save(); context.fillStyle = '#fff7df'; context.strokeStyle = '#263e54'; context.lineWidth = 1.5 / scale;
         context.fillRect(handle.x - 4 / scale, handle.y - 4 / scale, 8 / scale, 8 / scale);
         context.strokeRect(handle.x - 4 / scale, handle.y - 4 / scale, 8 / scale, 8 / scale); context.restore();
+      }
+      if (measureStart) {
+        const end = measureEnd ?? measurePreview;
+        context.save();
+        if (end) {
+          context.beginPath();
+          context.moveTo(measureStart.x, measureStart.y);
+          context.lineTo(end.x, end.y);
+          context.strokeStyle = '#14212f';
+          context.lineWidth = 5 / scale;
+          context.stroke();
+          context.strokeStyle = '#ffdf85';
+          context.lineWidth = 2 / scale;
+          context.stroke();
+        }
+        for (const point of end ? [measureStart, end] : [measureStart]) {
+          context.beginPath();
+          context.arc(point.x, point.y, 4 / scale, 0, Math.PI * 2);
+          context.fillStyle = '#ffdf85'; context.fill();
+          context.strokeStyle = '#14212f'; context.lineWidth = 1.5 / scale; context.stroke();
+        }
+        context.restore();
       }
     },
   };
