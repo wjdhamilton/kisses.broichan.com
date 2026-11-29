@@ -1,15 +1,22 @@
 import { drawGasTexture } from './gas-texture.js?v=1';
-import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=68-julia-lego-seat';
+import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=76-seat-facing';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { addFurniturePath } from './cat-renderer.js?v=14-character-fart';
 import { furnitureVisualLayer } from './cat-occlusion.js?v=9-character-fart';
 import { furnitureBounds } from './furniture-placements.js?v=115-character-fart';
+import { elizabethFigure } from './elizabeth-renderer.js?v=4-seated';
+import { lucyFigure } from './lucy-renderer.js?v=2-seated';
+import { drawGirlFigure } from './girl-figure.js?v=2-seated';
+import { drawSeatedGirl } from './seated-girl.js?v=1';
+import { personHeadings } from './head-turn.js?v=1';
+
+const figures = { elizabeth: elizabethFigure, lucy: lucyFigure };
 
 export const GIRL_PALETTES = Object.freeze({
-  elizabeth: Object.freeze({ clothing: '#6f8fd8', accent: '#d9e3ff', hair: '#8b5a3c' }),
+  elizabeth: Object.freeze({ clothing: '#28272e', accent: '#d9e3ff', hair: '#694c38' }),
   julia: Object.freeze({ clothing: '#d86f9b', accent: '#ffe0ec', hair: '#5d3a2e' }),
-  lucy: Object.freeze({ clothing: '#78b67f', accent: '#e0f5df', hair: '#b16d3c' }),
+  lucy: Object.freeze({ clothing: '#eee6d5', accent: '#e0f5df', hair: '#4e382e' }),
 });
 
 function drawSpeech(context, girl) {
@@ -59,16 +66,29 @@ export function drawCuddleCountdown(context, { encounter, player, scale = 1 } = 
   return true;
 }
 
+function reachingHands(girl, time, grip) {
+  if (girl.mode === 'tidying') return { reach: 11 + Math.sin(time * 5 + girl.x * 0.01) * 3, width: 11 };
+  if (girl.mode === 'restraining') return { reach: grip ? Math.max(18, grip.distance - 9) : 18, width: grip ? 5 : 10 };
+  return null;
+}
+
 export function drawGirl(context, { girl, time = 0, grip } = {}) {
   const palette = GIRL_PALETTES[girl.id] ?? { clothing: girl.colour, accent: '#fff', hair: '#765' };
+  const figure = figures[girl.id];
   const floorSitting = girl.mode === 'playing';
+  const onFurniture = ['couch-sitting', 'seated-on-furniture'].includes(girl.mode);
   const walking = ['going-to-room', 'returning-to-play', 'mischief', 'going-to-cat', 'carrying-cat', 'restraining',
     'returning-from-push', 'roaming-to-destination', 'approaching-couch', 'approaching-seat', 'going-to-lego', 'chasing-cuddle'].includes(girl.mode);
   const reacting = girl.mode === 'reacting';
   const fleeing = girl.mode === 'going-to-room' && girl.fartFleeing && !girl.carriedToRoomCatId;
-  const bounce = fleeing ? Math.sin(time * 22 + girl.x * 0.02) * 2.5
-    : walking ? Math.sin(time * 12 + girl.x * 0.02) * 1.5 : reacting ? Math.sin(time * 18) * 2 : 0;
-  const angle = Math.atan2(girl.facing.y, girl.facing.x);
+  const walkBob = fleeing ? Math.sin(time * 22 + girl.x * 0.02) * 2.5
+    : walking ? Math.sin(time * 12 + girl.x * 0.02) * 1.5 : 0;
+  const stride = girl.stride;
+  const bounce = floorSitting || onFurniture ? 0 : reacting ? Math.sin(time * 18) * 2
+    : figure ? Math.sin((stride?.phase ?? 0) * 2) * (stride?.strength ?? 0) : walkBob;
+  const hands = reachingHands(girl, time, grip);
+  const holdingCat = girl.carriedToRoomCatId || ['collecting-cat', 'carrying-cat'].includes(girl.mode);
+  const { body: angle, turn } = personHeadings(girl);
   context.save();
   context.translate(girl.x, girl.y + bounce);
   context.rotate(angle);
@@ -77,77 +97,55 @@ export function drawGirl(context, { girl, time = 0, grip } = {}) {
     const progress = girl.acrobatics?.progress ?? 0;
     context.rotate(Math.sin(progress * Math.PI * 2) * 0.16);
     context.scale(0.48 + Math.abs(Math.cos(progress * Math.PI * 2)) * 0.52, 1);
-  } else if (['couch-sitting', 'seated-on-furniture'].includes(girl.mode)) {
-    context.scale(0.82, 0.88);
+  } else if (onFurniture) {
+    context.scale(0.88, 0.88);
   }
-  if (floorSitting) {
-    // Knees either side of a compact torso read as seated from overhead.
+  if (floorSitting || onFurniture) {
+    const reading = onFurniture && girl.id === 'elizabeth' && girl.seat?.furnitureId === 'reading-chair';
+    drawSeatedGirl(context, palette, figure, { floor: floorSitting, reading, headTurn: turn });
+  } else if (figure) {
+    drawGirlFigure(context, palette, stride, figure, holdingCat ? { width: 7.2, reach: 5.5 } : hands);
+  } else {
     context.fillStyle = palette.clothing;
-    for (const side of [-1, 1]) {
-      context.beginPath();
-      context.arc(-5, side * 14, 5, 0, Math.PI * 2);
-      context.fill();
-    }
+    context.strokeStyle = '#263544';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.ellipse(0, 0, 10, 14, 0, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.fillStyle = '#efc6a7';
+    context.beginPath();
+    context.arc(11, 0, 7, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.fillStyle = palette.hair;
+    context.beginPath();
+    context.arc(10, 0, 7.3, Math.PI * 0.55, Math.PI * 1.45);
+    context.fill();
   }
-  context.fillStyle = palette.clothing;
-  context.strokeStyle = '#263544';
-  context.lineWidth = 2;
-  context.beginPath();
-  context.ellipse(0, 0, floorSitting ? 11 : 10, floorSitting ? 11 : 14, 0, 0, Math.PI * 2);
-  context.fill();
-  context.stroke();
-  context.fillStyle = '#efc6a7';
-  context.beginPath();
-  context.arc(11, 0, 7, 0, Math.PI * 2);
-  context.fill();
-  context.stroke();
-  context.fillStyle = palette.hair;
-  context.beginPath();
-  context.arc(10, 0, 7.3, Math.PI * 0.55, Math.PI * 1.45);
-  context.fill();
   context.fillStyle = palette.accent;
-  if (girl.mode === 'playing') {
-    context.fillRect(-5, -17, 10, 4);
-  } else if (girl.mode === 'cuddling') {
+  if (girl.mode === 'cuddling') {
     context.strokeStyle = palette.accent;
     context.lineWidth = 3;
     context.beginPath();
     context.arc(-3, 0, 18, -0.9, 0.9);
     context.stroke();
-  } else if (girl.mode === 'tidying') {
-    const reach = 11 + Math.sin(time * 5 + girl.x * 0.01) * 3;
+  } else if (hands && !figure) {
+    const shoulderX = girl.mode === 'tidying' ? -3 : -2;
+    const shoulderY = girl.mode === 'tidying' ? 5 : 6;
     context.strokeStyle = palette.accent;
     context.lineWidth = 3;
     context.beginPath();
-    context.moveTo(-3, -5);
-    context.lineTo(reach, -11);
-    context.moveTo(-3, 5);
-    context.lineTo(reach, 11);
-    context.stroke();
-  } else if (girl.mode === 'restraining') {
-    const reach = grip ? Math.max(18, grip.distance - 9) : 18;
-    context.strokeStyle = palette.accent;
-    context.lineWidth = 3;
-    context.beginPath();
-    context.moveTo(-2, -6);
-    context.lineTo(reach, grip ? -5 : -10);
-    context.moveTo(-2, 6);
-    context.lineTo(reach, grip ? 5 : 10);
+    context.moveTo(shoulderX, -shoulderY);
+    context.lineTo(hands.reach, -hands.width);
+    context.moveTo(shoulderX, shoulderY);
+    context.lineTo(hands.reach, hands.width);
     context.stroke();
   } else if (girl.mode === 'couch-flipping') {
     context.strokeStyle = palette.accent;
     context.lineWidth = 2.5;
     context.beginPath();
     context.arc(0, 0, 20, -2.5, 2.5);
-    context.stroke();
-  } else if (['couch-sitting', 'seated-on-furniture'].includes(girl.mode)) {
-    context.strokeStyle = palette.accent;
-    context.lineWidth = 3;
-    context.beginPath();
-    context.moveTo(-2, -6);
-    context.lineTo(12, -10);
-    context.moveTo(-2, 6);
-    context.lineTo(12, 10);
     context.stroke();
   }
   context.rotate(-angle);

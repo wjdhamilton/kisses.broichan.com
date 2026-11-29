@@ -8,14 +8,12 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
   const qa = kind === 'grandma-pa' || kind === 'qa';
   const ordinary = kind === 'ordinary' || kind === 'normal';
   const missionArrival = ordinary || kind === 'stealth';
-  const fullLoadSeconds = qa ? 150 : ordinary ? 10 * 60 : 180;
-  const taxiArrivalSeconds = qa ? 85 : fullLoadSeconds;
+  const taxiArrivalSeconds = qa ? 85 : ordinary ? 10 * 60 : 180;
   const rug = appliedLevel.layers.furniture.find(item => item.id === 'living-rug');
   if (!rug) throw new Error('Grandma and Grandmaster Pa need the applied living-room rug.');
   const onRug = (u, v) => furnitureLocalPoint(rug, { u, v });
   return {
     id: qa ? 'grandma-pa' : 'ordinary',
-    fullLoadSeconds,
     endsOnGuestEntry: true,
     label: qa ? 'Grandma and Grandmaster Pa inspection' : 'Family visiting',
     instruction: 'Call Grandmaster Pa with B in the east lobby. He clears the rug and hoovers. When the airport taxi arrives, Granny and Grandpa wait at the door. Face Grandma and press B to send her to chat while you tidy.',

@@ -48,7 +48,7 @@ for(const fps of [30,60,120]) {
     girls.cuddleReleaseRemaining=1;
     assert.equal(emitFart(girls,options).affected.length,1,`Unengaged ${mode} girl must react.`);
     assert.equal(girls.girls[0].mode,'reacting');
-    assert.equal(girls.cuddleReleaseRemaining,7,'A pre-emptive fart restarts the reached girl’s full escape grace.');
+    assert.equal(girls.cuddleReleaseRemaining,5,'A pre-emptive fart restarts the shared cooldown.');
     assert.equal(girls.cuddleReleasedCount,0,'A pre-emptive hit must not invent an interrupted cuddle.');
     const step = () => updateGirls(girls,1/fps,{solids:[],canActorStand:()=>true,
       canActorTraverse:()=>true,planRoute:(_actor,target)=>[{...target}]});
@@ -74,13 +74,14 @@ for(const fps of [30,60,120]) {
     {id:'julia',label:'Julia',spawn:{x:90,y:0}},
   ] });
   assert.equal(emitFart(encounter,options).affected.length,2);
-  assert.equal(encounter.cuddleReleaseRemaining,5,'Two simultaneous hits apply the longest reached grace.');
+  assert.equal(encounter.cuddleReleaseRemaining,5,'Two simultaneous hits refresh one shared cooldown.');
   const miss = emitFart(encounter,{...options,direction:{x:-1,y:0}});
   assert.equal(miss.affected.length,0);
   assert.equal(encounter.cuddleReleaseRemaining,5,'A missed fart cannot change the existing protection.');
   encounter.girls[1].y=300;
+  encounter.cuddleReleaseRemaining=2;
   assert.equal(emitFart(encounter,options).affected.length,1);
-  assert.equal(encounter.cuddleReleaseRemaining,5,'A shorter refresh never reduces protection already earned.');
+  assert.equal(encounter.cuddleReleaseRemaining,5,'A hit on Lucy refreshes the same five-second cooldown.');
 }
 for(const fps of [30,60,120]) {
   const game=await gameHarness('?stage=lego&story=off');

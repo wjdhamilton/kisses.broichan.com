@@ -81,7 +81,10 @@ const CAT_FURNITURE_ANCHORS = Object.freeze({
   }),
   'living-black-recliner': Object.freeze({
     perch: localPoint(0.5, 0.5),
-    accesses: Object.freeze([localPoint(0.25, 0, 0, -18), eastAccess, southAccess, westAccess]),
+    accesses: Object.freeze([
+      localPoint(0.25, 0, 0, -18), eastAccess, southAccess, westAccess,
+      localPoint(0, 0, -10, -18),
+    ]),
   }),
   'living-floral-chair-a': Object.freeze({
     perch: localPoint(0.5, 0.2),

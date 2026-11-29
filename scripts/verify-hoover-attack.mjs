@@ -19,7 +19,7 @@ for (const fps of [30, 60, 120]) {
   const applied = game.json('placementStore.applied');
   const movable = 'furnitureOnRug(furniture,state.family.config.rug)';
   const rugPieces = game.json(movable);
-  assert.deepEqual(rugPieces.map(item => item.id), ['living-ottoman', 'living-nesting-table-large', 'living-nesting-table-small']);
+  assert.deepEqual(rugPieces.map(item => item.id), ['living-nesting-table-large', 'living-nesting-table-small']);
   assert.ok(initialDirt.length >= 8);
   assert.equal(game.run('state.bedroomStealth.deliveries'), 1);
   assert.equal(game.run('rugItemsRemaining(state.family,state.looseItems).length'), 0);
@@ -34,7 +34,7 @@ for (const fps of [30, 60, 120]) {
   }`);
   const writing = game.run('storyPlanStore.exportPlan()');
   assert.match(writing, /Independent autosaved writing/);
-  const snapshot = () => game.json('({family:state.family,player:[state.player.x,state.player.y,state.player.carryingId],tolerance:state.tolerance})');
+  const snapshot = () => game.json('({family:state.family,player:[state.player.x,state.player.y,state.player.carryingId]})');
   const checkPaused = (label, open, close) => {
     game.run(open);
     const before = snapshot(), barks = game.run('barks');
@@ -101,9 +101,9 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(challenge+'.attempts'), 2);
   assert.equal(game.run('barks'), 2);
   assert.equal(game.run(phaseIs('dodge')), true);
-  game.key('s');
+  game.key('d');
   game.until(phaseIs('boost'), HOOVER_CHALLENGE.dodgeSeconds, fps);
-  game.keyUp('s'); game.keyUp('v');
+  game.keyUp('d'); game.keyUp('v');
   assert.equal(game.run(challenge+'.successes'), 1);
   assert.equal(game.run('state.story.seen.includes("subtask-11:completion")'), true);
   assert.equal(game.run('state.story.currentTaskId'), 'hoover', 'Helping on one pass cannot finish the rug.');
@@ -124,12 +124,12 @@ for (const fps of [30, 60, 120]) {
   const missed = await gameHarness('?stage=hoover');
   missed.run('setLornaEnabled(true)');
   missed.until(phaseIs('bark'), 20, fps);
-  const tolerance = missed.run('state.tolerance');
+  const taxiTime = missed.run('state.family.visitorElapsed');
   missed.key('v'); // Keep V held while the nozzle passes a stationary dog.
   missed.until(phaseIs('recover'), 2, fps);
   assert.equal(missed.run(challenge+'.miss'), 'close');
   assert.equal(missed.run(challenge+'.successes'), 0);
-  assert.ok(missed.run('state.tolerance') < tolerance);
+  assert.ok(missed.run('state.family.visitorElapsed') > taxiTime, 'The taxi clock advances during a hoover attempt.');
   missed.until(phaseIs('bark'), 6, fps);
   missed.key('v'); missed.key('v', { repeat: true });
   assert.equal(missed.run(challenge+'.attempts'), 1, 'Holding the key cannot earn a retry.');
@@ -166,7 +166,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(ordinary.run('state.cottageCheese.phase'), 'waiting');
   tap(ordinary, 'b');
   ordinary.until("state.bedroomStealth.phase==='retrieving'", 3, fps);
-  ordinary.until("state.status==='playing'", 5, fps);
+  ordinary.until("state.status==='playing'", 13, fps);
   ordinary.until("state.family.pa.mode==='waiting-for-object'", 4, fps);
   ordinary.run(`{
     const dyson=state.looseItems.find(i=>i.id===state.bedroomStealth.config.item.id);

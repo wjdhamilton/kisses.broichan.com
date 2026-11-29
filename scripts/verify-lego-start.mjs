@@ -352,14 +352,14 @@ for (const fps of [30, 60, 120]) {
     'The hamper controls only move its selection.');
   assert.equal(game.run('state.story.active'), null, 'The eating introduction waits after cheese selection.');
   assert.equal(game.run('state.story.delayRemaining'), 1);
-  game.key('s');
+  game.key(' ');
   game.advance(1 - 1 / fps, fps);
   assert.equal(game.run('state.story.active'), null, 'The panel stays closed through the last lead-in frame.');
   game.advance(1 / fps, fps);
   assert.equal(game.run('state.story.active.taskId'), 'lego-eat');
-  game.advance(.25, fps); game.keyUp('s');
-  assert.equal(game.run('state.legoChapter.progress'), 0, 'Steering cannot start a swallow during the lead-in or panel.');
-  assert.equal(game.run('state.legoChapter.flight.started'), false, 'The pipe stays ready until a fresh steering press.');
+  game.advance(.25, fps); game.keyUp(' ');
+  assert.equal(game.run('state.legoChapter.progress'), 0, 'Space cannot start a swallow during the lead-in or panel.');
+  assert.equal(game.run('state.legoChapter.flight.started'), false, 'The pipe stays ready until a fresh launch press.');
   assert.deepEqual(readEveryPanel(game, fps), expectedIntros['lego-eat'].map(panel => ({
     ...panel, taskId: 'lego-eat', beat: 'intro',
   })), 'Selecting the Stilton plays only the authored Stilton intro.');

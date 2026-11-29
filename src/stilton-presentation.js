@@ -1,5 +1,5 @@
 import { drawGasTexture } from './gas-texture.js?v=1';
-import { STILTON_FLIGHT, stiltonTubeAt } from './stilton-challenge.js?v=1-pipe-flight';
+import { STILTON_FLIGHT, stiltonTubeAt } from './stilton-challenge.js?v=2-stilton-levels';
 // Placeholder chapter artwork. The simulation owns all ages, progress and
 // positions, so drawing cannot advance a challenge or its automatic fart.
 const clamp = (value, maximum = 1) => Math.max(0, Math.min(maximum, Number(value) || 0));
@@ -185,7 +185,7 @@ export function drawStiltonScent(context, { route = [], time = 0, from } = {}) {
   context.restore();
 }
 
-export function drawStiltonSpill(context, { x, y, progress, retchProgress, mouth }) {
+export function drawStiltonSpill(context, { x, y, progress, retchProgress, mouth, controller = false }) {
   if (mouth && retchProgress < 1) {
     context.save();
     for (let index = 0; index < 5; index++) {
@@ -220,7 +220,8 @@ export function drawStiltonSpill(context, { x, y, progress, retchProgress, mouth
   context.textAlign = 'center'; context.textBaseline = 'alphabetic';
   context.font = '800 10px system-ui, sans-serif'; context.lineWidth = 3;
   context.strokeStyle = 'rgba(35,30,18,0.95)'; context.fillStyle = '#fff0b0';
-  const label = retchProgress < 1 ? 'STILTON PUDDLE' : 'HOLD C · LICK UP';
+  const lickKey = controller ? '□' : 'C';
+  const label = retchProgress < 1 ? 'STILTON PUDDLE' : `HOLD ${lickKey} · LICK UP`;
   context.strokeText(label, x, y - 13); context.fillText(label, x, y - 13);
   if (progress > 0) {
     context.fillStyle = '#493f21'; context.fillRect(x - 17, y + 12, 34, 4);
@@ -337,8 +338,8 @@ function drawStiltonPipe(context, field, flight) {
   const behind = 135, ahead = 465;
   const leftDistance = flight.distance - behind;
   const distancePerPixel = (behind + ahead) / field.width;
-  const scale = field.height / 2;
-  const centreY = field.y + scale;
+  const scale = field.height / 2.75;
+  const centreY = field.y + field.height / 2;
   const chipX = field.x + behind / distancePerPixel;
   const chipY = centreY + flight.y * scale;
   const hurt = flight.hitFlash > 0;
@@ -413,7 +414,7 @@ export function drawStiltonFlight(context, { width, height, progress = 0, time =
   context.fillStyle = '#f6e7c8'; context.font = '800 18px system-ui, sans-serif';
   context.fillText('Stinky Stilton', x + 14, y + 25, boxWidth - 72);
   context.fillStyle = '#dcbdc0'; context.font = '700 12px system-ui, sans-serif';
-  context.fillText(`Lump ${flight.lump + 1} / ${STILTON_FLIGHT.lumps}`, x + 14, y + 45, boxWidth * 0.36);
+  context.fillText(`Level ${flight.lump + 1} / ${STILTON_FLIGHT.lumps}`, x + 14, y + 45, boxWidth * 0.36);
   context.textAlign = 'right'; context.fillStyle = hurt ? '#ffab87' : '#f1c3bd';
   context.fillText(`Wall hits ${flight.wallHits} / ${STILTON_FLIGHT.hitLimit}`, x + boxWidth - 58, y + 45, boxWidth * 0.47);
   drawStiltonStomach(context, x + boxWidth - 48, y + 8, progress, time, 0.53);
@@ -423,7 +424,7 @@ export function drawStiltonFlight(context, { width, height, progress = 0, time =
   context.fillStyle = '#abd296'; context.fillRect(field.x, barY, field.width * clamp(flight.distance / STILTON_FLIGHT.length), 3);
   context.textAlign = 'left'; context.font = '700 12px system-ui, sans-serif';
   context.fillStyle = hurt ? '#ffd0a7' : '#f3e5d9';
-  const launch = controller ? 'Press ✕ or steer to send this lump down.' : 'Press W or S to send this lump down.';
+  const launch = controller ? 'Press ✕ to start the level.' : 'Press Space to start the level.';
   const prompt = !flight.started ? launch
     : hurt ? 'Wall hit. Steer back toward the middle.' : 'Guide the Stilton to the stomach.';
   context.fillText(prompt, field.x, barY + 20, field.width);

@@ -33,9 +33,10 @@ export function steerStilton(game, fps, untilLump = STILTON_FLIGHT.lumps) {
     }
     previousLump = lump;
     mostHits = Math.max(mostHits, wallHits);
+    if (!started) press(game, ' ');
     const { centre } = stiltonTubeAt(lump, distance + 44);
     const error = centre - (y + velocity * 0.15);
-    const next = !started ? (error < 0 ? 'w' : 's') : error > 0.025 ? 's' : error < -0.025 ? 'w' : null;
+    const next = error > 0.025 ? 's' : error < -0.025 ? 'w' : null;
     if (held !== next) {
       if (held) game.keyUp(held);
       if (next) game.key(next);

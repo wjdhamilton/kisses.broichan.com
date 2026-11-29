@@ -316,6 +316,5 @@ export const LEVEL_DATA = {
  },
  startingLocation:{id:'broichan-bed-start',label:"Broichan's Bed",furnitureId:'broichan-bed',spawn:bedStart},
  qaSpawns:{service:planPoint(1140,1080),living:planPoint(505,1060),bedrooms:planPoint(260,590),'master-bathroom':planPoint(330,335),'bedroom-bathrooms':planPoint(200,755),library:planPoint(191,1100),kitchen:planPoint(925,981),impact:bedStart,restricted:planPoint(200,880),hide:{x:lucyEntry.x,y:lucyBed.y-12}},
- pressure:{"pressureHorizonSeconds":90,"tolerancePressureThreshold":8},
- extensionPoints:{"actors":[{"id":"lorna","active":false,"representation":"window-of-tolerance"}],"inventory":{"maximumCarriedItems":1,"visibleCarryAnchor":"mouth"},"progression":{"experienceEnabled":false},"specialMoves":{"enabled":false}}
+ extensionPoints:{"inventory":{"maximumCarriedItems":1,"visibleCarryAnchor":"mouth"},"progression":{"experienceEnabled":false},"specialMoves":{"enabled":false}}
 };

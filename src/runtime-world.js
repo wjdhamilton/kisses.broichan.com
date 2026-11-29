@@ -1,5 +1,5 @@
 import { entityCollider } from './collision-geometry.js?v=2-prepared-colliders';
-import { createCollisionWorld } from './collision-world.js?v=1';
+import { createCollisionWorld } from './collision-world.js?v=2-indexed-sweeps';
 import { furnitureWithPlayabilityOverrides } from './playability-overrides.js?v=3-source-plan';
 
 // Authored/applied geometry and mission furniture pass through the same rebuild.
@@ -47,9 +47,8 @@ export function createRuntimeWorld(initialLayers) {
   }
 
   function syncSolids(solids) {
-    const previousRevision = collision.revision;
-    collision.syncSolids(solids);
-    if (collision.revision !== previousRevision) navigationStaticCache.clear();
+    if (collision.syncSolids(solids)) navigationStaticCache.clear();
+    return collision;
   }
 
   function moveFurniture(item) {

@@ -135,9 +135,8 @@ export function createGamepadInput(runtime) {
       return;
     }
     if (mode === 'flight') {
-      const nextSteer = neutralRequired || Math.abs(stick.y) <= STICK_DEAD_ZONE ? 0 : stick.y;
-      if (pressed('cross') || (nextSteer && !steer)) runtime.startStiltonLump();
-      steer = nextSteer;
+      if (pressed('cross')) runtime.startStiltonLump();
+      steer = neutralRequired || Math.abs(stick.y) <= STICK_DEAD_ZONE ? 0 : stick.y;
       return;
     }
     if (mode !== 'play') return;

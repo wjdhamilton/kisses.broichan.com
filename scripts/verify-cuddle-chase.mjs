@@ -51,13 +51,13 @@ function fixture(firstGirl = 'lucy', extras = {}) {
 }
 
 for (const fps of [30, 60, 120]) for (const id of ids) for (const aggressive of [false, true]) {
-  let voiceStarts = 0;
-  const f = fixture(id, { cuddleChaseAggressive: aggressive, onJuliaChaseStarted: () => voiceStarts++ });
+  const voiceStarts = [];
+  const f = fixture(id, { cuddleChaseAggressive: aggressive, onGirlChaseStarted: girlId => voiceStarts.push(girlId) });
   f.step(1 / fps);
   assert.equal(f.girl.mode, 'chasing-cuddle');
-  assert.equal(f.girl.speech, id === 'julia' ? '' : "I'm going to catch you!");
-  assert.equal(f.girl.speechRemaining, id === 'julia' ? 0 : 1.5);
-  assert.equal(voiceStarts, id === 'julia' ? 1 : 0, 'Only Julia announces a new pursuit with audio.');
+  assert.equal(f.girl.speech, '');
+  assert.equal(f.girl.speechRemaining, 0);
+  assert.deepEqual(voiceStarts, [id], 'Each girl announces her own pursuit once.');
   assert.ok(f.girl.x > 0, 'A visible girl should physically pursue a distant dog.');
   f.until(() => f.encounter.cuddledBy !== null, 3, fps);
   assert.equal(f.encounter.cuddledBy, id);
@@ -70,7 +70,7 @@ for (const fps of [30, 60, 120]) for (const id of ids) for (const aggressive of 
     'All other chases must stop when a girl catches Broichan.');
   f.advance(3, fps);
   assert.equal(f.encounter.cuddledBy, null);
-  assert.equal(f.encounter.cuddleReleaseRemaining, GIRLS_PROTOTYPE.cuddleReleaseGraceByGirl[id]);
+  assert.equal(f.encounter.cuddleReleaseRemaining, GIRLS_PROTOTYPE.cuddleReleaseGrace);
   // Put all three at valid nearby contact points. The releasing girl's grace
   // period protects Broichan from the entire cast, including a different girl.
   for (const [index, girl] of f.encounter.girls.entries()) {
@@ -96,9 +96,10 @@ for (const fps of [30, 60, 120]) for (const id of ids) for (const aggressive of 
 // Announce only when the first usable route starts. Incremental search waits
 // and later approach replans must not repeat the voice or replace the bubble.
 for (const id of ids) for (const aggressive of [false, true]) {
-  let ready = false, routeRequests = 0, voiceStarts = 0;
+  let ready = false, routeRequests = 0;
+  const voiceStarts = [];
   const f = fixture(id, { cuddleChaseAggressive: aggressive,
-    onJuliaChaseStarted: () => voiceStarts++,
+    onGirlChaseStarted: girlId => voiceStarts.push(girlId),
     planRoute(_girl, target) {
       routeRequests++;
       return ready ? [{ ...target }] : { status: 'pending' };
@@ -110,13 +111,13 @@ for (const id of ids) for (const aggressive of [false, true]) {
   assert.ok(f.girl.pendingChaseRoute);
   assert.equal(f.girl.speech, 'An earlier remark.', 'A pending initial route is not yet a physical pursuit.');
   assert.equal(f.girl.speechRemaining, .7);
-  assert.equal(voiceStarts, 0);
+  assert.deepEqual(voiceStarts, []);
   ready = true;
   updateGirlCuddleChase(f.girl, f.encounter, .1, f.context);
   assert.equal(f.girl.mode, 'chasing-cuddle');
-  assert.equal(f.girl.speech, id === 'julia' ? '' : "I'm going to catch you!");
-  assert.equal(f.girl.speechRemaining, id === 'julia' ? 0 : 1.5);
-  assert.equal(voiceStarts, id === 'julia' ? 1 : 0, 'The announcement starts with the first usable route.');
+  assert.equal(f.girl.speech, '');
+  assert.equal(f.girl.speechRemaining, 0);
+  assert.deepEqual(voiceStarts, [id], 'The announcement starts with the first usable route.');
   const requestsBeforeReplan = routeRequests;
   f.girl.speechRemaining = .4;
   f.girl.routeReplanRemaining = 0;
@@ -131,15 +132,15 @@ for (const id of ids) for (const aggressive of [false, true]) {
   updateGirlCuddleChase(f.girl, f.encounter, .1, f.context);
   assert.equal(f.girl.speech, 'A newer remark.', 'Replanning must not overwrite a later line.');
   assert.equal(f.girl.speechRemaining, .2);
-  assert.equal(voiceStarts, id === 'julia' ? 1 : 0, 'Replanning must not repeat the voice.');
+  assert.deepEqual(voiceStarts, [id], 'Replanning must not repeat the voice.');
   f.context.cuddleChaseEnabled = false;
   updateGirlCuddleChase(f.girl, f.encounter, .1, f.context);
   assert.equal(f.girl.cuddleChase, null);
   f.context.cuddleChaseEnabled = true;
   updateGirlCuddleChase(f.girl, f.encounter, 1, f.context);
-  assert.equal(f.girl.speech, id === 'julia' ? '' : "I'm going to catch you!");
-  assert.equal(f.girl.speechRemaining, id === 'julia' ? 0 : 1.5);
-  assert.equal(voiceStarts, id === 'julia' ? 2 : 0, 'A genuinely new pursuit may play the voice again.');
+  assert.equal(f.girl.speech, '');
+  assert.equal(f.girl.speechRemaining, 0);
+  assert.deepEqual(voiceStarts, [id, id], 'A genuinely new pursuit may play the voice again.');
 }
 
 for (const fps of [30, 60, 120]) {
@@ -249,7 +250,7 @@ for (const fps of [30, 60, 120]) for (const id of ids) {
   assert.equal(f.encounter.cuddledBy, id, 'Release cannot lose a frame at this simulation rate.');
   f.step(1 / fps);
   assert.equal(f.encounter.cuddledBy, null, 'Waiting three active seconds releases a post-Lego cuddle.');
-  assert.equal(f.encounter.cuddleReleaseRemaining, GIRLS_PROTOTYPE.cuddleReleaseGraceByGirl[id]);
+  assert.equal(f.encounter.cuddleReleaseRemaining, GIRLS_PROTOTYPE.cuddleReleaseGrace);
   f.encounter.cuddleReleaseRemaining = 0;
   assert.equal(tryStartCuddle(f.encounter, f.player, id, f.context), true);
   const released = emitFart(f.encounter, {
@@ -259,7 +260,7 @@ for (const fps of [30, 60, 120]) for (const id of ids) {
   });
   assert.ok(released.affected.some(girl => girl.id === id));
   assert.equal(f.encounter.cuddledBy, null);
-  assert.equal(f.encounter.cuddleReleaseRemaining, GIRLS_PROTOTYPE.cuddleReleaseGraceByGirl[id]);
+  assert.equal(f.encounter.cuddleReleaseRemaining, GIRLS_PROTOTYPE.cuddleReleaseGrace);
   assert.equal(f.player.carryingId, 'owned-prop');
   assert.deepEqual(f.item, { id: 'owned-prop', state: 'carried', ownerId: 'player' });
 }
@@ -412,9 +413,10 @@ function placeRuntimeAudience(game, radii = [80, 100, 120, 150], direct = false,
 
 for (const fps of [30, 60, 120]) {
   const game = await gameHarness('?stage=furniture');
+  game.advance(60, fps);
   game.run(`{
     globalThis.juliaVoiceStarts = 0;
-    stiltonAudio.juliaChase = () => juliaVoiceStarts++;
+    stiltonAudio.girlChase = id => { if (id === 'julia') juliaVoiceStarts++; };
     const girl = state.girls.girls.find(girl => girl.id === 'julia');
     const player = state.player;
     const starts = [1545, 1560, 1575].flatMap(y => [540, 555, 570, 585].map(x => ({ x, y })));
@@ -445,17 +447,20 @@ for (const fps of [30, 60, 120]) {
 
 for (const id of ['elizabeth', 'lucy']) {
   const game = await gameHarness('?stage=furniture');
-  game.run(`globalThis.juliaVoiceStarts = 0;
-    stiltonAudio.juliaChase = () => juliaVoiceStarts++;
-    state.girls.girls.find(girl => girl.id === 'julia').mode = 'playing';`);
+  game.advance(60);
+  game.run(`globalThis.voiceStarts = [];
+    stiltonAudio.girlChase = girlId => voiceStarts.push(girlId);
+    for (const girl of state.girls.girls) if (girl.id !== '${id}') girl.mode = 'playing';`);
   placeRuntimeAudience(game, undefined, false, id);
   game.until(`state.girls.girls.some(girl => girl.id === '${id}' && girl.mode === 'chasing-cuddle')`, 3);
-  assert.equal(game.run('juliaVoiceStarts'), 0, `${id} cannot trigger Julia’s recording in the game.`);
+  assert.deepEqual(game.json('voiceStarts'), [id], `${id} plays her own voice once in the game.`);
+  assert.equal(game.run(`state.girls.girls.find(girl => girl.id === '${id}').speechRemaining`), 0);
 }
 
 for (const fps of [30, 60, 120]) {
   const game = await gameHarness('?stage=furniture');
-  game.run('globalThis.juliaVoiceStarts=0;stiltonAudio.juliaChase=()=>juliaVoiceStarts++');
+  game.advance(60, fps);
+  game.run('globalThis.juliaVoiceStarts=0;stiltonAudio.girlChase=id=>{if(id==="julia")juliaVoiceStarts++}');
   placeRuntimeAudience(game, undefined, false, 'julia');
   game.until('state.girls.girls.some(girl=>girl.id==="julia"&&girl.mode==="chasing-cuddle")', 3, fps);
   assert.equal(game.run('state.livingRoomMission.furnitureWorkStarted'), false);
@@ -484,6 +489,7 @@ for (const fps of [30, 60, 120]) {
 // all collision, household and cuddle gates remain the real stage setup.
 for (const fps of [30, 60, 120]) for (const stage of ['rug', 'furniture', 'lego', 'stealth', 'hoover']) {
   const game = await gameHarness(`?stage=${stage}`);
+  if (['rug', 'furniture'].includes(stage)) game.advance(60, fps);
   placeRuntimeAudience(game);
   const before = game.json('({started:state.livingRoomMission.furnitureWorkStarted,complete:state.livingRoomMission.complete,chapter:state.livingRoomMission.chapterFlow,lego:state.girls.legoStage})');
   if (['rug', 'furniture'].includes(stage)) assert.equal(before.started, false);

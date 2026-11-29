@@ -1,7 +1,7 @@
 import { HOOVER_CHALLENGE, createHooverChallenge, updateHooverChallenge } from './hoover-attack.js?v=2-bark-dodge';
 import { createRugDirt, cleanRugAtNozzle } from './hoover-rug.js?v=1';
 import { claimItem, ownsItem, storeItem } from './item-ownership.js?v=4-target-contact';
-import { canJamesSeeReveal } from './james-recruitment.js?v=39-target-body';
+import { canJamesSeeReveal } from './james-recruitment.js?v=47-seated-head';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { isRoutePending, routePoints } from './navigation-result.js?v=1';
@@ -603,8 +603,8 @@ function updateFamilyStep(family, dt, context) {
 }
 
 // Substep physical work and arrival checks even on recovered large frames.
-// The taxi and its bounded reprieve use active pressure time; household work
-// continues in practice and while the pressure timer is explicitly frozen.
+// Freezing the guest countdown also pauses Grandma's reprieve. Household
+// work continues independently.
 export function updateFamily(family, dt, context = {}) {
   const result = { reprieveSeconds: 0, hooverActive: false,
     hooverCompleted: false, guestsArrivedNow: false, guestsEnteredNow: false };

@@ -398,8 +398,9 @@ for (const fps of [30, 60, 120]) {
   tapSpace(game);
   assert.equal(game.run('state.player.jump.distance'), 150);
   assert.equal(game.run('state.james.route.length'), 1, 'James already has a physical route before the landing is reserved.');
-  game.until('!state.player.jump', 1, fps);
+  game.advance(0.075, fps);
   assert.ok(game.run('state.james.x') < 687.5, 'James follows his existing route toward the landing.');
+  game.until('!state.player.jump', 1, fps);
   assert.ok(game.run('Math.hypot(state.james.x-state.player.x,state.james.y-state.player.y)')
     >= game.run('state.james.radius+state.player.radius') - 1e-6,
   `James must wait outside the reserved landing at ${fps} fps.`);

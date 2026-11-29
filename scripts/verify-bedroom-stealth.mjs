@@ -5,7 +5,6 @@ import { claimItem, releaseItem, storeItem } from '../src/item-ownership.js';
 import { paRetrievalReady } from '../src/family-system.js';
 import { createJames, updateJames, requestJamesBedroomWatch } from '../src/james-recruitment.js';
 import { circleTouchesSolid } from '../src/collision-geometry.js';
-import { toleranceForState } from '../src/pressure-model.js';
 import { REVEAL_TIME } from '../src/broichan-actions.js';
 import { retrievalDestination } from '../src/bedroom-stealth.js';
 
@@ -89,8 +88,9 @@ const snapshot = game => game.json(`({mission:state.bedroomStealth, james:{x:sta
   assert.equal(game.run('state.householdSequence.phase'), 'library-gathering');
   assert.equal(game.run('state.family.pa.arrived'), false);
   game.run("state.girls.legoStage='out';updateMission(0)");
+  game.until("state.status==='playing'", 4);
   assert.equal(game.run('state.householdSequence.phase'), 'library');
-  assert.equal(game.run('state.status'), 'playing', 'The ordinary Lego handoff has no camera pause.');
+  assert.equal(game.run('state.status'), 'playing', 'Play resumes after the Lego spill and return pan.');
   assert.equal(game.run('state.cameraCue'), null);
   // This downstream order fixture represents a completed Stilton chapter as
   // well as swept blocks. Its real automatic gate is tested by Lego/Stilton.
@@ -116,7 +116,7 @@ async function recruitedGame(fps) {
   assert.equal(game.run('state.bedroomStealth.phase'), 'retrieving');
   assert.equal(game.run(`${itemExpr}.state`), 'loose');
   assert.equal(game.run('state.cameraCue.kind'), 'retrieval');
-  game.until("state.status==='playing'", 5, fps);
+  game.until("state.status==='playing'", 13, fps);
   game.advance(1 / fps, fps);
   assert.equal(game.run('state.james.mode'), 'getting-up', 'James leaves his real sofa with the shared checked climb.');
   assert.ok(game.run('state.james.lyingAmount>0&&state.james.lyingAmount<1'));
@@ -131,14 +131,19 @@ for (const fps of [30, 60, 120]) {
   game.run("Object.assign(state.player,{x:500,y:1700})"); // clear the narrow library passage
   const posts = game.json('state.bedroomStealth.config.watch.waypoints');
   const visited = new Set();
-  const pressureBefore = game.run('state.tolerance');
+  const taxiTime = game.run('state.family.visitorElapsed');
+  let idleFrames = 0;
   for (let frame = 0; frame < fps * 120 && visited.size < posts.length; frame++) {
     const before = game.json('({x:state.james.x,y:state.james.y,mode:state.james.mode})');
     game.advance(1 / fps, fps);
     if (game.run("!state.james.onSofaPhone&&state.james.mode!=='getting-up'")) {
       assert.equal(game.run('canAutonomousStand(state.james,state.james)'), true, 'Household movement must fit the actual house and live cast.');
-      if (before.mode !== 'getting-up') assert.ok(Math.hypot(game.run('state.james.x') - before.x,
-        game.run('state.james.y') - before.y) <= 125 / fps + 1e-5, 'Every household step must be physical.');
+      if (before.mode !== 'getting-up') {
+        const step = Math.hypot(game.run('state.james.x') - before.x, game.run('state.james.y') - before.y);
+        assert.ok(step <= 125 / fps + 1e-5, 'Every household step must be physical.');
+        idleFrames = step > 1e-6 ? 0 : idleFrames + 1;
+        assert.ok(idleFrames <= 2 * fps, `Master must keep moving during his rounds at ${fps} fps.`);
+      }
     }
     if (game.run('state.james.mode') !== 'household-task') continue;
     const post = posts[game.run('state.james.bedroomWatch.waypointIndex')];
@@ -150,7 +155,7 @@ for (const fps of [30, 60, 120]) {
   }
   assert.equal(visited.size, posts.length, `All reading/music and corridor jobs must be reachable at ${fps} fps.`);
   assert.equal(game.run('state.lorna.mode'), 'cooking');
-  assert.equal(game.run('state.tolerance'), pressureBefore, 'Household work remains active in pressure-free play.');
+  assert.equal(game.run('state.family.visitorElapsed'), taxiTime, 'Household work continues while the guest countdown is paused.');
 }
 
 // An occupied corridor cannot be crossed or permanently remove a household job.
@@ -220,6 +225,37 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.bedroomStealth.returns'), 1);
 }
 
+// A warning at the Reading Room doorway must leave room for the return,
+// including when Lucy is on her way to her bedroom in the opposite direction.
+for (const fps of [30, 60, 120]) {
+  const game = await gameHarness('?stage=stealth');
+  game.run(`{
+    const { player, james, girls, bedroomStealth } = state;
+    requestJamesBedroomWatch(james, bedroomStealth.config.watch);
+    Object.assign(james, { x: 125, y: 1522, mode: 'watching-bedroom-wing', facing: { x: 0, y: -1 },
+      onSofaPhone: false, lyingAmount: 0, route: [] });
+    Object.assign(james.bedroomWatch, { started: true, dwellRemaining: 30 });
+    Object.assign(player, { x: 145, y: 1482, facing: { x: 0, y: -1 }, velocity: { x: 0, y: 0 } });
+    const lucy = girls.girls.find(girl => girl.id === 'lucy');
+    girls.girls = [lucy];
+    const route = girls.config.roomRoutes.lucy.slice(3);
+    Object.assign(lucy, { x: 127, y: 1570, facing: { x: 0, y: -1 }, mode: 'going-to-room',
+      route, routeIndex: 0, routeTarget: route.at(-1), leftPlayArea: true });
+    checkRestrictedDetection();
+  }`);
+  assert.equal(game.run('state.player.forcedReturn?.returnData.watcherId'), 'james');
+  assert.equal(game.run('dynamicBlockerAt(state.player, state.player.forcedReturn.returnData.safeReturnPoint)?.id'), 'james');
+  for (let frame = 0; frame < fps * 15 && game.run('state.player.forcedReturn'); frame++) {
+    const before = game.json('({ x: state.james.x, y: state.james.y })');
+    game.advance(1 / fps, fps);
+    const after = game.json('({ x: state.james.x, y: state.james.y })');
+    assert.ok(distance(before, after) <= 125 / fps + 1e-5, 'Master walks clear at his normal pace.');
+  }
+  assert.equal(game.run('state.bedroomStealth.returns'), 1, `${fps} fps: Master clears the doorway during the forced return.`);
+  assert.equal(game.run('playerControlLocked()'), false);
+  assert.equal(game.run('state.james.mode'), 'household-roaming', 'Master resumes his household rounds.');
+}
+
 // Every authored landing can be occupied at once. The seated watcher must
 // wait with finite coordinates, then use the physical climb when space clears.
 {
@@ -231,7 +267,7 @@ for (const fps of [30, 60, 120]) {
     state.james.sofaRest.exitCandidates.forEach((point,index)=>Object.assign(blockers[index],point));
     state.family.pa.recruited=true;updateBedroomMission();
   }`);
-  game.until("state.status==='playing'",5);
+  game.until("state.status==='playing'", 13);
   game.advance(1/60);
   assert.equal(game.run('Number.isFinite(state.james.x)&&Number.isFinite(state.james.y)'),true);
   assert.equal(game.run('state.james.onSofaPhone'),true,'Fully occupied landings must keep James on the sofa.');
@@ -309,9 +345,9 @@ for (const fps of [30, 60, 120]) {
     Object.assign(state.player,{x:${dropped.x},y:${dropped.y},facing:{x:0,y:1}});maybePickUp();`);
   assert.equal(game.run('state.player.carryingId'), game.run(`${itemExpr}.id`));
 
-  // Real C entry preserves the same mouth ownership while hiding.
+  // Walking into Lucy's entrance keeps the Dyson in Broichan's mouth.
   game.run(`{const hide=concealmentById.get('lucy-daybed-under');Object.assign(state.player,{x:hide.entryPoint.x,y:hide.entryRegion.y+10,action:null,velocity:{x:0,y:0}})}`);
-  game.key('c'); game.advance(.2, fps); game.keyUp('c');
+  game.key('s'); game.advance(.2, fps); game.keyUp('s');
   assert.equal(game.run('state.player.crawlSpaceId'), 'lucy-daybed-under');
   game.key('s'); game.until('bedroomSightPoints().length===0', 2, fps); game.keyUp('s');
   const detections = game.run('state.bedroomStealth.detections');
@@ -341,7 +377,9 @@ for (const fps of [30, 60, 120]) {
   game.run(`{
     const post=state.bedroomStealth.config.watch.waypoints[0];
     Object.assign(state.player,{x:125,y:1350,action:null,velocity:{x:0,y:0},crawlSpaceId:null});
-    // Allow for a roaming girl passing the post as the preceding chores end.
+    // Keep the cast in their rooms while isolating the corridor catch.
+    for (const girl of state.girls.girls) Object.assign(girl, state.bedroomStealth.config.inspection.girls[girl.id].position,
+      {mode:'reacting',reactionRemaining:100,seat:null});
     const starts=[0,-8,8,-16,16,-24,24,-32,32].map(offset=>({x:post.position.x+offset,y:post.position.y}));
     const start=starts.find(point=>canAutonomousStand(state.james,point)
       && canAutonomousTraverse(state.james,point,{x:(point.x+state.player.x)/2,y:(point.y+state.player.y)/2}));
@@ -363,8 +401,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`isInRestrictedRegion(${JSON.stringify(caughtDrop)},restrictedRegions[0])`), true,
     'The catch cannot drop the object over the permitted boundary.');
   const jamesCaughtAt = game.json('({x:state.james.x,y:state.james.y})');
-  const pressureInput = game.json('({remainingItems:remainingObjectives(),originalItems:state.originalItemCount+(state.family?1:0)+(state.furnitureRestoration?.jobs.length??0),originalTime:state.originalTime,failureThreshold:state.toleranceThreshold,fullLoadSeconds:state.toleranceFullLoadSeconds,currentTolerance:state.tolerance})');
-  const time = game.run('state.timeLeft'), taxi = game.run('state.family.visitorElapsed'), tolerance = game.run('state.tolerance');
+  const taxi = game.run('state.family.visitorElapsed');
   const catchPosition = game.json('({x:state.player.x,y:state.player.y})');
   game.key('a');
   const closestIntervention = game.run(`(() => {
@@ -378,10 +415,7 @@ for (const fps of [30, 60, 120]) {
   game.keyUp('a');
   close(game.run('state.player.x'), catchPosition.x, 'A blocked return must not teleport');
   close(game.run('state.player.y'), catchPosition.y, 'A blocked return waits physically');
-  close(time - game.run('state.timeLeft'), 1, 'Only existing household time is charged');
   close(game.run('state.family.visitorElapsed') - taxi, 1, 'Existing taxi time advances once');
-  assert.ok(game.run('state.tolerance') < tolerance);
-  close(game.run('state.tolerance'), toleranceForState({...pressureInput,elapsedSeconds:1}).tolerance, 'A sighting adds no extra pressure charge');
   assert.ok(closestIntervention < distance(jamesCaughtAt, catchPosition) - 10,
     'James must physically approach the observed spot before making room for the forced return.');
   assert.equal(game.run('state.james.bedroomWatch.lastSeen.y'), 1350, 'Intervention targets the observed position rather than tracking through walls.');
@@ -389,8 +423,8 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`${itemExpr}.state`), 'loose');
   assert.deepEqual(game.json(`${itemExpr}.position`), caughtDrop, 'Waiting at the dropped object must not immediately pick it up again.');
   game.run("setLornaEnabled(false);solids.splice(solids.findIndex(solid=>solid.id==='qa-return-barrier'),1)");
-  assert.ok(game.run('state.player.forcedReturn'), 'Turning pressure off must preserve the James challenge.');
-  const protectedTolerance = game.run('state.tolerance');
+  assert.ok(game.run('state.player.forcedReturn'), 'Pausing the guest countdown must preserve the James challenge.');
+  const pausedTaxiTime = game.run('state.family.visitorElapsed');
   let returnDistance = 0;
   for (let frame = 0; frame < fps * 30 && game.run('Boolean(state.player.forcedReturn)'); frame++) {
     const before = game.json('({x:state.player.x,y:state.player.y})');
@@ -407,7 +441,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.player.forcedReturn'), null); assert.ok(returnDistance > 100);
   assert.equal(game.run('state.bedroomStealth.returns'), 1);
   close(game.run('state.player.y'), game.run('state.bedroomStealth.config.forcedReturn.safeReturnPoint.y'), 'Return ends at permitted doorway');
-  close(game.run('state.tolerance'), protectedTolerance, 'Pressure-free return must not spend tolerance');
+  close(game.run('state.family.visitorElapsed'), pausedTaxiTime, 'The guest countdown remains paused during a practice return');
   assert.equal(game.run('state.status'), 'playing');
   assert.equal(game.run('state.family.hoover.mode'), 'off', 'A dropped object is still undelivered work for Pa.');
   assert.equal(game.run('state.bedroomStealth.objectDropped'), true);
@@ -488,4 +522,4 @@ for (const fps of [30, 60, 120]) {
     assert.ok(frames>150,'The fixture must outlast the normal blocked retry interval.');
   } finally {globalThis.performance=originalPerformance;}
 }
-console.log('Bedroom stealth PASS: ordering, actual Pa B, physical James transition, reading/music and corridor household jobs and blocked recovery, actual gaze, bounded occluded sight, pickup/drop/ownership, C hiding, blocked physical returns with clear-floor object drops and reacquisition, one-clock pressure and practice, Pa delivery/hoover gate, full cast and seeded restart at 30/60/120 fps.');
+console.log('Bedroom stealth PASS: ordering, actual Pa B, physical James transition and continuous household rounds, blocked recovery, actual gaze, bounded occluded sight, pickup/drop/ownership, movement-only hiding, blocked physical returns with clear-floor object drops and reacquisition, one-clock pressure and practice, Pa delivery/hoover gate, full cast and seeded restart at 30/60/120 fps.');

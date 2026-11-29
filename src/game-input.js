@@ -7,13 +7,13 @@ const flightKeys = new Set(['w', 's', 'arrowup', 'arrowdown']);
 export function mountGameInput(runtime) {
   const {
     window, document, canvas, controlsPanel, heldKeys, movementPresses, actionButtons, soundToggle,
-    restartButton, dropButton, debugTimerToggle, woodFrictionInput, tuning, jamesToleranceSecondsInput,
+    restartButton, dropButton, debugTimerToggle, woodFrictionInput, tuning,
     lornaEnabledInput, controlsToggle, controlsClose, infoToggle, missionHintButton,
     beginPlayerJump, useDogAction, cancelDogActionPress,
     performCharacterAction, normaliseKey, beginMovementPress, resetGame, dropCarriedItem,
     setControlsOpen, toggleInfoPanels, endMovementPress, cancelCharacterAction, setCameraZoom,
     clearMovementKeys, cancelTapSteps, choir, broichanCall, toggleCharacterSound, toggleDebugTimer,
-    saveTuning, updateHud, setJamesToleranceSeconds, setLornaEnabled, requestMissionHint,
+    saveTuning, updateHud, setLornaEnabled, requestMissionHint,
   } = runtime;
 
   for (const label of document.querySelectorAll('[data-hoover-key]')) label.textContent = runtime.barkKey.toUpperCase();
@@ -30,19 +30,17 @@ export function mountGameInput(runtime) {
     }
     if (controlsPanel.hidden && phase === 'eat' && flightKeys.has(lowerKey)) {
       event.preventDefault();
-      if (!event.repeat && !heldKeys.has(lowerKey)) {
-        heldKeys.add(lowerKey);
-        runtime.startStiltonLump();
-      }
+      if (!event.repeat) heldKeys.add(lowerKey);
       return;
     }
     // During play, Space always belongs to Broichan, including when the help
     // button still has keyboard focus. Suppress the browser's button click.
     if (event.code === "Space" && controlsPanel.hidden) {
       event.preventDefault();
-      const alreadyHeld = heldKeys.has('space');
+      if (event.repeat || heldKeys.has('space')) return;
       heldKeys.add('space');
-      if (!event.repeat && !alreadyHeld) beginPlayerJump();
+      if (phase === 'eat') runtime.startStiltonLump();
+      else beginPlayerJump();
       return;
     }
     if (event.key.toLowerCase() === 'c' && controlsPanel.hidden) {
@@ -82,7 +80,7 @@ export function mountGameInput(runtime) {
     }
     if (key) {
       event.preventDefault();
-      beginMovementPress(key);
+      if (phase !== 'cleanup' || !event.repeat) beginMovementPress(key);
     }
     if (event.key.toLowerCase() === "r" && event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
@@ -169,7 +167,6 @@ export function mountGameInput(runtime) {
     saveTuning();
     updateHud();
   });
-  jamesToleranceSecondsInput.addEventListener("change", () => setJamesToleranceSeconds(Number(jamesToleranceSecondsInput.value)));
   lornaEnabledInput.addEventListener("change", () => setLornaEnabled(lornaEnabledInput.checked));
   controlsToggle.addEventListener("click", () => setControlsOpen(controlsPanel.hidden));
   controlsClose.addEventListener("click", () => setControlsOpen(false));

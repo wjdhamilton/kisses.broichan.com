@@ -49,7 +49,7 @@ export const DEFAULT_STORY_CONTENT = freeze({ version: 1, tasks: [
   '[Placeholder: Grandmaster Pa asks Broichan to fetch his Dyson before he starts hoovering.]'),
   task('dyson', 'Fetch Grandmaster Pa’s Dyson', 'Fetch the Dyson from Elizabeth’s bedroom and bring it to Grandmaster Pa.', [
     'The Dyson is in Elizabeth’s room. Master keeps dogs out of the bedrooms.',
-    'Avoid Master’s yellow sight cone. Press C at a highlighted hiding entrance, then move fully under cover.',
+    'Avoid Master’s yellow sight cone. Walk into a highlighted opening and keep moving until Broichan is fully under cover.',
     'Use Show Dyson to see its current location. Walk over it to pick it up, then carry it to Grandmaster Pa’s highlighted circle.',
   ]),
   task('hoover', 'Grandmaster Pa and the hoover', 'Help Grandmaster Pa hoover the rug, or carry on tidying.', [
@@ -112,7 +112,7 @@ export function validateStoryContent(content) {
 }
 
 export function createStoryStore(storage) {
-  let draft = clone(DEFAULT_STORY_CONTENT), applied = clone(DEFAULT_STORY_CONTENT), error = '';
+  let draft = DEFAULT_STORY_CONTENT, applied = DEFAULT_STORY_CONTENT, error = '';
   const persistent = Boolean(storage && typeof storage.getItem === 'function' && typeof storage.setItem === 'function');
   if (persistent) {
     try {
@@ -122,15 +122,16 @@ export function createStoryStore(storage) {
         keys(data, ['version', 'draft', 'applied'], 'Saved story');
         if (data.version !== 1) throw new Error('Unknown saved story version.');
         const nextDraft = validateStoryContent(data.draft), nextApplied = validateStoryContent(data.applied);
-        draft = nextDraft; applied = nextApplied;
+        draft = nextDraft; applied = freeze(nextApplied);
       }
     } catch (reason) { error = `Saved story could not be loaded: ${reason.message}`; }
   } else error = 'Browser storage is unavailable. Story edits last for this session only; export a backup.';
 
-  const commit = (nextDraft, nextApplied) => {
+  const commit = (nextDraft, nextApplied = applied) => {
     try {
       if (persistent) storage.setItem(STORY_STORAGE_KEY, JSON.stringify({ version: 1, draft: nextDraft, applied: nextApplied }));
-      draft = nextDraft; applied = nextApplied;
+      draft = nextDraft;
+      if (nextApplied !== applied) applied = freeze(nextApplied);
       error = persistent ? '' : 'Story saved for this session only. Export a backup before closing the page.';
       return { ok: true, error };
     } catch (reason) {
@@ -144,17 +145,20 @@ export function createStoryStore(storage) {
   };
   return {
     get draft() { return clone(draft); }, get applied() { return clone(applied); }, get error() { return error; },
-    saveDraft(content) { return change(() => commit(validateStoryContent(content), clone(applied))); },
+    // The editor receives editable copies. Frame-by-frame playback borrows
+    // the same immutable content until the next successful Apply.
+    get appliedSnapshot() { return applied; },
+    saveDraft(content) { return change(() => commit(validateStoryContent(content))); },
     apply(content = draft) { return change(() => {
       const next = validateStoryContent(content);
-      return commit(next, clone(next));
+      return commit(next, next);
     }); },
     exportDraft() { return JSON.stringify(draft, null, 2); },
     importDraft(json) { return change(() => {
       if (typeof json !== 'string' || new TextEncoder().encode(json).byteLength > MAX_STORY_BYTES) {
         throw new Error('Import a story JSON file no larger than 2 MB.');
       }
-      return commit(validateStoryContent(JSON.parse(json)), clone(applied));
+      return commit(validateStoryContent(JSON.parse(json)));
     }); },
   };
 }

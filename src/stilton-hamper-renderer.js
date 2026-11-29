@@ -1,4 +1,4 @@
-import { STILTON_FOODS } from './stilton-challenge.js?v=1-pipe-flight';
+import { STILTON_FOODS } from './stilton-challenge.js?v=2-stilton-levels';
 
 function box(context, x, y, width, height, radius, fill, outline) {
   context.beginPath();

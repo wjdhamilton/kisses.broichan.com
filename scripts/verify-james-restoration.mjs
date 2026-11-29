@@ -260,11 +260,11 @@ console.log('Master occupied-hands PASS: recovery preserves item ownership and d
   james.mode = 'restoring';
   james.speechRemaining = 0;
   drawJames(ctx, { james, time: 0 });
-  assert.ok(texts.includes('MASTER · RIGHTING FURNITURE'));
+  assert.deepEqual(texts, [], 'Master’s working pose appears without a status label.');
   assert.ok(hands.some(hand => hand.x === 23 && hand.y === -10));
   assert.ok(hands.some(hand => hand.x === 23 && hand.y === 10));
 }
-console.log('Master furniture drawing PASS: braced hands and furniture-specific activity label.');
+console.log('Master furniture drawing PASS: braced hands without a status label.');
 
 {
   const done = { ...job('Done', 145, 100), restored: true };

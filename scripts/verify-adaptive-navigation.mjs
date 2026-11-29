@@ -180,18 +180,14 @@ for (const fps of [30, 60, 120]) for (const kind of ['forced', 'cat', 'carrier',
 }
 
 // Shared search work remains bounded even when several actors refine. The
-// deterministic clock charges actual collision queries, independent of CPU.
+// deterministic clock charges each floor-clearance query, independent of CPU.
 {
   const game = await gapFixture(17);
   const budget = game.json(`(() => {
     let clock = 0;
     performance.now = () => clock;
-    const makeCollision = createCollisionWorld;
-    createCollisionWorld = (...args) => {
-      const world = makeCollision(...args), hits = world.hitsSolid;
-      world.hitsSolid = (...query) => { clock += 0.02; return hits(...query); };
-      return world;
-    };
+    const floor = hasFloorAt;
+    hasFloorAt = (...args) => { clock += 0.02; return floor(...args); };
     const owners = [12,13,14,17].map(radius => ({ id: 'budget-'+radius, mode: 'adaptive-budget', radius, x: 30, y: 90 }));
     floorActors = () => [];
     const done = new Set();
@@ -213,7 +209,8 @@ for (const fps of [30, 60, 120]) for (const kind of ['forced', 'cat', 'carrier',
   assert.equal(budget.failure, undefined);
   assert.equal(budget.done, 4);
   assert.ok(budget.peak > 0 && budget.peak <= 256);
-  assert.ok(budget.milliseconds <= 2.021, `All adaptive phases must share the two-millisecond query budget: ${JSON.stringify(budget)}`);
+  assert.ok(budget.milliseconds > 0 && budget.milliseconds <= 2.021,
+    `All adaptive phases must share the two-millisecond query budget: ${JSON.stringify(budget)}`);
 }
 
 {

@@ -20,7 +20,6 @@ export const GIRLS_PROTOTYPE = Object.freeze({
   cuddleRange: 31,
   cuddleSeconds: 3,
   cuddleReleaseGrace: 5,
-  cuddleReleaseGraceByGirl: Object.freeze({ elizabeth: 7, julia: 5, lucy: 3 }),
   legoRadius: 6,
   sweepSpeed: 45,
   messDropMinDistance: 24,

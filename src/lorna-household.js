@@ -88,7 +88,7 @@ function drawMistressSpeech(context, lorna) {
   lines.forEach((text, index) => context.fillText(text, centreX, bottom - height + 11 + 13 * index));
 }
 
-export function drawLornaHousehold(context, { lorna, time = 0, spill } = {}) {
+export function drawLornaHousehold(context, { lorna, time = 0 } = {}) {
   if (!lorna) return;
   const angle = Math.atan2(lorna.facing.y, lorna.facing.x);
   const saucepan = lorna.saucepan;
@@ -139,21 +139,6 @@ export function drawLornaHousehold(context, { lorna, time = 0, spill } = {}) {
       [saucepan.x - 2 + plume * 8, saucepan.y - 15 - lift]], '#faf1de', 2);
   }
   context.globalAlpha = 1;
-  context.font = '800 10px system-ui, sans-serif';
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  const spilled = spill?.phase === 'spilled' || spill?.phase === 'clean';
-  const label = spilled ? spill.age < 3 ? 'OH! HIS SUPPER!' : 'MISTRESS' : 'MISTRESS · COOKING';
-  const labelY = lorna.y + (spilled ? -39 : 25);
-  const width = context.measureText(label).width + 12;
-  context.fillStyle = '#6c452e';
-  context.beginPath();
-  context.roundRect(lorna.x - width / 2, labelY, width, 18, 4);
-  context.fill();
-  context.fillStyle = '#fff5df';
-  context.fillText(label, lorna.x, labelY + 9);
-  context.font = '700 9px system-ui, sans-serif';
-  if (!spilled) context.fillText('Soup for the visitors', lorna.x, lorna.y + 51);
   drawMistressSpeech(context, lorna);
   context.restore();
 }

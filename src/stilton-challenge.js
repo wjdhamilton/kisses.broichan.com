@@ -34,8 +34,8 @@ export function browseStiltonHamper(choice, key) {
   return false;
 }
 
-export function createStiltonFlight(lump = 0, wallHits = 0) {
-  return { lump, distance: 0, y: 0, velocity: 0, wallHits, hitFlash: 0, started: false };
+export function createStiltonFlight(lump = 0) {
+  return { lump, distance: 0, y: 0, velocity: 0, wallHits: 0, hitFlash: 0, started: false };
 }
 
 export function stiltonTubeAt(lump, distance) {
@@ -43,7 +43,7 @@ export function stiltonTubeAt(lump, distance) {
   const bend = Math.sin(Math.PI * t) ** 0.8;
   const centre = bend * (0.58 * Math.sin(TAU * (1 + lump * 0.13) * t + 0.42 + lump * 0.57)
     + 0.14 * Math.sin(2 * TAU * t - lump * 0.8));
-  const halfWidth = 0.45 - lump * 0.04 - 0.075 * bend * Math.sin(TAU * t + lump) ** 2;
+  const halfWidth = 0.69 - lump * 0.04 - 0.075 * bend * Math.sin(TAU * t + lump) ** 2;
   return { centre, halfWidth };
 }
 

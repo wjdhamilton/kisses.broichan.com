@@ -52,7 +52,9 @@ for (const fps of [30, 60, 120]) {
     for (let frame = 0; frame < ${45 * fps}; frame += 1) {
       const beforeJames = { x: james.x, y: james.y };
       const beforeJulia = { x: julia.x, y: julia.y };
+      const beforeChaseSpeed = julia.cuddleChase?.speed ?? 0;
       update(${1 / fps});
+      const juliaSpeed = Math.max(88, beforeChaseSpeed, julia.cuddleChase?.speed ?? 0);
       sharedRetreatSeen ||= [james, julia].some(actor => actor.trafficYielding
         && traffic.decision(actor)?.kind === 'retreat');
       const detail = () => JSON.stringify({
@@ -64,7 +66,7 @@ for (const fps of [30, 60, 120]) {
         return { failure: 'A walker intersected a wall, furniture or another actor: ' + detail() };
       }
       if (Math.hypot(james.x - beforeJames.x, james.y - beforeJames.y) > ${125 / fps + 0.001}
-        || Math.hypot(julia.x - beforeJulia.x, julia.y - beforeJulia.y) > ${88 / fps + 0.001}) {
+        || Math.hypot(julia.x - beforeJulia.x, julia.y - beforeJulia.y) > juliaSpeed / ${fps} + 0.001) {
         return { failure: 'A walker teleported instead of making physical space: ' + detail() };
       }
       retreatDistance = Math.max(retreatDistance, 1086 - james.y);
@@ -128,7 +130,7 @@ for (const fps of [30, 60, 120]) {
     'A girl must be able to call James while he is making room for her.');
   assert.equal(game.run('state.james.mode'), 'hearing-girl-call');
   assert.equal(game.run('state.james.speech'), game.run('state.james.bedroomWatch.config.girlCall.answer'));
-  game.advance(2);
+  game.advance(game.run('state.james.bedroomWatch.report.warningRemaining') / 2);
   assert.equal(game.run('Boolean(traffic.decision(state.james))'), false,
     'A new girl report must revoke James’s old traffic lease during the warning pause.');
   assert.deepEqual(game.json('({ x: state.james.x, y: state.james.y })'), before,

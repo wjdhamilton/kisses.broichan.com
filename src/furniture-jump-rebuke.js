@@ -2,6 +2,7 @@ import { BUILTIN_JUMP_BLOCKS, containsFurniturePoint } from './furniture-placeme
 import { entityCollider, localPoint } from './collision-geometry.js?v=3-swept-circles';
 import { furnitureVisualLayer } from './cat-occlusion.js?v=9-character-fart';
 import { isSightBlocked } from './visibility.js?v=1';
+import { personLookDirection } from './head-turn.js?v=1';
 
 // Greybox height and witness tuning remain provisional, independently of the
 // jump's travel distance or the authored furniture dimensions.
@@ -138,8 +139,8 @@ export function furnitureLandingWitnesses(player, actors = [], solids = [], furn
     const dx = player.x - actor.x, dy = player.y - actor.y;
     const distance = Math.hypot(dx, dy), facingLength = Math.hypot(actor.facing.x, actor.facing.y);
     if (distance > range || !facingLength) return false;
-    const gazeDirection = actor.mode === 'lounging' ? -1 : 1;
-    if (distance > 1e-8 && gazeDirection * (dx * actor.facing.x + dy * actor.facing.y) / (distance * facingLength)
+    const gaze = personLookDirection(actor);
+    if (distance > 1e-8 && (dx * gaze.x + dy * gaze.y) / distance
       < Math.cos(Math.min(Math.PI * 2, fieldOfViewRadians) / 2)) return false;
     const seatId = actor.seat?.furnitureId
       ?? (actor.onSofaPhone ? (actor.sofaRest ?? actor.opening)?.sofaId

@@ -7,16 +7,34 @@ import { LEVEL_DATA } from '../src/level-data.js';
 import { DEFAULT_LEVEL_DATA, DEFAULT_PLACEMENTS } from '../src/furniture-defaults.js';
 import { furnitureLocalPoint, placementDocument, PLACEMENT_STORAGE_KEY } from '../src/furniture-placements.js';
 import { GRANDPA_ENTRY_LINE } from '../src/family-system.js';
-import { KITCHEN_DELIVERY, MASTER_DINNER_LINE, MISTRESS_POTS_LINE, MISTRESS_YUK } from '../src/kitchen-delivery.js';
+import { KITCHEN_DELIVERY, MASTER_DINNER_LINE, MASTER_SPILL_LINE, MISTRESS_POTS_LINE, MISTRESS_SPILL_LINE, MISTRESS_YUK } from '../src/kitchen-delivery.js';
 import { DEFAULT_STORY_CONTENT, STORY_STORAGE_KEY } from '../src/story-content.js';
 
 const near = (actual, want, message) => assert.ok(Math.abs(actual - want) < 1e-6, message);
 const patches = 'state.cottageCheese.patches';
 const remaining = patches + '.reduce((sum, p) => sum + p.remaining, 0)';
 const actors = '({grandma:state.family.grandma,granny:state.family.granny,grandpa:state.family.grandpa})';
-const snapshot = '({spill:state.cottageCheese,family:state.family,tolerance:state.tolerance,player:[state.player.x,state.player.y]})';
+const snapshot = '({spill:state.cottageCheese,family:state.family,player:[state.player.x,state.player.y]})';
 const projectPlan = readFileSync(new URL('../story/plan.json', import.meta.url), 'utf8');
 assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /href="\?stage=grandma"[^>]*>[^<]*Grandma/);
+
+{
+  const game = await gameHarness('?stage=grandma');
+  const start = game.json('clonePoint(state.player)');
+  game.until("state.cottageCheese.delivery?.phase === 'fetch'", 1);
+  assert.ok(game.run('Math.hypot(state.player.x - state.cottageCheese.delivery.source.x, state.player.y - state.cottageCheese.delivery.source.y) > 150'));
+  game.until("state.cottageCheese.delivery.phase === 'carry'", 5);
+  assert.deepEqual(game.json('clonePoint(state.player)'), start, 'Master picks up the bowl while Broichan stays at the spawn.');
+  assert.equal(game.run('state.family.entryRemaining'), 30, 'The wait at the entrance begins after the spill.');
+  game.run('Object.assign(state.player, { x: 1129, y: 1563 })');
+  game.until('state.cottageCheese.delivery.passActors', 5);
+  for (let frames = 0; game.run("state.cottageCheese.phase === 'delivering'"); frames++) {
+    assert.ok(frames < 10 * 60, 'The spill happens even when Broichan stands in the doorway.');
+    game.advance(1 / 60);
+    assert.equal(game.run('staticActorStand(state.james, state.james)'), true, 'Master still walks on clear floor.');
+  }
+  assert.equal(game.run(patches + '.length'), 5);
+}
 
 // A cramped kitchen can keep the whole spill at Master's feet.
 {
@@ -51,7 +69,7 @@ assert.equal(MISTRESS_POTS_LINE, 'Oh, Broichan, you never pick up your pots!');
   assert.deepEqual(game.json('state.cottageCheese.delivery.counter'), { x: counter.x, y: counter.y + 6 });
   const x = game.run('state.player.x');
   game.key('d'); game.advance(.15); game.keyUp('d');
-  assert.ok(game.run('state.player.x') > x + 8, 'The camera follows the pot while Broichan keeps moving.');
+  assert.ok(game.run('state.player.x') > x + 8, 'The camera follows Master while Broichan keeps moving.');
   game.until('state.cottageCheese.delivery.phase==="trip"', 12);
   game.run('Object.assign(state.player,state.cottageCheese.delivery.exit)');
   game.until('state.cottageCheese.phase==="spilled"', KITCHEN_DELIVERY.dropSeconds + .1);
@@ -170,14 +188,15 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.family.hoover.mode'), 'finished');
   assert.equal(game.run('state.bedroomStealth.deliveries'), 1);
   assert.equal(game.run('state.cottageCheese.phase'), 'delivering');
+  assert.equal(game.run('state.cottageCheese.delivery.phase'), 'lift');
   assert.equal(game.run(patches + '.length'), 0);
   game.run('setLornaEnabled(true);updateHud()');
   assert.equal(clock.hidden, true);
-  const doorsBeforeIntro = game.json('[state.family.entryRemaining,state.tolerance,state.james.carryingId]');
+  const doorsBeforeIntro = game.json('[state.family.entryRemaining,state.james.carryingId]');
   game.run('setControlsOpen(true)');
-  const stopped = game.run('state.cameraCue.elapsed');
+  const stopped = game.run('state.cottageCheese.delivery.elapsed');
   game.advance(2, fps);
-  assert.equal(game.run('state.cameraCue.elapsed'), stopped);
+  assert.equal(game.run('state.cottageCheese.delivery.elapsed'), stopped);
   game.run('setControlsOpen(false)');
   // Sample the shared actor all the way through the real doorway and round
   // the applied island. Every footstep must stay on house floor and clear solids.
@@ -217,13 +236,22 @@ for (const fps of [30, 60, 120]) {
   assert.ok(trace.heardReplyBeforeTrip, 'Lorna replies while Master is still carrying the pot.');
   assert.equal(game.run('state.lorna.kitchenSpeech'), null, 'Her reply has finished when he trips.');
   assert.equal(game.run(patches + '.length'), 0);
+  assert.notEqual(game.run('master.speech'), MASTER_SPILL_LINE);
   game.until('state.cottageCheese.phase==="spilled"', KITCHEN_DELIVERY.dropSeconds + .1, fps);
   assert.equal(game.run('state.cottageCheese.delivery.phase'), 'trip');
   assert.deepEqual(game.json('state.cottageCheese.origin'), game.json('dinnerPotPosition(state.cottageCheese.delivery,master)'));
   assert.match(game.run('state.message'), /Master tripped and spilled/);
-  readyKitchen(game, fps);
+  assert.equal(game.run('master.speech'), MASTER_SPILL_LINE);
   assert.equal(game.run('state.lorna.kitchenSpeech'), null);
-  assert.deepEqual(game.json('[state.family.entryRemaining,state.tolerance,state.james.carryingId]'), doorsBeforeIntro);
+  game.run('updateHud()');
+  assert.equal(game.element('#status-text').textContent, 'Master says, “Oh no!!”');
+  game.until(`state.lorna.kitchenSpeech?.text === ${JSON.stringify(MISTRESS_SPILL_LINE)}`, 1, fps);
+  assert.equal(game.run('master.speechRemaining'), 0);
+  game.run('updateHud()');
+  assert.equal(game.element('#status-text').textContent, 'Mistress shouts, “Oh, come on!! Broichan tuts!”');
+  readyKitchen(game, fps);
+  assert.equal(game.run('state.lorna.kitchenSpeech.text'), MISTRESS_SPILL_LINE);
+  assert.deepEqual(game.json('[state.family.entryRemaining,state.james.carryingId]'), doorsBeforeIntro);
   game.run('setLornaEnabled(false)');
   assert.equal(clock.hidden, false);
   assert.equal(clock.dataset.state, 'paused'); assert.equal(time.textContent, '0:30');
@@ -259,7 +287,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('[state.family.granny,state.family.grandpa].every(a=>a.mode==="chatting" && !isSightBlocked(a,state.family.grandma,solids))'), true);
   assert.ok(group.grandma.travelledDistance > 400);
   for (const guest of [group.granny,group.grandpa]) assert.ok(Math.hypot(group.grandma.x-guest.x,group.grandma.y-guest.y) <= 95);
-  const entryTime = game.run('state.family.entryRemaining'), tolerance = game.run('state.tolerance');
+  const entryTime = game.run('state.family.entryRemaining');
   const full = game.run(remaining);
   square(true); game.advance(.5, fps);
   near(full - game.run(remaining), .375, 'The first half-second of Square starts with small licks.');
@@ -267,7 +295,6 @@ for (const fps of [30, 60, 120]) {
   game.advance(.5, fps);
   near(halfway - game.run(remaining), .525, 'The next half-second of the same hold clears more food.');
   near(game.run('state.family.entryRemaining'), entryTime, 'Entry waits for the actual chat.');
-  near(game.run('state.tolerance'), tolerance, 'Talking protects the existing pressure meter.');
   game.run('updateHud()');
   assert.equal(time.textContent, heldDisplay);
   assert.match(game.element('#guest-clock-note').textContent, /Grandma chatting · 14s left/);
@@ -385,14 +412,49 @@ for (const fps of [30, 60, 120]) {
   assert.equal(timed.run('state.ending.kind'), 'kisses');
   near(timed.run('state.family.reprieveUsed'), 15, 'The complete route spends just one conversation.');
 
-  // A slow run may have a taxi at the entrance before Pa has finished his
-  // real passes. The spill belongs to the chapter after the clean rug.
+  // Even with the taxi already there and Pa's real passes complete, a piece
+  // of clutter away from the rug delays the spill until Broichan puts it away.
   const hoover = await gameHarness('?stage=hoover');
-  hoover.run('setLornaEnabled(true); state.family.visitorElapsed=state.family.config.grandpa.arrivalSeconds;');
+  hoover.run(`setLornaEnabled(true);
+    state.family.visitorElapsed = state.family.config.grandpa.arrivalSeconds;
+    const cup = requiredItems().find(item => item.id === 'house-teacup');
+    cup.playerOnly = true;
+    for (const girl of state.girls.girls) girl.messDropRemaining = 0;`);
   hoover.until('state.family.guestPhase==="entrance"', 2, fps);
   assert.equal(hoover.run('state.cottageCheese.phase'), 'waiting');
   assert.equal(hoover.run('currentStoryTaskId()'), 'hoover');
   hoover.run('setLornaEnabled(false)');
+  hoover.until('state.family.hoover.mode==="finished"', 60, fps);
+  hoover.run(`for (const item of requiredItems()) {
+      if (item !== cup) Object.assign(item, { state: 'stored', ownerId: null });
+    }
+    updateHud();`);
+  hoover.advance(.5, fps);
+  assert.equal(hoover.run('state.cottageCheese.phase'), 'waiting');
+  assert.equal(hoover.run('state.cameraCue'), null);
+  assert.equal(hoover.element('#mission-hint').textContent, 'Put away the remaining clutter around the house.');
+  hoover.run('cup.position = clonePoint(state.player)');
+  hoover.until('state.player.carryingId === cup.id', 1, fps);
+  hoover.advance(.5, fps);
+  assert.equal(hoover.run('cup.state'), 'carried');
+  assert.equal(hoover.run('state.cottageCheese.phase'), 'waiting');
+  assert.equal(hoover.run('state.cameraCue'), null);
+  hoover.run(`{
+    const destination = activeStorageDestinations().find(dest => dest.id === cup.correctStorageId);
+    Object.assign(state.player, { x: destination.position.x, y: destination.position.y - 18, facing: { x: 0, y: 1 } });
+  }`);
+  hoover.until('state.cottageCheese.phase==="delivering"', 1, fps);
+  assert.equal(hoover.run('cup.state'), 'stored');
+  assert.equal(hoover.run('state.player.carryingId'), null);
+  assert.equal(hoover.run('state.cameraCue'), null, 'Waiting for Master to start walking leaves the camera with Broichan.');
+  hoover.until('state.james.mode === "kitchen-delivery" && state.james.moving', 30, fps);
+  assert.equal(hoover.run('state.cottageCheese.delivery.phase'), 'fetch');
+  const fetchCamera = hoover.run('state.cameraCue');
+  assert.equal(fetchCamera?.kind, 'kitchen-delivery', 'The pan starts on Master’s first step toward the pot.');
+  assert.deepEqual(hoover.json('state.cameraCue.target'), hoover.json('clonePoint(state.james)'));
+  hoover.until('state.cottageCheese.delivery.phase === "lift"', 30, fps);
+  assert.equal(hoover.run('state.cameraCue'), fetchCamera, 'Picking up the pot continues the same camera pan.');
+  assert.deepEqual(hoover.json('state.cameraCue.target'), hoover.json('clonePoint(state.james)'));
   hoover.until('state.cottageCheese.phase==="spilled"', 60, fps);
   assert.equal(hoover.run('state.family.hoover.mode'), 'finished');
   assert.equal(hoover.run('state.family.guestPhase'), 'entrance');
@@ -403,7 +465,7 @@ for (const fps of [30, 60, 120]) {
   assert.ok(retry.run('state.message').includes(MASTER_DINNER_LINE));
   retry.key('r',{shiftKey:true}); retry.keyUp('r'); retry.advance(.1, fps);
   assert.equal(retry.run(patches + '.length'), 0);
-  assert.ok(retry.run('state.cameraCue.elapsed') <= .1);
+  assert.equal(retry.run('state.cottageCheese.delivery.phase'), 'lift', 'Restart starts a fresh delivery automatically.');
   readyKitchen(retry, fps);
   walkNear(retry, retry.json(patches + '[0]'), fps);
   retry.run('let gurks=0; stiltonAudio.gurk=()=>gurks++');

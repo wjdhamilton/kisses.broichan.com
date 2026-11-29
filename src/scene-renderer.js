@@ -1,26 +1,26 @@
 import { drawCheesePot, drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=4-hand-spill';
-import { dinnerPotPosition, kitchenTripAmount } from './kitchen-delivery.js?v=4-kitchen-trip';
+import { dinnerPotPosition, kitchenTripAmount } from './kitchen-delivery.js?v=6-automatic-fetch';
 import { drawRugDirt } from './hoover-rug.js?v=1';
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
-  drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=20-controller';
-import { drawStiltonHamperChoice } from './stilton-hamper-renderer.js?v=3-sprint';
-import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=19-pipe-flight';
+  drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=21-stilton-levels';
+import { drawStiltonHamperChoice } from './stilton-hamper-renderer.js?v=4-stilton-levels';
+import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=21-shared-scent';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=2-character-fart';
-import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
+import { clipCrawlCover, crawlCoverRect } from './concealment-sight.js?v=10-neck-turn';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
-import { broichanAnchors, drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=39-head-led-hop";
-import { drawJames } from "./james-renderer.js?v=18-kitchen-trip";
-import { isJamesWatchingBedrooms } from './james-recruitment.js?v=38-worktop-stride';
+import { broichanAnchors, drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=40-neck-turn";
+import { drawJames } from "./james-renderer.js?v=21-christmas-kilt";
+import { isJamesWatchingBedrooms } from './james-recruitment.js?v=47-seated-head';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
-import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=50-julia-lego-seat";
+import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=55-seated-heads";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
 import { drawFamily } from "./family-renderer.js?v=11-furniture";
-import { drawLornaHousehold } from "./lorna-household.js?v=9-kitchen-trip";
+import { drawLornaHousehold } from "./lorna-household.js?v=10-character-labels";
 import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=4-softer-seams";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
 import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=6-master-bath';
-import { createHouseFinishes } from './house-finishes.js?v=9-living-room-rug';
+import { createHouseFinishes } from './house-finishes.js?v=10-seat-front';
 
 const MATERIALS = {
   carpet: "#a9a7a2",
@@ -53,6 +53,7 @@ export function createSceneRenderer(runtime) {
     viewFor, concealedItemsIn, playerCarriedItemPose,
   } = runtime;
   const houseFinishes = createHouseFinishes(context);
+  let lastSightField;
 
   function withWorldTransform(metrics, view) {
     context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
@@ -385,7 +386,8 @@ export function createSceneRenderer(runtime) {
   }
 
   function drawConcealmentZones() {
-    const { layers, furnitureById } = runtime;
+    const { layers, furnitureById, state } = runtime;
+    const autoCrawl = state.bedroomStealth?.phase === 'retrieving';
     for (const zone of layers.concealmentZones) {
       const items = concealedItemsIn(zone);
       const isHideZone = Boolean(zone.allowsHiding);
@@ -403,7 +405,7 @@ export function createSceneRenderer(runtime) {
         const centre = { x: (zone.entries[0].point.x + zone.entries[1].point.x) / 2,
           y: (zone.entries[0].point.y + zone.entries[1].point.y) / 2 };
         context.save(); context.fillStyle = '#c6ffe9'; context.font = '800 8px system-ui, sans-serif';
-        context.textAlign = 'center'; drawOutlinedLabel('C', centre.x, centre.y + 3); context.restore();
+        context.textAlign = 'center'; drawOutlinedLabel(autoCrawl ? 'CRAWL' : 'C', centre.x, centre.y + 3); context.restore();
         continue;
       }
       const r = furniture.rect, cx = r.x + r.width / 2, cy = r.y + r.height / 2;
@@ -435,7 +437,7 @@ export function createSceneRenderer(runtime) {
       context.textBaseline = "middle";
       const labelX = zone.entryRegion ? zone.entryRegion.x + zone.entryRegion.width / 2 : zone.entryPoint.x;
       const labelY = zone.entryRegion ? zone.entryRegion.y - 9 : zone.entryPoint.y + zone.entryRadius + 10;
-      drawOutlinedLabel(isHideZone ? "C • HIDE" : "C • CRAWL", labelX, labelY);
+      drawOutlinedLabel(isHideZone ? (autoCrawl ? "CRAWL HERE" : "C • HIDE") : "C • CRAWL", labelX, labelY);
     }
   }
 
@@ -517,9 +519,6 @@ export function createSceneRenderer(runtime) {
       context.beginPath();
       context.arc(watcherState.position.x, watcherState.position.y, 10, 0, Math.PI * 2);
       context.fill();
-      context.font = "800 10px system-ui, sans-serif";
-      context.textAlign = "left";
-      context.fillText("MISTRESS • PATROL", watcherState.position.x + 14, watcherState.position.y + 4);
       context.restore();
     }
   }
@@ -529,9 +528,22 @@ export function createSceneRenderer(runtime) {
     const mission = state.bedroomStealth;
     if (!mission || !isJamesWatchingBedrooms(state.james)) return;
     const region = restrictedRegions.find(candidate => candidate.id === mission.config.regionId);
-    const points = sightFieldPolygon({ origin: state.james, facing: state.james.facing,
-      sight: mission.config.watch.sight, occluders: solids });
-    if (!region || points.length < 2) return;
+    if (!region) return;
+    const { x, y, facing } = state.james;
+    const sight = mission.config.watch.sight;
+    const revision = runtime.geometryRevision;
+    // While Master watches from one position, every ray has the same result.
+    // Keep a single field and redraw it at the current camera transform.
+    if (!lastSightField || lastSightField.revision !== revision
+      || lastSightField.x !== x || lastSightField.y !== y
+      || lastSightField.dx !== facing.x || lastSightField.dy !== facing.y
+      || lastSightField.range !== sight.range || lastSightField.angle !== sight.fieldOfViewRadians) {
+      lastSightField = { x, y, dx: facing.x, dy: facing.y, range: sight.range,
+        angle: sight.fieldOfViewRadians, revision,
+        points: sightFieldPolygon({ origin: state.james, facing, sight, occluders: solids }) };
+    }
+    const { points } = lastSightField;
+    if (points.length < 2) return;
     context.save();
     // Only the restricted part of the cone can trigger a boundary return.
     context.beginPath();
@@ -686,7 +698,7 @@ export function createSceneRenderer(runtime) {
     context.beginPath(); context.roundRect(-92 * pixel, -17 * pixel, 184 * pixel, 38 * pixel, 6 * pixel);
     context.fill(); context.stroke(); context.textAlign = 'center'; context.fillStyle = '#c6ffe9';
     context.font = `800 ${13 * pixel}px system-ui, sans-serif`;
-    context.fillText(mission?.config.dialogue.hidePrompt ?? 'C • HIDE HERE', 0, -2 * pixel);
+    context.fillText(mission?.phase === 'retrieving' ? 'MOVE IN TO HIDE' : 'C • HIDE HERE', 0, -2 * pixel);
     context.font = `600 ${10 * pixel}px system-ui, sans-serif`;
     context.fillText(zone.label, 0, 13 * pixel, 172 * pixel); context.restore();
   }
@@ -734,7 +746,6 @@ export function createSceneRenderer(runtime) {
   function drawBroichan() {
     const { state } = runtime;
     const { player } = state;
-    const isCrawling = Boolean(player.crawlSpaceId);
     const pose = runtime.playerVisualPose?.() ?? actionPose(player.action);
     const jumpHeight = player.jump?.height ?? player.elevation ?? 0;
     if (player.jump) {
@@ -764,7 +775,7 @@ export function createSceneRenderer(runtime) {
         context.restore();
       }
     };
-    const cover = isCrawling ? runtime.layers.concealmentZones.find(zone => zone.id === player.crawlSpaceId) : null;
+    const cover = player.crawlSpaceId ? runtime.layers.concealmentZones.find(zone => zone.id === player.crawlSpaceId) : null;
     const coverRect = crawlCoverRect(cover, runtime.furnitureById.get(cover?.furnitureId));
     if (cover?.hidesFromWatchers) {
       context.save(); clipCrawlCover(context, coverRect);
@@ -784,21 +795,6 @@ export function createSceneRenderer(runtime) {
       context.fillText(pose.mouthOpen > 0.2 ? 'WOOF!' : 'SNAP!', player.x + 15, player.y - 43);
     }
 
-    context.fillStyle = "#f2f8fb";
-    context.font = "700 12px system-ui, sans-serif";
-    context.textAlign = "center";
-    const playerLabel = state.family?.hoover.challenge.phase === 'recover'
-      ? "BROICHAN • CATCHING HIS BREATH"
-      : player.impactRecovery > 0
-      ? "BROICHAN • STUNNED"
-      : player.forcedReturn ? "BROICHAN • RETURNING" : cover?.hidesFromWatchers
-        ? uncoveredPlayerPoints(player, cover, pose, state.animationTime, coverRect).length ? 'BROICHAN • STILL EXPOSED' : 'BROICHAN • HIDDEN'
-        : isCrawling ? "BROICHAN • CRAWLING"
-        : player.jump ? "BROICHAN • JUMPING" : player.furnitureSurface ? "BROICHAN • ON THE FURNITURE"
-          : pose.kind === "bumtache" ? "BUM-TACHE!" : pose.kind === "sweep" ? "TAIL SWEEP"
-          : pose.kind === "fart" ? "FART!" : "BROICHAN";
-    const labelHeight = pose.kind === "bumtache" ? 48 : player.impactRecovery > 0 ? 38 : 28;
-    drawOutlinedLabel(playerLabel, player.x, player.y - labelHeight - jumpHeight);
   }
 
   function drawOverlay(metrics) {
@@ -813,7 +809,9 @@ export function createSceneRenderer(runtime) {
       context.fillText('A MOMENT EARLIER', metrics.width / 2, 29);
       return;
     }
-    if (state.status === 'mission-cue' && state.cameraCue?.kind === 'retrieval') {
+    const cameraCue = state.cameraCue;
+    if (state.status === 'mission-cue' && cameraCue?.kind === 'retrieval'
+      && cameraCue.elapsed >= cameraCue.prePanSeconds + cameraCue.panSeconds) {
       const cue = state.bedroomStealth.config.introduction;
       const width = Math.min(740, metrics.width - 32), y = metrics.height - 180;
       context.fillStyle = 'rgba(15,30,38,0.94)'; context.fillRect((metrics.width - width) / 2, y, width, 68);
@@ -875,14 +873,15 @@ export function createSceneRenderer(runtime) {
         ? broichanAnchors(state.player, runtime.playerVisualPose?.(), state.animationTime).mouth : null;
       drawStiltonSpill(context, { x: spill.x, y: spill.y,
         retchProgress: 1 - spill.retchRemaining / LEGO_STILTON_CONFIG.retchSeconds,
-        progress: 1 - spill.lickRemaining / LEGO_STILTON_CONFIG.lickSeconds, mouth });
+        progress: 1 - spill.lickRemaining / LEGO_STILTON_CONFIG.lickSeconds, mouth, controller: runtime.controllerActive });
     }
     if (state.furnitureRestoration) drawLivingRoomFurniture(context, { set: state.furnitureRestoration, time: state.animationTime });
     drawConcealmentZones();
     drawRestrictedWing();
     drawJamesSight();
     drawLabels(view);
-    drawStiltonScent(context, { route: runtime.visibleStiltonScent?.() ?? [], time: state.animationTime, from: state.player });
+    const scent = runtime.visibleStiltonScent?.() ?? [];
+    drawStiltonScent(context, { route: scent, time: state.animationTime, from: state.player });
     for (const destination of runtime.activeStorageDestinations?.() ?? layers.storageDestinations) drawStorageDestination(destination);
     for (const item of state.looseItems) drawLooseItem(item);
     if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime,
@@ -895,7 +894,7 @@ export function createSceneRenderer(runtime) {
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
     if (state.cats) drawCats(context, { system: state.cats, time: state.animationTime,
       furnitureItems: [...furniture, ...fixedFixtures] });
-    if (state.lorna) drawLornaHousehold(context, { lorna: state.lorna, time: state.animationTime, spill: state.cottageCheese });
+    if (state.lorna) drawLornaHousehold(context, { lorna: state.lorna, time: state.animationTime });
     if (potInUse) {
       const pot = dinnerPotPosition(dinner, state.james);
       drawCheesePot(context, pot.x, pot.y);

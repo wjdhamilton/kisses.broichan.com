@@ -155,6 +155,15 @@ Julia plays one random take when her first chase route starts. The recordings
 use the effects controls and are warmed on input. A new chase replaces any of
 Julia’s previous chase lines that is still playing.
 
+## Elizabeth’s and Lucy’s chase voices
+
+Each girl has two takes from her supplied `source/*-catch-you-[12].m4a` clips.
+The game copies are mono 48 kHz PCM16 with short fades at both ends. Lucy’s
+takes use a fixed gain reduction to preserve headroom. The recordings retain
+their original timing and pitch.
+
+Like Julia, each girl plays a random take on the first route of each chase.
+
 ## Master’s family-wing voice
 
 `master-warning-1.wav`, `master-warning-2.wav` and `master-good-dog.wav`

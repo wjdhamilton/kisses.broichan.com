@@ -38,6 +38,25 @@ async function realCorridor() {
   assert.equal(doorway.bedroomAllowed, false, 'A routine courtesy retreat must still exclude bedrooms.');
 }
 
+// On the journey from the sofa James can yield in the threshold he is
+// actually standing on. Once inside his routine rooms he stays on duty.
+{
+  const game = await gameHarness('?stage=hoover');
+  const result = game.json(`(() => {
+    const james = state.james, rooms = layers.architecture;
+    const threshold = rooms.passages.find(p => p.id === 'reading-living-north-passage').rect;
+    const midpoint = { x: threshold.x + threshold.width / 2, y: threshold.y + threshold.height / 2 };
+    const living = rooms.floorZones.find(room => room.id === 'living-room').rect;
+    const sofaRoom = { x: living.x + living.width / 2, y: living.y + living.height / 2 };
+    Object.assign(james, midpoint);
+    const entering = trafficAreaAllows(james, midpoint) && trafficAreaAllows(james, sofaRoom);
+    const bedroom = trafficAreaAllows(james, state.bedroomStealth.config.inspection.girls.julia.position);
+    Object.assign(james, state.bedroomStealth.config.watch.waypoints[0].position);
+    return { entering, bedroom, backToSofa: trafficAreaAllows(james, sofaRoom) };
+  })()`);
+  assert.deepEqual(result, { entering: true, bedroom: false, backToSofa: false });
+}
+
 // Keep the real accepted corridor and both actors' real tasks. Audit the
 // swept bodies as well as frame endpoints while shared right-of-way runs.
 for (const fps of [30, 60, 120]) {

@@ -94,6 +94,7 @@ function pollRoamRoute(girl, encounter, context) {
   } else if (request.kind === 'seat') {
     const candidate = request.candidate;
     girl.seat = { furnitureId: candidate.furnitureId, point: { ...candidate.point },
+      facing: candidate.facing ?? normalise({ x: request.goal.x - candidate.point.x, y: request.goal.y - candidate.point.y }),
       approach: { ...request.goal }, approaches: candidate.approaches.map(point => ({ ...point })),
       elapsed: 0, remaining: GIRLS_PROTOTYPE.furnitureSitMin + randomUnit(encounter)
         * (GIRLS_PROTOTYPE.furnitureSitMax - GIRLS_PROTOTYPE.furnitureSitMin) };
@@ -157,12 +158,18 @@ export function advanceFurnitureSit(girl, encounter, dt, context) {
   }
   girl.x = next.x;
   girl.y = next.y;
-  girl.facing = normalise({ x: target.x - from.x, y: target.y - from.y });
+  const travel = Math.atan2(target.y - from.y, target.x - from.x);
+  const outward = seat.facing ?? normalise({ x: seat.approach.x - seat.point.x, y: seat.approach.y - seat.point.y });
+  const toSeat = Math.atan2(outward.y, outward.x) - travel;
+  const turn = Math.atan2(Math.sin(toSeat), Math.cos(toSeat));
+  const heading = travel + turn * (climbingOn ? eased : 1 - eased);
+  girl.facing = { x: Math.cos(heading), y: Math.sin(heading) };
   girl.waitingForRoute = false;
   girl.blockedById = null;
   if (fraction < 1) return;
   if (climbingOn) {
     girl.mode = 'seated-on-furniture';
+    girl.facing = { ...outward };
     girl.speech = 'Comfy.';
     girl.speechRemaining = 1.2;
   } else {

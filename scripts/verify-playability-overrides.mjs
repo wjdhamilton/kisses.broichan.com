@@ -64,7 +64,8 @@ near(kitchenNorthReturn.y+kitchenNorthReturn.height,island.y,'The return meets t
 near(diningKitchenGap.width/u,76,'The passage spans the 76 cm east–west return.');
 near(diningKitchenGap.y+diningKitchenGap.height,kitchenNorthReturn.y,'The return keeps the clear north opening.');
 const appliedF52=DEFAULT_LEVEL_DATA.layers.furniture.find(item=>item.planId==='F52').ellipse;
-near(appliedF52.x-appliedF52.radiusX-(kitchenNorthReturn.x+kitchenNorthReturn.width),u,'F52 clears the end of the new return by 1 cm.');
+const f52Clearance=appliedF52.x-appliedF52.radiusX-(kitchenNorthReturn.x+kitchenNorthReturn.width);
+assert.ok(f52Clearance>=u,'F52 must clear the end of the kitchen return by at least 1 cm.');
 near(island.x,kitchenDivider.x+kitchenDivider.width,'F50 joins the west partition.');
 near(island.y,kitchenDivider.y+9,'F50 retains the old greybox offset from the partition head.');
 near(kitchenSink.x,kitchenDivider.x+kitchenDivider.width,'F51 starts at the west partition.');

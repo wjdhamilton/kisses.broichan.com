@@ -25,13 +25,13 @@ import {
   GIRLS_PROTOTYPE, GIRL_FUTURE_TRAITS, normalise, distance, girlById,
   canGirlStand, canGirlTraverse, startRoute, plannedRoute, isRoutePending,
   waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation, ROUTE_PENDING,
-} from './girls-behaviour-core.js?v=9-stilton-followups';
+} from './girls-behaviour-core.js?v=10-shared-cooldown';
 import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=15-lego-side-push';
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
-} from './girls-roaming.js?v=15-stilton-followups';
-import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=12-chase-jump';
+} from './girls-roaming.js?v=16-seat-facing';
+import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=13-chase-voices';
 
 // Keep the established encounter API for the game, renderer and verification
 // scripts. Behaviour modules share helpers without importing this facade.
@@ -59,13 +59,13 @@ export function gasVisibleDistance(origin, direction, solids = []) {
 export function createGirlsEncounter(config) {
   return {
     config,
+    bedroomHoldRemaining: 0,
     girls: config.girls.map(girl => ({
       ...girl,
       x: girl.spawn.x,
       y: girl.spawn.y,
       radius: GIRLS_PROTOTYPE.girlRadius,
-      cuddleReleaseGrace: girl.cuddleReleaseGrace
-        ?? GIRLS_PROTOTYPE.cuddleReleaseGraceByGirl[girl.id] ?? GIRLS_PROTOTYPE.cuddleReleaseGrace,
+      stride: ['elizabeth', 'lucy'].includes(girl.id) ? { x: girl.spawn.x, y: girl.spawn.y, phase: 0, strength: 0 } : null,
       mode: girl.initialMode ?? 'playing',
       facing: girl.facing ? normalise(girl.facing) : { x: 1, y: 0 },
       speech: 'Playing with Lego…',
@@ -157,7 +157,7 @@ export function legoRemaining(encounter) {
 }
 
 export function requestGirlsLego(encounter) {
-  if (!encounter || encounter.legoStage !== 'packed') return false;
+  if (!encounter || encounter.legoStage !== 'packed' || encounter.bedroomHoldRemaining > 0) return false;
   for (const girl of encounter.girls) {
     stopGirlCuddleChase(girl, encounter);
     girl.routeReplanRemaining = 0;
@@ -621,11 +621,9 @@ export function emitFart(encounter, {
     girl.id === encounter.cuddledBy
       || gasTouchesGirl(origin, facing, girl, girlFartOccluders(girl, encounter, solids)));
   const reactions = { elizabeth: 'That’s disgusting!', julia: 'Urgh!', lucy: 'Broichan!' };
+  // A pre-emptive hit refreshes the same shared cooldown as escaping a cuddle.
+  if (affected.length) encounter.cuddleReleaseRemaining = GIRLS_PROTOTYPE.cuddleReleaseGrace;
   for (const girl of affected) {
-    // A pre-emptive hit starts the same shared grace as escaping her cuddle.
-    // If several girls are reached, keep the longest applicable protection.
-    encounter.cuddleReleaseRemaining = Math.max(encounter.cuddleReleaseRemaining,
-      girl.cuddleReleaseGrace ?? GIRLS_PROTOTYPE.cuddleReleaseGrace);
     const message = reactions[girl.id] ?? 'Disgusting!';
     if (protectedFartActivity(girl, encounter)) {
       girl.pendingFartReaction = { message };
@@ -960,8 +958,33 @@ function advanceGirlRoute(girl, encounter, dt, context) {
   return budget / speed;
 }
 
+function updateStride(girl, dt) {
+  const stride = girl.stride;
+  const distance = Math.hypot(girl.x - stride.x, girl.y - stride.y);
+  stride.x = girl.x;
+  stride.y = girl.y;
+  if (dt <= 0) return;
+  // A spawn or furniture correction can move her farther than a sprint.
+  const speed = distance <= GIRLS_PROTOTYPE.fartFleeSpeed * dt + 0.001 ? distance / dt : 0;
+  // Longer steps at a sprint keep individual footfalls visible.
+  stride.phase = (stride.phase + Math.min(speed / 10, 12) * dt) % (2 * Math.PI);
+  const strength = Math.min(1, speed / (2 * GIRLS_PROTOTYPE.girlSpeed));
+  stride.strength += (strength - stride.strength) * (1 - Math.exp(-15 * dt));
+  if (strength === 0 && stride.strength < 0.01) stride.strength = 0;
+}
+
 export function updateGirls(encounter, dt, context = {}) {
   if (!encounter) return;
+  if (encounter.bedroomHoldRemaining > 0) {
+    const remaining = encounter.bedroomHoldRemaining - dt;
+    encounter.bedroomHoldRemaining = remaining > 1e-8 ? remaining : 0;
+    if (encounter.bedroomHoldRemaining > 0) return;
+    for (const girl of encounter.girls) {
+      // Leave from the actual spawn, which may have shifted to clear furniture.
+      startRoute(girl, 'returning-to-play', encounter.config.returnRoutes[girl.id].slice(1));
+    }
+    dt = Math.max(0, -remaining);
+  }
   encounter.catChallenge = context.catChallenge ?? null;
   const cuddleCooldown = encounter.cuddleReleaseRemaining - dt;
   encounter.cuddleReleaseRemaining = cuddleCooldown < 1e-8 ? 0 : cuddleCooldown;
@@ -979,7 +1002,7 @@ export function updateGirls(encounter, dt, context = {}) {
       encounter.cuddleDuration = null;
       encounter.cuddleResumeMode = null;
       encounter.cuddleReleasedCount += 1;
-      encounter.cuddleReleaseRemaining = girl?.cuddleReleaseGrace ?? GIRLS_PROTOTYPE.cuddleReleaseGrace;
+      encounter.cuddleReleaseRemaining = GIRLS_PROTOTYPE.cuddleReleaseGrace;
       context.onCuddleReleased?.(girl);
     }
   }
@@ -1068,6 +1091,7 @@ export function updateGirls(encounter, dt, context = {}) {
     }
     if (girl.catTask?.targetCatId) syncCarriedCat(context.cats, girl.catTask.targetCatId, girl);
     if (girl.carriedToRoomCatId) syncCarriedCat(context.cats, girl.carriedToRoomCatId, girl);
+    if (girl.stride) updateStride(girl, dt);
   }
   if (encounter.lucyCall) {
     const call = encounter.lucyCall;

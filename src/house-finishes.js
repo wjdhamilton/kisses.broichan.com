@@ -40,7 +40,7 @@ const ITEMS = {
   'library-south-shelving': SHELF,
   'reading-keyboard': { tone: '#343635', detail: 'keys', edge: '#212827' },
   'reading-stool': { tone: '#414541', detail: 'upholstered' },
-  'reading-chair': RED_SEAT,
+  'reading-chair': { ...RED_SEAT, turn: 2 }, // Back against the library corner.
   stairs: { tone: '#b28d62', texture: 'grain', edge: '#65513c' },
   'master-bed': { tone: '#54514f', texture: 'cloth', detail: 'bed', bedding: '#cec3b1', pillow: '#e2d9c8', turn: 2 },
   'master-bedside-west': WALNUT,
@@ -73,6 +73,22 @@ function finishFor(item) {
   if (item.id.startsWith('dining-chair-')) return DINING_CHAIR;
   if (item.id.startsWith('kitchen-stool-')) return KITCHEN_STOOL;
   return ITEMS[item.id];
+}
+
+// In the upholstery drawing the backrest is at the top before its local turn.
+// Beds have no single sitting direction; a sitter faces her clear floor access.
+export function localSeatFront(item) {
+  const finish = finishFor(item);
+  if (finish?.detail === 'seat') {
+    const angle = (finish.turn ?? 0) * Math.PI / 2;
+    return { x: -Math.sin(angle), y: Math.cos(angle) };
+  }
+  if (finish?.detail === 'diningSeat') {
+    const side = item.id.split('-')[2];
+    return { x: Number(side === 'west') - Number(side === 'east'),
+      y: Number(side === 'north') - Number(side === 'south') };
+  }
+  return null;
 }
 
 const PIXEL_SCALE = 4;

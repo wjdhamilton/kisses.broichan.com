@@ -1,6 +1,7 @@
 // Story and provisional tuning data. Replacing the prop or its joke requires no
 // changes to carrying, ownership, navigation, sight or Grandmaster Pa's hoover machinery.
 import { detectionAt, isInRestrictedRegion } from './restricted-wing.js?v=6-desk-returns';
+import { personLookDirection } from './head-turn.js?v=1';
 
 export function bedroomStealthConfig(level) {
   const objectRoom = level.layers.architecture.floorZones.find(zone => zone.id === 'elizabeth-bedroom').rect;
@@ -36,26 +37,28 @@ export function bedroomStealthConfig(level) {
     },
     destination: { id: 'pa-retrieval', actorId: 'pa', offset: { x: 0, y: 0 },
       label: 'Grandmaster Pa', shortLabel: 'GRANDMASTER PA', accepts: ['vacuum'], radius: 46 },
-    introduction: { panSeconds: 0.65, holdSeconds: 2.2,
+    introduction: { prePanSeconds: 5, panSeconds: 1.1, holdSeconds: 5,
       title: 'THE DYSON • ELIZABETH’S BEDROOM',
-      instruction: 'Press C to hide Broichan under highlighted furniture. Use WASD to crawl in and out.',
+      instruction: 'Walk into a highlighted opening to crawl under furniture and hide.',
     },
     regionId: region.id,
     forcedReturn: region.forcedReturn,
     watch: {
       kind: 'household', seed: 17,
-      speed: 125, blockedRetrySeconds: 2.5, interventionReach: 48, postClearance: 36,
+      speed: 125, dwellSeconds: 1.2, repositionAfterSeconds: 1.65, blockedRetrySeconds: 1.4,
+      interventionReach: 48, postClearance: 36,
+      interventionExit: { x: reading.x + 98, y: reading.y + 52 },
       sight: { range: 480, fieldOfViewRadians: 1.75 },
       sightDisplay: { fill: 'rgba(255, 210, 85, 0.24)', edge: 'rgba(255, 225, 140, 0.85)' },
       waypoints: [
-        { id: 'lower-corridor', activity: 'CHECKING HALL LIGHT', position: { x: corridorX, y: door.y + door.height + 42 }, facing: { x: 0, y: -1 }, dwellSeconds: 2.4 },
-        { id: 'sheet-music', activity: 'SORTING SHEET MUSIC', position: { x: reading.x + 52, y: reading.y + 157 }, facing: { x: -1, y: 0 }, dwellSeconds: 4 },
-        { id: 'library-books', activity: 'STRAIGHTENING BOOKS', position: { x: reading.x + 235, y: reading.y + reading.height - 65 }, facing: { x: 0, y: 1 }, dwellSeconds: 4.5 },
-        { id: 'julia-door', activity: 'CHECKING DOOR LATCH', position: { x: corridorX, y: juliaDoor.y + juliaDoor.height / 2 }, facing: { x: 1, y: 0 }, dwellSeconds: 2.5 },
-        { id: 'elizabeth-door', activity: 'CHECKING DOOR LATCH', position: { x: corridorX, y: elizabethDoor.y + elizabethDoor.height / 2 }, facing: { x: 1, y: 0 }, dwellSeconds: 2.5 },
+        { id: 'lower-corridor', activity: 'CHECKING HALL LIGHT', position: { x: corridorX, y: door.y + door.height + 42 }, facing: { x: 0, y: -1 } },
+        { id: 'sheet-music', activity: 'SORTING SHEET MUSIC', position: { x: reading.x + 52, y: reading.y + 157 }, facing: { x: -1, y: 0 } },
+        { id: 'library-books', activity: 'STRAIGHTENING BOOKS', position: { x: reading.x + 235, y: reading.y + reading.height - 65 }, facing: { x: 0, y: 1 } },
+        { id: 'julia-door', activity: 'CHECKING DOOR LATCH', position: { x: corridorX, y: juliaDoor.y + juliaDoor.height / 2 }, facing: { x: 1, y: 0 } },
+        { id: 'elizabeth-door', activity: 'CHECKING DOOR LATCH', position: { x: corridorX, y: elizabethDoor.y + elizabethDoor.height / 2 }, facing: { x: 1, y: 0 } },
       ].map(task => ({ ...task, area: ['sheet-music', 'library-books'].includes(task.id) ? reading : corridor })),
-      girlCall: { sight: { range: 260, fieldOfViewRadians: 1.9 }, warningSeconds: 3,
-        cooldownSeconds: 8, quietSeconds: 4, searchSeconds: 3, blockedSeconds: 6,
+      girlCall: { sight: { range: 260, fieldOfViewRadians: 1.9 }, warningSeconds: 1.6,
+        cooldownSeconds: 8, quietSeconds: 4, searchSeconds: 1.2, blockedSeconds: 1.6,
         call: 'Dad! Broichan’s in the bedrooms!', answer: 'Coming! Broichan, what are you up to?' },
       dialogue: {
         start: "I'll sort those books and the music, then check the doors.",
@@ -70,9 +73,8 @@ export function bedroomStealthConfig(level) {
       delivered: 'That’s the Dyson! Now I can finish the rug and hoover.',
       title: 'Fetch Grandmaster Pa’s Dyson',
       showLocation: 'Show Dyson',
-      hidePrompt: 'C • HIDE HERE',
       inspectionCue: 'Catch Grandmaster Pa’s eye with B to begin the retrieval inspection. Master has jobs in the reading room and back corridor. The girls may call him if they see Broichan.',
-      cue: 'The Dyson is in Elizabeth’s bedroom. Avoid Master’s yellow sight cone. Press C at highlighted furniture to hide, then use WASD to crawl in and out.',
+      cue: 'The Dyson is in Elizabeth’s bedroom. Avoid Master’s yellow sight cone. Walk into a highlighted opening to crawl under furniture and hide.',
       carrying: 'Take the Dyson back to Grandmaster Pa. Keep out of Master’s gaze; Q drops it on clear floor.',
       recover: 'Sneak back to where the Dyson was dropped, pick it up again and bring it to Grandmaster Pa. Avoid Master’s yellow sight cone.',
       caughtWithItem: 'Master spotted Broichan! He drops what was in his mouth and runs back through the doorway. Sneak back for it.',
@@ -111,7 +113,8 @@ export function bedroomGirlSighting(girls, player, region, solids, sight, hidden
     if ((cooldowns[girl.id] ?? 0) > 0 || girl.mode === 'carried') continue;
     const watcher = { id: girl.id, regionId: region.id, sight };
     const occluders = girl.seat ? solids.filter(solid => solid.id !== girl.seat.furnitureId) : solids;
-    if (visiblePoints.some(point => detectionAt(point, region, [watcher], { [girl.id]: { position: girl, facing: girl.facing } }, occluders))) return girl;
+    const poses = { [girl.id]: { position: girl, facing: personLookDirection(girl) } };
+    if (visiblePoints.some(point => detectionAt(point, region, [watcher], poses, occluders))) return girl;
   }
   return null;
 }
@@ -135,7 +138,7 @@ export function bedroomMissionText(mission, player) {
   const dialogue = mission.config.dialogue;
   return { title: mission.phase === 'delivered' ? dialogue.completeTitle : dialogue.title,
     hint: player.forcedReturn?.returnData.watcherId === 'james' ? dialogue.returning
-      : mission.girlAlert?.warningRemaining > 0 ? `${mission.girlAlert.girlLabel} called Master! Hide now · ${Math.ceil(mission.girlAlert.warningRemaining)}s · C under highlighted furniture.`
+      : mission.girlAlert?.warningRemaining > 0 ? `${mission.girlAlert.girlLabel} called Master! Hide now · ${Math.ceil(mission.girlAlert.warningRemaining)}s · Move into a highlighted opening.`
       : mission.girlAlert ? 'Master is coming to where Broichan was seen. Keep hidden or slip out of his sight.'
       : mission.phase === 'delivered' ? dialogue.complete
         : player.carryingId === mission.config.item.id ? dialogue.carrying

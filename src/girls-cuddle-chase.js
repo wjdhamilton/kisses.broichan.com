@@ -162,10 +162,10 @@ export function updateGirlCuddleChase(girl, encounter, dt, context) {
   startRoute(girl, 'chasing-cuddle', route);
   girl.routeReplanRemaining = tuning.replanSeconds;
   if (!firstPursuitRoute) return;
-  if (girl.id === 'julia') {
+  if (context.onGirlChaseStarted) {
     girl.speech = '';
     girl.speechRemaining = 0;
-    context.onJuliaChaseStarted?.();
+    context.onGirlChaseStarted(girl.id);
   } else {
     girl.speech = tuning.dialogue;
     girl.speechRemaining = 1.5;

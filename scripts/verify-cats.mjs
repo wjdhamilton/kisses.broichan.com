@@ -29,6 +29,7 @@ import {
 } from '../src/cats-scenario.js';
 import { catVisualSignature, drawCat, drawCats } from '../src/cat-renderer.js';
 import { broichanAnchors } from '../src/broichan-renderer.js';
+import { MAX_HEAD_TURN } from '../src/head-turn.js';
 import { catOccludingFurniture, furnitureVisualLayer } from '../src/cat-occlusion.js';
 import {
   beginLucyCall,
@@ -771,6 +772,17 @@ const waryNose = broichanAnchors({ ...passingDog,
 }, { kind: 'idle' }).noseDirection;
 assert.ok(waryNose.y > forwardNose.y + 0.5,
   'Broichan’s drawn head must turn toward a nearby cat without changing his movement facing.');
+for (let heading = 0; heading < 8; heading++) {
+  const angle = heading * Math.PI / 4;
+  const facing = { x: Math.cos(angle), y: Math.sin(angle) };
+  for (const side of [-1, 1]) {
+    const behind = angle + side * 3 * Math.PI / 4;
+    const catGlance = { x: 50 * Math.cos(behind), y: 50 * Math.sin(behind), strength: 1 };
+    const { bodyDirection: body, noseDirection: nose } = broichanAnchors({ ...passingDog, facing, catGlance }, { kind: 'idle' });
+    const turn = Math.atan2(body.x * nose.y - body.y * nose.x, body.x * nose.x + body.y * nose.y);
+    assert.ok(Math.abs(turn - side * MAX_HEAD_TURN) < 1e-8, 'Looking back at a cat stops at the neck limit on either side.');
+  }
+}
 
 const momoStart = activeCatFurnitureSpot(placeCats(createCatSystem(normalCatsConfig), [])
   .cats.find(cat => cat.id === CAT_CHARACTERS.momo.id));

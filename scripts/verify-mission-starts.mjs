@@ -14,7 +14,7 @@ for (const fps of [30, 60, 120]) {
     const h = await gameHarness(`?stage=${stage}`);
     assert.equal(h.run('state.status'), 'playing');
     assert.equal(h.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
-    assert.equal(h.run('state.tolerance'), 100);
+    assert.equal(h.run('state.family.visitorElapsed'), 0);
     assert.equal(h.run('state.family.visitorElapsed'), 0);
     assert.equal(h.run('state.player.carryingId'), null);
     assert.equal(h.run('state.girls.girls.length'), 3);

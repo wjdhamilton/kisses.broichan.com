@@ -1,3 +1,4 @@
+import { createRouteSearch } from './navigation-search.js?v=3-route-admission';
 import { isSightBlocked } from "./visibility.js?v=1";
 export { isSightBlocked } from "./visibility.js?v=1";
 
@@ -105,135 +106,17 @@ export function isPlayerControlLocked(player) {
   return Boolean(player.forcedReturn);
 }
 
-function routeKey(column, row) {
-  return `${column},${row}`;
-}
-
-function routeCoordinates(key) {
-  return key.split(",").map(Number);
-}
-
-function pushRouteHeap(heap, entry) {
-  heap.push(entry);
-  let index = heap.length - 1;
-  while (index > 0) {
-    const parent = Math.floor((index - 1) / 2);
-    if (heap[parent].priority <= entry.priority) break;
-    heap[index] = heap[parent];
-    index = parent;
-  }
-  heap[index] = entry;
-}
-
-function popRouteHeap(heap) {
-  const first = heap[0];
-  const last = heap.pop();
-  if (heap.length === 0) return first;
-  let index = 0;
-  while (index * 2 + 1 < heap.length) {
-    let child = index * 2 + 1;
-    if (child + 1 < heap.length && heap[child + 1].priority < heap[child].priority) child += 1;
-    if (heap[child].priority >= last.priority) break;
-    heap[index] = heap[child];
-    index = child;
-  }
-  heap[index] = last;
-  return first;
-}
-
-// The forced return is still physical movement, but this small grid planner
-// chooses a valid route from wherever Broichan was spotted. Its bounds/cell
-// size are structured return data; walkability comes from existing collision.
+// Layout probes need an immediate answer. Live actors advance this same A*
+// search through the frame-budgeted navigation queue.
 export function findForcedReturnRoute({ start, returnData, isWalkable, canTraverse }) {
-  const navigation = returnData.navigation;
-  if (!navigation) return returnData.route;
-  const { bounds, cellSize } = navigation;
-  const columns = Math.floor(bounds.width / cellSize);
-  const rows = Math.floor(bounds.height / cellSize);
-  const pointFor = (column, row) => ({
-    x: bounds.x + (column + 0.5) * cellSize,
-    y: bounds.y + (row + 0.5) * cellSize,
+  if (!returnData.navigation) return returnData.route;
+  const { bounds, cellSize } = returnData.navigation;
+  const search = createRouteSearch({
+    start, target: returnData.safeReturnPoint, bounds, cellSize, isWalkable, canTraverse,
   });
-  // `movePlayer` resolves X then Y. Joining an arbitrary player position to
-  // the grid therefore uses the same axis-by-axis path instead of a diagonal
-  // that only looks clear to a ray/segment test.
-  const axisConnector = (from, to) => {
-    if (Math.abs(from.x - to.x) < 0.001 && Math.abs(from.y - to.y) < 0.001) return [];
-    if (Math.abs(from.x - to.x) < 0.001 || Math.abs(from.y - to.y) < 0.001) {
-      return canTraverse(from, to) ? [to] : null;
-    }
-    const xThenY = { x: to.x, y: from.y };
-    if (isWalkable(xThenY) && canTraverse(from, xThenY) && canTraverse(xThenY, to)) return [xThenY, to];
-    const yThenX = { x: from.x, y: to.y };
-    if (isWalkable(yThenX) && canTraverse(from, yThenX) && canTraverse(yThenX, to)) return [yThenX, to];
-    return null;
-  };
-  const nearestNode = (point, connectorFor) => {
-    const column = Math.max(0, Math.min(columns - 1, Math.round((point.x - bounds.x) / cellSize - 0.5)));
-    const row = Math.max(0, Math.min(rows - 1, Math.round((point.y - bounds.y) / cellSize - 0.5)));
-    // A dog can fit beside a bed/desk where the navigation grid has no centre
-    // in that narrow strip. Connect along the clear strip to a farther node
-    // rather than trapping a physically reachable return behind the desk.
-    for (let radius = 0; radius <= 32; radius += 1) {
-      for (let y = Math.max(0, row - radius); y <= Math.min(rows - 1, row + radius); y += 1) {
-        for (let x = Math.max(0, column - radius); x <= Math.min(columns - 1, column + radius); x += 1) {
-          if (Math.max(Math.abs(x - column), Math.abs(y - row)) !== radius) continue;
-          const candidate = pointFor(x, y);
-          const connector = isWalkable(candidate) ? connectorFor(candidate) : null;
-          if (connector) return { key: routeKey(x, y), connector };
-        }
-      }
-    }
-    return null;
-  };
-  const target = returnData.safeReturnPoint;
-  const startNode = nearestNode(start, (candidate) => axisConnector(start, candidate));
-  const targetNode = nearestNode(target, (candidate) => axisConnector(candidate, target));
-  if (!startNode || !targetNode) return null;
-  const { key: startKey } = startNode;
-  const { key: targetKey } = targetNode;
-
-  const costs = new Map([[startKey, 0]]);
-  const previous = new Map();
-  const open = [];
-  const heuristic = (key) => {
-    const [column, row] = routeCoordinates(key);
-    const [targetColumn, targetRow] = routeCoordinates(targetKey);
-    return (Math.abs(column - targetColumn) + Math.abs(row - targetRow)) * cellSize;
-  };
-  pushRouteHeap(open, { key: startKey, priority: heuristic(startKey) });
-  while (open.length > 0) {
-    const current = popRouteHeap(open);
-    const currentCost = costs.get(current.key);
-    if (current.priority > currentCost + heuristic(current.key) + 0.001) continue;
-    if (current.key === targetKey) {
-      const route = [];
-      let key = targetKey;
-      while (key !== startKey) {
-        const [column, row] = routeCoordinates(key);
-        route.push(pointFor(column, row));
-        key = previous.get(key);
-      }
-      route.reverse();
-      return [...startNode.connector, ...route, ...targetNode.connector];
-    }
-    const [column, row] = routeCoordinates(current.key);
-    const from = pointFor(column, row);
-    for (const [offsetX, offsetY] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nextColumn = column + offsetX;
-      const nextRow = row + offsetY;
-      if (nextColumn < 0 || nextColumn >= columns || nextRow < 0 || nextRow >= rows) continue;
-      const next = pointFor(nextColumn, nextRow);
-      if (!isWalkable(next) || !canTraverse(from, next)) continue;
-      const nextKey = routeKey(nextColumn, nextRow);
-      const nextCost = currentCost + cellSize;
-      if (nextCost >= (costs.get(nextKey) ?? Infinity)) continue;
-      costs.set(nextKey, nextCost);
-      previous.set(nextKey, current.key);
-      pushRouteHeap(open, { key: nextKey, priority: nextCost + heuristic(nextKey) });
-    }
-  }
-  return null;
+  let result = search.next();
+  while (!result.done) result = search.next();
+  return result.value;
 }
 
 // This chooses the next position along an authored route. The game still

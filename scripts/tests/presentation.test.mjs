@@ -46,14 +46,14 @@ function inputFixture() {
     choir: { stop: record('choir.stop') }, broichanCall: { stop: record('broichanCall.stop') },
   };
   for (const name of ['soundToggle', 'restartButton', 'dropButton', 'debugTimerToggle', 'woodFrictionInput',
-    'jamesToleranceSecondsInput', 'lornaEnabledInput', 'controlsToggle', 'controlsClose', 'infoToggle', 'missionHintButton']) {
+    'lornaEnabledInput', 'controlsToggle', 'controlsClose', 'infoToggle', 'missionHintButton']) {
     runtime[name] = element();
   }
   for (const name of ['beginPlayerJump', 'useDogAction', 'cancelDogActionPress',
     'performCharacterAction', 'beginMovementPress', 'resetGame', 'dropCarriedItem',
     'toggleInfoPanels', 'endMovementPress', 'cancelCharacterAction', 'setCameraZoom', 'clearMovementKeys',
     'cancelTapSteps', 'toggleCharacterSound', 'toggleDebugTimer', 'saveTuning', 'updateHud',
-    'setJamesToleranceSeconds', 'setLornaEnabled', 'requestMissionHint']) runtime[name] = record(name);
+    'setLornaEnabled', 'requestMissionHint']) runtime[name] = record(name);
   runtime.setControlsOpen = open => { calls.push(['setControlsOpen', open]); runtime.controlsPanel.hidden = !open; };
   const moveButton = element({ key: 'w' });
   runtime.document = { querySelectorAll: selector => {
@@ -208,19 +208,18 @@ for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
   assert.equal(runtime.tuning.woodFriction, 0.25);
   fixture.clear(); runtime.woodFrictionInput.value = 'not a number'; runtime.woodFrictionInput.fire('input');
   assert.equal(runtime.tuning.woodFriction, 0.25); assert.deepEqual(calls, []);
-  runtime.jamesToleranceSecondsInput.value = '45'; runtime.jamesToleranceSecondsInput.fire('change');
   runtime.lornaEnabledInput.checked = true; runtime.lornaEnabledInput.fire('change');
   for (const name of ['soundToggle', 'restartButton', 'dropButton', 'debugTimerToggle', 'controlsToggle',
     'controlsClose', 'infoToggle', 'missionHintButton']) runtime[name].fire('click');
   assert.deepEqual(calls.map(([name, ...args]) => [name, ...args.map(argument => argument?.type === 'click' ? 'click' : argument)]),
-    [['setJamesToleranceSeconds', 45], ['setLornaEnabled', true], ['toggleCharacterSound', 'click'],
+    [['setLornaEnabled', true], ['toggleCharacterSound', 'click'],
       ['resetGame', 'click'], ['dropCarriedItem', 'click'], ['toggleDebugTimer', 'click'],
       ['setControlsOpen', true], ['setControlsOpen', false], ['toggleInfoPanels', 'click'], ['requestMissionHint', 'click']]);
 }
 
 function hudState() {
-  return { status: 'playing', message: 'First state', originalItemCount: 5, tolerance: 42.2,
-    toleranceDrainRate: 1.5, cameraZoom: 1.25, debugTimerFrozen: false,
+  return { status: 'playing', message: 'First state', originalItemCount: 5,
+    cameraZoom: 1.25, debugTimerFrozen: false,
     player: { x: 12, y: 34, carryingId: 'book', action: null, impactRecovery: 0 },
     looseItems: [{ id: 'book', label: 'Book', state: 'carried' }, { id: 'mug', label: 'Mug', state: 'loose' },
       { id: 'shoe', label: 'Shoe', state: 'loose' }, { id: 'towel', label: 'Towel', state: 'stored' }],
@@ -238,7 +237,7 @@ function hudState() {
 function hudFixture() {
   let state = hudState(), editingFurniture = false, jamesEncounter = { label: 'First practice start' }, locked = false;
   const calls = { required: 0, completed: 0, remaining: 0, furniture: 0, locked: 0, icons: [], clears: [] };
-  const runtime = { scenario: 'james', jamesPressureMode: false, tuning: { lornaEnabled: true, woodFriction: 3.35 },
+  const runtime = { scenario: 'james', tuning: { lornaEnabled: true, woodFriction: 3.35 },
     actionButtons: ['bumtache', 'sweep', 'fart'].map(dogAction => element({ dogAction })),
     get state() { return state; }, get editingFurniture() { return editingFurniture; },
     get jamesEncounter() { return jamesEncounter; },
@@ -252,8 +251,8 @@ function hudFixture() {
     carriedIconContext: { clearRect: (...args) => calls.clears.push(args) },
   };
   for (const name of ['missionStrip', 'missionTitle', 'missionHint', 'missionHintButton', 'controlsPanel',
-    'characterReadout', 'familyReadout', 'girlsReadout', 'catsReadout', 'jamesReadout', 'toleranceValue',
-    'toleranceTitle', 'woodFrictionValue', 'woodFrictionInput', 'toleranceFill', 'toleranceNote', 'debugTimerToggle',
+    'characterReadout', 'familyReadout', 'girlsReadout', 'catsReadout', 'jamesReadout',
+    'woodFrictionValue', 'woodFrictionInput', 'debugTimerToggle',
     'progressValue', 'cameraZoomOutput', 'statusText', 'carriedIndicator', 'carriedName', 'dropButton']) runtime[name] = element();
   const hud = createGameHud(runtime);
   return { runtime, calls, hud, setState: next => { state = next; }, setEditing: next => { editingFurniture = next; },
@@ -265,7 +264,7 @@ function hudFixture() {
   const original = JSON.stringify(runtime.state);
   hud.updateHud();
   assert.equal(runtime.progressValue.textContent, '2 / 7');
-  assert.equal(runtime.toleranceValue.textContent, '43%'); assert.equal(runtime.toleranceFill.style.width, '42.2%');
+  assert.equal(runtime.debugTimerToggle.hidden, true);
   assert.equal(runtime.cameraZoomOutput.textContent, '125%'); assert.equal(runtime.statusText.textContent, 'First state');
   assert.equal(runtime.missionStrip.hidden, false); assert.equal(runtime.missionHint.textContent, 'Find Master');
   assert.equal(runtime.girlsReadout.dataset.droppedItemsRemaining, '3');
@@ -288,14 +287,14 @@ function hudFixture() {
     'The fart escape remains available while a girl holds Broichan.');
   runtime.state.girls.cuddledBy = null;
 
-  const next = { ...hudState(), status: 'playing', message: 'After reset', originalItemCount: 2, tolerance: 99,
+  const next = { ...hudState(), status: 'playing', message: 'After reset', originalItemCount: 2,
     cameraZoom: 2, debugTimerFrozen: true, girls: null, cats: null, livingRoomMission: null,
     furnitureRestoration: null, looseItems: [{ id: 'a', state: 'stored' }, { id: 'b', state: 'stored' }],
     player: { x: 90, y: 80, carryingId: null, action: null, impactRecovery: 0 },
     james: { mode: 'pondering', x: 70, y: 60, completedCount: 2, milestones: { stored: true } } };
   fixture.setState(next); fixture.setEncounter({ label: 'Replacement practice start' }); hud.updateHud();
   assert.equal(runtime.progressValue.textContent, '2 / 2'); assert.equal(runtime.statusText.textContent, 'After reset');
-  assert.equal(runtime.toleranceValue.textContent, '99%'); assert.equal(runtime.cameraZoomOutput.textContent, '200%');
+  assert.equal(runtime.cameraZoomOutput.textContent, '200%');
   assert.equal(runtime.girlsReadout.hidden, true); assert.equal(runtime.catsReadout.hidden, true);
   assert.equal(runtime.missionStrip.hidden, true); assert.equal(runtime.carriedName.textContent, '');
   assert.equal(runtime.carriedIndicator.dataset.itemId, undefined); assert.equal(runtime.carriedIndicator.classList.contains('is-empty'), true);
@@ -308,7 +307,9 @@ function hudFixture() {
   next.james = null; hud.updateJamesHud(); assert.equal(runtime.jamesReadout.hidden, true);
 
   next.family = createFamily({ pa: { spawn: { x: 77, y: 88 } } });
-  next.family.pa.arrived = true; next.family.pa.mode = 'seeking'; hud.updateFamilyHud();
+  next.family.pa.arrived = true; next.family.pa.mode = 'seeking'; hud.updateHud();
+  assert.equal(runtime.debugTimerToggle.hidden, false);
+  assert.match(runtime.debugTimerToggle.textContent, /resume guest countdown/);
   assert.equal(runtime.familyReadout.hidden, false); assert.equal(runtime.familyReadout.dataset.paMode, 'seeking');
   assert.deepEqual(JSON.parse(runtime.familyReadout.dataset.actorPositions), [{ id: 'pa', x: 77, y: 88 }]);
   fixture.setState({ ...next, family: null }); hud.updateFamilyHud(); assert.equal(runtime.familyReadout.hidden, true);

@@ -1,5 +1,6 @@
 import { locomotionPose, legChain, torsoMotion } from "./broichan-locomotion.js?v=12-startled-hop";
 import { TAIL_SEGMENT_WEIGHTS } from "./canine-tail-data.js?v=1";
+import { headTurnFrom } from './head-turn.js?v=1';
 
 // Canvas character rig. Coordinates are visual only: the player's collision
 // circle and movement facing remain owned by the game. `time` is in seconds.
@@ -49,21 +50,23 @@ export function bendBodyPoint(x, y, presentation) {
   };
 }
 
+function coatPointOnSpine(x, y, bend, presentation) {
+  const shoulder = ((x + 13) / 25) ** 2;
+  return bendBodyPoint(x - bend * 6 * shoulder, y - bend * 8 * shoulder, presentation);
+}
+
 // Sample the skin itself before bending. Warping Bézier control points instead
 // distorts their tangents and can put a cusp in an otherwise smooth body.
 export function bodyOutline(presentation, bend = 0) {
   return Array.from({ length: 256 }, (_, index) => {
     const angle = index * TAU / 256;
-    let x = -0.5 + 12.5 * Math.cos(angle);
+    const x = -0.5 + 12.5 * Math.cos(angle);
     // Narrow, lean shoulders taper into the neck; retain the tucked waist
     // and rounded haunches without changing spine length or joint anchors.
     const shoulderTaper = Math.exp(-(((x - 4) / 6) ** 2));
     const waist = Math.exp(-(((x + 5) / 3.5) ** 2));
-    let y = BODY_WIDTH_SCALE * (7.9 - 1.1 * shoulderTaper - 1.25 * waist) * Math.sin(angle);
-    const shoulder = ((x + 13) / 25) ** 2;
-    x -= bend * 6 * shoulder;
-    y -= bend * 8 * shoulder;
-    return bendBodyPoint(x, y, presentation);
+    const y = BODY_WIDTH_SCALE * (7.9 - 1.1 * shoulderTaper - 1.25 * waist) * Math.sin(angle);
+    return coatPointOnSpine(x, y, bend, presentation);
   });
 }
 
@@ -124,7 +127,7 @@ function rig(player, pose = {}, time = 0) {
   }
   if (pose.kind === 'idle' && player.catGlance?.strength > 0) {
     const catAngle = Math.atan2(player.catGlance.y - player.y, player.catGlance.x - player.x);
-    const waryTurn = clamp(angleDifference(facing, catAngle), -1.15, 1.15) * handedness;
+    const waryTurn = headTurnFrom(facing, catAngle) * handedness;
     head.angle = mix(head.angle, waryTurn, player.catGlance.strength);
   }
   // The neck reaches forward and down; short snuffles are head movements,
@@ -133,6 +136,15 @@ function rig(player, pose = {}, time = 0) {
   head.mouthOpen = attacking ? pose.mouthOpen : 0;
   head.tongue = anticipating ? 3.6 + Math.sin(time * 14) * 0.35 : 0;
   if (anticipating) { head.x += 2; head.angle += Math.sin(time*9)*0.035; }
+  // During a rear presentation the spine itself is curved. Measure the neck
+  // turn from the direction of the coat at the shoulders, in the rig's space.
+  let shoulders = 0;
+  if (bend || presentation) {
+    const back = coatPointOnSpine(10, 0, bend, presentation);
+    const front = coatPointOnSpine(11, 0, bend, presentation);
+    shoulders = Math.atan2(front.y - back.y, front.x - back.x);
+  }
+  head.angle = shoulders + headTurnFrom(shoulders, head.angle);
   head.y += handedness * Math.cos(facing) * noseDip;
   const rear = mix(-7, 0, sitAmount);
   const bum = {
@@ -664,10 +676,7 @@ export function drawBroichanBody(ctx, { player, pose = {}, time = 0 }) {
     for(const point of plane.slice(1))ctx.lineTo(point.x,point.y);
     ctx.closePath();ctx.fillStyle=colour;ctx.fill();
   }
-  const coatPoint=(u,v)=>{
-    const shoulder=((u+13)/25)**2;
-    return seatedPoint(bendBodyPoint(u-r.bend*6*shoulder,v*BODY_WIDTH_SCALE-r.bend*8*shoulder,p));
-  };
+  const coatPoint = (u, v) => seatedPoint(coatPointOnSpine(u, v * BODY_WIDTH_SCALE, r.bend, p));
   const coatPatch=(x,y,rx,ry,colour)=>{
     ctx.beginPath();
     for(let i=0;i<=64;i++) {

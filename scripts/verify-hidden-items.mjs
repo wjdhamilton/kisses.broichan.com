@@ -1,24 +1,12 @@
 import { LEVEL_DATA } from "../src/level-data.js";
 import { furnitureDepthRange, crawlSpeedAtDepth } from "../src/crawl-physics.js";
-import { entityCollider, circleTouchesSolid } from "../src/collision-geometry.js";
+import { layoutFixture } from './lib/layout-reachability.mjs';
 import { bedCrawlFits } from '../src/bedroom-desks.js';
 
 const { layers } = LEVEL_DATA;
 const playerRadius = layers.collisionGeometry.playerRadius;
-const entitiesById = new Map([...layers.fixedFixtures, ...layers.furniture].map((entity) => [entity.id, entity]));
-const solids = [
-  ...layers.collisionGeometry.structuralSolids.map((shape) => ({ type: "rect", ...shape })),
-  ...[...layers.collisionGeometry.closedFixtureIds, ...layers.collisionGeometry.furnitureSolidIds]
-    .map((id) => ({ id, ...entityCollider(entitiesById.get(id)) })),
-];
-const floors = [...layers.collisionGeometry.walkableRegions, ...layers.collisionGeometry.doorwayBridges.map((bridge) => bridge.rect)];
-function canStandAt(point, ignoredFurnitureId = null) {
-  return floors.some((floor) => (
-    point.x >= floor.x + playerRadius && point.x <= floor.x + floor.width - playerRadius &&
-    point.y >= floor.y + playerRadius && point.y <= floor.y + floor.height - playerRadius
-  )) && !solids.some((solid) => !(Array.isArray(ignoredFurnitureId) ? ignoredFurnitureId.includes(solid.id) : solid.id === ignoredFurnitureId)
-    && circleTouchesSolid(point.x, point.y, playerRadius, solid));
-}
+const { canStandAt } = layoutFixture(layers);
+
 const hiddenItems = layers.looseObjects.filter((item) => item.initialState === "hidden");
 if (hiddenItems.length !== 1) {
   throw new Error(`Hidden-item greybox requires exactly one concealed item; found ${hiddenItems.length}.`);
@@ -71,7 +59,7 @@ function canCrawlAt(point, crawlZone) {
   if (crawlZone.partialBedCrawl) return bedCrawlFits(crawlZone, point, playerRadius) && canStandAt(point, crawlZone.ignoredSolidIds);
   const insideAccess = containsPoint(crawlZone.traversalRect, point) ||
     (crawlZone.entryRegion && containsPoint(crawlZone.entryRegion, point));
-  return insideAccess && canStandAt(point, crawlZone.furnitureId);
+  return insideAccess && canStandAt(point, [crawlZone.furnitureId]);
 }
 function assertCrawlSegment(crawlZone, from, to) {
   const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y)));

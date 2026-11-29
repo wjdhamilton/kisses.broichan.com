@@ -13,8 +13,10 @@ const protectedModes = new Set(['seated-on-furniture', 'climbing-onto-seat', 'cl
   'couch-flipping', 'couch-sitting', 'couch-standing-up', 'cuddling', 'playing', 'tidying',
   'cooking', 'being-collected', 'carried', 'cuddling-in-room', 'waiting-lucy',
   'household-task', 'watching-bedroom-wing', 'lounging', 'getting-up']);
-const bayCandidates = [48, 72, 96, 144, 192, 240].flatMap(back =>
+const bayOffsets = [48, 72, 96, 144, 192, 240].flatMap(back =>
   [-32, 32, -48, 48, -64, 64, -24, 24, 0].map(side => ({ back, side })));
+const bayHeadings = ['radial', 'horizontal', 'vertical'];
+const baySearchLimit = bayOffsets.length * bayHeadings.length;
 
 export function createTrafficCoordinator({
   getId = actor => actor.id, waitSeconds = 0.45, leaseSeconds = 8,
@@ -153,13 +155,25 @@ export function createTrafficCoordinator({
   }
 
   function chooseBay(lease, loser, member, prospectiveWinner = null) {
-    if (member.candidateIndex >= bayCandidates.length || !movable(loser)) return;
+    if (member.candidateIndex >= baySearchLimit || !movable(loser)) return;
     const winner = prospectiveWinner ?? records.get(lease.winnerId);
     if (!winner) return;
-    const away = direction(winner.actor, member.origin);
+    const radial = direction(winner.actor, member.origin);
+    const headingIndex = Math.floor(member.candidateIndex / bayOffsets.length);
+    const heading = bayHeadings[headingIndex];
+    const candidate = bayOffsets[member.candidateIndex++ % bayOffsets.length];
+    // Two bodies meeting off-centre in a corridor can face each other at an
+    // angle to the walls. Try retreating along its axes if radial bays fail.
+    let away = radial;
+    if (heading !== 'radial') {
+      if (Math.abs(radial.x) < 0.000001 || Math.abs(radial.y) < 0.000001) {
+        member.candidateIndex = baySearchLimit; // the only retreating axis was already tested
+        return;
+      }
+      away = heading === 'horizontal' ? { x: Math.sign(radial.x), y: 0 } : { x: 0, y: Math.sign(radial.y) };
+    }
     if (Math.hypot(away.x, away.y) < 0.5) return;
     const side = { x: -away.y, y: away.x };
-    const candidate = bayCandidates[member.candidateIndex++];
     const bay = { x: member.origin.x + away.x * candidate.back + side.x * candidate.side,
       y: member.origin.y + away.y * candidate.back + side.y * candidate.side };
     const reserved = [...leases.values()].flatMap(other => [...other.members.entries()]
@@ -204,7 +218,7 @@ export function createTrafficCoordinator({
     for (const lease of leases.values()) {
       const losers = [...lease.members.entries()].filter(([id]) => id !== lease.winnerId);
       for (const [id, member] of losers) {
-        if (!member.point && member.candidateIndex >= bayCandidates.length) {
+        if (!member.point && member.candidateIndex >= baySearchLimit) {
           const positions = [...lease.members.keys()].filter(other => other !== id)
             .map(other => [other, point(records.get(other).actor)]);
           if (!member.failedPositions) member.failedPositions = positions;
@@ -215,7 +229,7 @@ export function createTrafficCoordinator({
             member.candidateIndex = 0; member.failedPositions = null;
           }
         }
-        if (!member.point && member.candidateIndex < bayCandidates.length) {
+        if (!member.point && member.candidateIndex < baySearchLimit) {
           work.push({ lease, member, loser: records.get(id) });
         }
       }
@@ -224,12 +238,12 @@ export function createTrafficCoordinator({
       // has an actual safe retreat. Failed searches never flip both walkers.
       const originalWinner = records.get(lease.winnerId);
       if (lease.reverseTried || !movable(originalWinner) || !losers.length
-        || !losers.every(([, member]) => !member.point && member.candidateIndex >= bayCandidates.length)) continue;
+        || !losers.every(([, member]) => !member.point && member.candidateIndex >= baySearchLimit)) continue;
       const nextWinner = losers.map(([id]) => records.get(id)).filter(active)
         .sort((a, b) => rank(b) - rank(a) || String(a.id).localeCompare(String(b.id)))[0];
       if (!nextWinner) continue;
       const member = lease.members.get(originalWinner.id);
-      if (member.candidateIndex >= bayCandidates.length) { lease.reverseTried = true; continue; }
+      if (member.candidateIndex >= baySearchLimit) { lease.reverseTried = true; continue; }
       work.push({ lease, member, loser: originalWinner, prospectiveWinner: nextWinner });
     }
     return work;
@@ -311,7 +325,7 @@ export function createTrafficCoordinator({
     const waiting = pendingBayWork();
     for (let work = 0; work < maxCandidates && waiting.length; work += 1) {
       const entry = waiting[bayCursor++ % waiting.length];
-      if (!entry.loser || entry.member.point || entry.member.candidateIndex >= bayCandidates.length) continue;
+      if (!entry.loser || entry.member.point || entry.member.candidateIndex >= baySearchLimit) continue;
       candidatesChecked += 1;
       chooseBay(entry.lease, entry.loser, entry.member, entry.prospectiveWinner);
       if (entry.prospectiveWinner && entry.member.point) {

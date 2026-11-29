@@ -243,7 +243,7 @@ function revealToLucy(game, fps, expectRecruitment = true) {
 
 const world = `({player:state.player,cats:state.cats,girls:state.girls,family:state.family,
   mission:state.livingRoomMission,challenge:state.catChallenge,camera:state.camera,
-  tolerance:state.tolerance,timeLeft:state.timeLeft,animationTime:state.animationTime})`;
+  animationTime:state.animationTime})`;
 
 for (const fps of [30, 60, 120]) {
   const game = await gameHarness('?stage=rug');

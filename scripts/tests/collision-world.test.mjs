@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { circleTouchesSolid, circleTouchesPreparedSolid, prepareCollider, entityCollider } from '../../src/collision-geometry.js';
+import { circleTouchesSolid, circleTouchesPreparedSolid, prepareCollider, entityCollider, sweptCircleTouchesSolid } from '../../src/collision-geometry.js';
 import { createCollisionWorld } from '../../src/collision-world.js';
 import { createRuntimeWorld } from '../../src/runtime-world.js';
 import { DEFAULT_LEVEL_DATA } from '../../src/furniture-defaults.js';
@@ -113,6 +113,26 @@ for (let query = 0; query < 1800; query += 1) {
 }
 for (const x of [NaN, Infinity, -Infinity, 1e100]) compare(x, 96, 12);
 for (const radius of [NaN, Infinity, -Infinity, 1e100]) compare(96, 96, radius);
+
+// Sweeps can cross a wall even when both endpoints are clear. Compare all
+// broad-phase candidates as well as the first hit, including ignored parts.
+const compareSweep = (from, to, radius, ignored = new Set()) => {
+  const hits = solids.filter(solid => sweptCircleTouchesSolid(from, to, radius, solid));
+  for (const world of worlds) {
+    const candidates = world.candidatesForSweep(from, to, radius);
+    assert.deepEqual(candidates.filter(solid => sweptCircleTouchesSolid(from, to, radius, solid)), hits);
+    assert.equal(world.sweepHitsSolid(from, to, radius, ignored), hits.some(solid => !ignored.has(solid.id)));
+    comparisons += 2;
+  }
+};
+for (const x of [0, 95, 96, 97, 192, 220]) for (const radius of [0, 1, 12]) {
+  compareSweep({ x, y: -180 }, { x, y: 192 }, radius, new Set(['duplicate']));
+  compareSweep({ x, y: 96 }, { x, y: 96 }, radius);
+}
+for (let query = 0; query < 500; query += 1) {
+  const point = () => ({ x: random() * 1500 - 750, y: random() * 900 - 450 });
+  compareSweep(point(), point(), radii[query % radii.length], new Set(['duplicate']));
+}
 assert.equal(circleTouchesSolid(10, 5, 1, { type: 'rect', x: 0, y: 0, width: 9, height: 10 }), false);
 assert.equal(circleTouchesSolid(adjacent(10, -1), 5, 1, { type: 'rect', x: 0, y: 0, width: 9, height: 10 }), true);
 assert.equal(circleTouchesSolid(10, 0, 1, { type: 'circle', x: 0, y: 0, radius: 9 }), false);
@@ -123,6 +143,8 @@ assert.equal(circleTouchesSolid(adjacent(10, -1), 0, 1, { type: 'circle', x: 0, 
 const mutable = { id: 'moving', type: 'rotated-rect', x: 0, y: 0, width: 20, height: 40, rotationDegrees: 37 };
 const movingSolids = [mutable];
 const world = createCollisionWorld(movingSolids);
+const oldLayout = world.snapshot;
+assert.equal(world.snapshot, oldLayout, 'Searches started on the same geometry reuse its prepared index.');
 const firstRevision = world.revision;
 assert.equal(world.syncSolids(movingSolids), false);
 assert.equal(world.revision, firstRevision);
@@ -137,12 +159,22 @@ assert.equal(circleTouchesPreparedSolid(530, 215, 12, snapshot), false, 'A prepa
 assert.ok(Object.isFrozen(snapshot));
 world.rebuild();
 assert.equal(world.revision, firstRevision + 1);
+assert.notEqual(world.snapshot, oldLayout);
+assert.equal(oldLayout.hitsSolid(10, 20, 1), true);
+assert.equal(oldLayout.sweepHitsSolid({ x: -30, y: 20 }, { x: 40, y: 20 }, 1), true);
+assert.equal(oldLayout.hitsSolid(530, 215, 1), false, 'An in-flight route retains the original layout after furniture moves.');
+assert.equal(world.snapshot.hitsSolid(10, 20, 1), false);
+assert.equal(world.snapshot.hitsSolid(530, 215, 1), true);
 assert.equal(world.hitsSolid(530, 215, 12), true, 'Explicit rebuild refreshes moved and rotated furniture.');
+const acrossBlocker = [{ x: 70, y: 100 }, { x: 130, y: 100 }, 1];
+assert.equal(world.sweepHitsSolid(...acrossBlocker), false);
 movingSolids.push({ id: 'blocker', type: 'circle', x: 100, y: 100, radius: 20 });
+assert.equal(world.sweepHitsSolid(...acrossBlocker), true);
 assert.equal(world.hitsSolid(100, 100, 12), true, 'Push invalidates an already populated candidate cache.');
 assert.equal(world.revision, firstRevision + 2);
 assert.equal(world.hitsSolid(100, 100, 12, new Set(['blocker'])), false);
 movingSolids.pop();
+assert.equal(world.sweepHitsSolid(...acrossBlocker), false);
 assert.equal(world.hitsSolid(100, 100, 12), false, 'Pop invalidates the prepared geometry and candidate cache.');
 const replacement = [{ id: 'new', type: 'rect', x: -200, y: -200, width: 20, height: 20 }];
 assert.equal(world.syncSolids(replacement), true, 'Array identity matters even when lengths match.');
@@ -206,6 +238,12 @@ for (let query = 0; query < 1200; query += 1) {
   const radius = [8, 12, 14, 17, 28, 64][query % 6];
   assert.equal(runtime.hitsSolid(runtime.geometry.solids, x, y, radius),
     originalSolids.some(solid => originalCircleTouchesSolid(x, y, radius, solid)), 'Real accepted-layout query matches the original full scan.');
+  const collision = runtime.syncSolids(runtime.geometry.solids);
+  assert.deepEqual(collision.touchingSolids(x, y, radius).map(solid => solid.id),
+    originalSolids.filter(solid => originalCircleTouchesSolid(x, y, radius, solid)).map(solid => solid.id));
+  const to = { x: x + 160 * random() - 80, y: y + 160 * random() - 80 };
+  assert.equal(collision.sweepHitsSolid({ x, y }, to, radius),
+    originalSolids.some(solid => sweptCircleTouchesSolid({ x, y }, to, radius, solid)));
 }
 const runtimeSolids = runtime.geometry.solids;
 runtime.navigationStaticCache.set('sentinel', true);

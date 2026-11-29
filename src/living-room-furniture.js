@@ -1,4 +1,5 @@
 import { entityCollider, circleTouchesSolid, worldVector } from './collision-geometry.js?v=2-prepared-colliders';
+import { createCollisionWorld } from './collision-world.js?v=2-indexed-sweeps';
 import { furnitureBounds, furnitureLocalPoint, furnitureOrigin, positionedFurniture } from './furniture-placements.js?v=115-character-fart';
 
 // These pieces have no crawl spaces. Cats avoid damaged pieces until Master
@@ -56,6 +57,7 @@ function clearPoint(point, radius, solids, isFloorClear) {
 function workPoints(home, mess, solids, isFloorClear) {
   const sweep = envelope(home, mess);
   const cx = sweep.x + sweep.width / 2, cy = sweep.y + sweep.height / 2;
+  const edgeOffset = WORK_CLEARANCE + 8;
   const candidates = [
     { x: cx, y: sweep.y - WORK_CLEARANCE },
     { x: sweep.x + sweep.width + WORK_CLEARANCE, y: cy },
@@ -65,6 +67,13 @@ function workPoints(home, mess, solids, isFloorClear) {
       x: cx + x * (sweep.width / 2 + WORK_CLEARANCE),
       y: cy + y * (sweep.height / 2 + WORK_CLEARANCE),
     }))),
+    // A neighbour can block the centre of an edge while leaving space at one end.
+    ...[0.2, 0.8].flatMap(fraction => [
+      { x: sweep.x + sweep.width * fraction, y: sweep.y - edgeOffset },
+      { x: sweep.x + sweep.width + edgeOffset, y: sweep.y + sweep.height * fraction },
+      { x: sweep.x + sweep.width * fraction, y: sweep.y + sweep.height + edgeOffset },
+      { x: sweep.x - edgeOffset, y: sweep.y + sweep.height * fraction },
+    ]),
   ];
   // Reserving the complete sweep also keeps the working helper out of the
   // restoration area, even when the job approach stops a few units short.
@@ -83,9 +92,11 @@ function preservesCirculation(home, mess, solids, isFloorClear) {
   const oldSolids = home.collides ? [...solids, entityCollider(home)] : solids;
   const newSolids = mess.collides ? [...solids, entityCollider(mess)] : solids;
   const map = obstacles => {
+    const collision = createCollisionWorld(obstacles);
+    const fits = ({ x, y }) => isFloorClear(x, y, WORK_RADIUS) && !collision.hitsSolid(x, y, WORK_RADIUS);
     const labels = new Int32Array((nx + 1) * (ny + 1)).fill(-1);
     for (let y = 0; y <= ny; y += 1) for (let x = 0; x <= nx; x += 1) {
-      if (!clearPoint(point(x, y), WORK_RADIUS, obstacles, isFloorClear)) labels[y * (nx + 1) + x] = -2;
+      if (!fits(point(x, y))) labels[y * (nx + 1) + x] = -2;
     }
     let group = 0;
     for (let i = 0; i < labels.length; i += 1) {
@@ -100,7 +111,7 @@ function preservesCirculation(home, mess, solids, isFloorClear) {
           // Midpoint checks keep a narrow diagonal corner from becoming an
           // apparent grid connection that the helper cannot actually cross.
           const p = point(x + dx / 2, y + dy / 2);
-          if (!clearPoint(p, WORK_RADIUS, obstacles, isFloorClear)) continue;
+          if (!fits(p)) continue;
           labels[next] = group; queue.push(next);
         }
       }

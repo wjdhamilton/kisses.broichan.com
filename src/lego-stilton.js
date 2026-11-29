@@ -1,12 +1,11 @@
 // Ordinary-play chapter. Presentation only observes these gameplay events.
-import { advanceStiltonFlight, browseStiltonHamper, createStiltonFlight, STILTON_FLIGHT } from './stilton-challenge.js?v=1-pipe-flight';
+import { advanceStiltonFlight, browseStiltonHamper, createStiltonFlight, STILTON_FLIGHT } from './stilton-challenge.js?v=2-stilton-levels';
 
 export const LEGO_STILTON_CONFIG = Object.freeze({
   hamper: Object.freeze({ x: 1510, y: 1580 }),
   searchRadius: 68, returnSeconds: 10, waitDistance: 60, fartRadius: 240, fogSeconds: 3.2,
   returnWalkSpeed: 215, returnRepathSeconds: 0.2, returnRoomMargin: 75, returnWaitMargin: 18,
   retchSeconds: 0.65, lickSeconds: 2.4, cleanupReach: 42,
-  scentRepathSeconds: 0.35, scentRepathDistance: 36,
 });
 
 export function createLegoChapter({ hamper = LEGO_STILTON_CONFIG.hamper } = {}) {
@@ -100,17 +99,17 @@ export function updateLegoChapter(chapter, dt, {
         event(chapter, 'lego-eat', 'complete'); phase(chapter, 'return', 'lego-move');
         onMessage(`Critical mass! Reach the Reading Room in ${config.returnSeconds} seconds. Broichan will walk up to the girls from there.`);
       } else {
-        chapter.flight = createStiltonFlight(swallowed, flight.wallHits);
-        onMessage('Gulp! Press up or down when you’re ready for the next piece.');
+        chapter.flight = createStiltonFlight(swallowed);
+        onMessage('Gulp! The next level is ready.');
       }
     } else if (result === 'barf') {
       chapter.lastResult = 'eating-wall-hits';
       const { x, y } = spillPoint();
-      chapter.spill = { x, y, retchRemaining: config.retchSeconds, lickRemaining: config.lickSeconds };
-      chapter.flight = null; chapter.progress = 0;
+      chapter.spill = { x, y, lump: flight.lump, retchRemaining: config.retchSeconds, lickRemaining: config.lickSeconds };
+      chapter.flight = null;
       chapter.waiting = false;
       phase(chapter, 'cleanup', 'lego-eat');
-      onMessage('Too many wall hits! Hold C beside the puddle to lick it up, then reopen the hamper to start the Stilton again.');
+      onMessage(`Too many wall hits! Hold C or □ beside the puddle to lick it up and retry level ${flight.lump + 1}.`);
     }
     return;
   }
@@ -122,9 +121,10 @@ export function updateLegoChapter(chapter, dt, {
       spill.lickRemaining = Math.max(0, spill.lickRemaining - dt);
       if (spill.lickRemaining <= 1e-8) {
         chapter.spill = null;
-        phase(chapter, 'retry', 'lego-eat');
+        chapter.flight = createStiltonFlight(spill.lump);
+        phase(chapter, 'eat', 'lego-eat');
         onCleanupComplete();
-        onMessage('All licked up. Press C at the hamper to try the Stilton again.');
+        onMessage(`All licked up. Level ${spill.lump + 1} is ready to try again.`);
       }
     }
     return;
@@ -168,11 +168,9 @@ export function legoChapterGuidance(chapter, progress, content) {
     try: 'Go into the Lego circle and hold T + WASD to try tidying. The girls may have something to say.',
     find: 'Hold C to reveal the blue scent. Follow it with WASD to Grandpa’s Christmas hamper in the boot lobby.',
     hamper: 'Browse with WASD or the arrow keys. Press C to sniff each food and E to choose the Stilton.',
-    eat: 'Steer each piece with W / S or the up / down arrows. Keep it off the sides of Broichan’s throat.',
-    cleanup: 'Hold C beside the puddle to lick it up. Press C at the hamper to restart the Stilton.',
-    retry: chapter.lastResult === 'missed-return'
-      ? 'The first fart missed the girls. Hold C to reveal the scent and use WASD to get back to the hamper. F is still locked.'
-      : 'Hold C to reveal the scent and use WASD to return to the hamper for a fresh attempt.',
+    eat: 'Press Space or ✕ to start each level. Steer away from the walls with W / S, the arrow keys, or the left stick or D-pad.',
+    cleanup: 'Hold C or □ beside the puddle to lick it up and retry this level.',
+    retry: 'The first fart missed the girls. Hold C to reveal the scent and use WASD to get back to the hamper. F is still locked.',
     return: chapter.waiting ? 'Broichan is standing eagerly beside the girls, tail wagging. His fart will happen automatically when the countdown ends.'
       : 'Reach the Reading Room and Broichan will walk over to the girls. The first fart is automatic, with F still locked.',
     departing: 'Give the girls room to leave. If anyone is still playing, face her and press F for a smaller directed toot. Then sweep.',

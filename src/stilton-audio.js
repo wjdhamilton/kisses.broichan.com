@@ -8,16 +8,24 @@ export const STILTON_SOUND = Object.freeze({ fartDuration: 0.5, fartVolume: 0.92
   meowUrl: new URL('../assets/audio/cat-fart-meow.wav?v=1-real-recording', import.meta.url).href,
   gurgleDuration: 0.52, gurkDuration: 0.24, gurgleVolume: 0.2, gagDuration: 0.24, gagVolume: 0.19 });
 
-const JULIA_CHASE_RECORDINGS = ['juliaChase1', 'juliaChase2'];
-const JULIA_CHASE_VOLUME = 0.9;
+const GIRL_CHASE_RECORDINGS = new Map([
+  ['elizabeth', ['elizabethChase1', 'elizabethChase2']],
+  ['julia', ['juliaChase1', 'juliaChase2']],
+  ['lucy', ['lucyChase1', 'lucyChase2']],
+]);
+const GIRL_CHASE_VOLUME = 0.9;
 const MASTER_WARNING_RECORDINGS = ['masterWarning1', 'masterWarning2'];
 const MASTER_VOICE_VOLUME = 0.9;
 const RECORDINGS = Object.freeze({
   fart: { url: STILTON_SOUND.fartUrl, volume: STILTON_SOUND.fartVolume },
   toot: { url: STILTON_SOUND.tootUrl, volume: STILTON_SOUND.tootVolume },
   meow: { url: STILTON_SOUND.meowUrl, volume: STILTON_SOUND.meowVolume },
-  juliaChase1: { url: new URL('../assets/audio/julia-chase-1.wav', import.meta.url).href, volume: JULIA_CHASE_VOLUME, speaker: 'julia' },
-  juliaChase2: { url: new URL('../assets/audio/julia-chase-2.wav?v=2-natural', import.meta.url).href, volume: JULIA_CHASE_VOLUME, speaker: 'julia' },
+  elizabethChase1: { url: new URL('../assets/audio/elizabeth-chase-1.wav', import.meta.url).href, volume: GIRL_CHASE_VOLUME, speaker: 'elizabeth' },
+  elizabethChase2: { url: new URL('../assets/audio/elizabeth-chase-2.wav', import.meta.url).href, volume: GIRL_CHASE_VOLUME, speaker: 'elizabeth' },
+  juliaChase1: { url: new URL('../assets/audio/julia-chase-1.wav', import.meta.url).href, volume: GIRL_CHASE_VOLUME, speaker: 'julia' },
+  juliaChase2: { url: new URL('../assets/audio/julia-chase-2.wav?v=2-natural', import.meta.url).href, volume: GIRL_CHASE_VOLUME, speaker: 'julia' },
+  lucyChase1: { url: new URL('../assets/audio/lucy-chase-1.wav', import.meta.url).href, volume: GIRL_CHASE_VOLUME, speaker: 'lucy' },
+  lucyChase2: { url: new URL('../assets/audio/lucy-chase-2.wav', import.meta.url).href, volume: GIRL_CHASE_VOLUME, speaker: 'lucy' },
   masterWarning1: { url: new URL('../assets/audio/master-warning-1.wav', import.meta.url).href, volume: MASTER_VOICE_VOLUME, speaker: 'master' },
   masterWarning2: { url: new URL('../assets/audio/master-warning-2.wav', import.meta.url).href, volume: MASTER_VOICE_VOLUME, speaker: 'master' },
   masterGoodDog: { url: new URL('../assets/audio/master-good-dog.wav', import.meta.url).href, volume: MASTER_VOICE_VOLUME, speaker: 'master' },
@@ -178,7 +186,10 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url), 
   }
 
   return { unlock, fart: () => playRecording('fart'), toot: () => playRecording('toot'), meow,
-    juliaChase: () => playRandomRecording(JULIA_CHASE_RECORDINGS),
+    girlChase(girlId) {
+      const takes = GIRL_CHASE_RECORDINGS.get(girlId);
+      return takes ? playRandomRecording(takes) : false;
+    },
     masterWarning: () => playRandomRecording(MASTER_WARNING_RECORDINGS),
     masterGoodDog: () => playRecording('masterGoodDog'),
     gurgle, gurk: () => gurgle(0.35, STILTON_SOUND.gurkDuration), gag,

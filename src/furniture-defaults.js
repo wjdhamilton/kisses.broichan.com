@@ -1,4 +1,4 @@
-// Accepted browser export supplied 27 November 2026, with F52 moved clear of the kitchen return.
+// Accepted browser export supplied 28 November 2026.
 // Keep layouts/accepted-furniture.json as the exact portable handoff.
 import { LEVEL_DATA } from './level-data.js?v=133-kitchen-return';
 import { parsePlacementDocument, applyFurniturePlacements } from './furniture-placements.js?v=118-christmas-tree';
@@ -23,10 +23,24 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "x": 1572.5483333333334,
       "y": 1796.8980754083855
     },
+    "bathroom-south-shelves": {
+      "x": 1518.0698707217261,
+      "y": 1846.6666666666667
+    },
     "bathroom-toilet-bowl": {
-      "x": 1450,
-      "y": 1788.9800000000002,
+      "x": 1473.0365280877977,
+      "y": 1787.6480385044645,
       "rotationDegrees": 180
+    },
+    "boot-lobby-milk-churn": {
+      "x": 1680.892020089286,
+      "y": 1531.0833333333335
+    },
+    "boot-lobby-shoe-shelf": {
+      "x": 1555.597888764881,
+      "y": 1518.3333333333335,
+      "width": 110.82777622767857,
+      "height": 22.5
     },
     "broichan-bed": {
       "x": 836.0742540476485,
@@ -66,15 +80,11 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
     },
     "dining-display-cabinet": {
       "x": 843.4747023809524,
-      "y": 1621.1626359135591,
-      "width": 35.25,
-      "height": 130.3121459592145
+      "y": 1626.828262093695
     },
     "dining-extra-display-cabinet": {
       "x": 843.3333333333334,
-      "y": 1752.6692708333335,
-      "width": 28.5,
-      "height": 64.57084356117825
+      "y": 1752.6692708333335
     },
     "elizabeth-ensuite-basin": {
       "x": 182.72937593005955,
@@ -104,24 +114,24 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "blocksJump": true
     },
     "kitchen-stool-east-north": {
-      "x": 1304.684465083711,
-      "y": 1642.3081079273668
+      "x": 1311.5921688988096,
+      "y": 1642.3333333333335
     },
     "kitchen-stool-east-south": {
-      "x": 1306.90177826819,
-      "y": 1683.2254010495344
+      "x": 1309.1510339498159,
+      "y": 1682.2275804499436
     },
     "kitchen-stool-north-east": {
-      "x": 1289.484685769134,
-      "y": 1616.988594969474
+      "x": 1275.2428152901787,
+      "y": 1618.3540969122025
     },
     "kitchen-stool-north-middle": {
-      "x": 1216.1335156643381,
-      "y": 1619.0596007993456
+      "x": 1231.0503859747025,
+      "y": 1617.9675409226193
     },
     "kitchen-stool-north-west": {
-      "x": 1174.0833333333335,
-      "y": 1618.5954533295571
+      "x": 1190.040969122024,
+      "y": 1619.4011114211312
     },
     "library-bookcase": {
       "x": 176.6332463137361,
@@ -145,10 +155,10 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "y": 1838.0781520221553
     },
     "living-christmas-tree": {
-      "x": 453.8125059006799,
-      "y": 1858.4312541304757,
-      "width": 77.45103615936598,
-      "height": 77.45103615936598
+      "x": 452.50998818298854,
+      "y": 1858.135917625824,
+      "width": 77.13241722470238,
+      "height": 77.13241722470238
     },
     "living-corner-storage": {
       "x": 801.6666666666667,
@@ -179,12 +189,13 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "rotationDegrees": 32
     },
     "living-ottoman": {
-      "x": 651.9763292029589,
-      "y": 1791.6905597701498
+      "x": 646.246128567841,
+      "y": 1813.6667707845636
     },
     "living-red-recliner": {
-      "x": 763.0995385539536,
-      "y": 1687.926365050877
+      "x": 775.4166666666667,
+      "y": 1692.6511836892698,
+      "rotationDegrees": 90
     },
     "living-stove": {
       "x": 814.6978004092263,
@@ -216,6 +227,12 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "y": 456.6801611502198,
       "width": 98.30634436622718,
       "height": 65
+    },
+    "master-ensuite-toilet": {
+      "x": 393.33333333333337,
+      "y": 448.33333333333337,
+      "width": 41.28941127232143,
+      "height": 26.666666666666668
     },
     "reading-chair": {
       "x": 91.64975644174328,

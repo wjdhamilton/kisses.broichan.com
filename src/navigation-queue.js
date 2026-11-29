@@ -11,6 +11,7 @@ export function createNavigationQueue({
   if (!Number.isFinite(budgetMs) || budgetMs < 0) throw new RangeError('Navigation budget must be finite and non-negative.');
   if (!Number.isInteger(maxSteps) || maxSteps < 0) throw new RangeError('Navigation step limit must be a non-negative integer.');
   const owners = new Map();
+  const expiring = new Map();
   let cursor = null, pending = 0, cached = 0, frame = 0;
   let completed = 0, cancelled = 0, evicted = 0, totalSteps = 0;
   let lastAdvanceSteps = 0, lastAdvanceMs = 0;
@@ -48,13 +49,17 @@ export function createNavigationQueue({
       cached -= 1;
       if (!cache.size) owners.delete(job.owner);
     }
+    if (job.completedFrame !== null) {
+      const expires = job.completedFrame + RESULT_FRAMES;
+      const bucket = expiring.get(expires);
+      if (bucket?.delete(job) && !bucket.size) expiring.delete(expires);
+    }
     job.iterator = null;
     job.createIterator = null;
   }
 
   function valid(job) {
-    return (!job.isCurrent || job.isCurrent())
-      && (job.status === 'pending' || frame - job.completedFrame < RESULT_FRAMES);
+    return !job.isCurrent || job.isCurrent();
   }
 
   function value(job) {
@@ -99,6 +104,9 @@ export function createNavigationQueue({
   function finish(job, status) {
     job.status = status;
     job.completedFrame = frame;
+    const expires = frame + RESULT_FRAMES;
+    if (!expiring.has(expires)) expiring.set(expires, new Set());
+    expiring.get(expires).add(job);
     job.iterator = null; job.createIterator = null; job.publication = null;
     completed += 1;
     dequeue(job);
@@ -107,6 +115,10 @@ export function createNavigationQueue({
   function advance() {
     frame += 1;
     const started = now();
+    // A temporary owner may never ask for another route. Release its result
+    // on expiry without scanning other owners or their in-progress searches.
+    const expired = expiring.get(frame);
+    if (expired) for (const job of expired) remove(job);
     let steps = 0;
     const available = () => steps < maxSteps && now() - started < budgetMs;
     while (cursor && available()) {

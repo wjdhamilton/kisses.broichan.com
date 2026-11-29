@@ -2,11 +2,13 @@ import { furnitureLocalPoint } from './furniture-placements.js?v=116-jump-flags'
 
 export const MASTER_DINNER_LINE = "I've made us a big pot of cottage cheese and saurkraut to go with dinner!";
 export const MISTRESS_YUK = 'yuk';
+export const MASTER_SPILL_LINE = 'Oh no!!';
+export const MISTRESS_SPILL_LINE = 'Oh, come on!! Broichan tuts!';
 export const MISTRESS_POTS_LINE = 'Oh, Broichan, you never pick up your pots!';
 export const KITCHEN_DELIVERY = Object.freeze({
-  speed: 215, liftSeconds: 0.45, announceSeconds: 3.8,
+  speed: 215, blockedRetrySeconds: 1.5, liftSeconds: 0.45, announceSeconds: 3.8,
   replyAfter: 0.6, yukSeconds: 1.6, tripDistance: 50, dropSeconds: 0.23,
-  tripSeconds: 0.65, potsLineSeconds: 3.4,
+  tripSeconds: 0.65, spillCrySeconds: 0.85, spillReplySeconds: 2.5, potsLineSeconds: 3.4,
 });
 
 const within = (point, rect) => point.x >= rect.x && point.x <= rect.x + rect.width
@@ -24,7 +26,7 @@ export function createKitchenDelivery(table, mistress, kitchen, diningDoor) {
     entry: { x: diningDoor.x + diningDoor.width - 10, y: diningDoor.y + diningDoor.height / 2 },
     exit: { x: diningDoor.x + 8, y: diningDoor.y + diningDoor.height / 2 },
     tableId: table.id, counterId: mistress.fixtureId, kitchen,
-    stand: null, approachIndex: 0, blockedSeconds: 0, approachPath: [],
+    stand: null, approachIndex: 0, blockedSeconds: 0, approachPath: [], passActors: false, skipEntry: false,
   };
 }
 
@@ -72,6 +74,7 @@ export function advanceKitchenDelivery(delivery, master, dt, { walk, canStand, o
   function enter(next) {
     delivery.phase = next; delivery.elapsed = 0;
     delivery.stand = null; delivery.approachIndex = 0; delivery.blockedSeconds = 0;
+    delivery.passActors = false; delivery.skipEntry = false;
   }
   if (phase === 'fetch' || phase === 'carry') {
     const fetching = phase === 'fetch';
@@ -79,7 +82,8 @@ export function advanceKitchenDelivery(delivery, master, dt, { walk, canStand, o
     // Reach the real threshold first. A blockage farther round the island
     // should not leave Master standing back at the dining table.
     const entering = !fetching && !within(master, delivery.kitchen);
-    const target = entering && canStand(delivery.entry) ? delivery.entry
+    const useEntry = entering && !delivery.skipEntry && canStand(delivery.entry);
+    const target = useEntry ? delivery.entry
       : serviceStand(delivery, fetching ? delivery.pickup : delivery.worktop, pot,
         point => canStand(point, pot, fetching ? delivery.tableId : delivery.counterId));
     if (!fetching) {
@@ -109,11 +113,12 @@ export function advanceKitchenDelivery(delivery, master, dt, { walk, canStand, o
         return;
       }
     }
-    if (reached && fetching) {
+    if (reached && phase === 'fetch') {
       face(master, pot);
       enter('lift'); onEvent('lift');
-    } else if (!entering && wasSearching && master.waitingForPath && !master.routePending && master.replanRemaining > 0) {
-      delivery.stand = null; delivery.approachIndex = (delivery.approachIndex + 1) % 16;
+    } else if (wasSearching && master.waitingForPath && !master.routePending && master.replanRemaining > 0) {
+      if (useEntry) delivery.skipEntry = true;
+      else { delivery.stand = null; delivery.approachIndex = (delivery.approachIndex + 1) % 16; }
     }
   } else if (phase === 'lift' && delivery.elapsed >= KITCHEN_DELIVERY.liftSeconds) {
     enter('carry');
@@ -129,6 +134,7 @@ export function advanceKitchenDelivery(delivery, master, dt, { walk, canStand, o
     }
   } else if (phase === 'leave') {
     walk(delivery.exit);
+    delivery.blockedSeconds = master.moving ? 0 : delivery.blockedSeconds + dt;
     if (!within(master, delivery.kitchen)) enter('done');
   }
 }

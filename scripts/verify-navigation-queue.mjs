@@ -107,6 +107,8 @@ function complete(queue, request, limit = 10000) {
   for (let key = 0; key < 24; key += 1) assert.equal(request(key).status, 'unreachable');
   assert.equal(factories, 24);
   for (let frame = 0; frame < 30; frame += 1) queue.advance();
+  assert.equal(queue.stats().owners, 0, 'Expired results must release an owner even if it never polls again.');
+  assert.equal(queue.stats().cached, 0);
   assert.equal(request(0).status, 'pending', 'Finished results must expire after bounded frames.');
   for (let key = 100; key < 140; key += 1) request(key);
   assert.equal(queue.stats().cached, 32, 'Each owner must have a bounded candidate cache.');
