@@ -22,6 +22,7 @@ function renderedMaster(mode, { lying = false, seated = false, carried = false }
   const fills = [];
   const outlines = [];
   const text = [];
+  let raisedEyes = 0;
   const tartan = { warp: [], weft: [] };
   let shape = null;
   const isSkinShape = (candidate) => Boolean(candidate) &&
@@ -42,6 +43,7 @@ function renderedMaster(mode, { lying = false, seated = false, carried = false }
     ellipse(x, y, rx, ry) { shape = { rx, ry }; },
     arc() { shape = null; }, roundRect() { shape = null; },
     fill() {
+      if (this.fillStyle === '#f6e1cd') raisedEyes++;
       if (isSkinShape(shape)) fills.push(this.fillStyle);
     },
     stroke() { if (isSkinShape(shape)) outlines.push(this.strokeStyle); },
@@ -55,15 +57,17 @@ function renderedMaster(mode, { lying = false, seated = false, carried = false }
   };
   const items = carried ? [{ id: 'rendered-book' }] : [];
   drawJames(context, { james, items, time: 0.2, drawItem() {} });
-  return { fills, outlines, text, context, tartan };
+  return { fills, outlines, text, context, tartan, raisedEyes };
 }
 
 for (const [mode, options] of [
   ['lounging', { lying: true }], ['reaction', {}], ['seeking', {}],
   ['pondering', { carried: true }], ['storing', { carried: true }], ['distracted', {}],
-  ['distracted', { seated: true }],
+  ['distracted', { seated: true }], ['reaction', { seated: true }],
 ]) {
   const rendered = renderedMaster(mode, options);
+  assert.equal(rendered.raisedEyes, options.lying || (options.seated && mode !== 'distracted') ? 2 : 0,
+    `${mode} must only draw the camera-facing eyes when Master has raised his face.`);
   assert.ok(rendered.fills.length >= 3, `${mode} must render visible skin.`);
   assert.deepEqual([...new Set(rendered.fills)], [JAMES_PALETTE.skin], `${mode} changed Master's skin fill.`);
   assert.deepEqual([...new Set(rendered.outlines)], [JAMES_PALETTE.skinOutline], `${mode} changed Master's skin outline.`);

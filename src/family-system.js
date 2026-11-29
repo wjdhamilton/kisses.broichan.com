@@ -1,7 +1,7 @@
 import { HOOVER_CHALLENGE, createHooverChallenge, updateHooverChallenge } from './hoover-attack.js?v=2-bark-dodge';
 import { createRugDirt, cleanRugAtNozzle } from './hoover-rug.js?v=1';
 import { claimItem, ownsItem, storeItem } from './item-ownership.js?v=4-target-contact';
-import { canJamesSeeReveal } from './james-recruitment.js?v=47-seated-head';
+import { canJamesSeeReveal } from './james-recruitment.js?v=48-phone-pose';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { isRoutePending, routePoints } from './navigation-result.js?v=1';

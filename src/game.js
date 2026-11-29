@@ -4,7 +4,7 @@ import { reactHouseholdToFart } from './household-fart.js?v=9-hoover-signposts';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=10-neck-turn';
 import { insideCrawlRect, bedCrawlFits } from './bedroom-desks.js?v=2-character-fart';
-import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=100-christmas-master';
+import { createSceneRenderer, SHAPES } from './scene-renderer.js?v=101-phone-pose';
 import { createGameHud } from './game-hud.js?v=58-seated-sight';
 import { createGamepadInput } from './gamepad-input.js?v=5-stilton-launch';
 import { mountGameInput } from './game-input.js?v=14-guest-countdown';
@@ -25,14 +25,14 @@ import { furnitureLandingAt, furnitureOutsideDistance, rebukeFurnitureLanding } 
 import { TAP_STEP_SECONDS, beginTapStep, advanceTapStep, heldMovement, releasedTapDistance } from "./movement-input.js?v=3-immediate-walk";
 import { BUMTACHE_DISPLAY_DURATION, FART_EMIT_TIME, actionPose, advanceAction, canPerformAction, releaseAction, startAction } from "./broichan-actions.js?v=13-surfaces";
 import { broichanAnchors, sweepTailGeometry } from "./broichan-renderer.js?v=40-neck-turn";
-import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=47-seated-head";
+import { JAMES_RECRUITMENT, createJames, updateJames, updateJamesOpening, reactJamesToReveal, requestJamesBedroomWatch, isJamesWatchingBedrooms, reactJamesToBedroomSighting, finishJamesBedroomReturn, callJamesFromGirl } from "./james-recruitment.js?v=48-phone-pose";
 import { claimItem, releaseItem, storeItem, itemTouchesDestination } from "./item-ownership.js?v=4-target-contact";
 import { JAMES_ENCOUNTER, createJamesScenarioItems, jamesScenario } from "./james-scenario.js?v=7-f05-collision";
 import { GIRLS_PROTOTYPE, beginLucyCall, cancelPendingLucyCall, beginPlayCirclePush, createGirlsEncounter, requestGirlsLego, advanceLegoTip, emitFart, girlsInFartRange, girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, lucyCallAvailability, roomItemsRemaining, legoPathClear, sweepLego, updateGirls, updatePlayCirclePush } from "./girls-encounter.js?v=76-seat-facing";
 import { girlsScenario } from "./girls-scenario.js?v=29-shared-cooldown";
 import { CAT_PROTOTYPE, activeCatFurnitureSpot, shooCatsFromFurniture, blockingCats, createCatSystem, ensureCollisionSafeCatSpawns, floorCats, nervousCatNearPlayer, reactPlayerToCats, updateCats, seededCatRandom } from "./cat-system.js?v=21-lego-chair-cat";
 import { CAT_FURNITURE_ELIGIBLE_IDS, SHARED_CAT_FURNITURE_IDS, catsScenario, placeCatsScenario } from "./cats-scenario.js?v=13-november-layout";
-import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=27-seated-head";
+import { createFamily, familyActors, updateFamily, reactPaToReveal, reactGrandmaToReveal, rugItemsRemaining, hooverPosition } from "./family-system.js?v=28-phone-pose";
 import { familyScenario, createFamilyScenarioItems, createHouseholdClutter, prepareFamilyItems } from "./family-scenario.js?v=13-guest-countdown";
 import { SPILL_MESSAGE, createCottageCheese, tipCottageCheese, nearestCheesePatch, updateCottageCheese, cottageLickWave } from './cottage-cheese.js?v=4-kitchen-trip';
 import { MASTER_DINNER_LINE, MASTER_SPILL_LINE, MISTRESS_YUK, MISTRESS_SPILL_LINE, MISTRESS_POTS_LINE,
@@ -1151,7 +1151,10 @@ function newState() {
     random: (scenario === 'grandma-pa' || scenario === 'living-room' || scenario === 'stealth') ? seededCatRandom(2543) : Math.random,
     positionRandom: (scenario === 'grandma-pa' || scenario === 'living-room' || scenario === 'stealth') ? seededCatRandom(5231) : Math.random }) : null;
   if (scenario === 'stealth' || missionStartRank) {
-    Object.assign(james, sofaRest.seatPoint, { mode: 'distracted', recruited: scenario === 'stealth' || missionStartRank >= 3, onSofaPhone: true, lyingAmount: 1 });
+    Object.assign(james, sofaRest.seatPoint, {
+      mode: 'distracted', recruited: scenario === 'stealth' || missionStartRank >= 3,
+      onSofaPhone: true, lyingAmount: 1, speech: '', speechRemaining: 0,
+    });
     james.sofaRest.complete = scenario === 'stealth' || missionStartRank >= 3;
     james.sofaRest.offSofaPoint = { ...sofaRest.exitCandidates[0] };
     james.facing = { ...sofaRest.seatFacing };

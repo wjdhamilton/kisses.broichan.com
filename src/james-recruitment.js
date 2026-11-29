@@ -455,9 +455,13 @@ export function canJamesSeeReveal(james, { origin, direction, player, solids = [
   return bumtacheLightReachesActor(james, jamesHeadPosition(james), { origin, direction, solids, seatId });
 }
 
+export function jamesHeadOffset(james) {
+  return james.lyingAmount > 0.45 ? -14 : 7;
+}
+
 export function jamesHeadPosition(james) {
   const { body } = personHeadings(james);
-  const offset = james.lyingAmount > 0.45 ? (james.onSofaPhone ? -4 : -14) : 7;
+  const offset = jamesHeadOffset(james);
   return { x: james.x + Math.cos(body) * offset, y: james.y + Math.sin(body) * offset };
 }
 

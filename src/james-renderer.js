@@ -1,5 +1,6 @@
 // Master's Christmas outfit and overhead likeness share the encounter's pose.
 import { personHeadings } from './head-turn.js?v=1';
+import { jamesHeadOffset } from './james-recruitment.js?v=48-phone-pose';
 
 const TAU = Math.PI * 2;
 export const JAMES_PALETTE = Object.freeze({
@@ -153,11 +154,16 @@ function drawPhone(ctx, x) {
   ctx.stroke();
   ctx.fillStyle = '#89bac8';
   ctx.fillRect(x + 1.1, -2.95, 6.7, 5.9);
+  ctx.fillStyle = '#577f8d';
+  ctx.fillRect(x + 3, -1.9, 0.5, 3.8);
+  ctx.fillRect(x + 4.6, -1.9, 0.5, 2.6);
+  skinEllipse(ctx, x + 2.1, -3.55, 1.65, 0.9);
+  skinEllipse(ctx, x + 5.1, 3.15, 1.6, 0.85);
 }
 
-function drawShoe(ctx, x, y) {
+function drawShoe(ctx, x, y, halfLength = 4.5, halfWidth = 2.85) {
   ctx.lineWidth = 0.8;
-  ellipse(ctx, x, y, 4.5, 2.85, '#383537', '#242326');
+  ellipse(ctx, x, y, halfLength, halfWidth, '#383537', '#242326');
   line(ctx, [[x + 1.1, y - 1.6], [x + 1.65, y - 0.1]], '#625b58', 0.58);
 }
 
@@ -169,10 +175,10 @@ const CURLS = [
   [-6.05, 0.2, 1.5, -0.8], [5.9, 0.85, 1.55, 0.9], [0.55, 3.95, 1.6, -0.25],
 ];
 
-function drawCurls(ctx, seated, bounce) {
+function drawCurls(ctx, faceRaised, bounce) {
   ctx.save();
-  ctx.translate(0, seated ? -4.85 : -1.05);
-  ctx.scale(1, (seated ? 0.75 : 1) + bounce);
+  ctx.translate(0, faceRaised ? -4.85 : -1.05);
+  ctx.scale(1, (faceRaised ? 0.75 : 1) + bounce);
   ctx.beginPath();
   ctx.moveTo(-6.5, 2.7);
   ctx.bezierCurveTo(-8.4, 1, -8.1, -0.7, -7.3, -2);
@@ -206,13 +212,27 @@ function drawCurls(ctx, seated, bounce) {
   ctx.restore();
 }
 
-function drawHead(ctx, x, turn = 0, seated = false, reacting = false, bounce = 0) {
+function drawHead(ctx, x, { turn = 0, faceRaised = false, readingPhone = false, reacting = false, bounce = 0 } = {}) {
   ctx.save();
   ctx.translate(x, 0);
   ctx.rotate(turn - Math.PI / 2);
   for (const side of [-1, 1]) skinEllipse(ctx, side * 7.1, -0.25, 1.2, 2.1);
   skinEllipse(ctx, 0, 0, 7.8, 7);
-  if (seated) {
+  if (readingPhone) {
+    // From above, the brow hides the eyes and the nose hides the mouth.
+    // The narrow visible edge of the face points down the lap to the screen.
+    for (const side of [-1, 1]) {
+      line(ctx, [[side * 1.95, 5.65], [side * 3.1, 6.05], [side * 4.4, 5.45]], '#7b6050', 0.55);
+    }
+    ctx.beginPath();
+    ctx.moveTo(-1.65, 5.1);
+    ctx.quadraticCurveTo(-1.5, 7.8, -0.65, 8.35);
+    ctx.quadraticCurveTo(0.25, 8.75, 1.45, 7.8);
+    ctx.lineTo(1.65, 5.05);
+    ctx.fillStyle = JAMES_PALETTE.skin;
+    ctx.fill();
+    line(ctx, [[0.35, 8.38], [1.41, 7.86], [1.54, 7.25]], JAMES_PALETTE.skinOutline, 0.5);
+  } else if (faceRaised) {
     ctx.beginPath();
     ctx.moveTo(-6.8, 1.9);
     ctx.quadraticCurveTo(-6, 7.8, -2.9, 8.55);
@@ -245,7 +265,8 @@ function drawHead(ctx, x, turn = 0, seated = false, reacting = false, bounce = 0
     skinEllipse(ctx, 0, 6.35, 1.72, 1.92);
     for (const side of [-1, 1]) ellipse(ctx, side * 3.3, 4.3, 1, reacting ? 0.67 : 0.4, '#685850');
   }
-  drawCurls(ctx, seated, bounce);
+  if (readingPhone) ctx.scale(1, 1.16);
+  drawCurls(ctx, faceRaised, bounce);
   ctx.restore();
 }
 
@@ -292,6 +313,7 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem, carrying
   const carried = items.find((item) => item.id === james.carryingId);
   const walk = james.moving ? Math.sin((james.travelledDistance ?? 0) / 6) : 0;
   const { body: angle, turn } = personHeadings(james);
+  const headX = jamesHeadOffset(james);
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
@@ -300,8 +322,7 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem, carrying
   ctx.lineJoin = "round";
   const seated = james.onSofaPhone && (james.lyingAmount ?? 0) > 0.45;
   const lying = (james.lyingAmount ?? 0) > 0.45 && !james.onSofaPhone;
-  ellipse(ctx, james.x, james.y + 4, lying ? 26 : seated ? 16 : 19,
-    lying ? 10 : seated ? 12 : 14, "rgba(26,34,44,0.22)");
+  if (!seated) ellipse(ctx, james.x, james.y + 4, lying ? 26 : 19, lying ? 10 : 14, "rgba(26,34,44,0.22)");
 
   if (reacting) {
     ctx.strokeStyle = "#ffdf68";
@@ -331,18 +352,29 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem, carrying
     drawJumper(ctx, -11.8, 5.3, 10.5);
     drawArm(ctx, [[-6, -8.2], [-9, -12.5], [-1, -12]]);
     drawArm(ctx, [[-6, 8.2], [0, 11], [5, 4]]);
-    drawHead(ctx, -14, 0, true);
+    drawHead(ctx, headX, { faceRaised: true });
   } else if (seated) {
+    // On F26 the back and front edges are 33.75 units either side of the
+    // seat centre. Sit against the back cushion with knees bent and feet on the floor.
+    ellipse(ctx, 3, 0, 28, 16.8, "rgba(26,34,44,0.22)");
     for (const side of [-1, 1]) {
-      line(ctx, [[7, side * 6.2], [14, side * 8]], '#57564e', 5.2);
-      drawShoe(ctx, 15.8, side * 8.1);
+      const ankle = side < 0 ? 31 : 34;
+      skinEllipse(ctx, 20.8, side * 8.5, 4.7, 3.9);
+      line(ctx, [[25, side * 8.5], [ankle, side * 10]], '#57564e', 5.8);
+      line(ctx, [[25.2, side * 8.5 - 2.2], [25.2, side * 8.5 + 2.2]], '#757469', 1.15);
+      ctx.save();
+      ctx.translate(ankle, side * 10);
+      ctx.rotate(side * 0.14);
+      drawShoe(ctx, 4.8, 0, 7.2, 3.65);
+      ctx.restore();
     }
-    drawKilt(ctx, 0.8, 11.5, 11.2);
-    drawJumper(ctx, -7.1, 3.1, 12.4);
-    drawArm(ctx, [[-2, -10.1], [8, -13], [15, -5.4]]);
-    drawArm(ctx, [[-2, 10.1], [8, 13], [15, 5.4]]);
-    drawHead(ctx, -4, turn, true);
-    if (distracted) drawPhone(ctx, 12.8);
+    drawKilt(ctx, -9, 20.8, 13.6);
+    drawJumper(ctx, -19, -4, 14.6);
+    for (const side of [-1, 1]) {
+      drawArm(ctx, [[-14.5, side * 12.8], [0.4, side * 16.1], [10.4, side * 5.1]]);
+    }
+    drawHead(ctx, headX, { turn: distracted ? 0 : turn, faceRaised: !distracted, readingPhone: distracted });
+    if (distracted) drawPhone(ctx, 8);
   } else {
     const footSpread = (restoring ? 11 : 7) + trip * 5;
     const step = walk * 6.4;
@@ -358,9 +390,9 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem, carrying
     drawJumper(ctx, 6.8, -4.1, 12.9);
 
     if (distracted) {
-      drawArm(ctx, [[1, -10], [9, -12], [17, -5.4]]);
-      drawArm(ctx, [[1, 10], [9, 12], [17, 5.4]]);
-      drawPhone(ctx, 13);
+      drawArm(ctx, [[1, -10], [11, -13], [22, -5.1]]);
+      drawArm(ctx, [[1, 10], [11, 13], [23, 5.1]]);
+      drawPhone(ctx, 19);
     } else if (james.mode === 'intervening-bedroom-wing') {
       drawArm(ctx, [[1, -10], [13, -13], [23, -10]], 4, 5);
       drawArm(ctx, [[1, 10], [4 - walk * 3, 15]]);
@@ -390,7 +422,7 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem, carrying
       }
     }
     const bounce = james.moving ? 0.035 * Math.sin((james.travelledDistance ?? 0) / 3 - 0.4) : 0;
-    drawHead(ctx, 7, 0, false, reacting, bounce);
+    drawHead(ctx, headX, { readingPhone: distracted, reacting, bounce });
     if (carried && drawItem) {
       ctx.save();
       ctx.translate(20, 0);
