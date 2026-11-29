@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { canJamesSeeReveal } from '../src/james-recruitment.js';
+import { canJamesSeeReveal, jamesHeadOffset, jamesHeadPosition } from '../src/james-recruitment.js';
 import { createCatChallenge, reactLucyToCatChallengeReveal } from '../src/cat-challenge.js';
 import { createFamily, canPaSeeReveal, reactGrandmaToReveal } from '../src/family-system.js';
 import { REVEAL_TIME } from '../src/broichan-actions.js';
@@ -18,7 +18,9 @@ function consumerVisibility({ degrees = 0, heading = 0, distance = 80, solids = 
   const body = { x: head.x - facing.x * 7, y: head.y - facing.y * 7, facing };
   const context = { origin: { x: 0, y: 0 }, direction, player, solids };
   const james = { ...body, mode: jamesMode, lyingAmount: jamesMode === 'lounging' ? 1 : 0, config:{} };
-  if (jamesMode === 'lounging') { james.x = head.x-facing.x*14; james.y = head.y-facing.y*14; }
+  const drawnHead = jamesHeadPosition(james);
+  james.x += head.x - drawnHead.x;
+  james.y += head.y - drawnHead.y;
   const lucy = { ...body, id: 'lucy', mode: 'mischief', leftPlayArea: true };
   const challenge = createCatChallenge({ cats: [{ id: 'cat' }] }); challenge.available = true;
   const family = createFamily();
@@ -77,7 +79,8 @@ for (const fps of [30, 60, 120]) for (const name of Object.keys(routes)) {
       const anchors=broichanAnchors(state.player,pose,state.animationTime);
       const facing={x:Math.cos(Math.PI+${radians(degrees)}),y:Math.sin(Math.PI+${radians(degrees)})};
       const head={x:anchors.bum.x+80,y:anchors.bum.y};
-      const body={x:head.x-facing.x*7,y:head.y-facing.y*7,facing};
+      const offset=${name === 'James' ? jamesHeadOffset({ mode: 'obstruct' }) : 7};
+      const body={x:head.x-facing.x*offset,y:head.y-facing.y*offset,facing};
       if(${JSON.stringify(name)}==='James')Object.assign(state.james,body,{mode:'obstruct',recruited:false,
         recruitmentCount:0,lyingAmount:0,onSofaPhone:false,opening:null,sofaRest:null});
       if(${JSON.stringify(name)}==='Lucy'){
@@ -115,12 +118,12 @@ for (const fps of [30, 60, 120]) {
   }`);
   assert.equal(sofa.run('canStandAt(state.player.x, state.player.y, state.player.radius)'), true);
   sofa.key('b');
-  const { bum, bumDirection, master, head } = sofa.json(`({
+  const { bum, bumDirection, master } = sofa.json(`({
     ...broichanAnchors(state.player, actionPose({ ...state.player.action, elapsed: ${REVEAL_TIME} }), state.animationTime),
-    master: state.james, head: { x: state.james.x, y: state.james.y + 7 }
+    master: state.james
   })`);
   assert.ok(bumtacheLightHitsCircle(bum, bumDirection, master, 12));
-  assert.equal(bumtacheLightHitsCircle(bum, bumDirection, head, 8), false, 'Master’s torso is lit from behind the sofa.');
+  assert.equal(bumtacheLightHitsCircle(bum, bumDirection, jamesHeadPosition(master), 8), false, 'Master’s torso is lit from behind the sofa.');
   sofa.advance(.30, fps); sofa.keyUp('b');
   assert.equal(sofa.run('state.james.recruitmentCount'), 1, `A rear flash reaches Master on the sofa at ${fps} fps.`);
 

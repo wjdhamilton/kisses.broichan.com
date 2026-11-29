@@ -7,6 +7,7 @@ import { LEVEL_DATA } from '../src/level-data.js';
 import { DEFAULT_LEVEL_DATA, DEFAULT_PLACEMENTS } from '../src/furniture-defaults.js';
 import { furnitureLocalPoint, placementDocument, PLACEMENT_STORAGE_KEY } from '../src/furniture-placements.js';
 import { GRANDPA_ENTRY_LINE } from '../src/family-system.js';
+import { JAMES_BODY } from '../src/james-pose.js';
 import { KITCHEN_DELIVERY, MASTER_DINNER_LINE, MASTER_SPILL_LINE, MISTRESS_POTS_LINE, MISTRESS_SPILL_LINE, MISTRESS_YUK } from '../src/kitchen-delivery.js';
 import { DEFAULT_STORY_CONTENT, STORY_STORAGE_KEY } from '../src/story-content.js';
 
@@ -216,7 +217,8 @@ for (const fps of [30, 60, 120]) {
       }
       if (delivery.phase === 'trip') {
         const pot=dinnerPotPosition(delivery,master);
-        carryAtTrip = Math.hypot(pot.x-master.x,pot.y-master.y) < 21
+        carryAtTrip = Math.hypot(pot.x-master.x-master.facing.x*${JAMES_BODY.potReach},
+          pot.y-master.y-master.facing.y*${JAMES_BODY.potReach}) < 1e-6
           && Math.hypot(pot.x-delivery.counter.x,pot.y-delivery.counter.y) > 25;
         finalStride = (master.travelledDistance-before)*${fps};
       }

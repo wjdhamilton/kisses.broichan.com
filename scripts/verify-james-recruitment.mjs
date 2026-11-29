@@ -8,6 +8,10 @@ import { claimItem, releaseItem, storeItem } from '../src/item-ownership.js';
 import { LEVEL_DATA } from '../src/level-data.js';
 import { JAMES_SCENARIOS, createJamesScenarioItems, jamesScenario } from '../src/james-scenario.js';
 import { drawJames, JAMES_PALETTE } from '../src/james-renderer.js';
+import { JAMES_BODY, jamesGripPosition } from '../src/james-pose.js';
+import { dinnerPotPosition, KITCHEN_DELIVERY } from '../src/kitchen-delivery.js';
+import { UNITS_PER_CM } from '../src/house-plan.js';
+import { CanvasRecorder } from './lib/canvas-recorder.mjs';
 
 assert.deepEqual([...recruitment.JAMES_BLOCKED_REMARKS], ['Excuse me.', 'Get out of the way.']);
 assert.equal(recruitment.JAMES_PHONE_REMARKS.length, 6);
@@ -83,6 +87,63 @@ for (const [mode, options] of [
         ['navy', 8], ['green', 2], ['navy', 8], ['green', 15]],
       `${mode} must show the Hamilton Green Hunting sett in both directions.`);
   }
+}
+
+// Measure the shapes the renderer emits after rotation, including held items.
+class FigureCanvas extends CanvasRecorder {
+  clip() {}
+  fillRect() {}
+  roundRect() {}
+  fillText() {}
+  strokeText() {}
+  ellipse(x, y, rx, ry) {
+    super.ellipse(x, y);
+    if (rx === 3 && ry === 3) (this.hands ??= []).push(this.point(x, y));
+    this.path.push(this.point(x - rx, y), this.point(x + rx, y), this.point(x, y - ry), this.point(x, y + ry));
+  }
+}
+
+function measureFigure(options = {}, { trip = 0, carryingPot = false } = {}) {
+  const james = { x: 25, y: 40, facing: { x: 1, y: 0 }, mode: 'obstruct', ...options };
+  const ctx = new FigureCanvas();
+  let grip;
+  drawJames(ctx, { james, trip, carryingPot, items: [{ id: 'book' }],
+    drawItem: () => { grip = ctx.point(0, 0); } });
+  const points = colour => ctx.fills.filter(fill => fill.style === colour).flatMap(fill => fill.points);
+  const cross = { x: -james.facing.y, y: james.facing.x };
+  const across = points('#963d4b').map(p => p.x * cross.x + p.y * cross.y);
+  const shoes = ctx.fills.filter(fill => fill.style === '#383537').map(fill => fill.points);
+  return { james, grip, shoes, hands: ctx.hands, crown: points('#443b37'), shoulders: Math.max(...across) - Math.min(...across) };
+}
+
+const couch = measureFigure({ mode: 'distracted', lyingAmount: 1, onSofaPhone: true });
+const lounging = measureFigure({ mode: 'lounging', lyingAmount: 1 });
+const crownX = Math.max(...lounging.crown.map(p => p.x));
+const toesX = Math.min(...lounging.shoes.flat().map(p => p.x));
+assert.ok(Math.abs((crownX - toesX) / UNITS_PER_CM - 193.04) < 2, 'Reclining crown-to-toe span must match 6′4″.');
+for (const sample of [couch, lounging, measureFigure(), measureFigure({ mode: 'seeking', moving: true }),
+  measureFigure({ mode: 'restoring' }), measureFigure({ mode: 'storing', carryingId: 'book' }),
+  measureFigure({ mode: 'distracted' }), measureFigure({ mode: 'household-task' }),
+  measureFigure({ mode: 'intervening-bedroom-wing' }), measureFigure({ mode: 'pondering', carryingId: 'book' })]) {
+  assert.ok(Math.abs(sample.shoulders - couch.shoulders) < 1e-6, 'The jumper must have the same shoulder width in every pose.');
+  assert.equal(sample.shoes.length, 2);
+  for (const [, heel, toe, left, right] of sample.shoes) {
+    assert.ok(Math.abs(Math.hypot(toe.x - heel.x, toe.y - heel.y) - 14.4) < 1e-6, 'Shoes keep their seated length.');
+    assert.ok(Math.abs(Math.hypot(right.x - left.x, right.y - left.y) - 7.3) < 1e-6, 'Shoes keep their seated width.');
+  }
+}
+const stride = measureFigure({ mode: 'seeking', moving: true, travelledDistance: JAMES_BODY.stride / 4 });
+assert.ok(Math.abs(stride.shoes[0][0].x - stride.shoes[1][0].x) > 50 * UNITS_PER_CM, 'A walking adult takes a full step.');
+for (const trip of [0, 0.6, 1]) {
+  const held = measureFigure({ mode: 'storing', carryingId: 'book', facing: { x: 0.6, y: -0.8 } }, { trip });
+  const target = jamesGripPosition(held.james, trip);
+  assert.ok(Math.hypot(held.grip.x - target.x, held.grip.y - target.y) < 1e-6, 'The carried prop stays in the hands.');
+  const pot = measureFigure({ mode: 'kitchen-delivery', facing: held.james.facing }, { trip, carryingPot: true });
+  const elapsed = Math.asin(trip) / Math.PI * KITCHEN_DELIVERY.tripSeconds;
+  const centre = dinnerPotPosition({ phase: 'trip', elapsed }, pot.james);
+  const [left, right] = pot.hands;
+  assert.ok(Math.hypot((left.x + right.x) / 2 - centre.x, (left.y + right.y) / 2 - centre.y) < 1e-6,
+    'The kitchen pot must stay between the two drawn hands throughout a trip.');
 }
 
 // Run the real game update/input/ownership functions. This deliberately does

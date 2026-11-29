@@ -1,6 +1,6 @@
 # Kisses — agreed character and behaviour design
 
-- **Master at Christmas.** The game takes place at Christmas. Master is 6′4″. He sits on one sofa cushion with his feet on the floor and bows his head to read the phone in his hands. Master wears a Christmas jumper and a Hamilton Green Hunting kilt in every scene. His short brown curls have grey at the temples and front. The kilt repeats three navy bands on green with a fine white overcheck in both directions. [Scottish Register of Tartans, Hamilton Green Hunting](https://www.tartanregister.gov.uk/tartanDetails?ref=1577)
+- **Master at Christmas.** The game takes place at Christmas. Master is 6′4″ (193 cm) from crown to toe when lying along the sofa. His head, shoulders and shoes keep the same scale as he stands, walks and works. He sits on one sofa cushion with his feet on the floor and bows his head to read the phone in his hands. Master wears a Christmas jumper and a Hamilton Green Hunting kilt in every scene. His short brown curls have grey at the temples and front. The kilt repeats three navy bands on green with a fine white overcheck in both directions. [Scottish Register of Tartans, Hamilton Green Hunting](https://www.tartanregister.gov.uk/tartanDetails?ref=1577)
 
 - **Head turns and seated poses.** Measure a head turn from the shoulders. The animation allows up to 65° to either side. A further turn needs the body to come round with the head. Seated characters face out from their chair, with their knees and feet in front. Elizabeth reads a book on her lap in the red reading chair.
 

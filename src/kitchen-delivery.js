@@ -1,4 +1,5 @@
 import { furnitureLocalPoint } from './furniture-placements.js?v=116-jump-flags';
+import { JAMES_BODY, jamesGripPosition } from './james-pose.js?v=1';
 
 export const MASTER_DINNER_LINE = "I've made us a big pot of cottage cheese and saurkraut to go with dinner!";
 export const MISTRESS_YUK = 'yuk';
@@ -60,8 +61,7 @@ export function kitchenTripAmount(delivery) {
 
 export function dinnerPotPosition(delivery, master) {
   if (delivery.phase === 'fetch') return delivery.source;
-  const reach = 19 + 8 * kitchenTripAmount(delivery);
-  const hand = { x: master.x + reach * master.facing.x, y: master.y + reach * master.facing.y };
+  const hand = jamesGripPosition(master, kitchenTripAmount(delivery), JAMES_BODY.potReach);
   if (delivery.phase === 'lift') return mix(delivery.source, hand,
     Math.min(1, delivery.elapsed / KITCHEN_DELIVERY.liftSeconds));
   return hand;

@@ -4,8 +4,8 @@ import { BUMTACHE_LIGHT, bumtacheLightReachesActor } from "./bumtache-light.js?v
 import { isSightBlocked } from "./visibility.js?v=1";
 import { claimItem, ownsItem, releaseItem, storeItem } from "./item-ownership.js?v=4-target-contact";
 import { isRoutePending, routePoints } from "./navigation-result.js?v=1";
-import { advanceKitchenDelivery, KITCHEN_DELIVERY } from './kitchen-delivery.js?v=6-automatic-fetch';
-import { personHeadings } from './head-turn.js?v=1';
+import { advanceKitchenDelivery, KITCHEN_DELIVERY } from './kitchen-delivery.js?v=8-master-scale';
+import { jamesBodyPose, jamesGripPosition } from './james-pose.js?v=1';
 
 export const JAMES_RECRUITMENT = Object.freeze({
   radius: 17,
@@ -456,13 +456,12 @@ export function canJamesSeeReveal(james, { origin, direction, player, solids = [
 }
 
 export function jamesHeadOffset(james) {
-  return james.lyingAmount > 0.45 ? -14 : 7;
+  return jamesBodyPose(james).head;
 }
 
 export function jamesHeadPosition(james) {
-  const { body } = personHeadings(james);
-  const offset = jamesHeadOffset(james);
-  return { x: james.x + Math.cos(body) * offset, y: james.y + Math.sin(body) * offset };
+  const { body, head } = jamesBodyPose(james);
+  return { x: james.x + Math.cos(body) * head, y: james.y + Math.sin(body) * head };
 }
 
 function changeMode(james, mode) {
@@ -863,10 +862,6 @@ function destinationFor(item, context) {
   return context.destinations.find((destination) => destination.id === item.correctStorageId && destination.accepts.includes(item.type));
 }
 
-function jamesCarriedItemPosition(james) {
-  return { x: james.x + james.facing.x * 20, y: james.y + james.facing.y * 20 };
-}
-
 function syncCarriedItem(james, context) {
   if (!james.carryingId) return;
   const item = context.items.find((candidate) => candidate.id === james.carryingId);
@@ -876,7 +871,7 @@ function syncCarriedItem(james, context) {
     changeMode(james, "seeking");
     return;
   }
-  item.position = { x: james.x + james.facing.x * 11, y: james.y + james.facing.y * 11 };
+  item.position = jamesGripPosition(james);
 }
 
 function hasUsefulWork(context) {
@@ -1387,7 +1382,7 @@ export function updateJames(james, dt, context) {
       const distance = Math.hypot(offset.x, offset.y);
       if (distance > 0.001) james.facing = { x: offset.x / distance, y: offset.y / distance };
     }
-    if (reachedDestination && storeItem(james, item, "james", destination, jamesCarriedItemPosition(james))) {
+    if (reachedDestination && storeItem(james, item, "james", destination, jamesGripPosition(james))) {
       james.completedCount += 1;
       james.furnitureItemPriority = false;
       james.furnitureDeferredSinceItem.clear();

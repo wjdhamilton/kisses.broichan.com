@@ -1,5 +1,5 @@
 import { drawCheesePot, drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=4-hand-spill';
-import { dinnerPotPosition, kitchenTripAmount } from './kitchen-delivery.js?v=6-automatic-fetch';
+import { dinnerPotPosition, kitchenTripAmount } from './kitchen-delivery.js?v=8-master-scale';
 import { drawRugDirt } from './hoover-rug.js?v=1';
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
   drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=21-stilton-levels';
@@ -10,8 +10,8 @@ import { clipCrawlCover, crawlCoverRect } from './concealment-sight.js?v=10-neck
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
 import { broichanAnchors, drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=40-neck-turn";
-import { drawJames } from "./james-renderer.js?v=22-phone-pose";
-import { isJamesWatchingBedrooms } from './james-recruitment.js?v=48-phone-pose';
+import { drawJames } from "./james-renderer.js?v=23-master-scale";
+import { isJamesWatchingBedrooms } from './james-recruitment.js?v=49-master-scale';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
 import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=55-seated-heads";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";

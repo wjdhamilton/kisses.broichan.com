@@ -1,6 +1,5 @@
 // Master's Christmas outfit and overhead likeness share the encounter's pose.
-import { personHeadings } from './head-turn.js?v=1';
-import { jamesHeadOffset } from './james-recruitment.js?v=48-phone-pose';
+import { JAMES_BODY, jamesBodyPose } from './james-pose.js?v=1';
 
 const TAU = Math.PI * 2;
 export const JAMES_PALETTE = Object.freeze({
@@ -161,10 +160,23 @@ function drawPhone(ctx, x) {
   skinEllipse(ctx, x + 5.1, 3.15, 1.6, 0.85);
 }
 
-function drawShoe(ctx, x, y, halfLength = 4.5, halfWidth = 2.85) {
+function drawShoe(ctx, x, y) {
   ctx.lineWidth = 0.8;
-  ellipse(ctx, x, y, halfLength, halfWidth, '#383537', '#242326');
+  ellipse(ctx, x, y, JAMES_BODY.shoeHalfLength, JAMES_BODY.shoeHalfWidth, '#383537', '#242326');
   line(ctx, [[x + 1.1, y - 1.6], [x + 1.65, y - 0.1]], '#625b58', 0.58);
+}
+
+function drawHose(ctx, kneeX, kneeY, ankleX, ankleY) {
+  const calf = kneeX + (ankleX - kneeX) * 0.35;
+  ctx.beginPath();
+  ctx.moveTo(kneeX, kneeY - 3.5);
+  ctx.quadraticCurveTo(calf, kneeY - 4.8, ankleX, ankleY - 2.4);
+  ctx.lineTo(ankleX, ankleY + 2.4);
+  ctx.quadraticCurveTo(calf, kneeY + 4.8, kneeX, kneeY + 3.5);
+  ctx.closePath();
+  ctx.fillStyle = '#57564e';
+  ctx.fill();
+  line(ctx, [[kneeX, kneeY - 3], [kneeX, kneeY + 3]], '#757469', 1.15);
 }
 
 // The crown is fullest at the front. Shorter curls above the ears catch more grey.
@@ -311,18 +323,26 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem, carrying
   const distracted = james.mode === "distracted";
   const restoring = james.mode === "restoring" || james.opening?.phase === 'righting-sofa';
   const carried = items.find((item) => item.id === james.carryingId);
-  const walk = james.moving ? Math.sin((james.travelledDistance ?? 0) / 6) : 0;
-  const { body: angle, turn } = personHeadings(james);
-  const headX = jamesHeadOffset(james);
+  const phase = TAU * (james.travelledDistance ?? 0) / JAMES_BODY.stride;
+  const walk = james.moving ? Math.sin(phase) : 0;
+  const pose = jamesBodyPose(james);
+  const { body: angle, turn, head: headX } = pose;
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
   ctx.filter = "none";
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  const seated = james.onSofaPhone && (james.lyingAmount ?? 0) > 0.45;
-  const lying = (james.lyingAmount ?? 0) > 0.45 && !james.onSofaPhone;
-  if (!seated) ellipse(ctx, james.x, james.y + 4, lying ? 26 : 19, lying ? 10 : 14, "rgba(26,34,44,0.22)");
+  const seated = pose.posture === 'seated';
+  const lying = pose.posture === 'reclining';
+  if (!seated) {
+    ctx.save();
+    ctx.translate(james.x, james.y + 3);
+    ctx.rotate(angle);
+    ellipse(ctx, (headX + pose.foot) / 2, 0, Math.abs(pose.foot - headX) / 2 + 6,
+      17, "rgba(26,34,44,0.22)");
+    ctx.restore();
+  }
 
   if (reacting) {
     ctx.strokeStyle = "#ffdf68";
@@ -345,13 +365,17 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem, carrying
   ctx.lineWidth = 1.4;
   if (lying) {
     for (const side of [-1, 1]) {
-      line(ctx, [[10, side * 5.4], [22, side * 6.2]], '#57564e', 5);
-      drawShoe(ctx, 24, side * 6);
+      const kneeY = side * 8.1, ankleY = side * 8.7;
+      skinEllipse(ctx, pose.hem + 1, kneeY, 5.4, 4.1);
+      drawHose(ctx, pose.hem + 4.2, kneeY, pose.foot, ankleY);
+      drawShoe(ctx, pose.foot, ankleY);
     }
-    drawKilt(ctx, 3.5, 15.5, 9.8);
-    drawJumper(ctx, -11.8, 5.3, 10.5);
-    drawArm(ctx, [[-6, -8.2], [-9, -12.5], [-1, -12]]);
-    drawArm(ctx, [[-6, 8.2], [0, 11], [5, 4]]);
+    drawKilt(ctx, pose.waist - 2, pose.hem, JAMES_BODY.kiltHalfWidth);
+    drawJumper(ctx, pose.neck, pose.waist, JAMES_BODY.shoulderHalfWidth);
+    const shoulder = pose.neck + 4.5;
+    const upperArm = 8 + pose.extension * 15;
+    drawArm(ctx, [[shoulder, -12.8], [shoulder + upperArm, -20], [shoulder + upperArm + 9, -4.7]]);
+    drawArm(ctx, [[shoulder, 12.8], [shoulder + upperArm, 17.5], [shoulder + upperArm * 1.8, 10.5]]);
     drawHead(ctx, headX, { faceRaised: true });
   } else if (seated) {
     // On F26 the back and front edges are 33.75 units either side of the
@@ -365,67 +389,74 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem, carrying
       ctx.save();
       ctx.translate(ankle, side * 10);
       ctx.rotate(side * 0.14);
-      drawShoe(ctx, 4.8, 0, 7.2, 3.65);
+      drawShoe(ctx, 4.8, 0);
       ctx.restore();
     }
-    drawKilt(ctx, -9, 20.8, 13.6);
-    drawJumper(ctx, -19, -4, 14.6);
+    drawKilt(ctx, pose.waist - 5, pose.hem, JAMES_BODY.kiltHalfWidth);
+    drawJumper(ctx, pose.neck, pose.waist, JAMES_BODY.shoulderHalfWidth);
     for (const side of [-1, 1]) {
       drawArm(ctx, [[-14.5, side * 12.8], [0.4, side * 16.1], [10.4, side * 5.1]]);
     }
     drawHead(ctx, headX, { turn: distracted ? 0 : turn, faceRaised: !distracted, readingPhone: distracted });
     if (distracted) drawPhone(ctx, 8);
   } else {
-    const footSpread = (restoring ? 11 : 7) + trip * 5;
-    const step = walk * 6.4;
-    const leadFoot = -16.8 + step + trip * 18;
-    const rearFoot = -16.8 - step - trip * 11;
-    line(ctx, [[-5.5, -6], [leadFoot, -footSpread]], '#57564e', 5.6);
-    line(ctx, [[-5.5, 6], [rearFoot, footSpread]], '#57564e', 5.6);
-    drawShoe(ctx, leadFoot, -footSpread);
-    drawShoe(ctx, rearFoot, footSpread);
-    drawKilt(ctx, -2.6, -14.1, 11.1);
-    ctx.translate(7 * trip, 0);
-    ctx.rotate(-0.22 * trip);
-    drawJumper(ctx, 6.8, -4.1, 12.9);
+    const footSpread = (restoring ? 12.5 : 8.7) + trip * 5;
+    const step = walk * JAMES_BODY.stepSwing;
+    for (const side of [-1, 1]) {
+      const swing = -side * step;
+      const foot = pose.foot + swing + trip * (side < 0 ? 24 : -16);
+      const knee = pose.hem + swing * 0.45;
+      line(ctx, [[pose.hem + 3, side * 8.1], [knee, side * 8.1]], JAMES_PALETTE.skin, 7.8);
+      skinEllipse(ctx, knee, side * 8.1, 4.6, 3.9);
+      drawHose(ctx, knee, side * 8.1, foot, side * footSpread);
+      drawShoe(ctx, foot, side * footSpread);
+    }
+    drawKilt(ctx, pose.waist + 2, pose.hem, JAMES_BODY.kiltHalfWidth);
+    ctx.translate(JAMES_BODY.tripShift * trip, 0);
+    ctx.rotate(JAMES_BODY.tripTurn * trip);
+    drawJumper(ctx, pose.neck, pose.waist, JAMES_BODY.shoulderHalfWidth);
+    const shoulder = pose.neck - 4.5;
+    const left = [shoulder, -12.8], right = [shoulder, 12.8];
 
     if (distracted) {
-      drawArm(ctx, [[1, -10], [11, -13], [22, -5.1]]);
-      drawArm(ctx, [[1, 10], [11, 13], [23, 5.1]]);
-      drawPhone(ctx, 19);
+      drawArm(ctx, [left, [14, -16], [25, -5.1]]);
+      drawArm(ctx, [right, [14, 16], [26, 5.1]]);
+      drawPhone(ctx, 22);
     } else if (james.mode === 'intervening-bedroom-wing') {
-      drawArm(ctx, [[1, -10], [13, -13], [23, -10]], 4, 5);
-      drawArm(ctx, [[1, 10], [4 - walk * 3, 15]]);
+      drawArm(ctx, [left, [19, -16], [32, -11]], 4, 5);
+      drawArm(ctx, [right, [5 - walk * 5, 17]]);
     } else if (james.mode === 'household-task') {
       const reach = Math.sin(time * 5) * 3;
-      drawArm(ctx, [[1, -10], [12, -12], [21 + reach, -8]]);
-      drawArm(ctx, [[1, 10], [12, 12], [21 - reach, 8]]);
+      drawArm(ctx, [left, [17, -15], [28 + reach, -9]]);
+      drawArm(ctx, [right, [17, 15], [28 - reach, 9]]);
     } else if (restoring) {
       const brace = Math.sin(time * 8) * 1.5;
-      drawArm(ctx, [[1, -10], [12 + brace, -13], [23 + brace, -10]]);
-      drawArm(ctx, [[1, 10], [12 + brace, 13], [23 + brace, 10]]);
+      drawArm(ctx, [left, [17 + brace, -16], [31 + brace, -11]]);
+      drawArm(ctx, [right, [17 + brace, 16], [31 + brace, 11]]);
     } else if (pondering) {
-      drawArm(ctx, [[1, -10], [12, -13], [15, -4]]);
-      drawArm(ctx, [[1, 10], [11, 12], [17, 4]]);
+      drawArm(ctx, [left, [15, -16], [18, -4.5]]);
+      drawArm(ctx, [right, [14, 15], [20, 4.5]]);
     } else if (trip > 0 && !carryingPot) {
-      drawArm(ctx, [[1, -10], [10, -18], [18, -19]]);
-      drawArm(ctx, [[1, 10], [10, 18], [18, 19]]);
+      drawArm(ctx, [left, [14, -22], [25, -25]]);
+      drawArm(ctx, [right, [14, 22], [25, 25]]);
     } else if (carried || carryingPot) {
-      drawArm(ctx, [[1, -10], [12, -10], [18, -4]]);
-      drawArm(ctx, [[1, 10], [12, 10], [18, 4]]);
+      const halfGrip = carryingPot ? 12.5 : 5;
+      const reach = carryingPot ? JAMES_BODY.potReach : JAMES_BODY.carryReach;
+      drawArm(ctx, [left, [14, -15], [reach, -halfGrip]]);
+      drawArm(ctx, [right, [14, 15], [reach, halfGrip]]);
     } else {
       const lift = reacting ? 8 : 0;
       for (const side of [-1, 1]) {
         const swing = side * walk;
-        drawArm(ctx, [[1, side * 10.5], [1 + swing * 4.3, side * 15.1],
-          [6.4 + swing * 7.8 + lift, side * 15.4]]);
+        drawArm(ctx, [[shoulder, side * 12.8], [3 + swing * 7.2, side * 17.1],
+          [8 + swing * 12.5 + lift, side * 17.5]]);
       }
     }
-    const bounce = james.moving ? 0.035 * Math.sin((james.travelledDistance ?? 0) / 3 - 0.4) : 0;
+    const bounce = james.moving ? 0.035 * Math.sin(2 * phase - 0.4) : 0;
     drawHead(ctx, headX, { readingPhone: distracted, reacting, bounce });
     if (carried && drawItem) {
       ctx.save();
-      ctx.translate(20, 0);
+      ctx.translate(JAMES_BODY.carryReach, 0);
       drawItem(carried, ctx);
       ctx.restore();
     }
@@ -443,8 +474,11 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem, carrying
     ctx.fillText("?", james.x + 25, questionY);
   }
   const rebuke = james.furnitureRebuke;
+  const speechX = lying ? james.x + Math.cos(angle) * headX : james.x;
+  const speechY = lying ? james.y + Math.min(-24, Math.sin(angle) * headX - 18, Math.sin(angle) * pose.foot - 14)
+    : james.y - 32;
   speechBubble(ctx, james.fartReaction?.remaining > 0 ? james.fartReaction.text
     : rebuke?.remaining > 0 ? rebuke.text : james.speechRemaining > 0 ? james.speech : "",
-    james.x, james.y - 32, reacting);
+    speechX, speechY, reacting);
   ctx.restore();
 }
