@@ -67,11 +67,12 @@ console.log(
 // Hold one real walking key throughout. The dog must get past each shape
 // without requiring the player to push a second direction at contact.
 for (const fps of [30, 60, 120]) {
-  for (const { x, y, clearedX, slideY } of [
-    { x: 598, y: 1770, clearedX: 685, slideY: 1762 }, // Round ottoman, north side
-    { x: 450, y: 1787, clearedX: 525, slideY: 1780 }, // Rotated floral chair
-  ]) {
+  for (const againstOttoman of [true, false]) {
     const game = await gameHarness('?scenario=character');
+    const ottoman = game.json("solids.find(solid => solid.id === 'living-ottoman')");
+    const { x, y, clearedX, slideY } = againstOttoman
+      ? { x: ottoman.x - 54, y: ottoman.y - 22, clearedX: ottoman.x + 33, slideY: ottoman.y - 30 }
+      : { x: 450, y: 1787, clearedX: 525, slideY: 1780 }; // Rotated floral chair
     game.run(`Object.assign(state.player,{x:${x},y:${y}});
       const item=state.looseItems.find(item=>item.state==='loose');
       claimItem(state.player,item,'player')`);
@@ -113,16 +114,17 @@ for (const fps of [30, 60, 120]) {
   assert.equal(direct.run('state.player.impactRecovery'), 0, 'A head-on walk stops without a sprint stun.');
 
   const cramped = await gameHarness('?scenario=character');
+  const ottoman = cramped.json("solids.find(solid => solid.id === 'living-ottoman')");
   cramped.run(`{
-    Object.assign(state.player,{x:598,y:1770});
-    solids.push({id:'qa-narrow-side',type:'rect',x:606,y:1744,width:76,height:10});
+    Object.assign(state.player,{x:${ottoman.x - 54},y:${ottoman.y - 22}});
+    solids.push({id:'qa-narrow-side',type:'rect',x:${ottoman.x - 46},y:${ottoman.y - 48},width:76,height:10});
   }`);
   cramped.key('d');
   for (let frame = 0; frame < Math.ceil(.6 * fps); frame++) {
     cramped.advance(1 / fps, fps);
     assert.equal(cramped.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
   }
-  assert.ok(cramped.run('state.player.y') >= 1766, 'The side slide stays outside an adjacent blocker.');
-  assert.ok(cramped.run('state.player.x') < 651, 'Glancing cannot squeeze through a gap narrower than the dog.');
+  assert.ok(cramped.run('state.player.y') >= ottoman.y - 26, 'The side slide stays outside an adjacent blocker.');
+  assert.ok(cramped.run('state.player.x') < ottoman.x - 1, 'Glancing cannot squeeze through a gap narrower than the dog.');
 }
 console.log('Walking furniture PASS: glancing around a round ottoman, rotated chair and stove, head-on stops, nearby blockers and carried items at 30/60/120 fps.');

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { gameHarness as sharedGameHarness } from './lib/game-harness.mjs';
+import { localSeatFront } from '../src/house-finishes.js';
+import { furnitureLocalVector } from '../src/furniture-placements.js';
+import { MAX_HEAD_TURN, personHeadings } from '../src/head-turn.js';
 import { actionPose, FART_EMIT_TIME, startAction } from '../src/broichan-actions.js';
 import {
   GIRLS_PROTOTYPE,
@@ -96,24 +99,20 @@ for (const fps of [30, 60, 120]) for (const id of ids) {
 }
 console.log('Opening cuddle PASS: locked shared farting, roaming contact, three-second release at 30/60/120 fps, stage transition, distance/wall avoidance and release grace.');
 
-// The releasing girl determines how long every girl must leave Broichan alone.
+// All three girls share the same cooldown after a cuddle ends.
 assert.equal(GIRLS_PROTOTYPE.cuddleReleaseGrace, 5);
-const cooldowns = { elizabeth: 7, julia: 5, lucy: 3 };
-assert.deepEqual(GIRLS_PROTOTYPE.cuddleReleaseGraceByGirl, cooldowns);
+const seconds = 5;
 for (const fps of [30, 60, 120]) for (const timed of [true, false]) for (const releaseId of ids) {
   const encounter = createGirlsEncounter(timed ? girlsScenario('houseOpening')
     : { ...GIRLS_SCENARIOS.reading, cuddleEnabled: true });
   const girl = girlById(encounter, releaseId);
-  const seconds = cooldowns[releaseId];
-  assert.equal(girl.cuddleReleaseGrace, seconds);
   girl.mode = 'mischief';
   const player = { x: girl.x - 29, y: girl.y, radius: 14, impactRecovery: 0 };
   assert.equal(tryStartCuddle(encounter, player, girl.id), true);
   if (timed) {
     for (let frame = 0; frame < fps * 3; frame++) updateGirls(encounter, 1 / fps, { playerBusy: true });
   } else {
-    // Isolate the releasing girl's duration from additional characters whom
-    // the same directed fart could now give their own protection.
+    // Isolate the fart escape from reactions by other girls.
     for (const candidate of encounter.girls) if (candidate !== girl) candidate.y += 500;
     assert.ok(emitFart(encounter, { origin: player, direction: { x: -1, y: 0 }, solids: [] }).affected
       .some(candidate => candidate.id === girl.id));
@@ -129,23 +128,25 @@ for (const fps of [30, 60, 120]) for (const timed of [true, false]) for (const r
   for (let frame = 0; frame < fps * seconds; frame++) {
     readyGirls();
     for (const candidate of encounter.girls) assert.equal(tryStartCuddle(encounter, player, candidate.id), false,
-      `No girl may recapture Broichan during ${releaseId}’s ${seconds}-second cooldown.`);
+      `No girl may recapture Broichan during the shared cooldown after ${releaseId}’s cuddle.`);
     updateGirls(encounter, 1 / fps, { playerBusy: true, isWalkable: () => false, planRoute: () => null });
   }
   readyGirls();
   assert.equal(encounter.cuddleReleaseRemaining, 0, 'Each cooldown must expire at its exact duration at every frame rate.');
   assert.equal(tryStartCuddle(encounter, player, encounter.girls[1].id), true,
-    'Another girl can start a fresh cuddle once the releasing girl’s cooldown has elapsed.');
+    'Another girl can start a fresh cuddle once the shared cooldown has elapsed.');
 }
 {
   const game = await gameHarness('?stage=rug');
-  game.run('state.girls.cuddleReleaseRemaining=7');
+  game.advance(60);
+  game.run('state.girls.cuddleReleaseRemaining=5');
   game.key('h'); game.keyUp('h'); game.advance(2);
-  assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 7, 'Controls pauses the cooldown with play.');
+  assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 5, 'Controls pauses the cooldown with play.');
   game.key('h'); game.keyUp('h'); game.advance(1);
-  assert.ok(Math.abs(game.run('state.girls.cuddleReleaseRemaining') - 6) < 1e-8);
+  assert.ok(Math.abs(game.run('state.girls.cuddleReleaseRemaining') - 4) < 1e-8);
   game.key('r', { shiftKey: true }); game.keyUp('r');
   assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 0, 'Restart clears the previous run’s cooldown.');
+  assert.equal(game.run('state.girls.bedroomHoldRemaining'), 60, 'Restart restores the bedroom hold.');
 }
 
 // The small ring reads real release state, empties with the timer, remains
@@ -191,6 +192,7 @@ for (const fps of [30, 60, 120]) {
 }
 {
   const game = await gameHarness('?stage=rug');
+  game.advance(60);
   game.run("state.girls.cuddledBy='elizabeth';state.girls.cuddleRemaining=2;state.girls.cuddleDuration=3;state.girls.girls.find(g=>g.id==='elizabeth').mode='cuddling'");
   game.key('h'); game.keyUp('h'); game.advance(1);
   assert.equal(game.run('state.girls.cuddleRemaining'), 2, 'Pausing freezes the release countdown.');
@@ -209,7 +211,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.girls.cuddleDuration'), 3);
   assert.ok(game.run('state.girls.cuddleRemaining > 2.8'));
   game.until('!state.girls.cuddledBy', 4);
-  assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 3);
+  assert.equal(game.run('state.girls.cuddleReleaseRemaining'), 5);
   game.key('r', { shiftKey: true }); game.keyUp('r'); game.advance(.1);
   assert.equal(game.run('state.girls.cuddledBy'), 'lucy', 'The timer inspection resets deterministically.');
 }
@@ -346,6 +348,32 @@ function compactConfig(overrides = {}) {
     ],
     ...overrides,
   };
+}
+
+// The same run should give the same stride in any direction and at any frame
+// rate. A blocked route must let the hair settle even while the run task is active.
+const runningStrides = [];
+for (const id of ['elizabeth', 'lucy']) {
+  for (const [fps, angle] of [[30, 0], [60, Math.PI / 2], [120, Math.PI * 1.25]]) {
+    const encounter = createGirlsEncounter(compactConfig());
+    const girl = girlById(encounter, id);
+    girl.mode = 'going-to-room';
+    girl.fartFleeing = true;
+    girl.route = [{ x: girl.x + 500 * Math.cos(angle), y: girl.y + 500 * Math.sin(angle) }];
+    for (let frame = 0; frame < fps / 2; frame++) updateGirls(encounter, 1 / fps);
+    const { phase, strength } = girl.stride;
+    runningStrides.push({ phase, strength });
+    assert.ok(phase > 0 && strength > 0.9, 'Actual running builds a full stride.');
+    updateGirls(encounter, 1 / fps, { isWalkable: () => false });
+    assert.ok(girl.stride.strength > 0 && girl.stride.strength < strength, 'Loose hair settles over several frames.');
+    for (let frame = 0; frame < fps / 2; frame++) updateGirls(encounter, 1 / fps, { isWalkable: () => false });
+    assert.equal(girl.stride.phase, phase, 'A blocked runner cannot take new steps.');
+    assert.equal(girl.stride.strength, 0);
+  }
+}
+for (const stride of runningStrides) {
+  assert.ok(Math.abs(stride.phase - runningStrides[0].phase) < 1e-8);
+  assert.ok(Math.abs(stride.strength - runningStrides[0].strength) < 1e-8);
 }
 
 const guardedCircle = createGirlsEncounter(compactConfig({
@@ -533,6 +561,30 @@ for (let frame = 0; frame < 180 && seatEncounter.girls[0].mode !== 'seated-on-fu
 assert.equal(seatEncounter.girls[0].mode, 'seated-on-furniture',
   'A girl must walk to an applied furniture access and climb onto its seat.');
 assert.deepEqual({ x: seatEncounter.girls[0].x, y: seatEncounter.girls[0].y }, { x: 100, y: 0 });
+// Entering a chair from a different side cannot reverse the settled body.
+const chair = { id: 'reading-chair', rotationDegrees: 45 };
+const front = furnitureLocalVector(chair, localSeatFront(chair));
+const readingChairContext = { ...seatContext, solids: [{ ...seatContext.solids[0], id: chair.id }] };
+assert.ok(Math.abs(front.x - Math.SQRT1_2) < 1e-8 && Math.abs(front.y + Math.SQRT1_2) < 1e-8);
+for (const id of ids) {
+  for (const approach of seatConfig.seats.elizabeth[0].approaches) {
+    const seated = createGirlsEncounter({ ...seatConfig,
+      girls: [{ ...seatConfig.girls[0], id, spawn: approach }],
+      seats: { [id]: [{ furnitureId: chair.id, point: { x: 100, y: 0 }, facing: front, approaches: [approach] }] },
+    });
+    const girl = seated.girls[0];
+    for (let i = 0; i < 180 && girl.mode !== 'seated-on-furniture'; i++) updateGirls(seated, 1 / 60, readingChairContext);
+    assert.equal(girl.mode, 'seated-on-furniture', `${id} must reach the chair from x=${approach.x}.`);
+    assert.deepEqual(girl.facing, front);
+    for (const delta of [-Math.PI, -0.2, 0, 0.2, Math.PI]) {
+      const target = -Math.PI / 4 + delta;
+      girl.facing = { x: Math.cos(target), y: Math.sin(target) };
+      const { body, turn } = personHeadings(girl);
+      assert.ok(Math.abs(body + Math.PI / 4) < 1e-8);
+      assert.ok(Math.abs(Math.abs(turn) - Math.min(Math.abs(delta), MAX_HEAD_TURN)) < 1e-8);
+    }
+  }
+}
 seatPlayer.x = 60;
 for (let frame = 0; frame < 420 && seatEncounter.girls[0].seat; frame += 1) {
   updateGirls(seatEncounter, 1 / 60, seatContext);
@@ -1019,7 +1071,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(sweepLego(sweep, { player, pose: startingPose, tail: sweepTailGeometry(player, startingPose), dt: 1, solids: [] }), 0,
     'Starting T is not yet its active sweep window.');
   for (const girl of sweep.girls) { girl.mode = 'playing'; girl.leftPlayArea = false; }
-  const fixedPose = { kind: 'sweep', amount: 1, sweep: 0.5, held: true };
+  const fixedPose = { kind: 'sweep', amount: 1, sweep: 0.5, held: true, sweepActive: true };
   const fixedTail = sweepTailGeometry(player, fixedPose);
   assert.equal(sweepLego(sweep, { player, pose: fixedPose, tail: fixedTail, dt: 1, solids: [] }), 0,
     'Lego cannot be tidied while the girls remain in the play area.');
@@ -1055,8 +1107,20 @@ for (const fps of [30, 60, 120]) {
 }
 
 const sweepPlayer = { x: 0, y: 0, radius: 14, facing: { x: 1, y: 0 }, velocity: { x: 0, y: 0 }, impactRecovery: 0 };
-const directionalPose = { kind: 'sweep', amount: 1, sweep: 0.5, held: true };
+const directionalPose = { kind: 'sweep', amount: 1, sweep: 0, held: true, sweepActive: true };
 const directionalTail = sweepTailGeometry(sweepPlayer, directionalPose);
+const sweepPositions = [-1, 1].map(side => ({
+  x: directionalTail.root.x + 10 * directionalTail.rear.x - side * 20 * directionalTail.rear.y,
+  y: directionalTail.root.y + 10 * directionalTail.rear.y + side * 20 * directionalTail.rear.x,
+}));
+const wideSweep = createGirlsEncounter(compactConfig({
+  legoTub: { id: 'tub', position: { x: 100, y: 80 }, radius: 24 },
+  lego: sweepPositions.map((position, index) => ({ id: String(index), position })),
+}));
+for (const girl of wideSweep.girls) { girl.mode = 'tidying'; girl.leftPlayArea = true; }
+sweepLego(wideSweep, { player: sweepPlayer, pose: directionalPose, tail: directionalTail, dt: 1 / 30 });
+assert.ok(wideSweep.lego.every((piece, index) => distance(piece, sweepPositions[index]) > 0),
+  'Both edges of the visible sweep move Lego in the same frame, even as the wag crosses its neutral position.');
 const incremental = createGirlsEncounter(compactConfig({
   legoTub: { id: 'tub', label: 'tub', position: { x: 100, y: 80 }, radius: 24 },
   lego: [
@@ -1081,15 +1145,13 @@ sweepLego(incremental, {
 assert.deepEqual({ x: incremental.lego[0].x, y: incremental.lego[0].y }, afterContact,
   'A targeted block must pause when the tail is between wag passes or T is released.');
 const activeTailAway = {
-  active: true, halfWidth: directionalTail.halfWidth,
-  root: { x: 400, y: 400 }, tip: { x: 420, y: 400 },
-  arc: [{ x: 400, y: 400 }, { x: 420, y: 400 }],
+  ...directionalTail, root: { x: 400, y: 400 },
 };
 sweepLego(incremental, {
   player: sweepPlayer, pose: directionalPose, tail: activeTailAway, dt: 0.2, solids: [],
 });
 assert.deepEqual({ x: incremental.lego[0].x, y: incremental.lego[0].y }, afterContact,
-  'Even an activated block must not move during an active wag that does not touch it.');
+  'An active sweep only moves blocks that are still in reach.');
 assert.deepEqual({ x: incremental.lego[1].x, y: incremental.lego[1].y }, initialLego[1],
   'A block beyond the visible tail arc must not be affected by the old long corridor.');
 const displacement = { x: incremental.lego[0].x - initialLego[0].x, y: incremental.lego[0].y - initialLego[0].y };
@@ -1110,9 +1172,8 @@ while (contactWags < 8 && !incremental.lego[0].tidy) {
   for (let frame = 0; frame < 33 && !incremental.lego[0].tidy; frame += 1) {
     const piece = incremental.lego[0];
     const contactingTail = {
-      active: true, halfWidth: 4,
-      root: { x: piece.x - 5, y: piece.y }, tip: { x: piece.x + 5, y: piece.y },
-      arc: [{ x: piece.x - 5, y: piece.y }, { x: piece.x + 5, y: piece.y }],
+      active: true, reach: 24, rear: { x: 1, y: 0 },
+      root: { x: piece.x - 5, y: piece.y },
     };
     sweepLego(incremental, {
       player: sweepPlayer, pose: directionalPose, tail: contactingTail, dt: 1 / 60, solids: [],
@@ -1322,7 +1383,7 @@ const game = await gameHarness();
 assert.deepEqual(JSON.parse(game.run('JSON.stringify(state.girls.girls.map(g=>g.id))')), ids);
 const catsGame = await gameHarness('?scenario=cats');
 assert.equal(catsGame.run('state.originalItemCount'), 3,
-  'The cat scenario must use its three Lucy collections as positive pressure-model objectives.');
+  'The cat scenario must use its three Lucy collections as tidy objectives.');
 assert.equal(catsGame.run('state.cats.cats.length'), 3);
 assert.equal(catsGame.run('state.girls.girls.length'), 1);
 assert.equal(catsGame.run('state.girls.girls[0].id'), 'lucy');
@@ -1351,8 +1412,9 @@ assert.deepEqual(catsScenarioTrace(), firstCatsScenarioTrace,
 // the Lego, then use the real F input and accepted house route.
 const columboFartGame = await gameHarness('');
 finishOrdinaryOpening(columboFartGame);
-columboFartGame.run('requestGirlsLego(state.girls); for(let frame=0;frame<60*60&&state.girls.legoStage!=="out";frame++)update(1/60)');
-assert.equal(columboFartGame.run('state.girls.legoStage'), 'out', 'The real F regression requires the Lego activity to have started.');
+columboFartGame.advance(60);
+assert.equal(columboFartGame.run('requestGirlsLego(state.girls)'), true);
+columboFartGame.until('state.girls.legoStage === "out"', 60);
 // This cat-transport regression uses later F after the automatic Stilton gate;
 // retain active girls and Columbo to test that subsequent shared reaction.
 columboFartGame.run(`Object.assign(state.legoChapter,{
@@ -1403,21 +1465,21 @@ assert.equal(normalGame.run('state.cats.requiredCatIds.length'), 3,
   'All three normal-game cats must be callable.');
 assert.deepEqual(normalGame.json('requiredItems().filter(item=>!item.playerOnly).map(item=>item.id).sort()'),
   ['house-atlas', 'house-slipper', 'house-storybook', 'house-teacup',
-    'loose-hand-towel', 'loose-mug', 'loose-paperback', 'loose-shoe'],
-  'The original four loose items and all four household props remain required.');
-assert.equal(normalGame.run('requiredItems().length'), 9,
-  'The bedroom retrieval adds one required object to the eight existing props.');
+    'loose-mug', 'loose-paperback'],
+  'Two loose items and all four household props remain required.');
+assert.equal(normalGame.run('requiredItems().length'), 7,
+  'The bedroom retrieval adds one required object to the six existing props.');
 assert.equal(normalGame.run('requiredItems().find(item=>item.playerOnly).state'), 'misplaced',
   'The later retrieval cannot be picked up before Pa requests it.');
-assert.equal(normalGame.run('state.originalItemCount'), 21,
-  'Ordinary play counts twelve Lego blocks, eight household props and the retrieval object.');
-assert.equal(normalGame.run('state.girls.girls.every(girl=>girl.mode==="mischief")'), true,
-  'The girls begin roaming in ordinary play.');
+assert.equal(normalGame.run('state.originalItemCount'), 20,
+  'Ordinary play counts twelve Lego blocks, six household props, the spill and the retrieval object.');
+assert.equal(normalGame.run('state.girls.girls.every(girl=>girl.mode==="in-bedroom")'), true,
+  'The girls begin ordinary play in their bedrooms.');
 assert.equal(normalGame.run('state.girls.legoStage'), 'packed');
 assert.equal(normalGame.run('legoRemaining(state.girls)'), 12);
 assert.equal(normalGame.run('furnitureRemaining()'), 6,
   'The living-room aftermath joins ordinary play while the library task remains active.');
-assert.equal(normalGame.element('#progress-value').textContent, '0 / 27');
+assert.equal(normalGame.element('#progress-value').textContent, '0 / 26');
 assert.equal(normalGame.element('#girls-readout').hidden, false,
   'Detailed girl status stays available when the player opens character details.');
 assert.equal(normalGame.element('#info-toggle').attributes['aria-pressed'], undefined);
@@ -1460,10 +1522,10 @@ normalGame.keyUp('c');
 assert.equal(normalGame.run('state.girls.lucyCall'), null,
   'An early C press must not queue a Lucy call behind the Lego prerequisite.');
 // The cat-call checks begin after the real shared library assembly/tipping.
-normalGame.run('requestGirlsLego(state.girls)');
 moveNormalPlayerHome();
-normalGame.run('for(let frame=0;frame<60*60&&state.girls.legoStage!=="out";frame++)update(1/60)');
-assert.equal(normalGame.run('state.girls.legoStage'), 'out', 'The shared girls must physically gather and tip out their Lego.');
+normalGame.advance(60);
+assert.equal(normalGame.run('requestGirlsLego(state.girls)'), true);
+normalGame.until('state.girls.legoStage === "out"', 60);
 normalGame.run('state.girls.lego.forEach(piece=>{piece.tidy=true})');
 assert.equal(placeNormalCaller(normalCatIds[0]), true, 'Dusky needs a clear normal-game calling point.');
 assert.equal(normalGame.run('lucyCallAvailability(state.girls,state.cats,state.player).status'), 'lego-first',
@@ -1586,13 +1648,16 @@ normalCompletionGame.run('checkCompletion()');
 assert.equal(normalCompletionGame.run('state.status'), 'playing',
   'A tidy house must wait for the taxi before the ending plays.');
 normalCompletionGame.run('updateMission(0)');
-normalCompletionGame.run('for(let frame=0;frame<60*60&&state.girls.legoStage!=="out";frame++)update(1/60)');
-assert.equal(normalCompletionGame.run('state.cameraCue'),null,'Ordinary Lego transition has no camera pause.');
+normalCompletionGame.until('state.girls.legoStage === "out" && state.status === "playing"', 90);
+assert.equal(normalCompletionGame.run('state.cameraCue'), null, 'The ordinary Lego cue returns control after the spill.');
 assert.equal(normalCompletionGame.run('state.status'), 'playing');
 normalCompletionGame.run("state.looseItems.filter(item=>item.required).forEach(item=>{item.state='stored'});state.girls.lego.forEach(piece=>{piece.tidy=true})");
 normalCompletionGame.run("setLornaEnabled(true); state.family.config.granny.arrivalSeconds=0; state.family.config.grandpa.arrivalSeconds=0; update(1/60)");
+assert.equal(normalCompletionGame.run('state.family.guestPhase'), 'entrance');
+assert.equal(normalCompletionGame.run('state.status'), 'playing', 'Taxi arrival gives Broichan time to finish the spill.');
+normalCompletionGame.run("state.cottageCheese.phase='clean';state.family.entryRemaining=0.01;update(1/60)");
 assert.equal(normalCompletionGame.run('state.status'), 'success',
-  'A tidy house must win as both taxi guests appear, without requiring every cat to be moved.');
+  'A tidy house wins when the guests enter, without requiring every cat to be moved.');
 assert.equal(normalCompletionGame.run("state.cats.cats.every(cat=>cat.mode!=='cuddling-in-room')"), true);
 
 const authoredRouteFailures = JSON.parse(game.run(`(() => {
@@ -1624,7 +1689,7 @@ const authoredRouteFailures = JSON.parse(game.run(`(() => {
 })()`));
 assert.deepEqual(authoredRouteFailures, [],
   `All authored actor, Lego and route points must be on clear default-layout floor: ${JSON.stringify(authoredRouteFailures)}`);
-assert.equal(game.run('state.debugTimerFrozen'), true);
+assert.equal(game.element('#debug-timer-toggle').hidden, true);
 assert.equal(game.run('state.looseItems.length'), 0, 'Scenario Lego must not enter mouth-item ownership.');
 assert.equal(game.run('state.originalItemCount'), 22, 'The global count includes twelve Lego and ten room items.');
 assert.equal(game.run('canStandAt(state.girls.girls[1].x, state.girls.girls[1].y, state.player.radius)'), false,

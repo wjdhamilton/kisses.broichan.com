@@ -47,7 +47,8 @@ export function bedroomDeskFurniture(furniture) {
     result.push({ id: `${bed.id}-desk`, label: `${config.name} pull-out desk (extended)`, kind: 'desk',
       rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
       ...(rect.rotationDegrees ? { rotationDegrees: rect.rotationDegrees } : {}),
-      collides: true, bedDesk: { parentId: bed.id, direction: config.direction, straight: g.straight },
+      collides: bed.groundCollisionOverride ?? true,
+      bedDesk: { parentId: bed.id, direction: config.direction, straight: g.straight },
       collisionParts: parts });
   }
   return result;

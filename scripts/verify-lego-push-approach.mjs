@@ -11,7 +11,7 @@ async function libraryGame(point) {
       x:340+index*30,y:1357,route:[],routeTarget:null}));
     updateCatChallenge(state.catChallenge,{cats:state.cats});
     Object.assign(state.player,${JSON.stringify(point)},{velocity:{x:0,y:0}});
-    globalThis.pushProp=state.looseItems.find(item=>item.id==='loose-shoe');
+    globalThis.pushProp=state.looseItems.find(item=>item.id==='house-teacup');
     Object.assign(pushProp,{state:'loose',ownerId:null,position:{x:state.player.x,y:state.player.y}});
     if(!claimItem(state.player,pushProp,'player'))throw new Error('Real carried-item fixture failed');
     if(!canStandAt(state.player.x,state.player.y,state.player.radius))throw new Error('Push fixture is not clear floor');`);
@@ -27,7 +27,7 @@ function checkBodies(game, previous, fps) {
   assert.ok(Math.hypot(player.x-previous.x,player.y-previous.y)
     <= GIRLS_PROTOTYPE.playCirclePushSpeed/fps+.001, 'A push moves continuously without teleporting.');
   assert.equal(game.run('pushProp.ownerId'), 'player');
-  assert.equal(game.run('state.player.carryingId'), 'loose-shoe');
+  assert.equal(game.run('state.player.carryingId'), 'house-teacup');
   assert.equal(game.run('state.catChallenge.deliveredIds.length'), 3);
   assert.equal(game.run('state.cats.cats.every(cat=>cat.mode==="busy-in-room"&&!cat.carriedBy)'), true);
   return player;
@@ -134,10 +134,10 @@ for (const fps of [30,60,120]) {
     'A repeated refusal cannot replay panels, rediscover the hamper or alter objective progress.');
 
   const cheeseRetry = await libraryGame({x:188,y:1798});
-  cheeseRetry.run("state.legoChapter.phase='retry';state.legoChapter.lastResult='eating-wall-hits'");
+  cheeseRetry.run("state.legoChapter.phase='retry';state.legoChapter.lastResult='missed-return'");
   cheeseRetry.advance(1/fps,fps);
   assert.ok(cheeseRetry.run('state.girls.playCirclePush'),
-    'The girls also keep guarding the Lego during a local cheese retry.');
+    'The girls keep guarding the Lego after a missed return.');
   assert.equal(cheeseRetry.run('girlsFartAvailable(state.girls)'), false);
 
   const retry = await libraryGame({x:162,y:1794});

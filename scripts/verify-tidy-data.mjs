@@ -1,4 +1,4 @@
-import { entityCollider, circleTouchesSolid } from "../src/collision-geometry.js";
+import { layoutFixture, reachableFloor } from './lib/layout-reachability.mjs';
 import { LEVEL_DATA } from "../src/level-data.js";
 
 const { layers, startingLocation } = LEVEL_DATA;
@@ -7,30 +7,7 @@ const requiredItems = layers.looseObjects.filter((item) => item.required);
 const destinationsById = new Map(layers.storageDestinations.map((destination) => [destination.id, destination]));
 const concealmentById = new Map(layers.concealmentZones.map((zone) => [zone.id, zone]));
 const fixturesById = new Map(layers.fixedFixtures.map((fixture) => [fixture.id, fixture]));
-const entitiesById = new Map(
-  [...layers.fixedFixtures, ...layers.furniture].map((entity) => [entity.id, entity]),
-);
-
-
-const solids = [
-  ...layers.collisionGeometry.structuralSolids.map((shape) => ({ type: "rect", ...shape })),
-  ...[...layers.collisionGeometry.closedFixtureIds, ...layers.collisionGeometry.furnitureSolidIds]
-    .map((id) => entitiesById.get(id))
-    .filter(Boolean)
-    .map(entityCollider),
-];
-const floors = [
-  ...layers.collisionGeometry.walkableRegions,
-  ...layers.collisionGeometry.doorwayBridges.map((bridge) => bridge.rect),
-];
-
-
-function canStandAt(x, y) {
-  return floors.some((floor) => (
-    x >= floor.x + radius && x <= floor.x + floor.width - radius &&
-    y >= floor.y + radius && y <= floor.y + floor.height - radius
-  )) && !solids.some((solid) => circleTouchesSolid(x, y, radius, solid));
-}
+const { canStandAt } = layoutFixture(layers);
 
 if (requiredItems.length < 3 || requiredItems.length > 5) {
   throw new Error(`Representative tidy needs 3–5 required items; found ${requiredItems.length}.`);
@@ -52,34 +29,17 @@ for (const item of requiredItems) {
     if (!concealment || !concealment.itemIds.includes(item.id)) {
       throw new Error(`${item.id} is hidden without a matching concealment zone.`);
     }
-  } else if (!canStandAt(item.position.x, item.position.y)) {
+  } else if (!canStandAt(item.position)) {
     throw new Error(`${item.id} is not on reachable standable floor.`);
   }
-  if (!canStandAt(destination.position.x, destination.position.y)) throw new Error(`${destination.id} is not on reachable standable floor.`);
-}
-
-if (!canStandAt(startingLocation.spawn.x, startingLocation.spawn.y)) {
-  throw new Error(`${startingLocation.label} spawn is not standable.`);
+  if (!canStandAt(destination.position)) throw new Error(`${destination.id} is not on reachable standable floor.`);
 }
 
 for (const [id, spawn] of Object.entries(LEVEL_DATA.qaSpawns)) {
-  if (id !== 'hide' && !canStandAt(spawn.x, spawn.y)) throw new Error(`${id} review start overlaps a solid.`);
+  if (id !== 'hide' && !canStandAt(spawn)) throw new Error(`${id} review start overlaps a solid.`);
 }
 
-const step = 2;
-const key = (point) => `${point.x},${point.y}`;
-const reachable = [startingLocation.spawn];
-const seen = new Set([key(startingLocation.spawn)]);
-for (let index = 0; index < reachable.length; index += 1) {
-  const current = reachable[index];
-  for (const [dx, dy] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
-    const next = { x: current.x + dx, y: current.y + dy };
-    if (!seen.has(key(next)) && canStandAt(next.x, next.y)) {
-      seen.add(key(next));
-      reachable.push(next);
-    }
-  }
-}
+const reachable = reachableFloor(startingLocation.spawn, canStandAt);
 
 function isReachable(target, allowance) {
   return reachable.some((point) => Math.hypot(point.x - target.x, point.y - target.y) <= allowance);

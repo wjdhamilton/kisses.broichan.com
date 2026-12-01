@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {LEVEL_DATA as d} from '../src/level-data.js';
+import {DEFAULT_LEVEL_DATA} from '../src/furniture-defaults.js';
 import {UNITS_PER_CM as u,FURNITURE_MEASUREMENTS_CM} from '../src/furniture-measurements.js';
 import {entityCollider,circleTouchesSolid} from '../src/collision-geometry.js';
 import {furnitureWithPlayabilityOverrides,FURNITURE_PLAYABILITY_OVERRIDES} from '../src/playability-overrides.js';
@@ -49,10 +50,22 @@ for(const e of entities.filter(e=>/^dining-chair-(west|east)-/.test(e.id))) {
 // The old greybox attached the island to the west partition and fitted the
 // sink run across the south wall. James explicitly requested those placements.
 const kitchenDivider=d.layers.architecture.wallSegments.find(w=>w.id==='dining-kitchen-divider').rect;
+const kitchenNorthReturn=d.layers.architecture.wallSegments.find(w=>w.id==='dining-kitchen-north-return').rect;
+const diningKitchenGap=d.layers.architecture.passages.find(p=>p.id==='dining-kitchen-north-gap').rect;
 const kitchenReturn=d.layers.architecture.wallSegments.find(w=>w.id==='kitchen-south-return').rect;
 const kitchenSouth=d.layers.architecture.wallSegments.find(w=>w.id==='main-south-west').rect;
 const island=get('kitchen-island').rect,kitchenSink=get('kitchen-sink-run').rect;
 const near=(actual,expected,message)=>assert.ok(Math.abs(actual-expected)<1e-8,message);
+near(kitchenDivider.width/u,16,'The dining–kitchen divider is 16 cm thick.');
+near(kitchenNorthReturn.width/u,60,'The north return projects 60 cm into the kitchen.');
+near(kitchenNorthReturn.x,kitchenDivider.x+kitchenDivider.width,'The return starts at the kitchen face of the divider.');
+near(kitchenNorthReturn.y,kitchenDivider.y,'The return aligns with the divider head.');
+near(kitchenNorthReturn.y+kitchenNorthReturn.height,island.y,'The return meets the island edge.');
+near(diningKitchenGap.width/u,76,'The passage spans the 76 cm east–west return.');
+near(diningKitchenGap.y+diningKitchenGap.height,kitchenNorthReturn.y,'The return keeps the clear north opening.');
+const appliedF52=DEFAULT_LEVEL_DATA.layers.furniture.find(item=>item.planId==='F52').ellipse;
+const f52Clearance=appliedF52.x-appliedF52.radiusX-(kitchenNorthReturn.x+kitchenNorthReturn.width);
+assert.ok(f52Clearance>=u,'F52 must clear the end of the kitchen return by at least 1 cm.');
 near(island.x,kitchenDivider.x+kitchenDivider.width,'F50 joins the west partition.');
 near(island.y,kitchenDivider.y+9,'F50 retains the old greybox offset from the partition head.');
 near(kitchenSink.x,kitchenDivider.x+kitchenDivider.width,'F51 starts at the west partition.');
@@ -134,6 +147,20 @@ for(const id of ['living-dining-north-gap','dining-kitchen-north-gap','kitchen-s
 }
 const southPassage=d.layers.architecture.passages.find(p=>p.id==='living-dining-south-lane').rect;
 assert.ok(Math.abs(southPassage.height/u-87)<1e-8);
+const diningDivider=d.layers.architecture.wallSegments.find(w=>w.id==='living-dining-divider').rect;
+const northPassage=d.layers.architecture.passages.find(p=>p.id==='living-dining-north-gap').rect;
+for (const [end, opening] of [['north', northPassage], ['south', southPassage]]) {
+ const jamb=d.layers.architecture.wallSegments.find(w=>w.id===`living-dining-${end}-return`).rect;
+ near(jamb.x,diningDivider.x+diningDivider.width,`The ${end} return projects from the dining face.`);
+ near(jamb.x+jamb.width,opening.x+opening.width,`The ${end} passage crosses the full return depth.`);
+ near(end==='north'?jamb.y:jamb.y+jamb.height,end==='north'?opening.y+opening.height:opening.y,
+  `The ${end} return stops at the clear opening.`);
+ for (const {layers} of [d, DEFAULT_LEVEL_DATA]) {
+  for (const item of layers.fixedFixtures.filter(item=>['F39','F70'].includes(item.planId))) {
+   assert.ok(!overlaps(jamb,item.rect),`${item.planId} clears the ${end} return.`);
+  }
+ }
+}
 const wallReview=JSON.parse(readFileSync(new URL('./fixtures/furniture-wall-attachments.json',import.meta.url)));
 for(const {id,targetId,side,fixture} of wallReview.anchors){
  const e=get(id),r=e.rect||e.circle,t=fixture?get(targetId).rect:d.layers.architecture.wallSegments.find(w=>w.id===targetId).rect;

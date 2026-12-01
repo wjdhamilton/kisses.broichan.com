@@ -2,13 +2,11 @@ import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-collide
 
 // The rug must be clear for Master to start. Storage and repairs complete the chapter.
 export const LIVING_ROOM_GUIDANCE = Object.freeze({ attentionSeconds: 14, clueSeconds: 30, completionSeconds: 7 });
-// First-pass pacing only: two brief, visible reminders during six repairs.
-// These use Master's shared phone/reveal recovery, not a separate minigame.
 export const LIVING_ROOM_CHAPTER_CONFIG = Object.freeze({
-  jamesWork: Object.freeze({ furniturePhoneMilestones: Object.freeze([2, 4]),
-    distractionChance: 0, distractionLimit: 2 }),
+  girlsBedroomSeconds: 60,
+  jamesWork: Object.freeze({ ponderChance: 0, distractionChance: 0, distractionLimit: 0 }),
   dialogue: Object.freeze({
-    refusal: "I'd like to fix the furniture, but the rug's too much of a mess. Clear it first, Broichan.",
+    refusal: "I can't do anything whilst the rug is so untidy.",
   }),
   askHints: Object.freeze([
     'Get Master off his phone',
@@ -17,6 +15,7 @@ export const LIVING_ROOM_CHAPTER_CONFIG = Object.freeze({
   ]),
 });
 export const HOUSEHOLD_SEQUENCE = Object.freeze({ panSeconds: 0.75, holdSeconds: 1.7,
+  legoGatherLimitSeconds: 14, legoRevealSeconds: 0.55, legoSignpostSeconds: 2,
   libraryPrompt: 'Look at all this Lego lying around! Get the girls out of there and sweep it into its tub.' });
 
 function itemTouchesRug(item, area) {
@@ -184,9 +183,10 @@ export function updateHouseholdSequence(sequence, { livingRoom, legoRemaining, l
   return 'library';
 }
 
-export function householdMissionText(sequence, { legoRemaining, playingGirls, parentsArrived }) {
+export function householdMissionText(sequence, { legoRemaining, playingGirls, parentsArrived, girlsInBedrooms }) {
   if (sequence?.phase === 'library-gathering') return {
-    title: 'Living room put right ✓', hint: 'The girls are going to get the Lego out in the library…',
+    title: 'Living room put right ✓', hint: girlsInBedrooms
+      ? 'The girls are still in their bedrooms.' : 'The girls are going to get the Lego out in the library…',
   };
   if (sequence?.phase === 'library') return {
     title: `Clear the library Lego · ${legoRemaining} blocks · ${playingGirls} girls playing`,

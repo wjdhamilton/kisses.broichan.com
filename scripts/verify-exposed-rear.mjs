@@ -27,7 +27,7 @@ assert.deepEqual(clips,['nonzero','evenodd'],'Covered and exposed drawings use c
 for (const fps of [30,60,120]) {
   const game=await gameHarness('?scenario=stealth');
   game.advance(.1,fps);game.key('b');game.advance(1.4,fps);game.keyUp('b');
-  game.until("state.status==='playing'",5,fps);
+  game.until("state.status==='playing'", 13, fps);
   game.until("state.james.mode==='household-task'",60,fps);
   game.run(`{
     for(const girl of state.girls.girls) Object.assign(girl,{mode:'reacting',reactionRemaining:100,seat:null});

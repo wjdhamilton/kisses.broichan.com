@@ -20,12 +20,15 @@ export function createLornaHousehold({ fixedFixtures = LEVEL_DATA.layers.fixedFi
   const offset = rect.width / 2 + 22;
   const preferredPosition = { x: centre.x + cosine * offset, y: centre.y + sine * offset };
   const saucepanOffset = Math.min(rect.width * 0.22, 8);
+  const potOffset = Math.min(24, rect.height * 0.3);
   return {
     id: 'lorna-household', label: 'Mistress', radius: 16,
     ...preferredPosition, ...position,
     facing: facing ?? { x: -cosine, y: -sine },
     preferredPosition,
     saucepan: { x: centre.x + cosine * saucepanOffset, y: centre.y + sine * saucepanOffset },
+    potCounter: { x: centre.x + cosine * saucepanOffset + sine * potOffset,
+      y: centre.y + sine * saucepanOffset - cosine * potOffset },
     fixtureId: hob.id,
     task: LORNA_HOUSEHOLD_TASK,
     mode: 'cooking', moving: false,
@@ -49,13 +52,13 @@ function line(context, points, color, width) {
   context.stroke();
 }
 
-function drawFurnitureRebuke(context, lorna) {
-  const rebuke = lorna.fartReaction?.remaining > 0 ? lorna.fartReaction : lorna.furnitureRebuke;
-  if (!(rebuke?.remaining > 0) || !rebuke.text) return;
+function drawMistressSpeech(context, lorna) {
+  const speech = lorna.kitchenSpeech ?? (lorna.fartReaction?.remaining > 0 ? lorna.fartReaction : lorna.furnitureRebuke);
+  if (!(speech?.remaining > 0) || !speech.text) return;
   context.font = '700 10px system-ui, sans-serif';
   const lines = [];
   let current = '';
-  for (const word of rebuke.text.split(/\s+/)) {
+  for (const word of speech.text.split(/\s+/)) {
     const next = current ? `${current} ${word}` : word;
     if (current && context.measureText(next).width > 155) {
       lines.push(current); current = word;
@@ -65,21 +68,24 @@ function drawFurnitureRebuke(context, lorna) {
   const width = Math.max(30, ...lines.map(text => context.measureText(text).width)) + 14;
   const height = lines.length * 13 + 9;
   const bottom = lorna.y - 31;
+  // Point kitchen dialogue towards Mistress from the side of the hob.
+  const centreX = lorna.kitchenSpeech ? lorna.x - 25 - width / 2 : lorna.x;
+  const tailX = lorna.kitchenSpeech ? centreX + width / 2 - 10 : centreX;
   context.fillStyle = '#fff9ef';
   context.strokeStyle = '#293644';
   context.lineWidth = 1.3;
   context.beginPath();
-  context.roundRect(lorna.x - width / 2, bottom - height, width, height, 5);
+  context.roundRect(centreX - width / 2, bottom - height, width, height, 5);
   context.fill(); context.stroke();
   context.beginPath();
-  context.moveTo(lorna.x - 4, bottom);
-  context.lineTo(lorna.x, bottom + 5);
-  context.lineTo(lorna.x + 4, bottom);
+  context.moveTo(tailX - 4, bottom);
+  context.lineTo(lorna.kitchenSpeech ? lorna.x - 9 : lorna.x, bottom + (lorna.kitchenSpeech ? 19 : 5));
+  context.lineTo(tailX + 4, bottom);
   context.fill(); context.stroke();
   context.fillStyle = '#273444';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  lines.forEach((text, index) => context.fillText(text, lorna.x, bottom - height + 11 + 13 * index));
+  lines.forEach((text, index) => context.fillText(text, centreX, bottom - height + 11 + 13 * index));
 }
 
 export function drawLornaHousehold(context, { lorna, time = 0 } = {}) {
@@ -133,19 +139,6 @@ export function drawLornaHousehold(context, { lorna, time = 0 } = {}) {
       [saucepan.x - 2 + plume * 8, saucepan.y - 15 - lift]], '#faf1de', 2);
   }
   context.globalAlpha = 1;
-  context.font = '800 10px system-ui, sans-serif';
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  const label = 'MISTRESS · COOKING';
-  const width = context.measureText(label).width + 12;
-  context.fillStyle = '#6c452e';
-  context.beginPath();
-  context.roundRect(lorna.x - width / 2, lorna.y + 25, width, 18, 4);
-  context.fill();
-  context.fillStyle = '#fff5df';
-  context.fillText(label, lorna.x, lorna.y + 34);
-  context.font = '700 9px system-ui, sans-serif';
-  context.fillText('Soup for the visitors', lorna.x, lorna.y + 51);
-  drawFurnitureRebuke(context, lorna);
+  drawMistressSpeech(context, lorna);
   context.restore();
 }

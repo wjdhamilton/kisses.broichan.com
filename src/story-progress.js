@@ -10,7 +10,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
 const activate = progress => {
   if (!progress.active && progress.delayRemaining === 0) progress.active = progress.queue.shift() ?? null;
 };
-function enqueue(progress, task, beat, { silent = false, replay = false } = {}) {
+function enqueue(progress, task, beat, { silent = false, replay = false, delaySeconds = progress.delaySeconds } = {}) {
   if (!task) return false;
   const key = `${task.id}:${beat}`;
   if (!replay && progress.seen.includes(key)) return false;
@@ -18,7 +18,7 @@ function enqueue(progress, task, beat, { silent = false, replay = false } = {}) 
   if (!silent && task[beat].length) {
     // Completion and introduction can share a trigger. Give the batch one
     // lead-in, then keep its pages together while the player reads.
-    if (!progress.active && !progress.queue.length && !replay) progress.delayRemaining = progress.delaySeconds;
+    if (!progress.active && !progress.queue.length && !replay) progress.delayRemaining = delaySeconds;
     progress.queue.push({ taskId: task.id, beat, panels: clone(task[beat]), index: 0, replay });
   }
   activate(progress);
@@ -51,17 +51,21 @@ export function syncStoryTask(progress, taskId, content, { silent = false } = {}
 
 // Chapters with explicit gameplay events never infer completion from the
 // presentation order. Empty sequences still acknowledge their actual event.
-export function syncStoryEvents(progress, events, content, { silent = false } = {}) {
-  for (const event of events.slice(progress.gameplayEventCount ?? 0)) {
+export function syncStoryEvents(progress, events, content, { silent = false, panelOptions } = {}) {
+  let index = Math.min(progress.gameplayEventCount ?? 0, events.length);
+  for (; index < events.length; index++) {
+    const event = events[index];
+    const options = silent ? { silent } : panelOptions?.(event);
+    if (options?.defer) break;
     const task = taskFor(content, event.taskId);
     if (event.type === 'start') {
       progress.currentTaskId = event.taskId;
-      enqueue(progress, task, 'intro', { silent });
+      enqueue(progress, task, 'intro', options);
     } else if (event.type === 'complete' && progress.seen.includes(`${event.taskId}:intro`)) {
-      enqueue(progress, task, 'completion', { silent });
+      enqueue(progress, task, 'completion', options);
     }
   }
-  progress.gameplayEventCount = events.length;
+  progress.gameplayEventCount = index;
 }
 
 // An optional activity can show its own beats without replacing the current

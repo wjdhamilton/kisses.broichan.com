@@ -120,6 +120,7 @@ export function sweptCircleTouchesSolid(from, to, radius, solid) {
 // Keep the public query above fresh: callers may move a raw solid in place.
 export function prepareCollider(solid) {
   const prepared = {
+    id: solid.id,
     type: solid.type,
     x: solid.x,
     y: solid.y,
@@ -128,6 +129,7 @@ export function prepareCollider(solid) {
     radius: solid.radius,
   };
   if (solid.type === "rotated-rect") {
+    prepared.rotationDegrees = solid.rotationDegrees;
     const angle = solid.rotationDegrees * Math.PI / 180;
     prepared.cosine = Math.cos(angle);
     prepared.sine = Math.sin(angle);

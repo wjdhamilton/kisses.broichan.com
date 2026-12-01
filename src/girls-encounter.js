@@ -25,13 +25,13 @@ import {
   GIRLS_PROTOTYPE, GIRL_FUTURE_TRAITS, normalise, distance, girlById,
   canGirlStand, canGirlTraverse, startRoute, plannedRoute, isRoutePending,
   waitForGirlRoute, clearGirlRouteWait, cancelGirlNavigation, ROUTE_PENDING,
-} from './girls-behaviour-core.js?v=9-stilton-followups';
+} from './girls-behaviour-core.js?v=10-shared-cooldown';
 import { beginPlayCirclePush, girlsRestrainingPlayer, updatePlayCirclePush } from './girls-play-circle.js?v=15-lego-side-push';
 import {
   resetRoamTimer, beginSeatExit, advanceFurnitureSit, beginRoamActivity,
   recordGirlTravel, advanceGirlWander, advanceCouchAcrobatics,
-} from './girls-roaming.js?v=15-stilton-followups';
-import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=10-stilton-followups';
+} from './girls-roaming.js?v=16-seat-facing';
+import { GIRLS_CUDDLE_CHASE, updateGirlCuddleChase, stopGirlCuddleChase } from './girls-cuddle-chase.js?v=13-chase-voices';
 
 // Keep the established encounter API for the game, renderer and verification
 // scripts. Behaviour modules share helpers without importing this facade.
@@ -59,13 +59,13 @@ export function gasVisibleDistance(origin, direction, solids = []) {
 export function createGirlsEncounter(config) {
   return {
     config,
+    bedroomHoldRemaining: 0,
     girls: config.girls.map(girl => ({
       ...girl,
       x: girl.spawn.x,
       y: girl.spawn.y,
       radius: GIRLS_PROTOTYPE.girlRadius,
-      cuddleReleaseGrace: girl.cuddleReleaseGrace
-        ?? GIRLS_PROTOTYPE.cuddleReleaseGraceByGirl[girl.id] ?? GIRLS_PROTOTYPE.cuddleReleaseGrace,
+      stride: ['elizabeth', 'lucy'].includes(girl.id) ? { x: girl.spawn.x, y: girl.spawn.y, phase: 0, strength: 0 } : null,
       mode: girl.initialMode ?? 'playing',
       facing: girl.facing ? normalise(girl.facing) : { x: 1, y: 0 },
       speech: 'Playing with Lego…',
@@ -104,7 +104,6 @@ export function createGirlsEncounter(config) {
       x: piece.position.x,
       y: piece.position.y,
       radius: GIRLS_PROTOTYPE.legoRadius,
-      scoot: null,
       tidy: false,
     })),
     legoStage: config.legoInitiallyPacked ? 'packed' : 'out',
@@ -157,7 +156,7 @@ export function legoRemaining(encounter) {
 }
 
 export function requestGirlsLego(encounter) {
-  if (!encounter || encounter.legoStage !== 'packed') return false;
+  if (!encounter || encounter.legoStage !== 'packed' || encounter.bedroomHoldRemaining > 0) return false;
   for (const girl of encounter.girls) {
     stopGirlCuddleChase(girl, encounter);
     girl.routeReplanRemaining = 0;
@@ -621,11 +620,9 @@ export function emitFart(encounter, {
     girl.id === encounter.cuddledBy
       || gasTouchesGirl(origin, facing, girl, girlFartOccluders(girl, encounter, solids)));
   const reactions = { elizabeth: 'That’s disgusting!', julia: 'Urgh!', lucy: 'Broichan!' };
+  // A pre-emptive hit refreshes the same shared cooldown as escaping a cuddle.
+  if (affected.length) encounter.cuddleReleaseRemaining = GIRLS_PROTOTYPE.cuddleReleaseGrace;
   for (const girl of affected) {
-    // A pre-emptive hit starts the same shared grace as escaping her cuddle.
-    // If several girls are reached, keep the longest applicable protection.
-    encounter.cuddleReleaseRemaining = Math.max(encounter.cuddleReleaseRemaining,
-      girl.cuddleReleaseGrace ?? GIRLS_PROTOTYPE.cuddleReleaseGrace);
     const message = reactions[girl.id] ?? 'Disgusting!';
     if (protectedFartActivity(girl, encounter)) {
       girl.pendingFartReaction = { message };
@@ -849,6 +846,7 @@ function canGirlFollowSegment(girl, from, to, encounter, context) {
 }
 
 function advanceGirlRoute(girl, encounter, dt, context) {
+  if (girl.mode === 'chasing-cuddle' && context.player?.jump) return 0;
   const speed = girl.mode === 'going-to-room' && girl.fartFleeing && !girl.carriedToRoomCatId
     ? GIRLS_PROTOTYPE.fartFleeSpeed
     : encounter.legoStage === 'gathering' ? GIRLS_PROTOTYPE.legoGatherSpeed
@@ -959,8 +957,33 @@ function advanceGirlRoute(girl, encounter, dt, context) {
   return budget / speed;
 }
 
+function updateStride(girl, dt) {
+  const stride = girl.stride;
+  const distance = Math.hypot(girl.x - stride.x, girl.y - stride.y);
+  stride.x = girl.x;
+  stride.y = girl.y;
+  if (dt <= 0) return;
+  // A spawn or furniture correction can move her farther than a sprint.
+  const speed = distance <= GIRLS_PROTOTYPE.fartFleeSpeed * dt + 0.001 ? distance / dt : 0;
+  // Longer steps at a sprint keep individual footfalls visible.
+  stride.phase = (stride.phase + Math.min(speed / 10, 12) * dt) % (2 * Math.PI);
+  const strength = Math.min(1, speed / (2 * GIRLS_PROTOTYPE.girlSpeed));
+  stride.strength += (strength - stride.strength) * (1 - Math.exp(-15 * dt));
+  if (strength === 0 && stride.strength < 0.01) stride.strength = 0;
+}
+
 export function updateGirls(encounter, dt, context = {}) {
   if (!encounter) return;
+  if (encounter.bedroomHoldRemaining > 0) {
+    const remaining = encounter.bedroomHoldRemaining - dt;
+    encounter.bedroomHoldRemaining = remaining > 1e-8 ? remaining : 0;
+    if (encounter.bedroomHoldRemaining > 0) return;
+    for (const girl of encounter.girls) {
+      // Leave from the actual spawn, which may have shifted to clear furniture.
+      startRoute(girl, 'returning-to-play', encounter.config.returnRoutes[girl.id].slice(1));
+    }
+    dt = Math.max(0, -remaining);
+  }
   encounter.catChallenge = context.catChallenge ?? null;
   const cuddleCooldown = encounter.cuddleReleaseRemaining - dt;
   encounter.cuddleReleaseRemaining = cuddleCooldown < 1e-8 ? 0 : cuddleCooldown;
@@ -978,7 +1001,7 @@ export function updateGirls(encounter, dt, context = {}) {
       encounter.cuddleDuration = null;
       encounter.cuddleResumeMode = null;
       encounter.cuddleReleasedCount += 1;
-      encounter.cuddleReleaseRemaining = girl?.cuddleReleaseGrace ?? GIRLS_PROTOTYPE.cuddleReleaseGrace;
+      encounter.cuddleReleaseRemaining = GIRLS_PROTOTYPE.cuddleReleaseGrace;
       context.onCuddleReleased?.(girl);
     }
   }
@@ -1067,6 +1090,7 @@ export function updateGirls(encounter, dt, context = {}) {
     }
     if (girl.catTask?.targetCatId) syncCarriedCat(context.cats, girl.catTask.targetCatId, girl);
     if (girl.carriedToRoomCatId) syncCarriedCat(context.cats, girl.carriedToRoomCatId, girl);
+    if (girl.stride) updateStride(girl, dt);
   }
   if (encounter.lucyCall) {
     const call = encounter.lucyCall;
@@ -1196,44 +1220,25 @@ export function legoPathClear(from, to, radius, solids, isWalkable = () => true)
 
 export function sweepLego(encounter, { player, pose, tail, dt, solids = [], cats = null } = {}) {
   if (!encounter || encounter.legoStage !== 'out' || girlsBlockingLegoSweep(encounter) > 0 || !player) return 0;
-  const activeSweep = pose?.kind === 'sweep' && tail?.active;
+  if (pose?.kind !== 'sweep' || !tail?.active || dt <= 0) return 0;
+  const sweepSpeed = Math.max(GIRLS_PROTOTYPE.sweepSpeed,
+    Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0));
   let moved = 0;
   for (const piece of encounter.lego) {
     if (piece.tidy) continue;
-    let touchingTail = false;
-    if (activeSweep) {
-      const arc = tail.arc?.length > 1 ? tail.arc : [tail.root, tail.tip];
-      let contactDistance = Infinity;
-      for (let index = 1; index < arc.length; index += 1) {
-        const start = arc[index - 1];
-        const end = arc[index];
-        const segment = { x: end.x - start.x, y: end.y - start.y };
-        const lengthSquared = segment.x ** 2 + segment.y ** 2;
-        const projection = lengthSquared > 0
-          ? Math.max(0, Math.min(1, ((piece.x - start.x) * segment.x + (piece.y - start.y) * segment.y) / lengthSquared))
-          : 0;
-        const nearest = { x: start.x + segment.x * projection, y: start.y + segment.y * projection };
-        contactDistance = Math.min(contactDistance, distance(piece, nearest));
-      }
-      touchingTail = contactDistance <= piece.radius + (tail.halfWidth ?? 4);
-      if (touchingTail && !piece.scoot) {
-        piece.scoot = { homing: true };
-      }
-    }
-    // The target supplies direction only. The block moves exclusively while
-    // the visible tail is physically touching it during an active wag.
-    if (!piece.scoot || !touchingTail) continue;
+    const dx = piece.x - tail.root.x, dy = piece.y - tail.root.y;
+    const rearward = dx * tail.rear.x + dy * tail.rear.y;
+    const sideways = dx * tail.rear.y - dy * tail.rear.x;
+    // A brick can overlap the rear semicircle at either its arc or its diameter.
+    const gap = rearward >= 0 ? Math.hypot(dx, dy) - tail.reach
+      : Math.hypot(rearward, Math.max(0, Math.abs(sideways) - tail.reach));
+    if (gap > piece.radius || isSightBlocked(tail.root, piece, solids)) continue;
     const toTub = {
       x: encounter.tub.position.x - piece.x,
       y: encounter.tub.position.y - piece.y,
     };
     const tubDistance = Math.hypot(toTub.x, toTub.y);
     const direction = normalise(toTub);
-    // A moving tail must not leave a contacted block behind. Diagonal
-    // tail-first movement is faster than axial movement in the greybox, so
-    // use Broichan's actual speed rather than a fixed nominal walk speed.
-    const sweepSpeed = Math.max(GIRLS_PROTOTYPE.sweepSpeed,
-      Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0));
     // Only the clear floor up to the tub's receiving edge is travelled. Its
     // centre can sit against shelving, like the other storage destinations.
     const toReceivingEdge = Math.max(0, tubDistance - encounter.tub.radius - piece.radius);
@@ -1242,13 +1247,9 @@ export function sweepLego(encounter, { player, pose, tail, dt, solids = [], cats
       x: piece.x + direction.x * step,
       y: piece.y + direction.y * step,
     };
-    if (!legoPathClear(piece, next, piece.radius, solids)) {
-      piece.scoot = null;
-      continue;
-    }
+    if (!legoPathClear(piece, next, piece.radius, solids)) continue;
     if (step >= toReceivingEdge - 1e-8) {
       piece.tidy = true;
-      piece.scoot = null;
       piece.x = encounter.tub.position.x;
       piece.y = encounter.tub.position.y;
       moved += step;

@@ -10,7 +10,8 @@ for (const task of content.tasks) {
   if (['dyson', 'hoover'].includes(task.id)) {
     assert.deepEqual(task.intro, []);
     assert.deepEqual(task.completion, []);
-  } else assert.match(task.intro[0].text, /Placeholder/);
+  } else if (task.id === 'finish') assert.match(task.intro[0].text, /cottage cheese and sauerkraut/);
+  else assert.match(task.intro[0].text, /Placeholder/);
   assert.equal(task.hints.length, 3);
 }
 content.tasks[0].intro[0].text = '<img src=x onerror=alert(1)> & "James"\nSecond line';
@@ -35,15 +36,20 @@ assert.throws(() => validateStoryContent(JSON.parse('{"version":1,"tasks":[],"__
 const saved = new Map();
 const storage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
 const store = createStoryStore(storage);
+const initialPlayback = store.appliedSnapshot;
+assert.throws(() => { initialPlayback.tasks[0].hints[0] = 'overwritten'; }, TypeError);
 const draft = store.draft;
 draft.tasks[0].intro[0].text = 'James’s edited first panel\nWith a second paragraph.';
 draft.tasks[0].objective = 'Edited rug objective';
 draft.tasks[0].hints[2] = 'Edited direct hint';
 assert.equal(store.saveDraft(draft).ok, true);
+assert.equal(store.appliedSnapshot, initialPlayback, 'Play can borrow the same snapshot while a draft is being edited.');
 assert.notEqual(store.applied.tasks[0].objective, draft.tasks[0].objective, 'Saving draft never changes play content.');
 assert.equal(createStoryStore(storage).draft.tasks[0].objective, draft.tasks[0].objective, 'Draft survives reload.');
 assert.equal(createStoryStore(storage).applied.tasks[0].objective, DEFAULT_STORY_CONTENT.tasks[0].objective);
 assert.equal(store.apply().ok, true);
+assert.notEqual(store.appliedSnapshot, initialPlayback);
+assert.equal(store.appliedSnapshot.tasks[0].objective, draft.tasks[0].objective);
 assert.equal(createStoryStore(storage).applied.tasks[0].objective, draft.tasks[0].objective);
 draft.tasks[0].objective = 'External mutation';
 assert.notEqual(store.draft.tasks[0].objective, draft.tasks[0].objective, 'Caller mutations cannot change saved content.');

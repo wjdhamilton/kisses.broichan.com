@@ -76,6 +76,16 @@ const actor = (id, x = -100, y = 40, facing = { x: 1, y: 0 }) => ({
   id, x, y, facing, mode: 'working', speech: 'Existing task.', speechRemaining: 1,
 });
 const player = { x: 50, y: 40 };
+// A look request behind a seated person's back cannot make the rendered face
+// or their witness cone point through the backrest.
+const east = { x: 1, y: 0 }, west = { x: -1, y: 0 };
+for (const sitter of [
+  { ...actor('lucy', 0, 0, west), mode: 'seated-on-furniture', seat: { facing: east } },
+  { ...actor('james', 0, 0, west), onSofaPhone: true, lyingAmount: 1, sofaRest: { seatFacing: east } },
+]) {
+  assert.deepEqual(furnitureLandingWitnesses({ x: -70, y: 0 }, [sitter], [], 'table'), []);
+  assert.deepEqual(furnitureLandingWitnesses({ x: 35, y: 60 }, [sitter], [], 'table'), [sitter]);
+}
 const human = actor('james');
 const wall = { id: 'wall', type: 'rect', x: -50, y: 0, width: 4, height: 80 };
 const supportingSolid = { id: 'table', type: 'rect', ...table.rect };

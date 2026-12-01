@@ -116,6 +116,7 @@ export function createGamepadInput(runtime) {
     if (mode === 'story') {
       if (pressed('circle')) runtime.skipStory();
       else if (pressed('cross') || (moved && ['right', 'down'].includes(direction))) runtime.advanceStory(1);
+      else if (pressed('triangle')) runtime.tryOpeningBumtache?.();
       else if (moved) runtime.advanceStory(-1);
       return;
     }
@@ -135,9 +136,8 @@ export function createGamepadInput(runtime) {
       return;
     }
     if (mode === 'flight') {
-      const nextSteer = neutralRequired || Math.abs(stick.y) <= STICK_DEAD_ZONE ? 0 : stick.y;
-      if (pressed('cross') || (nextSteer && !steer)) runtime.startStiltonLump();
-      steer = nextSteer;
+      if (pressed('cross')) runtime.startStiltonLump();
+      steer = neutralRequired || Math.abs(stick.y) <= STICK_DEAD_ZONE ? 0 : stick.y;
       return;
     }
     if (mode !== 'play') return;

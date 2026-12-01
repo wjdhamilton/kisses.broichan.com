@@ -3,7 +3,10 @@ import { gameHarness } from './lib/game-harness.mjs';
 
 async function realCorridor() {
   const game = await gameHarness('?stage=hoover');
+  game.until("state.family.hoover.mode === 'warning'", 15);
   game.run(`{
+    // Keep Pa on his passes while we audit Master's ordinary patrol speed.
+    state.family.config.hooverSpeed = 1;
     Object.assign(state.player, { x: 270, y: 1548, action: null, velocity: { x: 0, y: 0 }, crawlSpaceId: null, forcedReturn: null });
     Object.assign(state.james, { x: 133, y: 1086, mode: 'household-roaming', facing: { x: 0, y: 1 },
       onSofaPhone: false, lyingAmount: 0, route: [], routeTarget: null, replanRemaining: 0 });
@@ -33,6 +36,25 @@ async function realCorridor() {
   assert.equal(doorway.allowed, true, 'Routine courtesy areas must include their connecting doorway threshold.');
   assert.equal(doorway.courtesy, true, 'James must be able to retreat through the legitimate doorway into the library bay.');
   assert.equal(doorway.bedroomAllowed, false, 'A routine courtesy retreat must still exclude bedrooms.');
+}
+
+// On the journey from the sofa James can yield in the threshold he is
+// actually standing on. Once inside his routine rooms he stays on duty.
+{
+  const game = await gameHarness('?stage=hoover');
+  const result = game.json(`(() => {
+    const james = state.james, rooms = layers.architecture;
+    const threshold = rooms.passages.find(p => p.id === 'reading-living-north-passage').rect;
+    const midpoint = { x: threshold.x + threshold.width / 2, y: threshold.y + threshold.height / 2 };
+    const living = rooms.floorZones.find(room => room.id === 'living-room').rect;
+    const sofaRoom = { x: living.x + living.width / 2, y: living.y + living.height / 2 };
+    Object.assign(james, midpoint);
+    const entering = trafficAreaAllows(james, midpoint) && trafficAreaAllows(james, sofaRoom);
+    const bedroom = trafficAreaAllows(james, state.bedroomStealth.config.inspection.girls.julia.position);
+    Object.assign(james, state.bedroomStealth.config.watch.waypoints[0].position);
+    return { entering, bedroom, backToSofa: trafficAreaAllows(james, sofaRoom) };
+  })()`);
+  assert.deepEqual(result, { entering: true, bedroom: false, backToSofa: false });
 }
 
 // Keep the real accepted corridor and both actors' real tasks. Audit the

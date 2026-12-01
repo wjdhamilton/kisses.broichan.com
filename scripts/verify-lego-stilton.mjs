@@ -1,13 +1,25 @@
 import assert from 'node:assert/strict';
-import { gameHarness } from './lib/game-harness.mjs';
+import { gameHarness, addInspectionProp } from './lib/game-harness.mjs';
 import { chooseStilton, steerStilton } from './lib/stilton-flight.mjs';
-import { STILTON_FLIGHT } from '../src/stilton-challenge.js';
+import { STILTON_FLIGHT, advanceStiltonFlight, createStiltonFlight, stiltonTubeAt } from '../src/stilton-challenge.js';
 
 const chapter = 'state.legoChapter';
 const snapshot = `({chapter:state.legoChapter,player:state.player,girls:state.girls,
-  items:state.looseItems,time:state.timeLeft,tolerance:state.tolerance,family:state.family})`;
+  items:state.looseItems,family:state.family})`;
 const press = (game, key, modifiers) => { game.key(key, modifiers); game.keyUp(key); };
 const dismiss = game => game.run('skipStory()');
+
+// A line that fits through the wide gullet strikes the muscle at each ring.
+for (const [index, distance] of STILTON_FLIGHT.gates.entries()) {
+  const throat = stiltonTubeAt(distance);
+  const entrance = stiltonTubeAt(distance - STILTON_FLIGHT.gateRadius);
+  assert.ok(entrance.halfWidth - throat.halfWidth > STILTON_FLIGHT.chipRadius);
+  const flight = createStiltonFlight(index);
+  Object.assign(flight, { distance, started: true, y: throat.centre + throat.halfWidth });
+  let contacts = 0;
+  advanceStiltonFlight(flight, 1 / 120, 0, () => contacts++);
+  assert.equal(contacts, 1, `Ring ${index + 1} collides with the edge of the wedge.`);
+}
 
 async function ordinaryGame(fps, { panels = false, drawing } = {}) {
   const storage = new Map([
@@ -74,7 +86,12 @@ function cleanSpill(game, fps, checkPause = false) {
   assert.equal(game.run(`hasFloorAt(${chapter}.spill.x,${chapter}.spill.y,6) && !hitsSolid(${chapter}.spill.x,${chapter}.spill.y,6)`), true,
     'The puddle appears on reachable floor by the failed eating attempt.');
   const spill = game.json(`${chapter}.spill`);
+  const position = game.json('({x:state.player.x,y:state.player.y})');
+  game.key('s', { repeat: true });
   game.advance(.8, fps);
+  assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'), position,
+    'Holding the steering key through a crash cannot walk Broichan away from the puddle.');
+  game.keyUp('s');
   assert.equal(game.run(`${chapter}.spill.lickRemaining`), spill.lickRemaining, 'Waiting cannot remove the puddle.');
   if (checkPause) {
     const nearby = game.json('({x:state.player.x,y:state.player.y})');
@@ -94,15 +111,31 @@ function cleanSpill(game, fps, checkPause = false) {
     assert.deepEqual(game.json(`${chapter}.spill`), paused, 'Paused licking stops and requires a fresh held C on resume.');
     game.key('c');
   }
-  game.until(`${chapter}.phase==='retry'`, 4, fps);
+  game.until(`${chapter}.phase==='eat'`, 4, fps);
   assert.equal(game.run(`${chapter}.spill`), null, 'Completing the timed lick removes the puddle.');
-  assert.equal(game.run("heldKeys.has('c')"), false, 'Cleanup consumes the held input so retry requires a fresh C.');
+  assert.equal(game.run("heldKeys.has('c')"), false, 'Cleanup consumes the held lick input.');
   game.keyUp('c');
 }
 
 function eatSuccessfully(game, fps) {
   assert.equal(game.run(`${chapter}.phase`), 'eat');
-  assert.equal(steerStilton(game, fps), 0, 'Careful steering keeps all the lumps clear of the walls.');
+  const start = game.run(`${chapter}.flight.gatesPassed`);
+  for (let ring = start + 1; ring <= 3; ring++) {
+    assert.equal(steerStilton(game, fps, ring), 0, 'Following the bends can clear the sphincter without a hit.');
+    assert.equal(game.run(`${chapter}.progress`), 0, 'Clearing a ring does not put cheese into the stomach.');
+  }
+  const flight = `${chapter}.flight`;
+  assert.equal(steerStilton(game, fps, 'stomach'), 0, 'Steering the last bend reaches the stomach inlet.');
+  assert.ok(game.run(`${flight}.stomachTime !== null && ${flight}.stomachTime < 1 / ${fps} + 1e-8`),
+    'Passing the outlet starts the visible drop.');
+  game.advance(STILTON_FLIGHT.fallSeconds - 2 / fps, fps);
+  assert.equal(game.run(`${chapter}.progress`), 0, 'The acid stays quiet during the fall.');
+  game.until(`${chapter}.progress === 1`, 3 / fps, fps);
+  assert.ok(game.run(`${flight}.stomachTime >= ${STILTON_FLIGHT.fallSeconds}`), 'Contact starts the boil.');
+  game.advance(STILTON_FLIGHT.boilSeconds - 2 / fps, fps);
+  assert.equal(game.run(`${chapter}.phase`), 'eat', 'The game stays inside the stomach while the acid boils.');
+  assert.equal(game.run(`${chapter}.returnRemaining`), 0);
+  game.until(`${chapter}.phase === 'return'`, 3 / fps, fps);
   assert.equal(game.run('LEGO_STILTON_CONFIG.returnSeconds'), 10);
   assert.equal(game.run(`${chapter}.returnRemaining`), 10, 'Each successful eating attempt starts a fresh ten-second countdown.');
   dismiss(game);
@@ -128,12 +161,15 @@ function returnToGirls(game, { outside = false } = {}) {
 
 function sweepEveryBlock(game, fps) {
   const ids = game.json('state.girls.lego.map(block=>block.id)');
+  // Put each block within the body of the wagging tail. Grazing its tip can
+  // make the fixture's collection time depend on the phase of the wag.
+  const tailDistance = 22;
   for (const id of ids) {
     if (game.run(`state.girls.lego.find(block=>block.id==='${id}').tidy`)) continue;
     game.run(`{
       const block=state.girls.lego.find(block=>block.id==='${id}'),tub=state.girls.tub.position;
       const d=Math.hypot(tub.x-block.x,tub.y-block.y),direction={x:(tub.x-block.x)/d,y:(tub.y-block.y)/d};
-      globalThis.tailApproach={x:block.x-direction.x*26,y:block.y-direction.y*26,facing:direction};
+      globalThis.tailApproach={x:block.x-direction.x*${tailDistance},y:block.y-direction.y*${tailDistance},facing:direction};
     }`);
     // Returning girls can cross the next contact point. Wait for the actual
     // body to clear (using the normal F cuddle escape if needed) before placing
@@ -157,7 +193,7 @@ function sweepEveryBlock(game, fps) {
       game.run(`{
         const block=state.girls.lego.find(block=>block.id==='${id}'),tub=state.girls.tub.position;
         const length=Math.hypot(tub.x-block.x,tub.y-block.y);
-        const target={x:block.x-(tub.x-block.x)/length*26,y:block.y-(tub.y-block.y)/length*26};
+        const target={x:block.x-(tub.x-block.x)/length*${tailDistance},y:block.y-(tub.y-block.y)/length*${tailDistance}};
         const dx=target.x-state.player.x,dy=target.y-state.player.y,d=Math.hypot(dx,dy);
         const amount=Math.min(d,WALK_SPEED/${fps});
         if(d>0)movePlayer(dx/d*amount,dy/d*amount);
@@ -184,11 +220,12 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run(`${chapter}.discovered`), false);
   const stored = game.json('state.looseItems.filter(item=>item.state==="stored").map(item=>item.id)');
   finishPreviousChapter(game);
-  assert.equal(game.run('state.girls.legoStage'), 'gathering');
+  assert.equal(game.run('state.girls.legoStage'), 'packed', 'The girls wait for the pan before spilling the Lego.');
   waitForLego(game, fps);
   assert.equal(game.run(`${chapter}.phase`), 'try');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'Tipping Lego cannot unlock F.');
   assert.equal(game.run('state.family.pa.arrived'), false);
+  addInspectionProp(game.run, 'loose-hand-towel');
   game.run(`{
     const towel=state.looseItems.find(item=>item.id==='loose-hand-towel');
     if(!claimItem(state.player,towel,'player'))throw new Error('A real household carried prop is required');
@@ -208,7 +245,11 @@ for (const fps of [30, 60, 120]) {
   startEating(game);
   assert.equal(game.run(`${chapter}.phase`), 'eat');
   const eatingPosition = game.json('({x:state.player.x,y:state.player.y})');
-  for (const key of ['q', ' ', 'b', 't', 'f']) press(game, key);
+  for (const key of ['q', 'b', 't', 'f']) press(game, key);
+  press(game, 'ArrowDown'); game.advance(.1, fps);
+  assert.equal(game.run(`${chapter}.flight.distance`), 0, 'Steering alone leaves the wedge ready to launch.');
+  press(game, ' ');
+  assert.equal(game.run('state.player.jump'), null, 'Space launches the cheese during the challenge.');
   game.key('ArrowDown'); game.advance(.1, fps);
   assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'), eatingPosition);
   assert.equal(game.run('state.player.carryingId'), 'loose-hand-towel', 'Starting/eating cheese never discards an existing mouth item.');
@@ -236,32 +277,29 @@ for (const fps of [30, 60, 120]) {
   game.until(`${chapter}.flight?.wallHits===1`, 3, fps); game.keyUp('s');
   assert.ok(game.run(`${chapter}.flight.hitFlash`) > 0, 'A genuine collision produces hit feedback.');
   steerStilton(game, fps, 1);
-  assert.equal(game.run(`${chapter}.progress`), 1 / STILTON_FLIGHT.lumps);
-  assert.equal(game.run(`${chapter}.flight.started`), false, 'Swallowing one lump leaves the next at the ready screen.');
-  assert.equal(game.run(`${chapter}.flight.wallHits`), 1, 'Hits carry across all lumps of the helping.');
-  game.listeners.get('keydown')({key:'s',code:'KeyS',repeat:true,target:{tagName:'CANVAS'},preventDefault(){}});
-  game.advance(.2, fps);
-  assert.equal(game.run(`${chapter}.flight.started`), false, 'The next lump waits for a fresh steering press.');
-
+  assert.equal(game.run(`${chapter}.progress`), 0);
+  assert.equal(game.run(`${chapter}.flight.started`), true, 'The first ring keeps the same wedge in flight.');
+  assert.equal(game.run(`${chapter}.flight.wallHits`), 0, 'Clearing a ring restores the allowance of wall hits.');
   game.key('s');
   game.until(`${chapter}.flight?.wallHits===2`, 3, fps);
   game.until(`${chapter}.phase==='cleanup'`, 6, fps); game.keyUp('s');
   assert.equal(game.run(`${chapter}.lastResult`), 'eating-wall-hits', 'Steering into the wall repeatedly makes Broichan retch.');
   assert.equal(game.run(`${chapter}.flight`), null, 'Vomiting ends the failed traversal.');
-  assert.equal(game.run(`${chapter}.progress`), 0, 'A wall-hit failure clears even a completed lump.');
+  assert.equal(game.run(`${chapter}.spill.gatesPassed`), 1, 'Failure remembers the last cleared ring.');
+  press(game, ' ');
+  assert.equal(game.run(`${chapter}.phase`), 'cleanup', 'Space cannot restart the level before licking up the puddle.');
   cleanSpill(game, fps, true);
-  game.until(`${chapter}.scentTrail.length>1`,3,fps);
-  assert.equal(game.run("heldKeys.has('c')"),false,'Cleaning up releases the existing C press.');
-  assert.deepEqual(game.json('visibleStiltonScent()'), [], 'The prepared retry scent stays hidden until a fresh C press.');
+  assert.deepEqual(game.json('visibleStiltonScent()'), [], 'Retrying this level needs no return to the hamper.');
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false);
   assert.equal(game.run("state.looseItems.find(item=>item.id==='loose-hand-towel').ownerId"), 'player');
   assert.deepEqual(game.json('state.livingRoomMission.itemIds.map(id=>[id,state.looseItems.find(item=>item.id===id).state])'), household);
-  startEating(game);
   const freshFlight = game.json(`${chapter}.flight`);
-  assert.equal(freshFlight.lump, 0, 'After cleanup the player starts again with the first lump.');
+  assert.deepEqual(freshFlight, createStiltonFlight(1), 'Licking up the wedge returns it to the ring checkpoint.');
+  assert.ok(freshFlight.distance > STILTON_FLIGHT.gates[0] && freshFlight.distance < STILTON_FLIGHT.gates[1]);
   assert.equal(freshFlight.wallHits, 0);
+  assert.equal(game.run(`${chapter}.progress`), 0);
   game.advance(2, fps);
-  assert.deepEqual(game.json(`${chapter}.flight`), freshFlight, 'Waiting to steer spends no time on the ready screen.');
+  assert.deepEqual(game.json(`${chapter}.flight`), freshFlight, 'Waiting to launch spends no time on the ready screen.');
   eatSuccessfully(game, fps);
   const lateOrigin = game.json('({x:state.player.x,y:state.player.y})');
   game.advance(10 - 1 / fps, fps);
@@ -309,16 +347,16 @@ for (const fps of [30, 60, 120]) {
   assert.equal(approachGame.run(`(() => {
     const shelf=solids.find(solid=>solid.id==='library-north-shelving');
     const lowerEdge=shelf.y+shelf.height+state.player.radius;
-    for (let frame=0; frame<${1.5 * fps} && !${chapter}.waiting; frame++) {
+    for (let frame=0; frame<${2.2 * fps} && !${chapter}.waiting; frame++) {
       update(${1 / fps});
       if (state.player.y<lowerEdge-1e-8) return false;
     }
     return ${chapter}.waiting;
-  })()`), true, 'The east approach reaches the girls within 1.5 seconds and stays on the Lego side of the shelving.');
+  })()`), true, 'The east approach jumps into the group while staying on the Lego side of the shelving.');
   assert.ok(approachGame.run('state.player.x') < farReturn.x - 20,
-    'Broichan walks beside the girls automatically when he reaches their room.');
+    'Broichan approaches the girls automatically when he reaches their room.');
   assert.ok(approachGame.run('Math.min(...state.girls.girls.filter(g=>!g.leftPlayArea).map(g=>Math.hypot(state.player.x-g.x,state.player.y-g.y)))')
-    <= approachGame.run('LEGO_STILTON_CONFIG.waitDistance'), 'Waiting starts beside a remaining girl, not merely within fart range.');
+    <= approachGame.run('LEGO_STILTON_CONFIG.waitDistance'), 'Waiting starts among the girls.');
   assert.ok(approachGame.run(`${chapter}.returnRemaining`) < approachTimer, 'The approach spends the same ten-second deadline.');
   const besideGirls = approachGame.json('({x:state.player.x,y:state.player.y})');
   approachGame.key('a'); approachGame.advance(.1, fps); approachGame.keyUp('a');
@@ -355,7 +393,24 @@ for (const fps of [30, 60, 120]) {
     'After taking the north approach, the automatic fart starts beside the Lego at his actual waiting position.');
   assert.equal(northEntry.run('state.girls.girls.every(girl=>girl.mode==="reacting")'),true);
 
-  returnToGirls(game,{outside:true}); game.advance(.1, fps);
+  returnToGirls(game,{outside:true});
+  game.run(`globalThis.panting=false; globalThis.pantedAtFart=null;
+    stiltonAudio.setPanting=playing=>{panting=playing};
+    stiltonAudio.fart=()=>{pantedAtFart=panting}`);
+  game.until('state.player.jump?.stiltonReturn && state.player.elevation>10', 2, fps);
+  assert.equal(game.run(`${chapter}.waiting || panting`), false, 'Panting starts on landing.');
+  game.until(`${chapter}.waiting`, 1, fps);
+  assert.equal(game.run('panting'), true);
+  assert.equal(game.run(`(() => {
+    const {centre,radius}=state.girls.playCircle;
+    const player=state.player;
+    const girls=stiltonReturnGirls();
+    const middle={x:girls.reduce((sum,girl)=>sum+girl.x,0)/girls.length,
+      y:girls.reduce((sum,girl)=>sum+girl.y,0)/girls.length};
+    return Math.hypot(player.x-middle.x,player.y-middle.y)<20
+      &&Math.hypot(player.x-centre.x,player.y-centre.y)+player.radius<=radius
+      &&canStandAt(player.x,player.y,player.radius)&&!state.girls.playCirclePush;
+  })()`), true, 'Broichan lands on clear floor in the middle of the girls.');
   assert.equal(game.run(`${chapter}.waiting`), true, 'Early arrival waits for the same automatic deadline: '
     + game.run('JSON.stringify({player:state.player,girls:state.girls.girls,chapter:state.legoChapter,reachable:girlsInFartRange(state.girls,{origin:state.player,radius:LEGO_STILTON_CONFIG.fartRadius,solids}).map(g=>g.id),blockers:girlsBlockingLegoSweep(state.girls)})'));
   assert.equal(game.run('playerVisualPose().kind'),'anticipate','Early waiting uses an eager standing pose, not seated idle.');
@@ -382,6 +437,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('girlsFartAvailable(state.girls)'), false, 'F stays locked through the final return countdown frame.');
   game.advance(1 / fps, fps);
   assert.equal(game.run(`${chapter}.automaticFarts`), 2, 'The retry succeeds at its ten-second active-play deadline.');
+  assert.equal(game.run('pantedAtFart'), false, 'Panting stops before the automatic fart plays.');
   assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'), origin);
   assert.equal(game.run('girlsFartAvailable(state.girls)'), true);
   assert.ok(game.run(`${chapter}.fog.length`) > 0, 'The automatic blast creates a visible radial fog.');
@@ -412,22 +468,22 @@ for (const fps of [30, 60, 120]) {
 {
   const { game } = await ordinaryGame(60, { panels: true });
   finishPreviousChapter(game);
-  for (let level = 0; level < 3; level++) {
-    const guidance = game.run('currentStoryGuidance().hint');
-    assert.match(guidance, /gather.*tip the Lego out/);
-    assert.match(guidance, /F is still locked/);
-    assert.doesNotMatch(guidance, /press F/i, 'Gathering hints must never send the player to the locked manual fart.');
-    game.run('requestMissionHint()');
-  }
-  assert.equal(game.run('state.story.hintLevels.lego'), 2, 'Check the strongest requested hint as well as the first clue.');
+  game.until('state.girls.legoStage === "gathering"', 2);
+  const guidance = game.run('currentStoryGuidance().hint');
+  assert.match(guidance, /gather.*tip the Lego out/);
+  assert.match(guidance, /F is still locked/);
+  assert.doesNotMatch(guidance, /press F/i, 'Gathering hints must never send the player to the locked manual fart.');
+  game.run('requestMissionHint()');
+  assert.equal(game.run('state.story.hintLevels.lego'), undefined, 'The cue does not take hint input.');
   for (let frame = 0; frame < 120 * 60 && game.run(`${chapter}.phase==='waiting'`); frame++) {
     if (game.run('state.story.active')) dismiss(game);
     game.advance(1 / 60, 60);
   }
   assert.equal(game.run(`${chapter}.phase`), 'try');
-  game.until('state.story.active', 1.1, 60);
+  assert.equal(game.run('storyPanelsPending()'), false);
+  game.until("state.story.active?.taskId==='lego-try'", 1);
   assert.equal(game.run('state.story.active.taskId'), 'lego-try',
-    'The empty major introduction acknowledges itself and opens the actual two-panel try subtask.');
+    'The two-panel instructions appear after the pan returns.');
   assert.equal(game.run('state.story.active.index'), 0);
   const beforePanels = game.json(snapshot);
   game.advance(2, 60);

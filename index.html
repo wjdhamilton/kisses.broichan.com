@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1d2938" />
     <title>Kisses — Broichan Greybox</title>
-    <link rel="stylesheet" href="styles.css?v=127-jump-flags" />
+    <link rel="stylesheet" href="styles.css?v=133-volume-mixer" />
   </head>
   <body>
     <main class="app-shell">
       <section class="play-area" aria-label="Playable overhead house map">
         <div class="canvas-frame">
-          <canvas id="game-canvas" tabindex="-1" aria-label="Overhead greybox house. WASD to move Broichan, Shift to sprint, Space to jump up to 2 metres, C to sniff, search, crawl or hide, hold C to call Lucy, Q to drop, B for bum-tache, bark at the hoover on cue, hold T plus WASD to back up while tail sweeping, slide two fingers vertically to zoom, H for controls."></canvas>
+          <canvas id="game-canvas" tabindex="-1" aria-label="Overhead greybox house. WASD to move Broichan, Shift to sprint, Space to jump up to 2 metres, C to sniff, search, crawl, hide or lick a kitchen spill, hold C to call Lucy, Q to drop, B for bum-tache, bark at the hoover on cue, hold T plus WASD to back up while tail sweeping, slide two fingers vertically to zoom, H for controls."></canvas>
         </div>
 
         <nav class="furniture-mode" aria-label="Map mode">
@@ -22,18 +22,31 @@
         <aside id="furniture-editor" class="furniture-editor" aria-label="Furniture editor" hidden>
           <p class="eyebrow">GAMEPLAY PAUSED</p>
           <h1>Furniture draft</h1>
+          <button type="button" data-open-volume-mixer aria-haspopup="dialog">Volume mixer</button>
           <p id="furniture-save-status" role="status"></p>
-          <label for="furniture-picker">Furniture</label>
+          <button id="furniture-measure" type="button" aria-pressed="false">Measure</button>
+          <p id="furniture-measure-result" role="status" hidden></p>
+          <label for="furniture-picker">Furniture and item depositories</label>
           <select id="furniture-picker"></select>
           <section class="furniture-selection" aria-live="polite">
-            <h2 id="furniture-name">Select furniture on the map</h2>
+            <h2 id="furniture-name">Select an item on the map</h2>
             <p id="furniture-dimensions"></p>
             <p id="furniture-position"></p>
+            <button id="furniture-reset-depository" type="button" hidden>Reset depository position</button>
             <label id="furniture-cat-rest-control" class="furniture-cat-rest" hidden>
               <input id="furniture-cat-rest" type="checkbox" aria-describedby="furniture-cat-rest-help" />
               Cats may rest here
             </label>
             <p id="furniture-cat-rest-help" class="furniture-hint" hidden></p>
+            <div id="furniture-ground-collision-control" hidden>
+              <label for="furniture-ground-collision">Ground collision</label>
+              <select id="furniture-ground-collision" aria-describedby="furniture-ground-collision-help">
+                <option value="default">Game default</option>
+                <option value="solid">Solid</option>
+                <option value="passable">Passable</option>
+              </select>
+              <p id="furniture-ground-collision-help" class="furniture-hint"></p>
+            </div>
             <div id="furniture-block-jump-control" hidden>
               <label class="furniture-option">
                 <input id="furniture-block-jump" type="checkbox" aria-describedby="furniture-block-jump-help" />
@@ -86,15 +99,18 @@
           <p id="furniture-notice" role="status"></p>
         </aside>
 
-        <div class="top-hud" aria-label="Level status">
-          <span id="tolerance-title" class="meter-title">Mistress’s window of tolerance</span>
-          <div class="meter" aria-label="Mistress's window of tolerance">
-            <div id="tolerance-fill" class="meter-fill"></div>
-          </div>
-          <strong id="tolerance-value">100%</strong>
-          <span id="progress-value" class="progress-value">0 / 4</span>
+        <div class="top-hud">
+          <span class="progress-value">Tidy progress <span id="progress-value">0 / 4</span></span>
         </div>
 
+        <aside id="guest-entry-clock" class="guest-entry-clock" aria-label="Guest countdown" hidden>
+          <strong id="guest-entry-time" role="timer" aria-labelledby="guest-clock-label">10:00</strong>
+          <div><span id="guest-clock-label">Airport taxi arrives in</span>
+            <div class="guest-clock-detail"><span id="guest-clock-note"></span>
+              <button type="button" id="guest-clock-start" aria-label="Start the guest countdown" hidden>Start timer</button>
+            </div>
+          </div>
+        </aside>
         <aside id="mission-strip" class="mission-strip" aria-label="Current mission" hidden>
           <div class="mission-heading"><strong id="mission-title"></strong><button id="mission-location-button" type="button" hidden>Show Dyson</button><button id="mission-hint-button" type="button">Hint</button></div>
           <p id="mission-hint" aria-live="polite"></p>
@@ -137,6 +153,7 @@
             </div>
             <button id="controls-close" class="close-button" type="button" aria-label="Hide controls">×</button>
           </div>
+          <button class="mixer-open-button" type="button" data-open-volume-mixer aria-haspopup="dialog">Volume mixer</button>
           <section class="story-tools" aria-label="Story tools">
             <h2>Story</h2>
             <p>Replay the current game’s story, or arrange the intended task hierarchy and writing as a plan for implementation.</p>
@@ -162,29 +179,29 @@
             <a href="?stage=stilton">Stinky Stilton mini-game</a>
             <a href="?stage=stealth">4 · Bedroom retrieval</a>
             <a href="?stage=hoover">5 · Grandmaster Pa and the hoover</a>
+            <a href="?stage=grandma">6 · Grandma and the kitchen spill</a>
             <a href="./">Start from the beginning</a>
           </nav>
           <h2>Controls</h2>
-          <p>A bouncy electronic version of Julius Fučík’s <em>Entrance of the Gladiators</em> starts with bass alone when you enter the game. If your browser blocks automatic sound, a click or key press starts it. The full tune starts from the beginning when you clear the first instruction panel. <strong>Music</strong> switches the background track off independently; <strong>Sound</strong> mutes music and character sounds together. Music pauses with Controls, furniture editing and when the tab is hidden.</p>
+          <p>A bouncy electronic version of Julius Fučík’s <em>Entrance of the Gladiators</em> starts with a repeating bass figure in C. If your browser blocks automatic sound, a click or key press starts it. When you clear the opening instructions, the bass finishes its bar and the melody comes in on the next downbeat. <strong>Music</strong> switches the background track off independently. <strong>Sound</strong> mutes music and character sounds together. Music pauses with Controls, furniture editing and when the tab is hidden.</p>
           <section class="movement-tuning" aria-label="Movement tuning">
             <label for="wood-friction">Wood friction <output id="wood-friction-value" for="wood-friction">3.35×</output></label>
             <input id="wood-friction" type="range" min="0.25" max="6" step="0.05" value="3.35" aria-describedby="wood-friction-help" />
             <p id="wood-friction-help">Higher = faster braking and less sideways skid. Default: 3.35×; 1.00× is the original grip. Applies to both wooden floors; saved automatically.</p>
-            <label for="james-tolerance-seconds">Master full-mess time (seconds)</label>
-            <input id="james-tolerance-seconds" type="number" min="5" max="600" step="5" value="30" inputmode="numeric" aria-describedby="james-tolerance-help" />
-            <p id="james-tolerance-help">How many seconds the full eight-item workload takes to empty the window. Stored items slow the drain without refilling it. Saved automatically.</p>
-            <label class="lorna-switch"><input id="lorna-enabled" type="checkbox" role="switch" /> Mistress’s pressure enabled</label>
-            <p>Switch off for free practice: no patrol, forced returns or tolerance countdown.</p>
+            <label class="lorna-switch"><input id="lorna-enabled" type="checkbox" role="switch" /> Guest countdown and Mistress’s patrol</label>
+            <p>Switch off for free practice. The guest countdown pauses, and Mistress stops patrolling in the restricted-wing scenarios.</p>
           </section>
           <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move, hold <kbd>Shift</kbd> to sprint, press <kbd>Space</kbd> to jump up to 2 metres in your movement direction (or the direction Broichan faces). He can leap over girls and most furniture. Elizabeth’s and Julia’s beds and furniture marked in the editor block jumps. If he cannot clear a piece, he lands on it and anyone who sees him tells him off. Walk or jump down to the floor. Press <kbd>C</kbd> to sniff, search or crawl at a revealed opening, <strong>or hide under highlighted furniture</strong>, and press <kbd>Q</kbd> to drop the item in Broichan’s mouth. Near a cat, hold <kbd>C</kbd>: Broichan snorts and whines for Lucy. She carries one cat at a time; call her again to release it before asking for another. If she was playing Lego, she brings the cat back there. Releasing C early cancels the call. Space jumps immediately; holding it does not change its action. Slide two fingers up or down over the map to zoom in or out, centred on Broichan. The same WASD controls apply under furniture, where Broichan simply moves more slowly. Press <kbd>H</kbd> to hide or show this panel.</p>
           <p>Face your target before pressing <kbd>B</kbd> or <kbd>T</kbd>. Broichan turns his rear towards that direction for B, and his sweeping tail towards it for T. B shines with an angelic “aaaah!” and gets the target’s attention from any side; they do not need to be facing Broichan. The first Stilton fart fills a circle around Broichan. Once unlocked, face a target and press F for the smaller directed green plume and a quiet toot. Hold T to keep sweeping; add <kbd>WASD</kbd> to back tail-first in the chosen direction. Releasing T turns him forward again. Come out from under furniture before posing.</p>
-          <p>Julia’s and Elizabeth’s pull-out desks are at the window ends of their beds. Press <kbd>C</kbd> at either marked side and use <kbd>WASD</kbd> to crawl into the shaded space under the desk and bed. Move back out through either side. The curved front and unshaded bed section stay closed.</p>
+          <p>Julia’s and Elizabeth’s pull-out desks are at the window ends of their beds. While fetching the Dyson, walk into either marked side to crawl into the shaded space under the desk and bed. Move back out through either side. During other tasks, press <kbd>C</kbd> at a marked side to start crawling. The curved front and unshaded bed section stay closed.</p>
           <p>The girls roam first: avoid their three-second cuddles while clearing the rug and furniture. After a cuddle ends, every girl leaves Broichan alone for seven seconds if Elizabeth released him, five for Julia or three for Lucy. A small shrinking ring shows the time until automatic release; an F badge marks a cuddle that needs a fart to escape. After the living room, try tidying the Reading Room Lego. After a girl pushes Broichan away, hold <kbd>C</kbd> to reveal the blue scent and use <kbd>WASD</kbd> to follow it to Grandpa’s Christmas hamper in the boot lobby. Release C to hide the scent. Keep holding C beside the hamper to sniff it out and start eating.</p>
-          <p>Browse the open hamper with <kbd>WASD</kbd> or the arrow keys. Press <kbd>C</kbd> to sniff the selected food, then <kbd>E</kbd> to choose the Stilton. Guide three pieces down Broichan’s throat with <kbd>W</kbd> and <kbd>S</kbd> or the up and down arrows. Three wall hits make him vomit. Hold C beside the puddle to lick it up, then press C at the hamper for a fresh attempt. Once the last piece reaches his stomach, get back beside the girls before the automatic fart. Arrive early and he stands eagerly beside the girls with a raised, rapidly wagging tail. <kbd>F</kbd> unlocks only after that automatic fart sends the girls away. If the fart misses, press C at the hamper for another helping.</p>
-          <p>Once the girls have left, back up with <kbd>T</kbd> + <kbd>WASD</kbd> so the visible tail touches every Lego block and sweeps it into the tub. The <a href="?scenario=girls">focused girls’ setup</a> also exercises bedroom tidying and the separate <a href="?scenario=girls&amp;position=cuddle">cuddle start</a>. Press <kbd>I</kbd> to show or hide the detailed character readouts.</p>
+          <p>Browse the open hamper with <kbd>WASD</kbd> or the arrow keys. Press <kbd>C</kbd> to sniff each of the four foods, then <kbd>E</kbd> to choose the Stilton. Press <kbd>Space</kbd> or <kbd>✕</kbd> to swallow the wedge. Steer it through the openings of three sphincters with <kbd>W</kbd> and <kbd>S</kbd>, the up and down arrows, or the left stick or D-pad. Each sphincter you clear saves your place and clears your wall hits. Three hits between checkpoints make Broichan sick. Hold <kbd>C</kbd> or <kbd>□</kbd> beside the puddle to lick it up and try again. When the cheese lands in his stomach acid and the pool boils, get back beside the girls before the automatic fart. Arrive early and he stands eagerly beside the girls with a raised, rapidly wagging tail. <kbd>F</kbd> unlocks only after that automatic fart sends the girls away. If the fart misses, press C at the hamper for another helping.</p>
+          <p>Once the girls have left, back up with <kbd>T</kbd> + <kbd>WASD</kbd> to catch the Lego blocks inside the sweep arc and move them into the tub. The <a href="?scenario=girls">focused girls’ setup</a> also exercises bedroom tidying and the separate <a href="?scenario=girls&amp;position=cuddle">cuddle start</a>. Press <kbd>I</kbd> to show or hide the detailed character readouts.</p>
           <p>Floor cats flee to furniture when Broichan approaches. Perched Dusky, Columbo and Momo make him slow down and glance nervously as he passes. Once the Lego is cleared, hold <kbd>C</kbd> near a cat to call Lucy for that specific cat. The deterministic <a href="?scenario=cats">cats character scenario</a> places all three nearby for inspection.</p>
-          <p>The cats’ fight with the yako has left the living area messy. Grandma and Grandmaster Pa are Mistress’s parents and appear in the east lobby after the living-room and library tasks. Call Grandmaster Pa with the bum-tache (<kbd>B</kbd>); he clears the living-room rug while waiting for a misplaced object. Fetch it from Elizabeth’s bedroom and bring it to Grandmaster Pa before he hoovers. Master patrols up and down the corridor and into Elizabeth’s bedroom: avoid his yellow sight cone and press C to hide under Lucy’s bed. Being spotted makes Broichan drop what he is carrying in the wing before running back through the doorway. Grandma goes to help Mistress in the kitchen. Call her there with <kbd>B</kbd> before Master’s parents arrive by airport taxi: she can delay their entry for 15 seconds without draining Mistress’s tolerance. With pressure enabled, tidy everything, including the Lego and rug, before Granny and Grandpa enter or the game ends. Pressure OFF or a frozen timer pauses their taxi deadline while the household keeps moving. If the house is ready when they arrive, Mistress and Broichan celebrate with kisses. At the moving nozzle, wait for BARK, press <kbd data-hoover-key>V</kbd> once and use <kbd>WASD</kbd> to step outside the ring. A clean dodge gives Pa a brisk pass. You can also leave him hoovering and tidy elsewhere. Try the <a href="?scenario=grandma-pa">Grandma and Grandmaster Pa QA setup</a>.</p>
-          <p>Master notices a correctly aimed bum-tache within range, with a clear path for its light, whichever way he is facing. He usually gets on with tidying by himself, but may become stuck pondering an item or stop to look at his phone. Flash again to get his attention and recover useful help. Try: <a href="?scenario=james&amp;position=passage">sofa start</a>, <a href="?scenario=james&amp;position=passage&amp;pressure=1">sofa start under time pressure</a>, <a href="?scenario=james&amp;position=open">open room</a>, or <a href="?scenario=james&amp;position=wall">around a wall</a>. Each scatters eight items around the shared house; practice starts frozen and the pressure link starts Mistress and the clock.</p>
+          <p>The cats’ fight with the yako has left the living area messy. Grandma and Grandmaster Pa are Mistress’s parents. They appear in the east lobby after the living-room and library tasks. Call Grandmaster Pa with the bum-tache (<kbd>B</kbd>). He clears the rug while you fetch the Dyson from Elizabeth’s bedroom. Avoid Master’s yellow sight cone in the corridor. Walk into a highlighted opening to crawl under furniture and hide. If Master spots Broichan, he drops what he is carrying and runs back through the doorway.</p>
+          <p>Bring the Dyson to Pa. When the rug is clear, he starts hoovering. At the moving nozzle, wait for BARK, press <kbd data-hoover-key>V</kbd> once and use <kbd>WASD</kbd> to step outside the ring. A clean dodge gives Pa a brisk pass. You can also leave him hoovering and tidy elsewhere. Try the <a href="?scenario=grandma-pa">Grandma and Grandmaster Pa QA setup</a>.</p>
+          <p>Master picks up the cottage cheese and carries it into the kitchen. When he trips and spills it, the large clock shows how long you have before Granny and Grandpa come inside. Face Grandma and press <kbd>B</kbd> or <kbd>Triangle</kbd> to send her running. The clock pauses as soon as she sets off, for up to 15 seconds. Walk around the kitchen floor and hold <kbd>C</kbd> or <kbd>Square</kbd> beside each heap of cottage cheese and sauerkraut. At the gurk, let go and move to another heap or Broichan will bring it back up. Finish every chore to earn Mistress’s kisses. In practice you can choose <strong>Start timer</strong> when you’re ready.</p>
+          <p>Master notices a correctly aimed bum-tache within range, with a clear path for its light, whichever way he is facing. He usually gets on with tidying by himself, but may become stuck pondering an item or stop to look at his phone. Flash again to get his attention and recover useful help. Try: <a href="?scenario=james&amp;position=passage">sofa start</a>, <a href="?scenario=james&amp;position=open">open room</a>, or <a href="?scenario=james&amp;position=wall">around a wall</a>. Each scatters eight items around the shared house.</p>
           <div class="d-pad" aria-label="Direction controls">
             <button class="move-button up" type="button" data-key="w" aria-label="Move up">▲</button>
             <button class="move-button left" type="button" data-key="a" aria-label="Move left">◀</button>
@@ -192,12 +209,11 @@
             <button class="move-button right" type="button" data-key="d" aria-label="Move right">▶</button>
           </div>
           <button id="drop-button" class="drop-button" type="button" disabled>Drop it <kbd>Q</kbd></button>
-          <p id="tolerance-note" class="pressure-detail">Pressure: 4 items ÷ 100% time = 4.00 / 8.00</p>
-          <button id="debug-timer-toggle" class="debug-timer-button" type="button" aria-pressed="false">Debug: freeze tolerance timer</button>
+          <button id="debug-timer-toggle" class="debug-timer-button" type="button" aria-pressed="false" hidden>Debug: pause guest countdown</button>
           <button id="restart-button" aria-keyshortcuts="Shift+R" class="restart-button" type="button">Restart level <kbd>Shift</kbd> + <kbd>R</kbd></button>
           <details class="qa-details">
             <summary>Prototype QA scenarios</summary>
-            <p>Bedroom retrieval: <a href="?scenario=stealth">Master’s watch and Grandmaster Pa’s object</a>. Grandma and Grandmaster Pa: <a href="?scenario=grandma-pa">arrival, tidying, hoover and reprieve</a>. Cats: <a href="?scenario=cats">three distinct cats and Lucy</a>. Girls: <a href="?scenario=girls">reading-room Lego</a> · <a href="?scenario=girls&amp;position=cuddle">cuddle escape</a>. Master recruitment: <a href="?scenario=james&amp;position=passage">passage</a> · <a href="?scenario=james&amp;position=passage&amp;pressure=1">passage under pressure</a> · <a href="?scenario=james&amp;position=open">open room</a> · <a href="?scenario=james&amp;position=wall">wall</a>. <a href="?scenario=character">Character practice</a> freezes tolerance while you try poses. <a href="?scenario=completion">Completion</a> starts at 3/4 with only the hidden shoe remaining. <a href="?scenario=tolerance">Tolerance failure</a> uses a deliberately tight pressure threshold. <a href="?scenario=restricted">Restricted wing</a> starts unseen in the lower bedroom corridor. <a href="?scenario=hide">Hide</a> starts beside Lucy's bed. <a href="?scenario=carry">Carry</a> starts with the shoe held.</p>
+            <p>Bedroom retrieval: <a href="?scenario=stealth">Master’s watch and Grandmaster Pa’s object</a>. Grandma and Grandmaster Pa: <a href="?scenario=grandma-pa">arrival, tidying, hoover and reprieve</a>. Cats: <a href="?scenario=cats">three distinct cats and Lucy</a>. Girls: <a href="?scenario=girls">reading-room Lego</a> · <a href="?scenario=girls&amp;position=cuddle">cuddle escape</a>. Master recruitment: <a href="?scenario=james&amp;position=passage">passage</a> · <a href="?scenario=james&amp;position=open">open room</a> · <a href="?scenario=james&amp;position=wall">wall</a>. <a href="?scenario=character">Character practice</a> lets you try poses. <a href="?scenario=completion">Completion</a> starts at 3/4 with only the hidden shoe remaining. <a href="?scenario=restricted">Restricted wing</a> starts unseen in the lower bedroom corridor. <a href="?scenario=hide">Hide</a> starts beside Lucy's bed. <a href="?scenario=carry">Carry</a> starts with the shoe held.</p>
           </details>
         </aside>
         <section id="story-panel" class="story-overlay" role="dialog" aria-modal="true" aria-labelledby="story-panel-title" hidden>
@@ -219,7 +235,11 @@
           <article class="story-editor-card">
             <header class="story-editor-header">
               <div><p class="eyebrow">PLAN ONLY · GAMEPLAY PAUSED</p><h1 id="story-editor-title">Story and task plan</h1></div>
-              <div class="story-button-row"><button id="story-save-top" class="story-primary" type="button">Save plan</button><button id="story-editor-close" type="button" aria-label="Close story editor">×</button></div>
+              <div class="story-button-row">
+                <button type="button" data-open-volume-mixer aria-haspopup="dialog">Volume mixer</button>
+                <button id="story-save-top" class="story-primary" type="button">Save plan</button>
+                <button id="story-editor-close" type="button" aria-label="Close story editor">×</button>
+              </div>
             </header>
             <div class="story-file-sync" aria-live="polite">
               <p id="story-file-status" role="status">Changes save automatically in this browser and to the local project file.</p>
@@ -338,8 +358,51 @@
             </div>
           </article>
         </section>
+        <dialog id="volume-mixer" class="volume-mixer" aria-labelledby="volume-mixer-title">
+          <header class="volume-mixer-header">
+            <h2 id="volume-mixer-title">Volume mixer</h2>
+            <button id="volume-mixer-close" type="button" aria-label="Close volume mixer" autofocus>×</button>
+          </header>
+          <div class="volume-mixer-levels">
+            <div class="volume-mixer-row">
+              <label for="volume-master">Master</label>
+              <output id="volume-master-value" for="volume-master">100%</output>
+              <input id="volume-master" type="range" min="0" max="100" value="100" />
+            </div>
+            <div class="volume-mixer-row has-preview">
+              <label for="volume-music">Music</label>
+              <output id="volume-music-value" for="volume-music">100%</output>
+              <input id="volume-music" type="range" min="0" max="100" value="100" />
+              <button type="button" data-preview-sound="music" data-sound-label="music">Play</button>
+            </div>
+            <div class="volume-mixer-row">
+              <label for="volume-effects">Sound effects</label>
+              <output id="volume-effects-value" for="volume-effects">100%</output>
+              <input id="volume-effects" type="range" min="0" max="100" value="100" />
+            </div>
+            <div class="volume-mixer-row has-preview">
+              <label for="volume-pant">Broichan’s panting</label>
+              <output id="volume-pant-value" for="volume-pant">29%</output>
+              <input id="volume-pant" type="range" min="0" max="100" value="29" aria-describedby="volume-mixer-effects-help" />
+              <button type="button" data-preview-sound="pant" data-sound-label="Broichan’s panting">Play</button>
+            </div>
+            <div class="volume-mixer-row has-preview">
+              <label for="volume-fart">KABOOM trump</label>
+              <output id="volume-fart-value" for="volume-fart">92%</output>
+              <input id="volume-fart" type="range" min="0" max="100" value="92" aria-describedby="volume-mixer-effects-help" />
+              <button type="button" data-preview-sound="fart" data-sound-label="the KABOOM trump">Play</button>
+            </div>
+          </div>
+          <p id="volume-mixer-effects-help">Panting and KABOOM also follow the Sound effects level.</p>
+          <p id="volume-mixer-preview-status" role="status"></p>
+          <footer class="volume-mixer-actions">
+            <button id="volume-mixer-mute" type="button">Mute sound</button>
+            <button id="volume-mixer-reset" type="button">Reset levels</button>
+          </footer>
+          <p id="volume-mixer-save-status" role="status"></p>
+        </dialog>
       </section>
     </main>
-    <script type="module" src="src/game.js?v=297-full-speed-stun"></script>
+    <script type="module" src="src/game.js?v=374-hall-chest"></script>
   </body>
 </html>

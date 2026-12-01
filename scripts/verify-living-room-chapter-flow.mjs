@@ -27,7 +27,7 @@ function chapter() {
   f.james.opening.complete = true; f.update();
   assert.deepEqual(f.events(), ['living-room:start', 'ask-master:start']);
   assert.equal(f.mission.currentSubtaskId, 'ask-master');
-  assert.match(jamesRecruitmentBlock(f.mission, f.context.items), /rug.*mess.*Clear it first/);
+  assert.equal(jamesRecruitmentBlock(f.mission, f.context.items), "I can't do anything whilst the rug is so untidy.");
   f.james.recruitmentRefusals++; f.update();
   assert.deepEqual(f.events().slice(-2), ['ask-master:complete', 'rug:start']);
   assert.equal(f.mission.currentSubtaskId, 'rug');
@@ -38,7 +38,7 @@ function chapter() {
   assert.equal(releaseItem(f.context.player, f.item, 'player', { x: 105, y: 50 }), true);
   f.update();
   assert.equal(f.mission.currentSubtaskId, 'rug', 'The prop still overlaps the rug even with its centre just beyond the edge.');
-  assert.match(jamesRecruitmentBlock(f.mission, f.context.items), /rug.*mess/);
+  assert.match(jamesRecruitmentBlock(f.mission, f.context.items), /rug.*untidy/);
   assert.equal(claimItem(f.context.player, f.item, 'player'), true);
   assert.equal(releaseItem(f.context.player, f.item, 'player', { x: 120, y: 50 }), true);
   f.update();
@@ -52,8 +52,6 @@ function chapter() {
   assert.equal(f.mission.currentSubtaskId, 'recruit-master');
   f.james.onSofaPhone = false; f.james.mode = 'seeking'; f.update();
   assert.deepEqual(f.events().slice(-2), ['recruit-master:complete', 'kitty-interference:start']);
-  f.james.mode = 'distracted'; f.update();
-  assert.equal(f.mission.currentSubtaskId, 'kitty-interference', 'A work reminder stays within the furniture subtask.');
   f.context.jobs[0].restored = true; f.update();
   assert.equal(f.mission.complete, false, 'Furniture repair alone does not complete the living room.');
   f.putAway(); f.update();
@@ -93,9 +91,12 @@ for (const fps of [30, 60, 120]) for (const random of [() => 0, () => 0.999]) {
   const jobs = Array.from({ length: 6 }, (_, index) => ({ id: `piece-${index}`, label: `Piece ${index}`,
     position: { x: 140 + index * 45, y: 100 }, focusPoint: { x: 160 + index * 45, y: 100 },
     restored: false, progress: 0, workSeconds: 0.2 }));
+  const items = [120, 180].map(x => ({ id: `book-${x}`, label: 'Book', state: 'loose',
+    position: { x, y: 160 }, radius: 8, type: 'book', correctStorageId: 'books' }));
+  const destinations = [{ id: 'books', accepts: ['book'], position: { x: 435, y: 350 }, radius: 22 }];
   const james = createJames({ spawn: { x: 80, y: 100 }, facing: { x: -1, y: 0 },
-    ...LIVING_ROOM_CHAPTER_CONFIG.jamesWork, ponderChance: 0, random, postStoreDelay: 0.1 });
-  const context = { furnitureJobs: jobs, items: [], destinations: [], dynamicActors: [], solids: [],
+    ...LIVING_ROOM_CHAPTER_CONFIG.jamesWork, random, postStoreDelay: 0.1 });
+  const context = { furnitureJobs: jobs, items, destinations, dynamicActors: [], solids: [],
     bounds: { x: 0, y: 0, width: 600, height: 500 },
     player: { id: 'player', x: 50, y: 400, radius: 14 },
     restoreFurniture(job, actor) {
@@ -103,7 +104,10 @@ for (const fps of [30, 60, 120]) for (const random of [() => 0, () => 0.999]) {
       assert.equal(job.progress, 1); job.restored = true; return true;
     } };
   const until = predicate => {
-    for (let frame = 0; frame < fps * 30 && !predicate(); frame++) updateJames(james, 1 / fps, context);
+    for (let frame = 0; frame < fps * 30 && !predicate(); frame++) {
+      updateJames(james, 1 / fps, context);
+      assert.ok(!['distracted', 'pondering'].includes(james.mode), 'Recruited Master stays on task.');
+    }
     assert.equal(predicate(), true, `James failed at ${fps}fps: ${james.mode}`);
   };
   const reveal = () => {
@@ -112,18 +116,10 @@ for (const fps of [30, 60, 120]) for (const random of [() => 0, () => 0.999]) {
       origin: { x: james.x - 60, y: james.y }, direction: { x: 1, y: 0 } });
   };
   assert.match(reveal(), /furniture/);
-  for (const milestone of [2, 4]) {
-    until(() => james.mode === 'distracted');
-    assert.equal(james.restoredFurnitureCount, milestone);
-    const prior = jobs.filter(job => job.restored).length;
-    for (let frame = 0; frame < fps * 3; frame++) updateJames(james, 1 / fps, context);
-    assert.equal(jobs.filter(job => job.restored).length, prior, 'Phone recovery needs a reveal, not elapsed time.');
-    assert.match(reveal(), /phone away/);
-  }
   until(() => jobs.every(job => job.restored));
-  assert.equal(james.workDistractionCount, 2);
-  assert.equal(james.recoveryCount, 2);
-  assert.equal(james.milestones.resumedUsefulHelp, true);
+  until(() => items.every(item => item.state === 'stored'));
+  assert.equal(james.workDistractionCount, 0);
+  assert.equal(james.recruitmentCount, 1);
   assert.equal(james.carryingId, null);
 }
-console.log('Living-room work pacing PASS: two configurable phone milestones, genuine reveal recovery and independent finish at 30/60/120 fps under both random extremes.');
+console.log('Living-room work pacing PASS: one reveal, all repairs and both long deliveries without distractions at 30/60/120 fps under both random extremes.');

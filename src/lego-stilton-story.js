@@ -1,4 +1,4 @@
-// Playable copy from the Lego brief in story/plan.json, updated 23 November 2026.
+// Playable copy from the Lego brief in story/plan.json, updated 30 November 2026.
 // Runtime copy corrects controls and the approved lobby scent search; the independent saved authoring plan is untouched.
 // Gameplay events own the gates. Panel playback never advances the chapter.
 export const LEGO_STILTON_STORY_CONTENT = {
@@ -72,22 +72,14 @@ export const LEGO_STILTON_STORY_CONTENT = {
     },
     {
       "id": "lego-eat",
-      "label": "Catch the hand-ladled Stinky Stilton",
+      "label": "Swallow Grandpa’s Stilton",
       "objective": "Eat the Stinky Stilton without being sick.",
       "hints": [
         "",
         "",
         ""
       ],
-      "intro": [
-        {
-          "id": "intro-1",
-          "title": "The Stinky Stilton",
-          "speaker": "",
-          "text": "That's the stuff! Eat the Stinky Stilton, but try not to be sick - it has to get all the way to your stomach if it's going to work",
-          "artwork": "house"
-        }
-      ],
+      "intro": [],
       "completion": []
     },
     {

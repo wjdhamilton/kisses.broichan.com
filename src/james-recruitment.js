@@ -1,8 +1,11 @@
+import { pushNode, popNode } from './navigation-heap.js?v=1';
 import { circleTouchesSolid, localPoint } from "./collision-geometry.js?v=2-prepared-colliders";
-import { BUMTACHE_LIGHT, bumtacheLightHitsCircle } from "./bumtache-light.js?v=3-any-target-angle";
+import { BUMTACHE_LIGHT, bumtacheLightReachesActor } from "./bumtache-light.js?v=4-target-body";
 import { isSightBlocked } from "./visibility.js?v=1";
-import { claimItem, ownsItem, storeItem } from "./item-ownership.js?v=4-target-contact";
+import { claimItem, ownsItem, releaseItem, storeItem } from "./item-ownership.js?v=4-target-contact";
 import { isRoutePending, routePoints } from "./navigation-result.js?v=1";
+import { advanceKitchenDelivery, KITCHEN_DELIVERY } from './kitchen-delivery.js?v=9-kitchen-dialogue';
+import { jamesBodyPose, jamesGripPosition } from './james-pose.js?v=1';
 
 export const JAMES_RECRUITMENT = Object.freeze({
   radius: 17,
@@ -100,7 +103,7 @@ export function requestJamesBedroomWatch(james, config) {
   if (!james || james.bedroomWatch || !config?.waypoints?.length) return false;
   james.bedroomWatch = {
     config, started: false, waypointIndex: 0, dwellRemaining: 0,
-    blockedSeconds: 0, interventions: 0, lastSeen: null,
+    blockedSeconds: 0, interventions: 0, lastSeen: null, clearingDoorway: false,
     report: null, callQuietRemaining: 0, routineBag: [], randomState: config.seed ?? 17,
   };
   return true;
@@ -119,21 +122,23 @@ export function reactJamesToBedroomSighting(james, position) {
   // This is the sighting's position, never Broichan's live position through
   // the walls. The normal navigation/collision tests govern the intervention.
   duty.lastSeen = { x: position.x, y: position.y };
+  duty.clearingDoorway = false;
   duty.report = null;
   duty.interventions += 1;
   duty.blockedSeconds = 0;
   changeMode(james, 'intervening-bedroom-wing');
-  say(james, duty.config.dialogue?.boundary ?? "Back back back! Get back you naughty snorter!", null, 4);
+  say(james, duty.config.dialogue?.boundary ?? "Back back back! Get back you naughty snorter!", null, 0);
   return true;
 }
 
 export function finishJamesBedroomReturn(james) {
   if (!james?.bedroomWatch?.lastSeen) return false;
   james.bedroomWatch.lastSeen = null;
+  james.bedroomWatch.clearingDoorway = false;
   james.bedroomWatch.blockedSeconds = 0;
   james.bedroomWatch.callQuietRemaining = james.bedroomWatch.config.girlCall?.quietSeconds ?? 0;
   changeMode(james, dutyTravelMode(james.bedroomWatch));
-  say(james, james.bedroomWatch.config.dialogue?.returned ?? "that's a good dog", null, 4);
+  say(james, james.bedroomWatch.config.dialogue?.returned ?? "that's a good dog", null, 0);
   return true;
 }
 
@@ -198,7 +203,7 @@ function householdYieldPoint(james, blocker, duty, context) {
       if (![1, -1].some(sign => {
         const lane = { x: point.x + side.x * passingGap * sign,
           y: point.y + side.y * passingGap * sign };
-        return inRoutineArea(lane) && walkable(james, context, lane, false);
+        return inRoutineArea(lane) && walkable(james, context, lane, []);
       })) continue;
       return point;
     }
@@ -238,6 +243,35 @@ function updateHouseholdYield(james, duty, dt, context, speedScale) {
   return true;
 }
 
+function repositionBedroomWatch(james, duty, target, dt, context, speedScale) {
+  const threshold = duty.config.repositionAfterSeconds;
+  if (!threshold || !context.canReposition) return false;
+  const moved = !duty.previousPosition || distance(james, duty.previousPosition) > 0.000001;
+  duty.previousPosition = { x: james.x, y: james.y };
+  duty.stillSeconds = moved ? 0 : (duty.stillSeconds ?? 0) + dt;
+  const canStep = point => context.canReposition(james, james, point);
+  if (duty.reposition && !canStep(duty.reposition)) duty.reposition = null;
+  if (!duty.reposition && duty.stillSeconds >= threshold) {
+    const octant = Math.round(Math.atan2(target.y - james.y, target.x - james.x) / (Math.PI / 4));
+    for (const length of [56, 28, 14]) {
+      const point = [0, 1, -1, 2, -2, 3, -3, 4].map(offset => {
+        const angle = (octant + offset) * Math.PI / 4;
+        return { x: james.x + Math.cos(angle) * length, y: james.y + Math.sin(angle) * length };
+      }).find(canStep);
+      if (!point) continue;
+      // Clear the blocked travel intent, keeping the actual task or report.
+      changeMode(james, james.mode);
+      duty.reposition = point;
+      break;
+    }
+  }
+  if (!duty.reposition) return false;
+  if (moveTo(james, duty.reposition, 1, dt * speedScale, context, [duty.reposition])) {
+    changeMode(james, james.mode);
+  }
+  return true;
+}
+
 function updateBedroomWatch(james, dt, context) {
   const duty = james.bedroomWatch;
   if (!duty) return false;
@@ -256,18 +290,24 @@ function updateBedroomWatch(james, dt, context) {
   // Reuse the existing checked climb down, including occupied-landing waits.
   if (james.mode === 'getting-up') return false;
   const report = duty.report;
-  if (report?.warningRemaining > 0) {
-    report.warningRemaining = Math.max(0, report.warningRemaining - dt);
-    james.moving = false;
-    return true;
-  }
   const waypoint = report ? { position: report.position, facing: james.facing } : duty.config.waypoints[duty.waypointIndex];
   const speedScale = (duty.config.speed ?? JAMES_RECRUITMENT.speed)
     / (james.config.speed ?? JAMES_RECRUITMENT.speed);
+  const warning = report?.warningRemaining > 0;
+  if (warning) report.warningRemaining = Math.max(0, report.warningRemaining - dt);
+  const repositionTarget = duty.clearingDoorway ? duty.config.interventionExit : duty.lastSeen ?? waypoint.position;
+  if (repositionBedroomWatch(james, duty, repositionTarget, dt, context, speedScale)) return true;
+  if (warning) return true;
+  if (duty.clearingDoorway) {
+    moveTo(james, duty.config.interventionExit, 8, dt * speedScale, context);
+    return true;
+  }
   if (duty.lastSeen) {
     const reach = duty.config.interventionReach ?? 56;
     if (moveTo(james, duty.lastSeen, reach, dt * speedScale, context)) {
       james.facing = normalise({ x: duty.lastSeen.x - james.x, y: duty.lastSeen.y - james.y });
+      // Make room for the dog to reach the permitted side of the doorway.
+      duty.clearingDoorway = Boolean(duty.config.interventionExit);
     }
     return true;
   }
@@ -335,10 +375,10 @@ function updateBedroomWatch(james, dt, context) {
     duty.blockedSeconds = james.moving ? 0 : searching ? duty.blockedSeconds
       : searchFailed ? (duty.config.blockedRetrySeconds ?? 2.5) : duty.blockedSeconds + dt;
     if (!trafficActive(james) && duty.blockedSeconds >= (duty.config.blockedRetrySeconds ?? 2.5)) {
-      // Retry this task when its route clears, without teleporting or losing
-      // an incremental route search on a slower frame.
+      // Keep the rounds going when a household job is inaccessible. The bag
+      // returns to the skipped job on a later round.
+      if (!report && duty.config.kind === 'household') nextHouseholdTask(duty);
       duty.approach = null;
-      james.route = []; james.routeTarget = null; james.replanRemaining = 0;
       duty.blockedSeconds = 0;
       changeMode(james, travelMode);
     }
@@ -410,20 +450,18 @@ function phoneRemark(james) {
 
 export function canJamesSeeReveal(james, { origin, direction, player, solids = [] }) {
   if (!james || !origin || !direction || player?.crawlSpaceId) return false;
-  const head = jamesHeadPosition(james);
-  if (!bumtacheLightHitsCircle(origin, direction, head, 8)) return false;
-  const sofaId = james.onSofaPhone ? sofaPose(james)?.sofaId
+  const seatId = james.onSofaPhone ? sofaPose(james)?.sofaId
     : james.mode === "lounging" ? james.config.lyingOnSolidId : null;
-  const visibleSolids = sofaId
-    ? solids.filter((solid) => solid.id !== sofaId)
-    : solids;
-  return !isSightBlocked(origin, head, visibleSolids);
+  return bumtacheLightReachesActor(james, jamesHeadPosition(james), { origin, direction, solids, seatId });
+}
+
+export function jamesHeadOffset(james) {
+  return jamesBodyPose(james).head;
 }
 
 export function jamesHeadPosition(james) {
-  const facing = normalise(james?.facing ?? { x: 1, y: 0 });
-  const offset = (james?.lyingAmount ?? 0) > 0.45 && !james.onSofaPhone ? 14 : 7;
-  return { x: james.x + facing.x * offset, y: james.y + facing.y * offset };
+  const { body, head } = jamesBodyPose(james);
+  return { x: james.x + Math.cos(body) * head, y: james.y + Math.sin(body) * head };
 }
 
 function changeMode(james, mode) {
@@ -437,6 +475,7 @@ function changeMode(james, mode) {
   james.waitingForPath = false;
   if (james.bedroomWatch) {
     james.bedroomWatch.yield = null;
+    james.bedroomWatch.reposition = null;
     james.bedroomWatch.trafficPosition = null;
     james.bedroomWatch.trafficBlockedSeconds = 0;
   }
@@ -571,7 +610,7 @@ function dynamicObstacles(james, context) {
   });
 }
 
-function walkable(james, context, point, avoidPlayer = true) {
+function walkable(james, context, point, obstacles) {
   const bounds = boundsFor(james, context);
   const radius = james.radius;
   if (point.x < bounds.x + radius || point.x > bounds.x + bounds.width - radius ||
@@ -580,15 +619,17 @@ function walkable(james, context, point, avoidPlayer = true) {
   const key = `${point.x},${point.y}`;
   let clear = navigation.staticWalkability.get(key);
   if (clear === undefined) {
-    clear = !(context.solids ?? []).some((solid) => circleTouchesSolid(point.x, point.y, radius, solid)) &&
+    const hitsSolid = context.collision
+      ? context.collision.hitsSolid(point.x, point.y, radius)
+      : (context.solids ?? []).some(solid => circleTouchesSolid(point.x, point.y, radius, solid));
+    clear = !hitsSolid &&
       (!context.isWalkable || context.isWalkable(point, radius));
     navigation.staticWalkability.set(key, clear);
     if (navigation.staticWalkability.size > 50000) navigation.staticWalkability.clear();
   }
   if (!clear) return false;
-  if (avoidPlayer && dynamicObstacles(james, context).some(actor =>
-    distance(point, actor) < radius + (actor.radius ?? 14) - 0.0001)) return false;
-  return true;
+  return !(obstacles ?? dynamicObstacles(james, context)).some(actor =>
+    distance(point, actor) < radius + (actor.radius ?? 14) - 0.0001);
 }
 
 function traversable(james, context, from, to) {
@@ -598,7 +639,8 @@ function traversable(james, context, from, to) {
   // for rotated furniture. Sparse point checks alone can repeatedly select
   // an invalid corner shortcut and strand the helper at that corner.
   const radius = james.radius - 0.0001;
-  for (const solid of context.solids ?? []) {
+  const candidates = context.collision?.candidatesForSweep(from, to, james.radius) ?? context.solids ?? [];
+  for (const solid of candidates) {
     if (solid.type === "circle") {
       if (isSightBlocked(from, to, [{ ...solid, radius: solid.radius + radius }])) return false;
       continue;
@@ -616,7 +658,8 @@ function traversable(james, context, from, to) {
     ];
     if (isSightBlocked(start, end, expanded)) return false;
   }
-  if (dynamicObstacles(james, context).some(actor => isSightBlocked(from, to, [{
+  const obstacles = dynamicObstacles(james, context);
+  if (obstacles.some(actor => isSightBlocked(from, to, [{
     type: "circle", x: actor.x, y: actor.y, radius: radius + (actor.radius ?? 14),
   }]))) return false;
   const steps = Math.max(1, Math.ceil(distance(from, to) / 3));
@@ -625,37 +668,9 @@ function traversable(james, context, from, to) {
     if (!walkable(james, context, {
       x: from.x + (to.x - from.x) * fraction,
       y: from.y + (to.y - from.y) * fraction,
-    })) return false;
+    }, obstacles)) return false;
   }
   return true;
-}
-
-function pushNode(heap, entry) {
-  heap.push(entry);
-  let index = heap.length - 1;
-  while (index > 0) {
-    const parent = Math.floor((index - 1) / 2);
-    if (heap[parent].priority <= entry.priority) break;
-    heap[index] = heap[parent];
-    index = parent;
-  }
-  heap[index] = entry;
-}
-
-function popNode(heap) {
-  const first = heap[0];
-  const last = heap.pop();
-  if (heap.length === 0) return first;
-  let index = 0;
-  while (index * 2 + 1 < heap.length) {
-    let child = index * 2 + 1;
-    if (child + 1 < heap.length && heap[child + 1].priority < heap[child].priority) child += 1;
-    if (heap[child].priority >= last.priority) break;
-    heap[index] = heap[child];
-    index = child;
-  }
-  heap[index] = last;
-  return first;
 }
 
 function startRouteSearch(james, target, reach, context) {
@@ -764,7 +779,7 @@ function reached(james, target, reach, context) {
   return distance(james, target) <= reach && !isSightBlocked(james, target, context.solids ?? []);
 }
 
-function moveTo(james, target, reach, dt, context) {
+function moveTo(james, target, reach, dt, context, initialRoute = null) {
   if (context.trafficStep?.(james, target, dt, james.config.speed ?? JAMES_RECRUITMENT.speed, reach)) {
     james.waitingForPath = !james.moving;
     return false;
@@ -775,7 +790,7 @@ function moveTo(james, target, reach, dt, context) {
   }
   const targetChanged = !james.routeTarget || distance(james.routeTarget, target) > 4;
   if (targetChanged) {
-    james.route = [];
+    james.route = initialRoute ?? [];
     james.routeTarget = { ...target };
     james.routePending = false;
     james.replanRemaining = 0;
@@ -847,10 +862,6 @@ function destinationFor(item, context) {
   return context.destinations.find((destination) => destination.id === item.correctStorageId && destination.accepts.includes(item.type));
 }
 
-function jamesCarriedItemPosition(james) {
-  return { x: james.x + james.facing.x * 20, y: james.y + james.facing.y * 20 };
-}
-
 function syncCarriedItem(james, context) {
   if (!james.carryingId) return;
   const item = context.items.find((candidate) => candidate.id === james.carryingId);
@@ -860,7 +871,7 @@ function syncCarriedItem(james, context) {
     changeMode(james, "seeking");
     return;
   }
-  item.position = { x: james.x + james.facing.x * 11, y: james.y + james.facing.y * 11 };
+  item.position = jamesGripPosition(james);
 }
 
 function hasUsefulWork(context) {
@@ -989,6 +1000,7 @@ function sofaClimbClear(james, sofa, from, to, context) {
   try {
     return traversable(james, { ...context,
       solids: (context.solids ?? []).filter(solid => solid.id !== sofa.sofaId),
+      collision: null,
       player: context.player?.crawlSpaceId ? null : context.player,
     }, from, to);
   } finally {
@@ -1150,6 +1162,53 @@ export function updateJames(james, dt, context) {
   for (const [id, remaining] of james.furnitureRetryRemaining) {
     if (remaining <= dt) james.furnitureRetryRemaining.delete(id);
     else james.furnitureRetryRemaining.set(id, remaining - dt);
+  }
+  const dinner = context.dinner;
+  const duty = james.bedroomWatch;
+  if (dinner?.phase === 'fetch' && james.carryingId && !duty?.lastSeen) {
+    const item = context.items.find(candidate => candidate.id === james.carryingId);
+    releaseItem(james, item, james.id, james);
+  }
+  if (dinner && dinner.phase !== 'done' && !james.carryingId && !duty?.lastSeen
+    && !['climbing-onto-sofa', 'getting-up'].includes(james.mode)) {
+    if (duty?.report) duty.report = null;
+    if (james.onSofaPhone || james.lyingAmount > 0) {
+      beginGettingUp(james, context);
+    } else {
+      if (james.mode !== 'kitchen-delivery') {
+        changeMode(james, 'kitchen-delivery');
+        james.speechRemaining = 0;
+      }
+      // A body blocking the only aisle should never hold up the spill. Use
+      // the same checked house geometry while the carry passes the obstruction.
+      if (!dinner.passActors && dinner.blockedSeconds >= KITCHEN_DELIVERY.blockedRetrySeconds) {
+        dinner.passActors = true;
+        changeMode(james, 'kitchen-delivery');
+      }
+      const deliveryContext = dinner.passActors ? {
+        ...context, player: null, dynamicActors: [], trafficStep: null,
+        planRoute: context.planRoute && ((actor, target, options) => context.planRoute(actor, target, {
+          ...options, ignoreActorIds: ['player', ...(context.dynamicActors ?? []).map(body => body.id)],
+        })),
+      } : context;
+      const speed = james.config.speed ?? JAMES_RECRUITMENT.speed;
+      const distanceAtStart = james.travelledDistance;
+      advanceKitchenDelivery(dinner, james, dt, {
+        walk: (target, initialRoute) => {
+          // The approach and the turn can share a frame. Spend its stride once.
+          const remaining = Math.max(0, dt * KITCHEN_DELIVERY.speed - (james.travelledDistance - distanceAtStart));
+          return moveTo(james, target, 2, remaining / speed, deliveryContext, initialRoute);
+        },
+        canStand: (point, pot, fixtureId) => walkable(james, deliveryContext, point)
+          && (!pot || !isSightBlocked(point, pot, (context.solids ?? []).filter(solid => solid.id !== fixtureId))),
+        onEvent: context.onDinnerEvent,
+      });
+      if (dinner.phase === 'done') {
+        if (duty) { duty.dwellRemaining = 0; duty.blockedSeconds = 0; duty.approach = null; }
+        changeMode(james, duty?.started ? dutyTravelMode(duty) : 'seeking');
+      }
+      return;
+    }
   }
   if (james.sofaRest && james.recruited && furnitureFinished(context)) {
     // Finish an already-owned delivery before sitting, without claiming any
@@ -1323,7 +1382,7 @@ export function updateJames(james, dt, context) {
       const distance = Math.hypot(offset.x, offset.y);
       if (distance > 0.001) james.facing = { x: offset.x / distance, y: offset.y / distance };
     }
-    if (reachedDestination && storeItem(james, item, "james", destination, jamesCarriedItemPosition(james))) {
+    if (reachedDestination && storeItem(james, item, "james", destination, jamesGripPosition(james))) {
       james.completedCount += 1;
       james.furnitureItemPriority = false;
       james.furnitureDeferredSinceItem.clear();

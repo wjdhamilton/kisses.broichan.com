@@ -4,6 +4,7 @@ import { createFamily, updateFamily } from '../src/family-system.js';
 import {
   callJamesFromGirl, createJames, requestJamesBedroomWatch, updateJames, updateJamesOpening,
 } from '../src/james-recruitment.js';
+import { jamesGripPosition } from '../src/james-pose.js';
 import { claimItem } from '../src/item-ownership.js';
 import { ROUTE_PENDING } from '../src/navigation-result.js';
 
@@ -107,7 +108,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(task(james), jamesTask, 'James must retain his delivery rather than starting a work interruption during a traffic retreat.');
   assert.equal(jamesItem.ownerId, 'james');
   assert.equal(jamesPlans, jamesPlansBefore);
-  assert.ok(distance(jamesItem.position, james) <= 11.001, 'The same owned item must travel with James.');
+  assert.deepEqual(jamesItem.position, jamesGripPosition(james), 'The same owned item must stay in his hands during a retreat.');
 
   const watcher = createJames({ spawn: point(80, 100) }), watchTraffic = trafficFixture();
   requestJamesBedroomWatch(watcher, { kind: 'household',

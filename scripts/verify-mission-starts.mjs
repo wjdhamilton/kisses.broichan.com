@@ -9,14 +9,23 @@ assert.match(html, /aria-label="Jump to a level"/);
 for (const stage of stages) assert.ok(html.includes(`href="?stage=${stage}"`), `Missing reachable ${stage} link.`);
 assert.match(html, /href="\?stage=stilton">Stinky Stilton mini-game</);
 
+const playerStart = '({x:state.player.x,y:state.player.y,facing:state.player.facing})';
 for (const fps of [30, 60, 120]) {
+  const opening = await gameHarness('');
+  opening.until("state.status==='playing'", 20, fps);
+  const openingSofaStart = opening.json(playerStart);
   for (const [index, stage] of stages.entries()) {
     const h = await gameHarness(`?stage=${stage}`);
     assert.equal(h.run('state.status'), 'playing');
     assert.equal(h.run('canStandAt(state.player.x,state.player.y,state.player.radius)'), true);
-    assert.equal(h.run('state.tolerance'), 100);
     assert.equal(h.run('state.family.visitorElapsed'), 0);
     assert.equal(h.run('state.player.carryingId'), null);
+    if (stage === 'rug') {
+      assert.deepEqual(h.json(playerStart), openingSofaStart,
+        'Clear the rug starts where Broichan sits after the opening.');
+      assert.equal(h.run('state.livingRoomMission.phase'), 'rug');
+      assert.equal(h.run('state.james.opening'), null, 'The checkpoint goes straight to the rug task.');
+    }
     assert.equal(h.run('state.girls.girls.length'), 3);
     assert.equal(h.run('state.cats.cats.length'), 3);
     assert.equal(h.run('state.lorna.mode'), 'cooking');
@@ -77,7 +86,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(initial.chapter.progress, 0);
   assert.equal(initial.chapter.returnRemaining, 0);
   assert.equal(initial.chapter.flight, null);
-  assert.equal(stilton.run('storyPanelsPending()'), false, 'The shortcut opens without any introductory panels.');
+  assert.equal(initial.story.active, null, 'The shortcut opens directly onto the produce.');
   assert.equal(stilton.run('canStandAt(state.player.x,state.player.y,state.player.radius) && canSearchHamper(state.legoChapter,state.player)'), true);
   assert.equal(stilton.run('state.livingRoomMission.complete'), true);
   assert.equal(stilton.run('girlsBlockingLegoSweep(state.girls)'), 3);
@@ -89,10 +98,10 @@ for (const fps of [30, 60, 120]) {
   stilton.key('ArrowDown'); stilton.keyUp('ArrowDown');
   assert.equal(stilton.run('state.legoChapter.hamperChoice.selected'), 2, 'The shortcut is ready to browse immediately.');
   stilton.key('r', { shiftKey: true }); stilton.keyUp('r');
-  assert.deepEqual(stilton.json(ready), initial, 'Restart returns to the fresh hamper selection.');
+  assert.deepEqual(stilton.json(ready), initial, 'Restart opens the fresh hamper.');
 
   chooseStilton(stilton);
-  stilton.run('skipStory()');
+  assert.equal(stilton.run('storyPanelsPending()'), false, 'Choosing the wedge does not repeat the shortcut introduction.');
   steerStilton(stilton, fps);
   assert.equal(stilton.run('state.legoChapter.phase'), 'return');
   assert.equal(stilton.run('state.legoChapter.returnRemaining'), 10);

@@ -18,16 +18,20 @@ for (const id of ['lucy', 'julia', 'elizabeth']) {
   assert.equal(sees({ x: 200, y: 300 }, [], true), false, 'Hiding defeats girls’ sight too.');
   assert.equal(sees({ x: 200, y: 300, forcedReturn: {} }), false);
   assert.equal(sees({ x: 200, y: 300 }, [], false, { [id]: .1 }), false);
-  girl.seat = { furnitureId: 'bed' };
+  girl.mode = 'seated-on-furniture';
+  girl.seat = { furnitureId: 'bed', facing: { ...girl.facing } };
   const bed = { id: 'bed', type: 'rect', x: 80, y: 280, width: 40, height: 40 };
   assert.equal(sees({ x: 200, y: 300 }, [bed]), true, 'Her own perch must not blind a seated girl.');
   assert.equal(sees({ x: 200, y: 300 }, [bed, wall]), false, 'Ignoring her perch must not ignore other walls.');
+  girl.facing = { x: -1, y: 0 };
+  assert.equal(sees({ x: 50, y: 300 }, [bed]), false, 'A sitter looking over her shoulder cannot see directly behind her.');
+  assert.equal(sees({ x: 150, y: 390 }, [bed]), true, 'The sitter can still spot someone on the side she turns towards.');
 }
 
 async function setup(fps, id = 'lucy') {
   const game = await gameHarness('?scenario=stealth');
   game.advance(.1, fps); game.key('b'); game.advance(1.4, fps); game.keyUp('b');
-  game.until("state.status==='playing'", 5, fps);
+  game.until("state.status==='playing'", 13, fps);
   game.until("state.james.mode==='household-task'", 60, fps);
   game.run(`{
     Object.assign(state.james,{x:315,y:1830,mode:'household-task',facing:{x:0,y:1},route:[]});
@@ -60,16 +64,15 @@ for (const fps of [30, 60, 120]) {
     game.element('#controls-panel').hidden = false; game.advance(2, fps);
     assert.equal(game.run('state.james.bedroomWatch.report.warningRemaining'), remaining);
     game.element('#controls-panel').hidden = true;
-    game.key('c'); game.advance(.2, fps); game.keyUp('c');
-    assert.equal(game.run('state.player.crawlSpaceId'), 'lucy-daybed-under', 'C remains usable throughout the warning.');
+    game.key('s'); game.advance(.2, fps); game.keyUp('s');
+    assert.equal(game.run('state.player.crawlSpaceId'), 'lucy-daybed-under', 'Moving into the opening starts crawling during the warning.');
     assert.ok(game.run('bedroomSightPoints().length') > 0, 'Entering leaves an exposed rear to tuck under the bed.');
+    assert.deepEqual(game.json('({x:state.james.x,y:state.james.y})'), start, 'Master gives a brief warning before moving.');
     game.key('s'); game.until('bedroomSightPoints().length===0', 2, fps); game.keyUp('s');
-    game.advance(2, fps);
-    assert.deepEqual(game.json('({x:state.james.x,y:state.james.y})'), start, 'Master gives the full warning before moving.');
     assert.equal(game.run('state.bedroomStealth.girlCalls'), 1, 'A call cannot stack or restart the warning.');
     assert.equal(game.run(`state.girls.girls.find(g=>g.id==='${id}').speech`), 'Dad! Broichan’s in the bedrooms!');
     const reportPoint = game.json('state.james.bedroomWatch.report.position');
-    const pressure = game.run('state.tolerance');
+    const taxiTime = game.run('state.family.visitorElapsed');
     let moved = 0, checked = false;
     for (let frame = 0; frame < fps * 30 && game.run('Boolean(state.james.bedroomWatch.report)'); frame++) {
       const before = game.json('({x:state.james.x,y:state.james.y})');
@@ -85,7 +88,7 @@ for (const fps of [30, 60, 120]) {
     assert.ok(moved > 400); assert.equal(checked, true);
     assert.equal(game.run('state.james.bedroomWatch.report'), null, 'Master eventually resumes his household work.');
     assert.ok(game.run('state.james.bedroomWatch.callQuietRemaining') > 0);
-    assert.equal(game.run('state.tolerance'), pressure, 'The challenge runs without pressure or a new failure clock.');
+    assert.equal(game.run('state.family.visitorElapsed'), taxiTime, 'The guest countdown stays paused in the practice scenario.');
     assert.equal(game.run('state.lorna.mode'), 'cooking');
     assert.equal(game.run("floorActors().filter(actor=>actor.id==='james').length"), 1);
     game.key('r', { shiftKey: true }); game.keyUp('r');
@@ -143,10 +146,9 @@ for (const clears of [true, false]) {
 {
   const game=await setup(60);
   game.run('state.debugTimerFrozen=false;setLornaEnabled(true)');
-  const before=game.json('({time:state.timeLeft,tolerance:state.tolerance,warning:state.james.bedroomWatch.report.warningRemaining})');
+  const before=game.json('({taxiTime:state.family.visitorElapsed,warning:state.james.bedroomWatch.report.warningRemaining})');
   game.advance(1,60);
-  assert.ok(Math.abs(game.run('state.timeLeft')-(before.time-1))<1e-6,'A warning does not pause or duplicate the ordinary clock.');
-  assert.ok(game.run('state.tolerance')<before.tolerance,'Existing pressure continues during the warning.');
+  assert.ok(Math.abs(game.run('state.family.visitorElapsed')-(before.taxiTime+1))<1e-6,'A warning does not pause or duplicate the guest countdown.');
   assert.ok(Math.abs(game.run('state.james.bedroomWatch.report.warningRemaining')-(before.warning-1))<1e-6);
 }
-console.log('Household calls PASS: all girls’ directional/occluded/perch sight, warning, pause, C hiding, physical fixed-point response, avoidance, catch/drop/return, cooldown, restart, blocked recovery and full cast at 30/60/120 fps.');
+console.log('Household calls PASS: all girls’ directional/occluded/perch sight, warning, pause, automatic crawling, physical fixed-point response, avoidance, catch/drop/return, cooldown, restart, blocked recovery and full cast at 30/60/120 fps.');

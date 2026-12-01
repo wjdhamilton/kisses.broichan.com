@@ -1,11 +1,12 @@
+import { cheeseHint } from './cottage-cheese.js?v=3-heaped-pot';
 import { hooverCue, hooverHoldsPlayer } from './hoover-attack.js?v=2-bark-dodge';
 import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surfaces';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
-import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=68-julia-lego-seat';
+import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=73-shared-cooldown';
 import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=20-character-fart';
-import { familyActors, rugItemsRemaining } from './family-system.js?v=22-hoover-signposts';
-import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=9-clear-rug';
-import { bedroomMissionText } from './bedroom-stealth.js?v=13-bark-dodge';
+import { familyActors, rugItemsRemaining, FAMILY_PROTOTYPE, GRANDPA_ENTRY_LINE } from './family-system.js?v=30-immediate-reprieve';
+import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=10-bedroom-start';
+import { bedroomMissionText } from './bedroom-stealth.js?v=19-tidy-art';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
 // Presentation reads the current game; it never owns simulation state.
@@ -13,17 +14,57 @@ export function createGameHud(runtime) {
   const {
     scenario, tuning, missionStrip, missionTitle, missionHint, missionHintButton, actionButtons,
     controlsPanel, characterReadout, familyReadout, girlsReadout, catsReadout, jamesReadout,
-    toleranceValue, toleranceTitle, woodFrictionValue, woodFrictionInput, toleranceFill, toleranceNote,
+    woodFrictionValue, woodFrictionInput,
     debugTimerToggle, progressValue, cameraZoomOutput, statusText, carriedIndicator, carriedName,
-    carriedIconContext, carriedIcon, dropButton, jamesPressureMode, requiredItems, completedItems,
+    carriedIconContext, carriedIcon, dropButton, requiredItems, completedItems,
     girlsRemainingItems, furnitureRemaining, playerControlLocked, drawCarriedItemIcon,
   } = runtime;
+
+  function updateGuestClock() {
+    const { entryClock, entryTime, entryClockLabel, entryClockNote, entryClockStart, state } = runtime;
+    if (!entryClock) return;
+    const { family } = state;
+    const taxi = !scenario && family?.guestPhase === 'travelling'
+      && ['opening', 'playing', 'mission-cue'].includes(state.status);
+    const entry = family?.guestPhase === 'entrance' && state.status === 'playing'
+      && state.cottageCheese?.phase !== 'delivering' && state.cameraCue?.kind !== 'spill';
+    entryClock.hidden = !(taxi || entry) || runtime.storyPaused || runtime.editingFurniture || !controlsPanel.hidden;
+    if (entryClock.hidden) return;
+    const label = taxi ? 'Airport taxi arrives in' : 'Guests come inside in';
+    const remaining = taxi ? family.config.granny.arrivalSeconds - family.visitorElapsed : family.entryRemaining;
+    const ticks = Math.max(entry ? 1 : 0, Math.ceil(remaining * 10 - 1e-7));
+    const seconds = Math.ceil(ticks / 10);
+    const time = entry && ticks <= 100 ? `0:${(ticks / 10).toFixed(1).padStart(4, '0')}`
+      : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    let mode = 'running', note = '';
+    if (!tuning.lornaEnabled || state.debugTimerFrozen || state.status !== 'playing') {
+      mode = 'paused';
+      note = tuning.lornaEnabled ? 'Timer paused' : 'Practice · paused';
+    } else if (entry && ['to-guests', 'chatting'].includes(family.grandma.mode)) {
+      mode = 'chat';
+      const activity = family.grandma.mode === 'to-guests' ? 'running to the entrance' : 'chatting';
+      note = `Grandma ${activity} · ${Math.ceil(family.reprieveRemaining - 1e-8)}s left`;
+    } else if (entry && seconds <= FAMILY_PROTOTYPE.entryWarningSeconds) {
+      mode = 'urgent';
+      note = 'They’re about to come in!';
+    } else if (entry && seconds <= 10) {
+      mode = 'warning';
+      note = 'Last ten seconds!';
+    }
+    if (entryClock.dataset.state !== mode) entryClock.dataset.state = mode;
+    if (entryTime.textContent !== time) entryTime.textContent = time;
+    if (entryClockLabel.textContent !== label) entryClockLabel.textContent = label;
+    if (entryClockNote.textContent !== note) entryClockNote.textContent = note;
+    entryClockStart.hidden = tuning.lornaEnabled || state.debugTimerFrozen;
+  }
 
   function updateHud() {
     const { state, editingFurniture } = runtime;
     const mission = state.livingRoomMission;
+    const girlsInBedrooms = state.girls?.bedroomHoldRemaining > 0;
     const nextMission = bedroomMissionText(state.bedroomStealth, state.player) ?? householdMissionText(state.householdSequence, {
       legoRemaining: legoRemaining(state.girls), playingGirls: girlsBlockingLegoSweep(state.girls),
+      girlsInBedrooms,
       parentsArrived: Boolean(state.family?.pa.arrived && state.family?.grandma.arrived),
     });
     const inspectionCue = scenario === 'stealth' && !nextMission ? {
@@ -31,8 +72,27 @@ export function createGameHud(runtime) {
       hint: state.bedroomStealth.config.dialogue.inspectionCue,
     } : null;
     const displayMission = nextMission ?? inspectionCue;
-    const storyGuidance = runtime.storyGuidance;
-    missionStrip.hidden = (!mission && !displayMission && !storyGuidance) || editingFurniture || !['playing', 'mission-cue'].includes(state.status)
+    const spill = state.cottageCheese;
+    const visitorsAtDoor = state.family?.guestPhase === 'entrance';
+    updateGuestClock();
+    const tidyingAfterHoover = spill?.phase === 'waiting' && state.family?.hoover.mode === 'finished';
+    const finishPhase = visitorsAtDoor && ['spilled', 'clean'].includes(spill?.phase);
+    const patchesLeft = spill?.patches.filter(p => p.remaining > 0).length ?? 0;
+    let storyGuidance = runtime.storyGuidance;
+    const finishHints = finishPhase && storyGuidance?.taskId === 'finish' ? storyGuidance : null;
+    if (tidyingAfterHoover) {
+      storyGuidance = { taskId: 'hoover', title: 'Finish tidying', hint: 'Put away the remaining clutter around the house.', hintLevel: 0 };
+    } else if (finishPhase) {
+      const item = requiredItems().find(item => item.state !== 'stored');
+      const hint = spill.phase !== 'clean' ? cheeseHint(spill)
+        : item ? `Kitchen floor clean. Put away the ${item.label.toLowerCase()}.`
+          : runtime.remainingObjectives() ? 'Kitchen floor clean. Finish the remaining chores before Granny and Grandpa come inside.'
+            : 'Everything is tidy! Granny and Grandpa are about to come inside.';
+      storyGuidance = { taskId: 'finish', title: spill.phase === 'clean' ? 'The kitchen floor is clean'
+        : 'Master’s cottage cheese and sauerkraut', hint, hintLevel: finishHints?.hintLevel ?? 0 };
+    }
+    missionStrip.hidden = (!mission && !displayMission && !storyGuidance) || editingFurniture || runtime.storyPaused
+      || spill?.phase === 'delivering' || Boolean(state.cameraCue) || state.status !== 'playing'
       || (!storyGuidance && !displayMission && mission?.complete && mission.completedSeconds > LIVING_ROOM_GUIDANCE.completionSeconds);
     if (mission || displayMission || storyGuidance) {
       const title = characterNames(storyGuidance?.title ?? displayMission?.title ?? livingRoomMissionText(mission, state.furnitureRestoration.jobs));
@@ -43,9 +103,10 @@ export function createGameHud(runtime) {
       missionHintButton.textContent = !storyGuidance && retrievalHint ? state.bedroomStealth.config.dialogue.showLocation : 'Hint';
       missionHintButton.hidden = storyGuidance ? false : retrievalHint ? Boolean(state.player.carryingId || state.player.forcedReturn)
         : displayMission ? state.householdSequence?.phase !== 'library' || Boolean(state.bedroomStealth && state.bedroomStealth.phase !== 'waiting-for-pa') : mission.complete;
+      if (tidyingAfterHoover || (finishPhase && !finishHints)) missionHintButton.hidden = true;
       missionHintButton.disabled = state.status === 'mission-cue' || runtime.storyPaused;
       missionStrip.dataset.phase = storyGuidance?.taskId ?? (state.bedroomStealth && state.bedroomStealth.phase !== 'waiting-for-pa' ? state.bedroomStealth.phase : displayMission ? (state.householdSequence?.phase ?? 'waiting-for-pa') : mission?.phase);
-      missionStrip.dataset.complete = String(state.bedroomStealth?.phase === 'delivered' || (!displayMission && mission?.complete));
+      missionStrip.dataset.complete = String(finishPhase ? spill.phase === 'clean' : state.bedroomStealth?.phase === 'delivered' || (!displayMission && mission?.complete));
       missionStrip.dataset.hintLevel = String(storyGuidance?.hintLevel ?? (displayMission ? state.householdSequence?.hintLevel ?? 0 : mission.hintLevel));
       missionStrip.dataset.storyTask = storyGuidance?.taskId ?? '';
     }
@@ -65,10 +126,11 @@ export function createGameHud(runtime) {
       let context = '';
       if (storyGuidance) {
         const task = storyGuidance.taskId;
-        if (state.householdSequence?.phase === 'library-gathering') context = state.legoChapter
-          ? 'The girls are gathering in the Reading Room to tip the Lego out. F unlocks after the automatic Stilton fart.'
-          : 'The girls are gathering in the library. Fart is available in this later-stage inspection.';
-        else if (task === 'rug' && mission) context = mission.itemsOnRug === 1
+        if (state.householdSequence?.phase === 'library-gathering') {
+          if (!girlsInBedrooms) context = state.legoChapter
+            ? 'The girls are gathering in the Reading Room to tip the Lego out. F unlocks after the automatic Stilton fart.'
+            : 'The girls are gathering in the library. Fart is available in this later-stage inspection.';
+        } else if (task === 'rug' && mission) context = mission.itemsOnRug === 1
           ? '1 item remains on the rug.' : `${mission.itemsOnRug} items remain on the rug.`;
         else if (task === 'ask-master') context = 'Master is on his phone. Catch his eye in clear view.';
         else if (task === 'recruit-master') context = state.james?.recruited
@@ -85,6 +147,20 @@ export function createGameHud(runtime) {
         else if (task === 'family' && !state.family?.pa.arrived) context = 'Grandma and Grandmaster Pa are on their way to the east lobby.';
         else if (task === 'dyson' && nextMission && (state.player.carryingId || state.player.forcedReturn
           || state.bedroomStealth.girlAlert || state.bedroomStealth.objectDropped)) context = nextMission.hint;
+      }
+      if (visitorsAtDoor && spill?.phase !== 'delivering') {
+        const family = state.family;
+        const grandma = family.grandma.mode === 'chatting'
+          ? 'Grandma is keeping them talking.'
+          : family.grandma.mode === 'to-guests' ? 'Grandma is running to the entrance.'
+          : family.grandma.calledForGuests ? 'Grandma has finished chatting.'
+          : family.grandma.arrived && family.pa.recruited ? 'Face Grandma and press B or Triangle to send her to chat.' : '';
+        const atEntrance = family.grandpa.speech === GRANDPA_ENTRY_LINE && family.grandpa.speechRemaining > 0
+          && !['to-guests', 'chatting'].includes(family.grandma.mode)
+          ? `Grandpa calls from the entrance, “${GRANDPA_ENTRY_LINE}”`
+          : 'Airport taxi here. Granny and Grandpa are at the entrance.';
+        context = [context, finishHints?.hintLevel > 0 ? finishHints.hint : '', atEntrance, grandma,
+          spill?.phase === 'spilled' ? `${patchesLeft} kitchen ${patchesLeft === 1 ? 'patch' : 'patches'} left.` : ''].filter(Boolean).join(' ');
       }
       runtime.missionContext.hidden = !context;
       if (runtime.missionContext.textContent !== context) runtime.missionContext.textContent = context;
@@ -103,7 +179,7 @@ export function createGameHud(runtime) {
     }
     if (state.legoChapter) missionStrip.dataset.legoChapter = JSON.stringify(state.legoChapter);
     missionStrip.dataset.legoPhase = state.legoChapter?.phase ?? '';
-    const actionBlocked = ['eat', 'cleanup'].includes(state.legoChapter?.phase) || state.player.fartFright || runtime.storyPaused || editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || hooverHoldsPlayer(state.family);
+    const actionBlocked = state.cottageCheese?.retchRemaining > 0 || ['eat', 'cleanup'].includes(state.legoChapter?.phase) || state.player.fartFright || runtime.storyPaused || editingFurniture || state.status !== "playing" || !controlsPanel.hidden || !canPerformAction(state.player) || hooverHoldsPlayer(state.family);
     const fartEnabled = girlsFartAvailable(state.girls);
     for (const button of actionButtons) {
       if (button.dataset.dogAction === 'bark') {
@@ -122,7 +198,7 @@ export function createGameHud(runtime) {
     if (scenario === "character") {
       characterReadout.hidden = false;
       const pose = actionPose(state.player.action);
-      characterReadout.textContent = `Character practice · timer frozen: ${state.debugTimerFrozen ? "yes" : "no"} · ${pose.kind} · (${Math.round(state.player.x)}, ${Math.round(state.player.y)})`;
+      characterReadout.textContent = `Character practice · ${pose.kind} · (${Math.round(state.player.x)}, ${Math.round(state.player.y)})`;
     }
     updateJamesHud();
     updateGirlsHud();
@@ -132,23 +208,15 @@ export function createGameHud(runtime) {
     const total = catQa ? (state.cats?.requiredCatIds.length ?? 0) : state.originalItemCount;
     const complete = catQa ? (state.cats?.handledCatIds.length ?? 0)
       : total - girlsRemainingItems();
-    toleranceValue.textContent = tuning.lornaEnabled ? `${Math.ceil(state.tolerance)}%` : "OFF";
-    toleranceTitle.textContent = tuning.lornaEnabled ? "Mistress’s window of tolerance" : `Practice · wood friction ${tuning.woodFriction.toFixed(2)}×`;
     woodFrictionValue.textContent = `${tuning.woodFriction.toFixed(2)}×`;
     woodFrictionInput.setAttribute("aria-valuetext", `${tuning.woodFriction.toFixed(2)} times original wood friction`);
-    toleranceFill.style.width = `${Math.max(0, state.tolerance)}%`;
-    toleranceNote.textContent = `${state.debugTimerFrozen ? "DEBUG — timer frozen. " : ""}Tolerance drain: ${state.toleranceDrainRate.toFixed(1)}%/s · ${total - complete} ${catQa ? 'cats await Lucy' : 'items remain'}`;
-    if (state.family) toleranceNote.textContent += ` · rug ${state.family.hoover.mode === 'finished' ? 'clean' : 'needs hoovering'}`;
-    if (state.family?.grandma.mode === 'chatting') toleranceNote.textContent += ' · Grandma is keeping the visitors talking';
-    if (!tuning.lornaEnabled) toleranceNote.textContent = state.family
-      ? 'Practice — tolerance drain and the taxi deadline are paused. Mistress is busy cooking; the household keeps moving.'
-      : 'Mistress off — free practice. Patrol, forced returns and tolerance countdown are disabled.';
+    debugTimerToggle.hidden = !state.family;
     debugTimerToggle.disabled = !tuning.lornaEnabled;
     debugTimerToggle.classList.toggle("is-frozen", state.debugTimerFrozen);
     debugTimerToggle.setAttribute("aria-pressed", String(state.debugTimerFrozen));
     debugTimerToggle.textContent = state.debugTimerFrozen
-      ? "Debug: resume tolerance timer"
-      : "Debug: freeze tolerance timer";
+      ? "Debug: resume guest countdown"
+      : "Debug: pause guest countdown";
     const furnitureCount = state.furnitureRestoration?.jobs.length ?? 0;
     progressValue.textContent = `${complete + furnitureCount - furnitureRemaining()} / ${total + furnitureCount}`;
     cameraZoomOutput.value = `${Math.round(clampCameraZoom(state.cameraZoom) * 100)}%`;
@@ -158,7 +226,17 @@ export function createGameHud(runtime) {
       ? `${cuddlingGirl.label} is cuddling Broichan. Released in ${Math.ceil(Math.max(0, state.girls.cuddleRemaining - 1e-8))}s.${fartEnabled && state.girls.fartSupply > 0 ? ' Press F to escape sooner.' : ''}`
       : `${cuddlingGirl.label} is cuddling Broichan. Press F to escape.` : state.player.fartFright
         ? 'His own fart startled Broichan! He spins round to investigate.' : state.message;
-    if (statusText.textContent !== cuddleMessage) statusText.textContent = cuddleMessage;
+    let caption = cuddleMessage;
+    const delivery = state.cottageCheese?.phase === 'delivering' && state.cottageCheese.delivery;
+    if (delivery?.phase === 'announce' || (state.cameraCue?.kind === 'spill' && state.james.speechRemaining > 0)) {
+      caption = `Master says, “${state.james.speech}”`;
+    }
+    const kitchenSpeech = state.lorna?.kitchenSpeech;
+    if (kitchenSpeech) {
+      const speaker = delivery?.phase === 'reply' ? 'Lorna' : 'Mistress';
+      caption = `${speaker} ${kitchenSpeech.shouting ? 'shouts' : 'says'}, “${kitchenSpeech.text}”`;
+    }
+    if (statusText.textContent !== caption) statusText.textContent = caption;
     const carriedItem = state.looseItems.find((item) => item.id === state.player.carryingId);
     carriedIndicator.classList.toggle("is-empty", !carriedItem);
     carriedIndicator.setAttribute("aria-label", carriedItem ? `Held item: ${carriedItem.label}` : "Held item: empty");
@@ -185,7 +263,8 @@ export function createGameHud(runtime) {
     const rugCount = rugItemsRemaining(family, state.looseItems).length;
     familyReadout.textContent = `GRANDMA & GRANDMASTER PA · Mistress’s parents\n${pa.arrived
       ? `Grandmaster Pa: ${pa.waitingForRoute ? 'waiting for a clear route' : pa.mode}${pa.recruited ? '' : ' — face him and press B'}`
-      : 'Grandma and Grandmaster Pa are in the lobby'} · rug: ${rugCount} loose items · hoover: ${hoover.mode}\nGrandma: ${grandma.mode}${grandma.mode === 'helping-lorna' && !grandma.calledForGuests ? ' — face her in the kitchen and press B' : ''} · ${family.granny.arrived ? 'Granny and Grandpa have arrived by airport taxi' : 'Granny and Grandpa are coming by airport taxi'}\nMistress is stirring a saucepan for the visitors. ${hooverCue(family)}`;
+      : 'Grandma and Grandmaster Pa are in the lobby'} · rug: ${rugCount} loose items · hoover: ${hoover.mode}\nGrandma: ${grandma.mode}${family.guestPhase === 'entrance' && grandma.mode === 'helping-lorna' && !grandma.calledForGuests ? ' — face her in the kitchen and press B' : ''} · ${family.guestPhase === 'inside' ? 'Granny and Grandpa have come inside' : family.guestPhase === 'entrance' ? 'Airport taxi here · guests at the entrance' : 'Granny and Grandpa are coming by airport taxi'}\nMistress is stirring a saucepan for the visitors. ${hooverCue(family)}`;
+    familyReadout.dataset.guestPhase = family.guestPhase;
     familyReadout.dataset.paMode = pa.mode;
     familyReadout.dataset.paRecruited = String(pa.recruited);
     familyReadout.dataset.grandmaMode = grandma.mode;
@@ -321,7 +400,7 @@ export function createGameHud(runtime) {
       distracted: "He’s stopped to look at his phone! Face him and flash B again.",
       'household-roaming': 'Master has jobs in the reading/music room and back corridor. Slip past while he is occupied.',
       'household-task': 'Master is occupied with a household job. His sight follows where he actually faces.',
-      'hearing-girl-call': 'A girl called Master. Hide under highlighted furniture with C, or get clear!',
+      'hearing-girl-call': 'A girl called Master. Move into a highlighted opening to hide, or get clear!',
       'answering-girl-call': 'Master is going to where the girl saw Broichan.',
       'checking-girl-report': 'Master is checking the reported spot. Stay out of his sight.',
       'intervening-bedroom-wing': 'Master is sending Broichan back through the permitted doorway.',
@@ -329,7 +408,7 @@ export function createGameHud(runtime) {
     };
     jamesReadout.textContent = `MASTER · ${james.completedCount} put away\n${hints[james.mode] ?? james.speech}`;
     if (scenario === "james") {
-      jamesReadout.textContent += `\n${jamesEncounter.label}${jamesPressureMode ? " · TIME PRESSURE" : ""} · Recruit → leave him working → watch for stuck pondering or phone use`;
+      jamesReadout.textContent += `\n${jamesEncounter.label} · Recruit → leave him working → watch for stuck pondering or phone use`;
     }
     if (state.status === "success") {
       jamesReadout.textContent = `MASTER · ${james.completedCount} put away\nEverything is stored. Press Shift+R to play again.`;

@@ -1,14 +1,15 @@
-import { STORY_ARTWORK } from './story-content.js?v=6-hoover-signposts';
+import { STORY_ARTWORK } from './story-content.js?v=11-stilton-art';
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { currentStoryPanel } from './story-progress.js?v=4-story-delay';
 import { createStoryPlanStore, validateStoryPlan, listPlanTasks, findPlanTask,
-  DEFAULT_STORY_PLAN, GAME_TASK_REFERENCES, MAX_STORY_PLAN_BYTES, exportStoryPlanBrief } from './story-plan.js?v=5-hoover-signposts';
-import { createStoryPlanFileSync, STORY_AUTOSAVE_MS } from './story-plan-file-sync.js?v=3-hoover-signposts';
+  DEFAULT_STORY_PLAN, GAME_TASK_REFERENCES, MAX_STORY_PLAN_BYTES, exportStoryPlanBrief } from './story-plan.js?v=6-stilton-art';
+import { createStoryPlanFileSync, STORY_AUTOSAVE_MS } from './story-plan-file-sync.js?v=4-stilton-art';
 
 // The editor authors a design brief. Its plan store is separate from playable
 // story content, and it never writes game rules, live text or mission state.
 export function mountStoryUI({ document, window, store, planStore, getProgress, getTaskId, getContent = () => store.applied,
-  onPause = () => {}, onResume = () => {}, onAdvance = () => {}, onSkip = () => {}, onReplay = () => {} }) {
+  onPause = () => {}, onResume = () => {}, onAdvance = () => {}, onSkip = () => {}, onReplay = () => {},
+  onBumtache = () => false }) {
   const $ = id => document.querySelector(`#${id}`);
   const panelDialog = $('story-panel'), editorDialog = $('story-editor');
   const clone = value => JSON.parse(JSON.stringify(value));
@@ -177,6 +178,14 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     if (artworkKey === kind) return;
     artworkKey = kind;
     const art = $('story-panel-art'); art.replaceChildren(); art.dataset.scene = kind;
+    if (kind === 'stilton') {
+      const illustration = document.createElement('img');
+      illustration.src = new URL('../assets/stilton-hamper.webp', import.meta.url).href;
+      illustration.alt = '';
+      art.setAttribute('aria-label', 'Shortbread, chutney, a clementine and Stilton nestled in Grandpa’s wicker hamper.');
+      art.append(illustration);
+      return;
+    }
     const label = STORY_ARTWORK.find(candidate => candidate.id === kind)?.label ?? 'House';
     art.setAttribute('aria-label', `${label} · placeholder illustration`);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -590,7 +599,9 @@ export function mountStoryUI({ document, window, store, planStore, getProgress, 
     if (event.target?.tagName === 'SUMMARY' && [' ', 'Enter'].includes(event.key)) return;
     // Preserve native activation of the focused Previous/Skip/Next button.
     if (event.key === 'Enter' && event.target?.tagName === 'BUTTON') return;
-    if (topDialog === panelDialog && !event.repeat && ['Enter', 'ArrowRight', 'ArrowLeft'].includes(event.key)) {
+    if (topDialog === panelDialog && !preview && !event.repeat && event.key.toLowerCase() === 'b' && onBumtache()) {
+      event.preventDefault();
+    } else if (topDialog === panelDialog && !event.repeat && ['Enter', 'ArrowRight', 'ArrowLeft'].includes(event.key)) {
       event.preventDefault(); advance(event.key === 'ArrowLeft' ? -1 : 1);
     } else if (![' ', 'Enter'].includes(event.key) || event.target?.tagName !== 'BUTTON') event.preventDefault();
   }, true);

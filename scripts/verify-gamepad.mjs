@@ -3,7 +3,7 @@ import { gameHarness } from './lib/game-harness.mjs';
 import { hooverCue } from '../src/hoover-attack.js';
 
 const button = { cross: 0, circle: 1, square: 2, triangle: 3, l1: 4, r1: 5, l2: 6, r2: 7,
-  options: 9, down: 13, left: 14, right: 15 };
+  options: 9, up: 12, down: 13, left: 14, right: 15 };
 const position = '({x:state.player.x,y:state.player.y})';
 
 async function withPad(search, fps, options) {
@@ -109,9 +109,9 @@ for (const fps of [30, 60, 120]) {
   assert.deepEqual(game.json('playerMovementInput()'), { x: 0, y: 0 });
   pad.axes = [0, 0]; step();
   setButton('r2', true);
-  game.run('document.hidden=true;onGameVisibilityChange()'); step(.5);
+  game.setDocumentHidden(true); step(.5);
   assert.equal(game.run('gamepadInput.sweep'), false);
-  game.run('document.hidden=false;onGameVisibilityChange()'); step();
+  game.setDocumentHidden(false); step();
   assert.equal(game.run('gamepadInput.sweep'), false);
   setButton('r2', false);
 }
@@ -123,6 +123,16 @@ for (const fps of [30, 60, 120]) {
   tap('l2');
   assert.equal(game.run('state.player.carryingId'), null);
   assert.equal(game.run(`state.looseItems.find(item => item.id === ${JSON.stringify(carried)}).ownerId`), null);
+}
+
+{
+  const { game, tap, step } = await withPad('', 60, { storyPanels: true });
+  game.until("state.story.active?.taskId==='living-room'", 20);
+  step();
+  tap('triangle');
+  assert.equal(game.run('storyPanelsPending()'), false, 'Triangle uses the bumtache from the first signpost.');
+  game.until('state.james.recruitmentRefusals === 1', 2);
+  assert.equal(game.run('state.livingRoomMission.phase'), 'rug');
 }
 
 {
@@ -146,27 +156,41 @@ for (const fps of [30, 60, 120]) {
 
 {
   const { game, pad, tap, setButton, step } = await withPad('?stage=stilton', 60, { storyPanels: true });
+  assert.equal(game.run('storyPanelsPending()'), false);
   pad.axes[3] = .9; step();
   assert.equal(game.run('state.legoChapter.hamperChoice.selected'), 0, 'The run stick does not browse the hamper.');
   pad.axes[3] = 0; step();
   tap('down'); tap('right'); tap('square');
   assert.equal(game.run('state.legoChapter.hamperChoice.selected'), 3);
   assert.equal(game.run('state.legoChapter.hamperChoice.sniffed.includes(3)'), true);
+  tap('cross');
+  assert.equal(game.run('state.legoChapter.phase'), 'hamper', 'Smelling the cheese first leaves the other foods to inspect.');
+  tap('left'); tap('square'); tap('up'); tap('square'); tap('right'); tap('square'); tap('down');
   setButton('cross', true);
   assert.equal(game.run('state.legoChapter.phase'), 'eat');
-  assert.equal(game.run('storyPanelsPending()'), true);
-  step(1); step();
-  assert.equal(game.run('state.story.active.taskId'), 'lego-eat');
-  setButton('cross', false);
-  setButton('cross', true);
   assert.equal(game.run('storyPanelsPending()'), false);
   step();
-  assert.equal(game.run('state.legoChapter.flight.started'), false, 'Continuing the panel cannot launch the Stilton.');
+  assert.equal(game.run('state.legoChapter.flight.started'), false, 'Holding the food selection cannot launch the Stilton.');
   setButton('cross', false);
+  setButton('down', true); step(.1); setButton('down', false);
+  assert.equal(game.run('state.legoChapter.flight.distance'), 0, 'The D-pad alone leaves the level ready.');
   tap('cross');
   assert.equal(game.run('state.legoChapter.flight.started'), true);
   setButton('down', true); step(.1);
   assert.ok(game.run('state.legoChapter.flight.velocity') > 0);
+}
+
+{
+  const { game, pad, step } = await withPad('?scenario=stealth', 60);
+  game.run(`{
+    state.bedroomStealth.phase = 'retrieving';
+    const entrance = concealmentById.get('elizabeth-bunk-under').entries[0].point;
+    Object.assign(state.player, {x: entrance.x - 20, y: entrance.y});
+  }`);
+  pad.axes = [0.9, 0]; step(.3);
+  assert.equal(game.run('state.player.crawlSpaceId'), 'elizabeth-bunk-under', 'The left stick enters the hiding space without Square.');
+  pad.axes = [-0.9, 0]; step(.5);
+  assert.equal(game.run('state.player.crawlSpaceId'), null, 'The left stick also crawls back out.');
 }
 
 {
@@ -181,4 +205,4 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.element('#controls-panel').hidden, true, 'The controller cannot take over the furniture editor.');
 }
 
-console.log('Gamepad PASS: left-stick walking, right-stick sprinting, L1/R1 jumps, Cross fart, shared holds and actions, Controls, reconnect, hidden tab, Stilton, story input and Circle bark.');
+console.log('Gamepad PASS: left-stick walking and crawling, right-stick sprinting, L1/R1 jumps, Cross fart, shared holds and actions, Controls, reconnect, hidden tab, Stilton, story input and Circle bark.');

@@ -1,5 +1,5 @@
 import { LEVEL_DATA } from "../src/level-data.js";
-import { entityCollider, circleTouchesSolid } from "../src/collision-geometry.js";
+import { layoutFixture } from './lib/layout-reachability.mjs';
 import assert from "node:assert/strict";
 import { SPRINT_SPEED } from "../src/movement-physics.js";
 import { advanceLocomotion } from "../src/broichan-locomotion.js";
@@ -25,25 +25,8 @@ if (!region.permittedBoundary?.safeReturnPoint || !region.forcedReturn?.route?.l
 }
 assert.equal(region.forcedReturn.runSpeed, SPRINT_SPEED, "Being sent back must use running speed.");
 
-const entitiesById = new Map([...layers.fixedFixtures, ...layers.furniture].map((entity) => [entity.id, entity]));
-const occluders = [
-  ...layers.collisionGeometry.structuralSolids.map((shape) => ({ type: "rect", ...shape })),
-  ...[...layers.collisionGeometry.closedFixtureIds, ...layers.collisionGeometry.furnitureSolidIds]
-    .map((id) => entitiesById.get(id))
-    .filter(Boolean)
-    .map(entityCollider),
-];
+const { entitiesById, solids: occluders, canStandAt } = layoutFixture(layers);
 const playerRadius = layers.collisionGeometry.playerRadius;
-const floors = [...layers.collisionGeometry.walkableRegions, ...layers.collisionGeometry.doorwayBridges.map((bridge) => bridge.rect)];
-function touchesOccluder(point, occluder) {
-  return circleTouchesSolid(point.x, point.y, playerRadius, occluder);
-}
-function canStandAt(point) {
-  return floors.some((floor) => (
-    point.x >= floor.x + playerRadius && point.x <= floor.x + floor.width - playerRadius &&
-    point.y >= floor.y + playerRadius && point.y <= floor.y + floor.height - playerRadius
-  )) && !occluders.some((occluder) => touchesOccluder(point, occluder));
-}
 
 const unseenPoint = LEVEL_DATA.qaSpawns.restricted;
 if (!isInRestrictedRegion(unseenPoint, region)) throw new Error("Broichan cannot enter the restricted bedroom wing.");
@@ -195,9 +178,12 @@ for (const solid of occluders.filter((candidate) => candidate.type === "rect")) 
     }
   }
 }
+const shutCupboard = layers.architecture.floorZones.find(zone => zone.id === 'master-store').rect;
 for (const start of sampledStarts.values()) {
   const route = routeFrom(start);
-  if (!route?.length || !canFollowRoute(start, route)) {
+  if (pointInsideShape(start, { type: 'rect', ...shutCupboard })) {
+    assert.equal(route, null, 'A route from inside the shut linen cupboard must not cross its closed door.');
+  } else if (!route?.length || !canFollowRoute(start, route)) {
     throw new Error(`Forced return is trapped near (${start.x.toFixed(2)}, ${start.y.toFixed(2)}).`);
   }
 }

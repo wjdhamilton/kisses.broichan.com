@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { canJamesSeeReveal } from '../src/james-recruitment.js';
+import { canJamesSeeReveal, jamesHeadOffset, jamesHeadPosition } from '../src/james-recruitment.js';
 import { createCatChallenge, reactLucyToCatChallengeReveal } from '../src/cat-challenge.js';
 import { createFamily, canPaSeeReveal, reactGrandmaToReveal } from '../src/family-system.js';
 import { REVEAL_TIME } from '../src/broichan-actions.js';
+import { bumtacheLightHitsCircle } from '../src/bumtache-light.js';
 import { gameHarness } from './lib/game-harness.mjs';
 
 const radians = degrees => degrees * Math.PI / 180;
@@ -17,10 +18,13 @@ function consumerVisibility({ degrees = 0, heading = 0, distance = 80, solids = 
   const body = { x: head.x - facing.x * 7, y: head.y - facing.y * 7, facing };
   const context = { origin: { x: 0, y: 0 }, direction, player, solids };
   const james = { ...body, mode: jamesMode, lyingAmount: jamesMode === 'lounging' ? 1 : 0, config:{} };
-  if (jamesMode === 'lounging') { james.x = head.x-facing.x*14; james.y = head.y-facing.y*14; }
+  const drawnHead = jamesHeadPosition(james);
+  james.x += head.x - drawnHead.x;
+  james.y += head.y - drawnHead.y;
   const lucy = { ...body, id: 'lucy', mode: 'mischief', leftPlayArea: true };
   const challenge = createCatChallenge({ cats: [{ id: 'cat' }] }); challenge.available = true;
-  const family = createFamily({ endsOnGuestArrival: false });
+  const family = createFamily();
+  family.guestPhase = 'entrance';
   Object.assign(family.pa, body, { arrived: true, mode: 'waiting', recruited: true });
   Object.assign(family.grandma, body, { arrived: true, mode: 'helping-lorna' });
   return {
@@ -75,7 +79,8 @@ for (const fps of [30, 60, 120]) for (const name of Object.keys(routes)) {
       const anchors=broichanAnchors(state.player,pose,state.animationTime);
       const facing={x:Math.cos(Math.PI+${radians(degrees)}),y:Math.sin(Math.PI+${radians(degrees)})};
       const head={x:anchors.bum.x+80,y:anchors.bum.y};
-      const body={x:head.x-facing.x*7,y:head.y-facing.y*7,facing};
+      const offset=${name === 'James' ? jamesHeadOffset({ mode: 'obstruct' }) : 7};
+      const body={x:head.x-facing.x*offset,y:head.y-facing.y*offset,facing};
       if(${JSON.stringify(name)}==='James')Object.assign(state.james,body,{mode:'obstruct',recruited:false,
         recruitmentCount:0,lyingAmount:0,onSofaPhone:false,opening:null,sofaRest:null});
       if(${JSON.stringify(name)}==='Lucy'){
@@ -85,7 +90,7 @@ for (const fps of [30, 60, 120]) for (const name of Object.keys(routes)) {
       }
       if(${JSON.stringify(name)}==='Pa')Object.assign(state.family.pa,body,{mode:'waiting',arrived:true,recruited:false,recruitmentCount:0});
       if(${JSON.stringify(name)}==='Grandma'){
-        state.family.pa.recruited=true;
+        state.family.pa.recruited=true;state.family.guestPhase='entrance';
         Object.assign(state.family.grandma,body,{mode:'helping-lorna',arrived:true,calledForGuests:false});
       }
     }`);
@@ -104,4 +109,41 @@ for (const fps of [30, 60, 120]) for (const name of Object.keys(routes)) {
   }
 }
 
-console.log('Bum-tache target angles PASS: any audience-facing angle in eight beam headings, reclining James, shared James/Lucy/Pa/Grandma attention, aim/range/wall/crawl gates and real B reveal timing/ownership at 30/60/120 fps.');
+// Reproduce rear approaches on the applied house layout, with furniture solids.
+for (const fps of [30, 60, 120]) {
+  const sofa = await gameHarness('?stage=furniture');
+  sofa.run(`{
+    const { james, player } = state;
+    Object.assign(player, { x: james.x + 22, y: james.y - 50, facing: { x: 0, y: 1 } });
+  }`);
+  assert.equal(sofa.run('canStandAt(state.player.x, state.player.y, state.player.radius)'), true);
+  sofa.key('b');
+  const { bum, bumDirection, master } = sofa.json(`({
+    ...broichanAnchors(state.player, actionPose({ ...state.player.action, elapsed: ${REVEAL_TIME} }), state.animationTime),
+    master: state.james
+  })`);
+  assert.ok(bumtacheLightHitsCircle(bum, bumDirection, master, 12));
+  assert.equal(bumtacheLightHitsCircle(bum, bumDirection, jamesHeadPosition(master), 8), false, 'Master’s torso is lit from behind the sofa.');
+  sofa.advance(.30, fps); sofa.keyUp('b');
+  assert.equal(sofa.run('state.james.recruitmentCount'), 1, `A rear flash reaches Master on the sofa at ${fps} fps.`);
+
+  const library = await gameHarness('?stage=stealth');
+  library.run(`{
+    const lucy = state.girls.girls.find(girl => girl.id === 'lucy');
+    const chair = state.girls.config.seats.lucy.find(seat => seat.furnitureId === 'reading-chair');
+    const approach = chair.approaches[0];
+    const dx = chair.point.x - approach.x, dy = chair.point.y - approach.y;
+    const length = Math.hypot(dx, dy);
+    const facing = { x: dx / length, y: dy / length };
+    Object.assign(lucy, chair.point, { facing, mode: 'seated-on-furniture', seat: { ...chair, approach, remaining: 2 } });
+    Object.assign(state.player, approach, { facing });
+    state.catChallenge.available = true;
+  }`);
+  assert.equal(library.run('canStandAt(state.player.x, state.player.y, state.player.radius)'), true);
+  library.key('b');
+  for (let frame = 0; frame < Math.ceil(REVEAL_TIME * fps); frame++) library.run(`updatePlayer(${1 / fps})`);
+  library.keyUp('b');
+  assert.equal(library.run('state.catChallenge.recruitmentCount'), 1, `A rear flash reaches seated Lucy at ${fps} fps.`);
+}
+
+console.log('Bum-tache target angles PASS: any facing, rear approaches to the sofa and Reading Room chair, aim/range/wall/crawl gates and real reveal timing at 30/60/120 fps.');

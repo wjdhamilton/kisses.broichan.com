@@ -17,8 +17,8 @@ function atEntity(ctx, entity) {
   ctx.rotate((entity.rotationDegrees ?? 0) * Math.PI / 180);
 }
 
-// Applied after the ordinary greybox furniture layer. Underside braces and
-// upward legs distinguish a toppled piece without any new texture assets.
+// Applied over the furniture finish. Underside braces and upward legs
+// distinguish a toppled piece from the upright upholstery and tabletops.
 export function drawLivingRoomFurniture(ctx, { set, time = 0 } = {}) {
   if (!set) return;
   for (const job of [set.openingSofaJob, ...set.jobs].filter(Boolean)) {
@@ -26,7 +26,7 @@ export function drawLivingRoomFurniture(ctx, { set, time = 0 } = {}) {
     ctx.save(); atEntity(ctx, entity);
     if (job.restored) {
       const { width, height } = localShape(ctx, entity, 3);
-      ctx.strokeStyle = '#cad1ce'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.strokeStyle = 'rgba(240,227,208,.38)'; ctx.lineWidth = 1; ctx.stroke();
       // A clean upholstered seam/table rim contrasts with the cross-braced
       // underside seen before Master righted the piece.
       if (entity.kind === 'ottoman') {

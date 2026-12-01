@@ -1,7 +1,7 @@
-// Exact accepted browser export supplied 24 November 2026.
+// Accepted browser export supplied 28 November 2026.
 // Keep layouts/accepted-furniture.json as the exact portable handoff.
-import { LEVEL_DATA } from './level-data.js?v=127-f05-collision';
-import { parsePlacementDocument, applyFurniturePlacements } from './furniture-placements.js?v=116-jump-flags';
+import { LEVEL_DATA } from './level-data.js?v=134-depositories';
+import { parsePlacementDocument, applyFurniturePlacements } from './furniture-placements.js?v=119-depositories';
 
 export const DEFAULT_PLACEMENT_DOCUMENT = {
   "format": "kisses-furniture-placements",
@@ -23,10 +23,24 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "x": 1572.5483333333334,
       "y": 1796.8980754083855
     },
+    "bathroom-south-shelves": {
+      "x": 1518.0698707217261,
+      "y": 1846.6666666666667
+    },
     "bathroom-toilet-bowl": {
-      "x": 1450,
-      "y": 1788.9800000000002,
+      "x": 1473.0365280877977,
+      "y": 1787.6480385044645,
       "rotationDegrees": 180
+    },
+    "boot-lobby-milk-churn": {
+      "x": 1680.892020089286,
+      "y": 1531.0833333333335
+    },
+    "boot-lobby-shoe-shelf": {
+      "x": 1555.597888764881,
+      "y": 1518.3333333333335,
+      "width": 110.82777622767857,
+      "height": 22.5
     },
     "broichan-bed": {
       "x": 836.0742540476485,
@@ -99,6 +113,26 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "y": 1608.3333333333335,
       "blocksJump": true
     },
+    "kitchen-stool-east-north": {
+      "x": 1311.5921688988096,
+      "y": 1642.3333333333335
+    },
+    "kitchen-stool-east-south": {
+      "x": 1309.1510339498159,
+      "y": 1682.2275804499436
+    },
+    "kitchen-stool-north-east": {
+      "x": 1275.2428152901787,
+      "y": 1618.3540969122025
+    },
+    "kitchen-stool-north-middle": {
+      "x": 1231.0503859747025,
+      "y": 1617.9675409226193
+    },
+    "kitchen-stool-north-west": {
+      "x": 1190.040969122024,
+      "y": 1619.4011114211312
+    },
     "library-bookcase": {
       "x": 176.6332463137361,
       "y": 1603.1354370405577,
@@ -119,6 +153,12 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
     "living-black-recliner": {
       "x": 614.9316311683023,
       "y": 1838.0781520221553
+    },
+    "living-christmas-tree": {
+      "x": 452.50998818298854,
+      "y": 1858.135917625824,
+      "width": 77.13241722470238,
+      "height": 77.13241722470238
     },
     "living-corner-storage": {
       "x": 801.6666666666667,
@@ -149,12 +189,13 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "rotationDegrees": 32
     },
     "living-ottoman": {
-      "x": 651.9763292029589,
-      "y": 1791.6905597701498
+      "x": 646.246128567841,
+      "y": 1813.6667707845636
     },
     "living-red-recliner": {
-      "x": 763.0995385539536,
-      "y": 1687.926365050877
+      "x": 775.4166666666667,
+      "y": 1692.6511836892698,
+      "rotationDegrees": 90
     },
     "living-stove": {
       "x": 814.6978004092263,
@@ -185,8 +226,13 @@ export const DEFAULT_PLACEMENT_DOCUMENT = {
       "x": 245.01349448355305,
       "y": 456.6801611502198,
       "width": 98.30634436622718,
-      "height": 65,
-      "rotationDegrees": 90
+      "height": 65
+    },
+    "master-ensuite-toilet": {
+      "x": 393.33333333333337,
+      "y": 448.33333333333337,
+      "width": 41.28941127232143,
+      "height": 26.666666666666668
     },
     "reading-chair": {
       "x": 91.64975644174328,

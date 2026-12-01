@@ -8,6 +8,10 @@ import { claimItem, releaseItem, storeItem } from '../src/item-ownership.js';
 import { LEVEL_DATA } from '../src/level-data.js';
 import { JAMES_SCENARIOS, createJamesScenarioItems, jamesScenario } from '../src/james-scenario.js';
 import { drawJames, JAMES_PALETTE } from '../src/james-renderer.js';
+import { JAMES_BODY, jamesGripPosition } from '../src/james-pose.js';
+import { dinnerPotPosition, KITCHEN_DELIVERY } from '../src/kitchen-delivery.js';
+import { UNITS_PER_CM } from '../src/house-plan.js';
+import { CanvasRecorder } from './lib/canvas-recorder.mjs';
 
 assert.deepEqual([...recruitment.JAMES_BLOCKED_REMARKS], ['Excuse me.', 'Get out of the way.']);
 assert.equal(recruitment.JAMES_PHONE_REMARKS.length, 6);
@@ -16,11 +20,14 @@ assert.equal(recruitment.JAMES_RECRUITMENT.speed, 105);
 assert.doesNotMatch([...recruitment.JAMES_PHONE_REMARKS, ...recruitment.JAMES_BLOCKED_REMARKS].join(' '),
   /cushion|tassel|room to pass/i);
 
-function renderedSkin(mode, { lying = false, carried = false } = {}) {
+const tartanColours = new Map([['#eeede5', 'white'], ['#245638', 'green'], ['#202047', 'navy']]);
+
+function renderedMaster(mode, { lying = false, seated = false, carried = false } = {}) {
   const fills = [];
   const outlines = [];
-  const labelFills = [];
-  const labelTextFills = [];
+  const text = [];
+  let raisedEyes = 0;
+  const tartan = { warp: [], weft: [] };
   let shape = null;
   const isSkinShape = (candidate) => Boolean(candidate) &&
     ((candidate.rx === 3 && candidate.ry === 3) || (candidate.rx === 7.8 && candidate.ry === 7) ||
@@ -28,45 +35,115 @@ function renderedSkin(mode, { lying = false, carried = false } = {}) {
   const context = {
     fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 0.4,
     globalCompositeOperation: 'multiply', filter: 'sepia(1)',
-    save() {}, restore() {}, translate() {}, rotate() {}, moveTo() {}, lineTo() {},
-    fillText(text) { if (String(text).startsWith('MASTER ·')) labelTextFills.push(this.fillStyle); }, strokeText() {},
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, moveTo() {}, lineTo() {},
+    quadraticCurveTo() {}, bezierCurveTo() {}, closePath() {}, clip() {},
+    fillRect(x, y, width, height) {
+      const colour = tartanColours.get(this.fillStyle);
+      if (colour) tartan[width < height ? 'warp' : 'weft'].push([colour, Math.min(width, height)]);
+    },
+    fillText(value) { text.push(value); }, strokeText() {},
     measureText: text => ({ width: text.length * 6 }),
     beginPath() { shape = null; },
     ellipse(x, y, rx, ry) { shape = { rx, ry }; },
-    arc() { shape = null; }, roundRect(x, y, width, height) { shape = { kind: 'roundRect', height }; },
+    arc() { shape = null; }, roundRect() { shape = null; },
     fill() {
+      if (this.fillStyle === '#f6e1cd') raisedEyes++;
       if (isSkinShape(shape)) fills.push(this.fillStyle);
-      if (shape?.kind === 'roundRect' && shape.height === 17) labelFills.push(this.fillStyle);
     },
     stroke() { if (isSkinShape(shape)) outlines.push(this.strokeStyle); },
   };
   const james = {
     x: 0, y: 0, facing: { x: 1, y: 0 }, mode,
     reactionRemaining: mode === 'reaction' ? 1 : 0,
-    lyingAmount: lying ? 1 : 0, speechRemaining: 0, speech: '',
+    lyingAmount: lying || seated ? 1 : 0, onSofaPhone: seated, speechRemaining: 0, speech: '',
     moving: mode === 'seeking', travelledDistance: 5,
     carryingId: carried ? 'rendered-book' : null,
   };
   const items = carried ? [{ id: 'rendered-book' }] : [];
   drawJames(context, { james, items, time: 0.2, drawItem() {} });
-  return { fills, outlines, labelFills, labelTextFills, context };
+  return { fills, outlines, text, context, tartan, raisedEyes };
 }
 
 for (const [mode, options] of [
   ['lounging', { lying: true }], ['reaction', {}], ['seeking', {}],
   ['pondering', { carried: true }], ['storing', { carried: true }], ['distracted', {}],
+  ['distracted', { seated: true }], ['reaction', { seated: true }],
 ]) {
-  const rendered = renderedSkin(mode, options);
+  const rendered = renderedMaster(mode, options);
+  assert.equal(rendered.raisedEyes, options.lying || (options.seated && mode !== 'distracted') ? 2 : 0,
+    `${mode} must only draw the camera-facing eyes when Master has raised his face.`);
   assert.ok(rendered.fills.length >= 3, `${mode} must render visible skin.`);
   assert.deepEqual([...new Set(rendered.fills)], [JAMES_PALETTE.skin], `${mode} changed Master's skin fill.`);
   assert.deepEqual([...new Set(rendered.outlines)], [JAMES_PALETTE.skinOutline], `${mode} changed Master's skin outline.`);
   assert.equal(rendered.context.globalAlpha, 1, `${mode} inherited a tinted alpha.`);
   assert.equal(rendered.context.globalCompositeOperation, 'source-over', `${mode} inherited tinted compositing.`);
   assert.equal(rendered.context.filter, 'none', `${mode} inherited a colour filter.`);
-  if (mode !== 'reaction') {
-    assert.deepEqual(rendered.labelFills, [JAMES_PALETTE.label], `${mode} changed Master's label colour.`);
-    assert.deepEqual(rendered.labelTextFills, [JAMES_PALETTE.labelText], `${mode} changed Master's label text colour.`);
+  assert.deepEqual(rendered.text, mode === 'pondering' ? ['?'] : [], `${mode} drew a name or status label.`);
+  for (const bands of Object.values(rendered.tartan)) {
+    const repeat = bands.slice(0, 8);
+    const length = repeat.reduce((sum, [, width]) => sum + width, 0);
+    assert.deepEqual(repeat.map(([colour, width]) => [colour, Math.round(60 * width / length)]),
+      [['white', 2], ['green', 15], ['navy', 8], ['green', 2],
+        ['navy', 8], ['green', 2], ['navy', 8], ['green', 15]],
+      `${mode} must show the Hamilton Green Hunting sett in both directions.`);
   }
+}
+
+// Measure the shapes the renderer emits after rotation, including held items.
+class FigureCanvas extends CanvasRecorder {
+  clip() {}
+  fillRect() {}
+  roundRect() {}
+  fillText() {}
+  strokeText() {}
+  ellipse(x, y, rx, ry) {
+    super.ellipse(x, y);
+    if (rx === 3 && ry === 3) (this.hands ??= []).push(this.point(x, y));
+    this.path.push(this.point(x - rx, y), this.point(x + rx, y), this.point(x, y - ry), this.point(x, y + ry));
+  }
+}
+
+function measureFigure(options = {}, { trip = 0, carryingPot = false } = {}) {
+  const james = { x: 25, y: 40, facing: { x: 1, y: 0 }, mode: 'obstruct', ...options };
+  const ctx = new FigureCanvas();
+  let grip;
+  drawJames(ctx, { james, trip, carryingPot, items: [{ id: 'book' }],
+    drawItem: () => { grip = ctx.point(0, 0); } });
+  const points = colour => ctx.fills.filter(fill => fill.style === colour).flatMap(fill => fill.points);
+  const cross = { x: -james.facing.y, y: james.facing.x };
+  const across = points('#963d4b').map(p => p.x * cross.x + p.y * cross.y);
+  const shoes = ctx.fills.filter(fill => fill.style === '#383537').map(fill => fill.points);
+  return { james, grip, shoes, hands: ctx.hands, crown: points('#443b37'), shoulders: Math.max(...across) - Math.min(...across) };
+}
+
+const couch = measureFigure({ mode: 'distracted', lyingAmount: 1, onSofaPhone: true });
+const lounging = measureFigure({ mode: 'lounging', lyingAmount: 1 });
+const crownX = Math.max(...lounging.crown.map(p => p.x));
+const toesX = Math.min(...lounging.shoes.flat().map(p => p.x));
+assert.ok(Math.abs((crownX - toesX) / UNITS_PER_CM - 193.04) < 2, 'Reclining crown-to-toe span must match 6′4″.');
+for (const sample of [couch, lounging, measureFigure(), measureFigure({ mode: 'seeking', moving: true }),
+  measureFigure({ mode: 'restoring' }), measureFigure({ mode: 'storing', carryingId: 'book' }),
+  measureFigure({ mode: 'distracted' }), measureFigure({ mode: 'household-task' }),
+  measureFigure({ mode: 'intervening-bedroom-wing' }), measureFigure({ mode: 'pondering', carryingId: 'book' })]) {
+  assert.ok(Math.abs(sample.shoulders - couch.shoulders) < 1e-6, 'The jumper must have the same shoulder width in every pose.');
+  assert.equal(sample.shoes.length, 2);
+  for (const [, heel, toe, left, right] of sample.shoes) {
+    assert.ok(Math.abs(Math.hypot(toe.x - heel.x, toe.y - heel.y) - 14.4) < 1e-6, 'Shoes keep their seated length.');
+    assert.ok(Math.abs(Math.hypot(right.x - left.x, right.y - left.y) - 7.3) < 1e-6, 'Shoes keep their seated width.');
+  }
+}
+const stride = measureFigure({ mode: 'seeking', moving: true, travelledDistance: JAMES_BODY.stride / 4 });
+assert.ok(Math.abs(stride.shoes[0][0].x - stride.shoes[1][0].x) > 50 * UNITS_PER_CM, 'A walking adult takes a full step.');
+for (const trip of [0, 0.6, 1]) {
+  const held = measureFigure({ mode: 'storing', carryingId: 'book', facing: { x: 0.6, y: -0.8 } }, { trip });
+  const target = jamesGripPosition(held.james, trip);
+  assert.ok(Math.hypot(held.grip.x - target.x, held.grip.y - target.y) < 1e-6, 'The carried prop stays in the hands.');
+  const pot = measureFigure({ mode: 'kitchen-delivery', facing: held.james.facing }, { trip, carryingPot: true });
+  const elapsed = Math.asin(trip) / Math.PI * KITCHEN_DELIVERY.tripSeconds;
+  const centre = dinnerPotPosition({ phase: 'trip', elapsed }, pot.james);
+  const [left, right] = pot.hands;
+  assert.ok(Math.hypot((left.x + right.x) / 2 - centre.x, (left.y + right.y) / 2 - centre.y) < 1e-6,
+    'The kitchen pot must stay between the two drawn hands throughout a trip.');
 }
 
 // Run the real game update/input/ownership functions. This deliberately does
@@ -490,42 +567,28 @@ for (const [firstOwner, nextOwner] of [['player', 'james'], ['james', 'player']]
 console.log('Shared ownership PASS: competing claims in both orders, ownership-checked drops, correct local storage and idempotent completion.');
 
 {
-  const pressureGame = await gameHarness('?scenario=james&position=passage&pressure=1');
-  const { run, step, element } = pressureGame;
-  assert.equal(run('tuning.lornaEnabled'), true, 'The Master pressure route must start Mistress without relying on saved settings.');
-  assert.equal(run('state.debugTimerFrozen'), false, 'The Master pressure route must start with its tolerance clock running.');
-  assert.equal(run('state.toleranceFullLoadSeconds'), 30, 'The Master pressure route must use the editable seconds default.');
-  const timeBefore = run('state.timeLeft');
-  const toleranceBefore = run('state.tolerance');
-  const drainBefore = run('state.toleranceDrainRate');
-  step(1);
-  assert.ok(run('state.timeLeft') < timeBefore, 'The dedicated pressure route must consume real encounter time.');
-  assert.ok(run('state.tolerance') < toleranceBefore, 'The tolerance bar must fall immediately.');
-  const accumulatedTolerance = run('state.tolerance');
-  run('state.looseItems[0].state="stored"; state.looseItems[0].ownerId=null');
-  step(0);
-  assert.equal(run('state.tolerance'), accumulatedTolerance, 'Progress must not recharge accumulated tolerance.');
-  assert.ok(run('state.toleranceDrainRate') < drainBefore, 'Progress must slow the continuing tolerance drain.');
-  element('#james-tolerance-seconds').value = '120';
-  element('#james-tolerance-seconds').listeners.change();
-  assert.equal(run('state.toleranceFullLoadSeconds'), 120, 'The seconds field must update the live encounter.');
-  assert.equal(run('state.tolerance'), accumulatedTolerance, 'Changing the seconds field must not refill tolerance.');
+  const game = await gameHarness('?scenario=james&position=passage&pressure=1');
+  assert.equal(game.run('tuning.lornaEnabled'), false, 'The old pressure link opens ordinary Master practice.');
+  game.run('setLornaEnabled(true)');
+  for (let frame = 0; frame < 35 * 60; frame++) game.step();
+  assert.equal(game.run('state.status'), 'playing', 'Untidied items cannot cause a tolerance failure.');
+  assert.equal(game.run('remainingObjectives()'), 8);
 }
-console.log('Master pressure PASS: identical encounter setup with an immediate tolerance drain that slows without recharging after progress.');
 
 {
   const ordinaryGame = await gameHarness('');
   const prototypeGame = await gameHarness('?scenario=james');
   assert.equal(ordinaryGame.run('state.james.config.distractionChance'), 0,
-    'Ordinary furniture work uses authored phone milestones without random extra pauses.');
-  assert.deepEqual(JSON.parse(ordinaryGame.run('JSON.stringify(state.james.config.furniturePhoneMilestones)')), [2, 4]);
-  assert.equal(ordinaryGame.run('state.james.config.distractionLimit'), 2);
+    'Ordinary furniture work has no random phone pauses.');
+  assert.equal(ordinaryGame.run('state.james.config.furniturePhoneMilestones'), undefined);
+  assert.equal(ordinaryGame.run('state.james.config.distractionLimit'), 0);
+  assert.equal(ordinaryGame.run('state.james.config.ponderChance'), 0);
   assert.equal(ordinaryGame.run('state.james.workDistractionCount'), 0,
     'His initial phone pose must not spend the work interruption budget.');
   assert.equal(prototypeGame.run('state.james.config.distractionChance'), 0.4,
     'The dedicated item-helper QA retains its frequent failure inspection tuning.');
 }
-console.log('Master integration PASS: shared phone behavior with bounded ordinary furniture tuning and dedicated item-helper QA tuning.');
+console.log('Master integration PASS: uninterrupted ordinary furniture work and dedicated item-helper QA tuning.');
 
 
 

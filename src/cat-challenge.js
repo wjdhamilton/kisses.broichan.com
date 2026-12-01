@@ -1,5 +1,4 @@
-import { bumtacheLightHitsCircle } from './bumtache-light.js?v=3-any-target-angle';
-import { isSightBlocked } from './visibility.js?v=1';
+import { bumtacheLightReachesActor } from './bumtache-light.js?v=4-target-body';
 import { isCatBusyInBedroom } from './cat-system.js?v=20-character-fart';
 
 // Approved optional activity from kisses-story-plan (5).json. The saved
@@ -67,8 +66,8 @@ export function reactLucyToCatChallengeReveal(challenge, encounter, { origin, di
   const facing = lucy.facing ?? { x: 1, y: 0 };
   const length = Math.hypot(facing.x, facing.y) || 1;
   const head = { x: lucy.x + facing.x / length * 7, y: lucy.y + facing.y / length * 7 };
-  if (!bumtacheLightHitsCircle(origin, direction, head, 8)
-    || isSightBlocked(origin, head, solids)) return null;
+  const seatId = lucy.mode === 'seated-on-furniture' ? lucy.seat?.furnitureId : null;
+  if (!bumtacheLightReachesActor(lucy, head, { origin, direction, solids, seatId })) return null;
   const queued = ['gathering', 'tipping'].includes(encounter.legoStage)
     || (encounter.legoStage === 'out' && !lucy.leftPlayArea
       && ['playing', 'reacting', 'restraining', 'returning-from-push', 'returning-to-lego'].includes(lucy.mode));

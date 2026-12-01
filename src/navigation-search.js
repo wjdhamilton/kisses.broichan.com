@@ -1,34 +1,14 @@
 // Cooperative A*: collision queries, joins, graph admission and reconstruction
 // all yield bounded work. Extra doorway links never grant collision permission;
 // the fine lattice is materialised only inside a few selected local patches.
+import { pushNode, popNode } from './navigation-heap.js?v=1';
+
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const axisDistance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+const CARDINAL_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const EIGHT_STEPS = [...CARDINAL_STEPS, [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const copyPoint = point => ({ x: point.x, y: point.y });
 const EPSILON = 0.000001;
-
-function push(heap, entry) {
-  heap.push(entry);
-  let index = heap.length - 1;
-  while (index > 0) {
-    const parent = Math.floor((index - 1) / 2);
-    if (heap[parent].priority <= entry.priority) break;
-    heap[index] = heap[parent]; index = parent;
-  }
-  heap[index] = entry;
-}
-
-function pop(heap) {
-  const first = heap[0], last = heap.pop();
-  if (!heap.length) return first;
-  let index = 0;
-  while (index * 2 + 1 < heap.length) {
-    let child = index * 2 + 1;
-    if (child + 1 < heap.length && heap[child + 1].priority < heap[child].priority) child += 1;
-    if (heap[child].priority >= last.priority) break;
-    heap[index] = heap[child]; index = child;
-  }
-  heap[index] = last;
-  return first;
-}
 
 export function* createRouteSearch({
   start: requestedStart, target: requestedTarget, bounds: requestedBounds,
@@ -97,11 +77,21 @@ export function* createRouteSearch({
     if (reachable) goals.push(goal);
   }
   if (!goals.length) return null;
-  goals.sort((a, b) => distance(start, a) - distance(start, b));
+  const connectorDistance = connector === 'axis' ? axisDistance : distance;
+  goals.sort((a, b) => connectorDistance(start, a) - connectorDistance(start, b));
   yield;
-  for (const goal of goals) {
+  let directRoute = null, directCost = Infinity;
+  for (let index = 0; index < goals.length; index++) {
+    const goal = goals[index];
     const direct = yield* connect(start, goal);
-    if (direct) return direct;
+    if (!direct) continue;
+    directCost = connectorDistance(start, goal);
+    if (directCost <= connectorDistance(start, goals[0]) + EPSILON) return direct;
+    // A nearer goal can still have a shorter detour. The validated direct
+    // route bounds that search; farther goals cannot improve on its length.
+    directRoute = direct;
+    goals.length = index;
+    break;
   }
   const lengthOf = (from, route) => {
     let length = 0, previous = from;
@@ -211,35 +201,49 @@ export function* createRouteSearch({
       }
     }
 
-    function* nearestNode(p, kind, connection) {
+    // An off-grid endpoint may have a clear connector into more than one
+    // component of the grid. Its closest centre can even be a dead end.
+    // Admit the surrounding centres, then search outward only when none fit.
+    function* admitGridNodes(p, kind, connection, result) {
       const cell = kind === 'f' ? fineCellSize : cellSize;
       const width = kind === 'f' ? fineColumns : columns, height = kind === 'f' ? fineRows : rows;
-      const column = Math.max(0, Math.min(width - 1, Math.round((p.x - bounds.x) / cell - 0.5)));
-      const row = Math.max(0, Math.min(height - 1, Math.round((p.y - bounds.y) / cell - 0.5)));
-      for (let radius = 0; radius <= 32; radius += 1) {
-        for (let y = Math.max(0, row - radius); y <= Math.min(height - 1, row + radius); y += 1) {
-          for (let x = Math.max(0, column - radius); x <= Math.min(width - 1, column + radius); x += 1) {
-            if (Math.max(Math.abs(x - column), Math.abs(y - row)) !== radius) continue;
-            const candidate = gridPoint(x, y, cell);
-            const clear = (kind !== 'f' || insideFine(candidate)) && isWalkable(candidate);
-            yield;
-            if (!clear) continue;
-            const joined = yield* connection(candidate);
-            if (joined) return { key: keyFor(kind, x, y), connector: joined };
+      const clampIndex = (index, count) => Math.max(0, Math.min(count - 1, index));
+      const column = (p.x - bounds.x) / cell - 0.5, row = (p.y - bounds.y) / cell - 0.5;
+      const left = clampIndex(Math.floor(column), width), right = clampIndex(Math.ceil(column), width);
+      const top = clampIndex(Math.floor(row), height), bottom = clampIndex(Math.ceil(row), height);
+      function* tryNode(x, y) {
+        const candidate = gridPoint(x, y, cell);
+        const clear = (kind !== 'f' || insideFine(candidate)) && isWalkable(candidate);
+        yield;
+        if (!clear) return false;
+        const joined = yield* connection(candidate);
+        if (joined === null) return false;
+        result.set(keyFor(kind, x, y), joined);
+        return true;
+      }
+      const initialSize = result.size;
+      for (let y = top; y <= bottom; y += 1) for (let x = left; x <= right; x += 1) {
+        yield* tryNode(x, y);
+      }
+      if (result.size > initialSize) return;
+      const cx = clampIndex(Math.round(column), width), cy = clampIndex(Math.round(row), height);
+      for (let radius = 1; radius <= 32; radius += 1) {
+        for (let y = Math.max(0, cy - radius); y <= Math.min(height - 1, cy + radius); y += 1) {
+          for (let x = Math.max(0, cx - radius); x <= Math.min(width - 1, cx + radius); x += 1) {
+            if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== radius) continue;
+            if (x >= left && x <= right && y >= top && y <= bottom) continue;
+            if (yield* tryNode(x, y)) return;
           }
         }
       }
-      return null;
     }
 
     function* admissions(p, outward) {
       const result = new Map();
       const connection = candidate => outward ? connect(p, candidate) : connect(candidate, p);
-      const coarse = yield* nearestNode(p, 'c', connection);
-      if (coarse) result.set(coarse.key, coarse.connector);
+      yield* admitGridNodes(p, 'c', connection, result);
       if (fine && regions.some(region => contains(region.rect, p, cellSize * 2))) {
-        const nearby = yield* nearestNode(p, 'f', connection);
-        if (nearby) result.set(nearby.key, nearby.connector);
+        yield* admitGridNodes(p, 'f', connection, result);
       }
       if (portalNodes.length) {
         const column = Math.floor((p.x - bounds.x) / portalBucketSize), row = Math.floor((p.y - bounds.y) / portalBucketSize);
@@ -266,19 +270,20 @@ export function* createRouteSearch({
     for (const goal of goals) {
       const nodes = yield* admissions(goal, false);
       for (const [key, joined] of nodes) {
-        const length = lengthOf(pointForKey(key), joined);
-        if (!endpoints.has(key) || endpoints.get(key).length > length) endpoints.set(key, { connector: joined, length });
+        const point = pointForKey(key);
+        const length = lengthOf(point, joined);
+        if (!endpoints.has(key) || endpoints.get(key).length > length) endpoints.set(key, { point, connector: joined, length });
         yield;
       }
     }
     if (!starts.size || !endpoints.size) return { route: null, startMissing: !starts.size, goalMissing: !endpoints.size };
-    const hybrid = fine || portalNodes.length > 0;
-    const heuristic = key => {
-      const p = pointForKey(key);
+    // Even portal and refinement joins pay Manhattan distance in axis mode.
+    // Direct mode can cut diagonally only when those extra edges are present.
+    const estimateDistance = connector === 'direct' && (fine || portalNodes.length) ? distance : axisDistance;
+    const heuristic = p => {
       let best = Infinity;
-      for (const [goalKey, endpoint] of endpoints) {
-        const q = pointForKey(goalKey);
-        best = Math.min(best, (hybrid ? distance(p, q) : Math.abs(p.x - q.x) + Math.abs(p.y - q.y)) + endpoint.length);
+      for (const endpoint of endpoints.values()) {
+        best = Math.min(best, estimateDistance(p, endpoint.point) + endpoint.length);
       }
       return best;
     };
@@ -286,7 +291,7 @@ export function* createRouteSearch({
     for (const [key, joined] of starts) {
       const cost = lengthOf(start, joined);
       costs.set(key, cost); previous.set(key, { key: 's', route: joined });
-      push(open, { key, cost, priority: cost + heuristic(key) });
+      pushNode(open, { key, cost, priority: cost + heuristic(pointForKey(key)), tieBreak: -cost });
       yield;
     }
 
@@ -296,8 +301,7 @@ export function* createRouteSearch({
         const cell = kind === 'f' ? fineCellSize : cellSize;
         const width = kind === 'f' ? fineColumns : columns, height = kind === 'f' ? fineRows : rows;
         const offsets = kind === 'f' && connector === 'direct'
-          ? [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]
-          : [[1, 0], [-1, 0], [0, 1], [0, -1]];
+          ? EIGHT_STEPS : CARDINAL_STEPS;
         for (const [dx, dy] of offsets) {
           const x = column + dx, y = row + dy;
           if (x < 0 || y < 0 || x >= width || y >= height) continue;
@@ -311,13 +315,14 @@ export function* createRouteSearch({
 
     let bestGoal = null;
     while (open.length) {
-      if (bestGoal && open[0].priority >= bestGoal.total - EPSILON) break;
-      const current = pop(open);
+      if (open[0].priority >= (bestGoal?.total ?? directCost) - EPSILON) break;
+      const current = popNode(open);
       yield;
       if (costs.get(current.key) !== current.cost) continue;
       const endpoint = endpoints.get(current.key);
-      if (endpoint && (!bestGoal || current.cost + endpoint.length < bestGoal.total)) {
+      if (endpoint && current.cost + endpoint.length < (bestGoal?.total ?? directCost)) {
         bestGoal = { key: current.key, connector: endpoint.connector, total: current.cost + endpoint.length };
+        if (current.priority >= bestGoal.total - EPSILON) break;
       }
       const from = pointForKey(current.key);
       for (const key of neighbours(current.key)) {
@@ -331,7 +336,7 @@ export function* createRouteSearch({
         const cost = current.cost + lengthOf(from, joined);
         if (cost >= (costs.get(key) ?? Infinity)) continue;
         costs.set(key, cost); previous.set(key, { key: current.key, route: joined });
-        push(open, { key, cost, priority: cost + heuristic(key) });
+        pushNode(open, { key, cost, priority: cost + heuristic(to), tieBreak: -cost });
         yield;
       }
     }
@@ -350,7 +355,7 @@ export function* createRouteSearch({
   }
 
   let coarse = yield* runGraph([]);
-  if (coarse.route) return coarse.route;
+  if (coarse.route || directRoute) return coarse.route ?? directRoute;
   const continueAfterCoarse = canContinue();
   yield;
   if (!continueAfterCoarse) return null;

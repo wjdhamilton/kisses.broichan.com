@@ -1,22 +1,27 @@
+import { drawCheesePot, drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=4-hand-spill';
+import { dinnerPotPosition, kitchenTripAmount } from './kitchen-delivery.js?v=9-kitchen-dialogue';
 import { drawRugDirt } from './hoover-rug.js?v=1';
+import { drawTidyItem } from './tidy-item-renderer.js?v=2-oxford';
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
-  drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=20-controller';
-import { drawStiltonHamperChoice } from './stilton-hamper-renderer.js?v=3-sprint';
-import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=19-pipe-flight';
+  drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=22-single-wedge';
+import { drawStiltonHamperChoice } from './stilton-hamper-renderer.js?v=6-hamper';
+import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=24-stilton-wait';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=2-character-fart';
-import { clipCrawlCover, uncoveredPlayerPoints, crawlCoverRect } from './concealment-sight.js?v=9-head-led-hop';
+import { clipCrawlCover, crawlCoverRect } from './concealment-sight.js?v=10-neck-turn';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
-import { broichanAnchors, drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=39-head-led-hop";
-import { drawJames } from "./james-renderer.js?v=15-character-fart";
-import { isJamesWatchingBedrooms } from './james-recruitment.js?v=36-character-fart';
+import { broichanAnchors, drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=43-hall-chest";
+import { drawJames } from "./james-renderer.js?v=24-sofa-greeting";
+import { isJamesWatchingBedrooms } from './james-recruitment.js?v=50-kitchen-dialogue';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
-import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=50-julia-lego-seat";
+import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=58-julia";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
-import { drawFamily } from "./family-renderer.js?v=9-circle-bark";
-import { drawLornaHousehold } from "./lorna-household.js?v=4-f05-collision";
-import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=3-character-fart";
+import { drawFamily } from "./family-renderer.js?v=11-furniture";
+import { drawLornaHousehold } from "./lorna-household.js?v=10-character-labels";
+import { drawLivingRoomFurniture } from "./living-room-renderer.js?v=4-softer-seams";
 import { drawKissesEnding } from "./kisses-ending.js?v=3-billow-reset";
+import { createFloorSurfaceRenderer } from './floor-surfaces.js?v=6-master-bath';
+import { createHouseFinishes } from './house-finishes.js?v=10-seat-front';
 
 const MATERIALS = {
   carpet: "#a9a7a2",
@@ -48,6 +53,8 @@ export function createSceneRenderer(runtime) {
     restrictedRegions, watchers, placementStore, canvasMetrics,
     viewFor, concealedItemsIn, playerCarriedItemPose,
   } = runtime;
+  const houseFinishes = createHouseFinishes(context);
+  let lastSightField;
 
   function withWorldTransform(metrics, view) {
     context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
@@ -55,8 +62,13 @@ export function createSceneRenderer(runtime) {
     context.scale(view.scale, view.scale);
   }
 
-  function fillRectShape(shape, fill, stroke = null, lineWidth = 2) {
+  function fillRectShape(shape, fill, stroke = null, lineWidth = 2, finish = null) {
     if (!shape.rect && !shape.circle && !shape.ellipse) return;
+    const curve = shape.circle ?? shape.ellipse;
+    const bounds = shape.rect ?? {
+      x: curve.x - (curve.radiusX ?? curve.radius), y: curve.y - (curve.radiusY ?? curve.radius),
+      width: 2 * (curve.radiusX ?? curve.radius), height: 2 * (curve.radiusY ?? curve.radius),
+    };
     context.save();
     if (shape.rotationDegrees) {
       const centerX = shape.rect ? shape.rect.x + shape.rect.width / 2 : (shape.circle ?? shape.ellipse).x;
@@ -68,6 +80,7 @@ export function createSceneRenderer(runtime) {
     context.beginPath();
     if (shape.bedDesk) {
       const r = shape.rect, straight = shape.bedDesk.straight, cap = r.height - straight;
+      context.save();
       context.translate(r.x, r.y);
       if (shape.bedDesk.direction < 0) { context.translate(0, r.height); context.scale(1, -1); }
       context.moveTo(0, 0); context.lineTo(r.width, 0); context.lineTo(r.width, straight);
@@ -75,9 +88,12 @@ export function createSceneRenderer(runtime) {
       context.lineTo(cap, r.height);
       context.arc(cap, straight, cap, Math.PI / 2, Math.PI);
       context.closePath();
+      context.restore();
     } else if (shape.rect && shape.outline==='triangle') {
       const r=shape.rect;
       context.moveTo(r.x,r.y);context.lineTo(r.x+r.width,r.y);context.lineTo(r.x+r.width/2,r.y+r.height);context.closePath();
+    } else if (finish?.cornerRadius) {
+      context.roundRect(bounds.x, bounds.y, bounds.width, bounds.height, finish.cornerRadius);
     }
     else if (shape.rect) context.rect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
     else if (shape.circle) context.arc(shape.circle.x, shape.circle.y, shape.circle.radius, 0, Math.PI * 2);
@@ -92,10 +108,26 @@ export function createSceneRenderer(runtime) {
     if (shape.circle?.neckRadius) {
       context.beginPath();context.arc(shape.circle.x,shape.circle.y,shape.circle.neckRadius,0,Math.PI*2);context.stroke();
     }
+    if (finish) {
+      context.clip();
+      houseFinishes.drawItem(shape, finish, bounds);
+    }
     context.restore();
   }
 
+  function drawFinishedShape(item, color) {
+    if (item.kind === 'christmas-tree') {
+      houseFinishes.drawChristmasTree(item);
+      return;
+    }
+    const finish = houseFinishes.finishFor(item);
+    fillRectShape(item, finish?.tone ?? color, finish?.edge ?? '#394652', 2, finish);
+  }
+
+  let floorSurfaces;
   function drawFloor(zone) {
+    if (floorSurfaces === undefined) floorSurfaces = createFloorSurfaceRenderer(context, runtime.layers.architecture);
+    if (floorSurfaces?.draw(zone)) return;
     context.fillStyle = MATERIALS[zone.material] || "#7f8992";
     context.fillRect(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height);
     context.fillStyle = "rgba(255,255,255,0.05)";
@@ -106,31 +138,76 @@ export function createSceneRenderer(runtime) {
   }
 
   function drawWalls() {
-    const { layers } = runtime;
+    const { wallSegments, floorZones, columns } = runtime.layers.architecture;
+    const { rect: lobby } = floorZones.find(zone => zone.id === 'boot-lobby');
+    for (const wall of wallSegments) houseFinishes.drawWall(wall, lobby);
     context.fillStyle = SHAPES.wall;
-    for (const wall of layers.architecture.wallSegments) context.fillRect(wall.rect.x, wall.rect.y, wall.rect.width, wall.rect.height);
-    for (const column of layers.architecture.columns) context.fillRect(column.rect.x, column.rect.y, column.rect.width, column.rect.height);
+    for (const column of columns) context.fillRect(column.rect.x, column.rect.y, column.rect.width, column.rect.height);
   }
 
   function drawWindowsAndDoors() {
-    const { layers } = runtime;
+    const { layers, editingFurniture } = runtime;
     for (const window of layers.architecture.windows) {
-      context.fillStyle = "#a7d7ee";
-      context.fillRect(window.rect.x, window.rect.y, window.rect.width, window.rect.height);
-      context.strokeStyle = "#344b60";
+      const { x, y, width, height } = window.rect;
+      context.fillStyle = "#abc2c8";
+      context.fillRect(x, y, width, height);
+      context.fillStyle = "#e5e3d7";
+      if (width > height) context.fillRect(x, y + 1, width, 1.5);
+      else context.fillRect(x + 1, y, 1.5, height);
+      context.strokeStyle = "#5b6769";
       context.lineWidth = 2;
-      context.strokeRect(window.rect.x, window.rect.y, window.rect.width, window.rect.height);
+      context.strokeRect(x, y, width, height);
     }
     context.strokeStyle = "#68a5e7";
     context.lineWidth = 2;
     for (const door of layers.architecture.doors) {
-      const portal = door.portal;
+      const { portal } = door;
+      if (door.closed) {
+        const { x, y, width, height } = portal;
+        context.fillStyle = '#d9d4c8';
+        context.fillRect(x, y, width, height);
+        context.strokeStyle = '#83796b';
+        context.lineWidth = 1.5;
+        context.strokeRect(x + 1, y + 1, width - 2, height - 2);
+        context.fillStyle = '#655f54';
+        context.fillRect(x + 2, y + height * .20, 3, 1.4);
+        context.strokeStyle = '#68a5e7';
+        context.lineWidth = 2;
+        continue;
+      }
+      if (!door.exterior && !editingFurniture) {
+        // Paint the jamb ends and leave the existing floor join visible.
+        const { x, y, width, height } = portal;
+        const horizontal = width > height;
+        context.fillStyle = '#e9e3d8';
+        if (horizontal) {
+          context.fillRect(x, y, 3, height);
+          context.fillRect(x + width - 3, y, 3, height);
+        } else {
+          context.fillRect(x, y, width, 3);
+          context.fillRect(x, y + height - 3, width, 3);
+        }
+        context.fillStyle = door.id === 'master-ensuite-door' ? '#aaa6a1' : '#85796c';
+        if (horizontal) context.fillRect(x + 3, y + height * .5, width - 6, 1);
+        else context.fillRect(x + width * .5, y + 3, 1, height - 6);
+        continue;
+      }
       context.strokeRect(portal.x + 1, portal.y + 1, Math.max(1, portal.width - 2), Math.max(1, portal.height - 2));
       context.fillStyle = "#68a5e7";
       context.beginPath();
       context.arc(door.hinge.x, door.hinge.y, 3, 0, Math.PI * 2);
       context.fill();
     }
+  }
+
+  function drawOutlinedLabel(text, x, y) {
+    context.save();
+    context.lineWidth = 2.5;
+    context.lineJoin = 'round';
+    context.strokeStyle = 'rgba(36,35,30,.8)';
+    context.strokeText(text, x, y);
+    context.fillText(text, x, y);
+    context.restore();
   }
 
   function fixtureColor(fixture) {
@@ -164,12 +241,20 @@ export function createSceneRenderer(runtime) {
     }
     context.translate(r.x,r.y);
     const w=r.width,h=r.height;
+    if (Math.min(w, h) < 8) {
+      context.restore();
+      return;
+    }
     context.strokeStyle="#536879";
     context.fillStyle="#f1f6f8";
     context.lineWidth=1.5;
     const line=(x1,y1,x2,y2)=>{context.beginPath();context.moveTo(x1,y1);context.lineTo(x2,y2);context.stroke();};
     const oval=(x,y,rx,ry)=>{context.beginPath();context.ellipse(x,y,rx,ry,0,0,Math.PI*2);context.fill();context.stroke();};
-    if(fixture.kind==='toilet' && fixture.cistern==='north') {
+    if(fixture.id==='master-ensuite-toilet') {
+      context.fillStyle='#f1eee6';context.strokeStyle='#948c80';
+      oval(w*.49,h*.5,w*.40,h*.39);
+      context.fillStyle='#d8d2c6';oval(w*.47,h*.5,w*.25,h*.23);
+    } else if(fixture.kind==='toilet' && fixture.cistern==='north') {
       context.fillRect(w*.08,0,w*.84,h*.25);context.strokeRect(w*.08,0,w*.84,h*.25);
       oval(w/2,h*.62,w*.40,h*.33);
       context.beginPath();context.ellipse(w/2,h*.62,w*.23,h*.18,0,0,Math.PI*2);context.stroke();
@@ -179,62 +264,112 @@ export function createSceneRenderer(runtime) {
       context.strokeRect(cisternEast?w*.76:0,h*.08,w*.24,h*.84);
       oval(cisternEast?w*.39:w*.61,h/2,w*.33,h*.40);
       context.beginPath();context.ellipse(cisternEast?w*.39:w*.61,h/2,w*.18,h*.23,0,0,Math.PI*2);context.stroke();
+    } else if(fixture.id==='master-ensuite-basin') {
+      context.fillStyle='#d9d2c6';context.strokeStyle='#a39a8c';
+      context.fillRect(w*.14,h*.12,w*.58,h*.76);
+      context.strokeRect(w*.14,h*.12,w*.58,h*.76);
+      context.strokeStyle='#9a7954';context.lineWidth=2;
+      line(w*.84,h*.5,w*.60,h*.5);
+    } else if(fixture.id==='bathroom-sink') {
+      context.beginPath();context.roundRect(w*.12,h*.12,w*.76,h*.76,2);context.fill();context.stroke();
+      oval(w*.5,h*.54,w*.28,h*.29);
+      line(w*.5,h*.17,w*.5,h*.35);
     } else if(fixture.kind==='sink') {
       oval(w/2,h/2,w*.34,h*.32);
       line(w*.78,h*.35,w*.78,h*.65);
       line(w*.78,h/2,w*.65,h/2);
     } else if(fixture.kind==='bath') {
-      context.beginPath();context.roundRect(w*.07,h*.12,w*.86,h*.76,Math.min(w,h)*.28);context.fill();context.stroke();
-      oval(w*.13,h/2,2,2);
+      context.fillStyle='#beb09d';context.fillRect(0,0,w,h*.13);
+      context.fillStyle='#f5f0e8';context.strokeStyle='#a59a8a';
+      context.beginPath();context.roundRect(w*.025,h*.12,w*.95,h*.82,3);context.fill();context.stroke();
+      context.fillStyle='#dfd9cf';
+      context.beginPath();context.roundRect(w*.085,h*.23,w*.83,h*.59,Math.min(w,h)*.17);context.fill();context.stroke();
+      context.fillStyle='#ede8df';
+      context.beginPath();context.roundRect(w*.15,h*.34,w*.70,h*.40,Math.min(w,h)*.14);context.fill();
+      context.fillStyle='#b9afa0';oval(w*.19,h*.54,1.7,1.7);
+      context.strokeStyle='#94764c';context.lineWidth=2.1;
+      line(w*.05,h*.52,w*.14,h*.52);
+    } else if(fixture.id==='master-ensuite-shower') {
+      context.fillStyle='#f4efe5';
+      context.fillRect(2,2,w-4,h-4);
+      context.fillStyle='rgba(137,173,170,.14)';
+      context.fillRect(2,2,w*.58,h-4);
+      context.strokeStyle='#92a8a4';
+      line(w*.58,2,w*.58,h-2);
+      context.strokeStyle='#a0917d';
+      context.strokeRect(w*.47,h*.23,4,4);
+    } else if(fixture.id==='bathroom-shower') {
+      context.strokeStyle='#b5c0ba';context.strokeRect(2,2,w-4,h-4);
+      line(w-4,3,w-4,h-3);
+      oval(w*.5,h*.79,2.8,2.8);
     } else if(fixture.kind==='shower') {
       context.strokeRect(3,3,w-6,h-6);
       line(3,3,w-3,h-3);line(w-3,3,3,h-3);
       oval(w/2,h/2,3,3);
     } else if(fixture.kind==='drying-rack') {
+      context.strokeStyle='#c0bfb1';
       context.strokeRect(2,2,w-4,h-4);
+      context.strokeStyle='#9b9c90';
       for(let x=7;x<w-3;x+=7)line(x,3,x,h-3);
     } else if(fixture.kind==='coat-hooks') {
       line(0,3,w,3);
       for(let x=6;x<w;x+=12){line(x,3,x,h*.55);context.beginPath();context.arc(x+3,h*.55,3,0,Math.PI);context.stroke();}
     } else if(fixture.kind==='towel-rail') {
-      line(2,0,2,h);line(w-2,0,w-2,h);
-      for(let y=5;y<h;y+=9)line(2,y,w-2,y);
+      context.fillStyle='#303936';context.fillRect(1,1,w-2,h-2);
+      context.strokeStyle='#687470';
+      for(let y=5;y<h-2;y+=5)line(2,y,w-2,y);
     } else if(fixture.kind==='counter'||fixture.kind==='cupboard'||fixture.builtIn) {
-      if(w>h){for(let x=38;x<w;x+=38)line(x,2,x,h-2);}
-      else {for(let y=38;y<h;y+=38)line(2,y,w-2,y);}
       if(fixture.worktopFeature==='sink') {
-        oval(w/2,h/2,Math.min(w*.22,14),Math.min(h*.22,14));
-        line(w*.5,h*.25,w*.5,h*.4);
+        // The sink is set into the worktop. Cabinet divisions run below it.
+        const horizontal = w > h;
+        const bw = Math.min(w - 8, horizontal ? 31 : 22), bh = Math.min(h - 8, horizontal ? 24 : 28);
+        const bx = (w - bw) / 2, by = (h - bh) / 2;
+        context.fillStyle='#b2bbb9';context.strokeStyle='#656e6d';
+        context.beginPath();context.roundRect(bx-1,by-1,bw+2,bh+2,3);context.fill();context.stroke();
+        context.fillStyle='#8d9997';
+        context.beginPath();context.roundRect(bx+2,by+2,bw-4,bh-4,2);context.fill();
+        context.fillStyle='#cdd1cd';oval(w/2,h/2,2.2,2.2);
+        context.strokeStyle='#626d6b';
+        if (horizontal) line(w/2,by-5,w/2,by+3);
+        else line(bx-4,h/2,bx+3,h/2);
       } else if(fixture.worktopFeature==='hob') {
         const hw=Math.min(w-8,40),hh=Math.min(h-8,42),hx=(w-hw)/2,hy=(h-hh)/2;
-        context.fillStyle='#2b343d';context.fillRect(hx,hy,hw,hh);
-        context.strokeStyle='#cad3da';
+        context.fillStyle='#292d2c';
+        context.beginPath();context.roundRect(hx,hy,hw,hh,2);context.fill();
+        context.strokeStyle='#a5a9a1';
         for(const x of [.27,.73])for(const y of [.27,.73]){
           context.beginPath();context.arc(hx+hw*x,hy+hh*y,Math.min(hw,hh)*.16,0,Math.PI*2);context.stroke();
         }
+      } else if (!houseFinishes.finishFor(fixture)) {
+        if(w>h){for(let x=38;x<w;x+=38)line(x,2,x,h-2);}
+        else {for(let y=38;y<h;y+=38)line(2,y,w-2,y);}
       }
     }
     context.restore();
   }
 
   function drawStaticEntities(renderFurniture = runtime.furniture, renderFixtures = runtime.fixedFixtures) {
+    const ensuite = runtime.layers.architecture.floorZones.find(zone => zone.id === 'master-ensuite');
+    houseFinishes.drawMasterEnsuiteLedge(ensuite.rect);
     for (const item of renderFurniture.filter(item => item.kind === 'rug')) {
-      fillRectShape(item, furnitureColor(item), '#394652', 2);
+      drawFinishedShape(item, furnitureColor(item));
       if (item.id === 'living-rug' && !runtime.editingFurniture && runtime.state.family) {
         drawRugDirt(context, runtime.state.family.hoover.dirt);
       }
     }
+    const joinedWorktops = houseFinishes.drawJoinedKitchenWorktops(renderFixtures);
     for (const fixture of renderFixtures.filter(e=>e.visible!==false).sort((a,b)=>(a.kind==="shower"?-1:0)-(b.kind==="shower"?-1:0))) {
+      if (fixture.id === 'master-cupboard-band' && !runtime.editingFurniture) continue;
       context.save();
       if (fixture.areaOnly) context.globalAlpha=0.25;
-      if (!['coat-hooks','towel-rail','drying-rack'].includes(fixture.kind)) {
-        fillRectShape(fixture, fixtureColor(fixture), "#394652", 2);
+      if (!joinedWorktops.has(fixture) && !['coat-hooks','towel-rail','drying-rack'].includes(fixture.kind)) {
+        drawFinishedShape(fixture, fixtureColor(fixture));
       }
       drawFixtureDetail(fixture);
       context.restore();
       if (fixture.kind === "stairs") {
         const r=fixture.rect;
-        context.strokeStyle="#657584";
+        context.strokeStyle="#795f46";
         context.lineWidth=1;
         context.beginPath();
         // 90 cm tread depth; the remaining enclosure depth is its two guards.
@@ -246,11 +381,14 @@ export function createSceneRenderer(runtime) {
         context.stroke();
       }
     }
-    for (const item of (renderFurniture === runtime.furniture ? renderFurniture : bedroomDeskFurniture(renderFurniture)).filter(e=>e.kind!=="rug")) fillRectShape(item, furnitureColor(item), "#394652", 2);
+    for (const item of (renderFurniture === runtime.furniture ? renderFurniture : bedroomDeskFurniture(renderFurniture)).filter(e=>e.kind!=="rug")) {
+      drawFinishedShape(item, furnitureColor(item));
+    }
   }
 
   function drawConcealmentZones() {
-    const { layers, furnitureById } = runtime;
+    const { layers, furnitureById, state } = runtime;
+    const autoCrawl = state.bedroomStealth?.phase === 'retrieving';
     for (const zone of layers.concealmentZones) {
       const items = concealedItemsIn(zone);
       const isHideZone = Boolean(zone.allowsHiding);
@@ -259,7 +397,7 @@ export function createSceneRenderer(runtime) {
       if (!furniture?.rect) continue;
 
       if (zone.partialBedCrawl) {
-        fillRectShape({ rect: zone.traversalRect, rotationDegrees: zone.traversalRect.rotationDegrees }, 'rgba(26, 93, 88, 0.62)');
+        fillRectShape({ rect: zone.traversalRect, rotationDegrees: zone.traversalRect.rotationDegrees }, 'rgba(26,93,88,.33)');
         context.save(); context.setLineDash([4, 3]);
         for (const entry of zone.entries) {
           fillRectShape({ rect: entry.region, rotationDegrees: entry.region.rotationDegrees }, 'rgba(129,241,204,0.18)', '#81f1cc', 1.5);
@@ -268,7 +406,7 @@ export function createSceneRenderer(runtime) {
         const centre = { x: (zone.entries[0].point.x + zone.entries[1].point.x) / 2,
           y: (zone.entries[0].point.y + zone.entries[1].point.y) / 2 };
         context.save(); context.fillStyle = '#c6ffe9'; context.font = '800 8px system-ui, sans-serif';
-        context.textAlign = 'center'; context.fillText('C', centre.x, centre.y + 3); context.restore();
+        context.textAlign = 'center'; drawOutlinedLabel(autoCrawl ? 'CRAWL' : 'C', centre.x, centre.y + 3); context.restore();
         continue;
       }
       const r = furniture.rect, cx = r.x + r.width / 2, cy = r.y + r.height / 2;
@@ -278,7 +416,7 @@ export function createSceneRenderer(runtime) {
       context.beginPath(); context.rect(r.x, r.y, r.width, r.height); context.clip();
       context.translate(cx, cy); context.rotate(-angle); context.translate(-cx, -cy);
       fillRectShape({ rect: zone.traversalRect, rotationDegrees: zone.traversalRect.rotationDegrees },
-        isHideZone ? "rgba(26, 93, 88, 0.62)" : "rgba(19, 33, 43, 0.62)");
+        isHideZone ? "rgba(26,93,88,.33)" : "rgba(19,33,43,.45)");
       context.restore();
 
       const pulse = 0.5 + Math.sin(performance.now() / 230) * 0.15;
@@ -300,22 +438,14 @@ export function createSceneRenderer(runtime) {
       context.textBaseline = "middle";
       const labelX = zone.entryRegion ? zone.entryRegion.x + zone.entryRegion.width / 2 : zone.entryPoint.x;
       const labelY = zone.entryRegion ? zone.entryRegion.y - 9 : zone.entryPoint.y + zone.entryRadius + 10;
-      context.fillText(isHideZone ? "C • HIDE" : "C • CRAWL", labelX, labelY);
+      drawOutlinedLabel(isHideZone ? (autoCrawl ? "CRAWL HERE" : "C • HIDE") : "C • CRAWL", labelX, labelY);
     }
   }
 
-  function drawLabels(view, renderedFurnitureById = runtime.furnitureById) {
-    const { layers, editingFurniture } = runtime;
+  function drawDogBedLabel(view, renderedFurnitureById = runtime.furnitureById) {
     const labelSize = Math.max(11, 15 / view.scale * 0.62);
-    context.font = `800 ${labelSize}px system-ui, sans-serif`;
-    context.fillStyle = "rgba(20, 31, 42, 0.8)";
     context.textAlign = "center";
     context.textBaseline = "middle";
-    for (const zone of layers.architecture.floorZones) {
-      if (zone.rect.width < 130 || zone.rect.height < 90) continue;
-      if (editingFurniture && context.measureText(zone.label).width > zone.rect.width - 8) continue;
-      context.fillText(zone.label, zone.rect.x + zone.rect.width / 2, zone.rect.y + 20);
-    }
     const bed = renderedFurnitureById.get("broichan-bed");
     context.font = `800 ${labelSize * 0.8}px system-ui, sans-serif`;
     context.fillStyle = "#782f42";
@@ -382,9 +512,6 @@ export function createSceneRenderer(runtime) {
       context.beginPath();
       context.arc(watcherState.position.x, watcherState.position.y, 10, 0, Math.PI * 2);
       context.fill();
-      context.font = "800 10px system-ui, sans-serif";
-      context.textAlign = "left";
-      context.fillText("MISTRESS • PATROL", watcherState.position.x + 14, watcherState.position.y + 4);
       context.restore();
     }
   }
@@ -394,9 +521,22 @@ export function createSceneRenderer(runtime) {
     const mission = state.bedroomStealth;
     if (!mission || !isJamesWatchingBedrooms(state.james)) return;
     const region = restrictedRegions.find(candidate => candidate.id === mission.config.regionId);
-    const points = sightFieldPolygon({ origin: state.james, facing: state.james.facing,
-      sight: mission.config.watch.sight, occluders: solids });
-    if (!region || points.length < 2) return;
+    if (!region) return;
+    const { x, y, facing } = state.james;
+    const sight = mission.config.watch.sight;
+    const revision = runtime.geometryRevision;
+    // While Master watches from one position, every ray has the same result.
+    // Keep a single field and redraw it at the current camera transform.
+    if (!lastSightField || lastSightField.revision !== revision
+      || lastSightField.x !== x || lastSightField.y !== y
+      || lastSightField.dx !== facing.x || lastSightField.dy !== facing.y
+      || lastSightField.range !== sight.range || lastSightField.angle !== sight.fieldOfViewRadians) {
+      lastSightField = { x, y, dx: facing.x, dy: facing.y, range: sight.range,
+        angle: sight.fieldOfViewRadians, revision,
+        points: sightFieldPolygon({ origin: state.james, facing, sight, occluders: solids }) };
+    }
+    const { points } = lastSightField;
+    if (points.length < 2) return;
     context.save();
     // Only the restricted part of the cone can trigger a boundary return.
     context.beginPath();
@@ -438,65 +578,12 @@ export function createSceneRenderer(runtime) {
     context.font = "800 9px system-ui, sans-serif";
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(wasRejected ? "WRONG" : destination.shortLabel, 0, 1);
+    drawOutlinedLabel(wasRejected ? "WRONG" : destination.shortLabel, 0, 1);
     context.restore();
   }
 
   function drawItemToken(item, compact = false, renderContext = context) {
-    const size = compact ? 8 : item.radius;
-    renderContext.fillStyle = item.color;
-    renderContext.strokeStyle = item.appearance?.outline ?? "#1b607f";
-    renderContext.lineWidth = 2;
-    renderContext.beginPath();
-    if (item.appearance?.shape === 'parts') {
-      for (const part of item.appearance.parts) {
-        renderContext.beginPath();
-        renderContext.fillStyle = part.color ?? item.color;
-        if (part.shape === 'circle') renderContext.arc(part.x * size, part.y * size, part.radius * size, 0, Math.PI * 2);
-        else renderContext.rect(part.x * size, part.y * size, part.width * size, part.height * size);
-        renderContext.fill(); renderContext.stroke();
-      }
-    } else if (item.appearance?.shape === 'box') {
-      const width = size * item.appearance.width, height = size * item.appearance.height;
-      renderContext.rect(-width / 2, -height / 2, width, height);
-      renderContext.fill(); renderContext.stroke();
-    } else if (item.type === "mug") {
-      renderContext.arc(-1, 0, size * 0.68, 0, Math.PI * 2);
-      renderContext.fill();
-      renderContext.stroke();
-      renderContext.beginPath();
-      renderContext.arc(size * 0.62, 0, size * 0.42, -Math.PI / 2, Math.PI / 2);
-      renderContext.stroke();
-    } else if (item.type === "shoe") {
-      renderContext.moveTo(-size * 0.92, -size * 0.68);
-      renderContext.lineTo(-size * 0.18, -size * 0.58);
-      renderContext.lineTo(size * 0.14, size * 0.05);
-      renderContext.lineTo(size * 0.92, size * 0.24);
-      renderContext.quadraticCurveTo(size * 1.08, size * 0.62, size * 0.58, size * 0.72);
-      renderContext.lineTo(-size * 0.7, size * 0.55);
-      renderContext.closePath();
-      renderContext.fill();
-      renderContext.stroke();
-    } else if (item.type === "towel") {
-      renderContext.rect(-size * 0.82, -size * 0.82, size * 1.64, size * 1.64);
-      renderContext.fill();
-      renderContext.stroke();
-      renderContext.beginPath();
-      renderContext.moveTo(-size * 0.65, size * 0.35);
-      renderContext.lineTo(size * 0.65, size * 0.35);
-      renderContext.stroke();
-    } else {
-      const height = item.type === "book" ? size * 1.4 : size * 1.15;
-      renderContext.rect(-size, -height / 2, size * 2, height);
-      renderContext.fill();
-      renderContext.stroke();
-      if (item.type === "book") {
-        renderContext.beginPath();
-        renderContext.moveTo(0, -height / 2);
-        renderContext.lineTo(0, height / 2);
-        renderContext.stroke();
-      }
-    }
+    drawTidyItem(renderContext, item, compact ? 8 : item.radius);
   }
 
   function drawCarriedItemIcon(item) {
@@ -506,16 +593,16 @@ export function createSceneRenderer(runtime) {
     carriedIconContext.clearRect(0, 0, width, height);
     carriedIconContext.save();
     carriedIconContext.translate(width / 2, height / 2);
-    carriedIconContext.scale(1.45, 1.45);
-    drawItemToken(item, false, carriedIconContext);
+    drawTidyItem(carriedIconContext, item, Math.min(width, height) * 0.42);
     carriedIconContext.restore();
   }
+
+  const floorAngles = { book: -0.2, mug: 0.12, shoe: -0.32, towel: 0.2 };
 
   function drawLooseItem(item) {
     if (item.state === "stored" || item.state === "carried" || item.state === "hidden") return;
     context.save();
     context.translate(item.position.x, item.position.y);
-    context.rotate(Math.PI / 8);
     if (item.state === "revealed") {
       context.globalAlpha = 0.84;
       context.strokeStyle = "#75d9ff";
@@ -526,6 +613,11 @@ export function createSceneRenderer(runtime) {
       context.stroke();
       context.setLineDash([]);
     }
+    context.rotate(floorAngles[item.type] ?? Math.PI / 8);
+    context.fillStyle = 'rgba(43, 27, 34, .24)';
+    context.beginPath();
+    context.ellipse(0.8, item.radius * 0.38, item.radius * 0.94, item.radius * 0.54, 0, 0, Math.PI * 2);
+    context.fill();
     drawItemToken(item);
     context.restore();
   }
@@ -551,7 +643,7 @@ export function createSceneRenderer(runtime) {
     context.beginPath(); context.roundRect(-92 * pixel, -17 * pixel, 184 * pixel, 38 * pixel, 6 * pixel);
     context.fill(); context.stroke(); context.textAlign = 'center'; context.fillStyle = '#c6ffe9';
     context.font = `800 ${13 * pixel}px system-ui, sans-serif`;
-    context.fillText(mission?.config.dialogue.hidePrompt ?? 'C • HIDE HERE', 0, -2 * pixel);
+    context.fillText(mission?.phase === 'retrieving' ? 'MOVE IN TO HIDE' : 'C • HIDE HERE', 0, -2 * pixel);
     context.font = `600 ${10 * pixel}px system-ui, sans-serif`;
     context.fillText(zone.label, 0, 13 * pixel, 172 * pixel); context.restore();
   }
@@ -599,7 +691,6 @@ export function createSceneRenderer(runtime) {
   function drawBroichan() {
     const { state } = runtime;
     const { player } = state;
-    const isCrawling = Boolean(player.crawlSpaceId);
     const pose = runtime.playerVisualPose?.() ?? actionPose(player.action);
     const jumpHeight = player.jump?.height ?? player.elevation ?? 0;
     if (player.jump) {
@@ -629,7 +720,7 @@ export function createSceneRenderer(runtime) {
         context.restore();
       }
     };
-    const cover = isCrawling ? runtime.layers.concealmentZones.find(zone => zone.id === player.crawlSpaceId) : null;
+    const cover = player.crawlSpaceId ? runtime.layers.concealmentZones.find(zone => zone.id === player.crawlSpaceId) : null;
     const coverRect = crawlCoverRect(cover, runtime.furnitureById.get(cover?.furnitureId));
     if (cover?.hidesFromWatchers) {
       context.save(); clipCrawlCover(context, coverRect);
@@ -637,31 +728,20 @@ export function createSceneRenderer(runtime) {
       context.save(); clipCrawlCover(context, coverRect, true);
       drawBody(); context.restore();
     } else {
+      const chest = runtime.furnitureById.get(player.hallChestCoverId);
+      if (chest) clipCrawlCover(context, { ...chest.rect, rotationDegrees: chest.rotationDegrees }, true);
       drawBody();
     }
 
     context.restore();
+    if (state.cottageCheese?.phase === 'spilled') drawCheeseMouthful(context, state.cottageCheese,
+      player, broichanAnchors(player, pose, state.animationTime).mouth);
     drawStunStars(player);
     if (pose.kind === 'hoover-attack' && (pose.mouthOpen > 0.2 || pose.headReach > 0.2)) {
       context.fillStyle = '#ffe5b5'; context.font = '900 14px system-ui, sans-serif'; context.textAlign = 'center';
       context.fillText(pose.mouthOpen > 0.2 ? 'WOOF!' : 'SNAP!', player.x + 15, player.y - 43);
     }
 
-    context.fillStyle = "#f2f8fb";
-    context.font = "700 12px system-ui, sans-serif";
-    context.textAlign = "center";
-    const playerLabel = state.family?.hoover.challenge.phase === 'recover'
-      ? "BROICHAN • CATCHING HIS BREATH"
-      : player.impactRecovery > 0
-      ? "BROICHAN • STUNNED"
-      : player.forcedReturn ? "BROICHAN • RETURNING" : cover?.hidesFromWatchers
-        ? uncoveredPlayerPoints(player, cover, pose, state.animationTime, coverRect).length ? 'BROICHAN • STILL EXPOSED' : 'BROICHAN • HIDDEN'
-        : isCrawling ? "BROICHAN • CRAWLING"
-        : player.jump ? "BROICHAN • JUMPING" : player.furnitureSurface ? "BROICHAN • ON THE FURNITURE"
-          : pose.kind === "bumtache" ? "BUM-TACHE!" : pose.kind === "sweep" ? "TAIL SWEEP"
-          : pose.kind === "fart" ? "FART!" : "BROICHAN";
-    const labelHeight = pose.kind === "bumtache" ? 48 : player.impactRecovery > 0 ? 38 : 28;
-    context.fillText(playerLabel, player.x, player.y - labelHeight - jumpHeight);
   }
 
   function drawOverlay(metrics) {
@@ -676,7 +756,9 @@ export function createSceneRenderer(runtime) {
       context.fillText('A MOMENT EARLIER', metrics.width / 2, 29);
       return;
     }
-    if (state.status === 'mission-cue' && state.cameraCue?.kind === 'retrieval') {
+    const cameraCue = state.cameraCue;
+    if (state.status === 'mission-cue' && cameraCue?.kind === 'retrieval'
+      && cameraCue.elapsed >= cameraCue.prePanSeconds + cameraCue.panSeconds) {
       const cue = state.bedroomStealth.config.introduction;
       const width = Math.min(740, metrics.width - 32), y = metrics.height - 180;
       context.fillStyle = 'rgba(15,30,38,0.94)'; context.fillRect((metrics.width - width) / 2, y, width, 68);
@@ -686,7 +768,7 @@ export function createSceneRenderer(runtime) {
       context.fillText(cue.instruction, metrics.width / 2, y + 49, width - 24);
       return;
     }
-    if (state.status === "playing" || state.status === 'mission-cue') return;
+    if (state.status === "playing" || state.status === 'mission-cue' || state.lorna?.kitchenSpeech) return;
     if (state.ending?.kind === 'kisses') {
       drawKissesEnding(context, metrics.width, metrics.height, state.ending.elapsed);
       return;
@@ -699,7 +781,7 @@ export function createSceneRenderer(runtime) {
     context.fillText(state.status === "success"
       ? scenario === "james" ? "EVERYTHING PUT AWAY" : scenario === "girls" ? "LEGO TIDIED"
         : scenario === 'cats' ? 'ALL CATS HELPED' : "HOUSE READY"
-      : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
+      : state.family?.guestPhase === 'inside' ? 'GRANNY AND GRANDPA CAME INSIDE' : "LEVEL FAILED", metrics.width / 2, metrics.height / 2 - 12);
     context.fillStyle = "#f0f5f9";
     context.font = "500 15px system-ui, sans-serif";
     context.fillText("Press Shift+R or Restart to try again.", metrics.width / 2, metrics.height / 2 + 18);
@@ -708,25 +790,32 @@ export function createSceneRenderer(runtime) {
   function draw() {
     const { state, layers, editingFurniture, editorUI, furniture, fixedFixtures, solids } = runtime;
     const metrics = canvasMetrics();
-    const view = viewFor(metrics);
     context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
+    const chapter = state.legoChapter;
+    if (!editingFurniture && state.status === 'playing' && chapter?.phase === 'eat') {
+      drawStiltonFlight(context, { ...metrics, flight: chapter.flight, controller: runtime.controllerActive });
+      return;
+    }
+    const view = viewFor(metrics);
     context.clearRect(0, 0, metrics.width, metrics.height);
     context.fillStyle = "#2a333b";
     context.fillRect(0, 0, metrics.width, metrics.height);
     withWorldTransform(metrics, view);
     for (const zone of layers.architecture.floorZones) drawFloor(zone);
     for (const transition of layers.architecture.floorTransitions) drawFloor(transition);
+    floorSurfaces?.drawLibraryTrim();
     drawWalls();
     drawWindowsAndDoors();
     if (editingFurniture) {
       const draftItems = new Map(placementStore.items().map(item => [item.id, item]));
       drawStaticEntities(layers.furniture.map(item => draftItems.get(item.id) ?? item),
         layers.fixedFixtures.map(item => draftItems.get(item.id) ?? item));
-      drawLabels(view, draftItems);
+      drawDogBedLabel(view, draftItems);
       editorUI?.draw(context);
       return;
     }
     drawStaticEntities();
+    drawKitchenSpill(context, state.cottageCheese);
     if (state.legoChapter) drawStiltonHamper(context, { ...state.legoChapter.hamper,
       discovered: state.legoChapter.discovered,
       active: ['find', 'retry'].includes(state.legoChapter.phase), time: state.animationTime });
@@ -736,23 +825,32 @@ export function createSceneRenderer(runtime) {
         ? broichanAnchors(state.player, runtime.playerVisualPose?.(), state.animationTime).mouth : null;
       drawStiltonSpill(context, { x: spill.x, y: spill.y,
         retchProgress: 1 - spill.retchRemaining / LEGO_STILTON_CONFIG.retchSeconds,
-        progress: 1 - spill.lickRemaining / LEGO_STILTON_CONFIG.lickSeconds, mouth });
+        progress: 1 - spill.lickRemaining / LEGO_STILTON_CONFIG.lickSeconds, mouth, controller: runtime.controllerActive });
     }
     if (state.furnitureRestoration) drawLivingRoomFurniture(context, { set: state.furnitureRestoration, time: state.animationTime });
     drawConcealmentZones();
     drawRestrictedWing();
     drawJamesSight();
-    drawLabels(view);
-    drawStiltonScent(context, { route: runtime.visibleStiltonScent?.() ?? [], time: state.animationTime, from: state.player });
+    drawDogBedLabel(view);
+    const scent = runtime.visibleStiltonScent?.() ?? [];
+    drawStiltonScent(context, { route: scent, time: state.animationTime, from: state.player });
     for (const destination of runtime.activeStorageDestinations?.() ?? layers.storageDestinations) drawStorageDestination(destination);
     for (const item of state.looseItems) drawLooseItem(item);
     if (state.girls) drawGirlsEncounter(context, { encounter: state.girls, time: state.animationTime,
       solids, furnitureItems: [...furniture, ...fixedFixtures], circularFog: true });
+    const dinner = state.cottageCheese?.delivery;
+    const potInUse = state.cottageCheese?.phase === 'delivering';
     if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
+      carryingPot: potInUse && dinner.phase !== 'fetch',
+      trip: kitchenTripAmount(dinner),
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
     if (state.cats) drawCats(context, { system: state.cats, time: state.animationTime,
       furnitureItems: [...furniture, ...fixedFixtures] });
     if (state.lorna) drawLornaHousehold(context, { lorna: state.lorna, time: state.animationTime });
+    if (potInUse) {
+      const pot = dinnerPotPosition(dinner, state.james);
+      drawCheesePot(context, pot.x, pot.y);
+    }
     if (state.family) drawFamily(context, { family: state.family, time: state.animationTime, items: state.looseItems,
       controller: runtime.controllerActive,
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
@@ -765,18 +863,15 @@ export function createSceneRenderer(runtime) {
     drawSniffPulse();
     drawCuddleCountdown(context, { encounter: state.girls, player: state.player, scale: view.scale });
     drawOverlay(metrics);
-    const chapter = state.legoChapter;
     if (state.status !== 'playing' || !chapter) return;
     if (chapter.phase === 'hamper') {
       drawStiltonHamperChoice(context, { ...metrics, choice: chapter.hamperChoice, time: state.animationTime, controller: runtime.controllerActive });
-    } else if (chapter.phase === 'eat') {
-      drawStiltonFlight(context, { ...metrics, progress: chapter.progress, time: state.animationTime, flight: chapter.flight, controller: runtime.controllerActive });
     } else if (['return', 'retry', 'departing'].includes(chapter.phase)) {
       drawStiltonMeter(context, { ...metrics, phase: chapter.phase, progress: chapter.progress,
         time: state.animationTime,
         remaining: chapter.phase === 'return' ? chapter.returnRemaining : null,
         message: chapter.phase === 'retry'
-          ? 'C at the hamper · try again' : chapter.waiting ? 'Waiting and wagging…' : 'Back to the girls!',
+          ? 'C at the hamper · try again' : chapter.waiting ? 'Panting and wagging…' : 'Back to the girls!',
         controls: chapter.fartUnlocked ? 'F unlocked · T + WASD to sweep' : 'The first fart is automatic · F locked' });
       if (chapter.phase === 'return') drawStiltonFinalCountdown(context, { ...metrics, remaining: chapter.returnRemaining });
     }
@@ -785,7 +880,7 @@ export function createSceneRenderer(runtime) {
   return {
     withWorldTransform, fillRectShape, drawFloor, drawWalls,
     drawWindowsAndDoors, fixtureColor, furnitureColor, drawFixtureDetail,
-    drawStaticEntities, drawConcealmentZones, drawLabels, drawRestrictedWing, drawJamesSight,
+    drawStaticEntities, drawConcealmentZones, drawRestrictedWing, drawJamesSight,
     drawStorageDestination, drawItemToken, drawCarriedItemIcon, drawLooseItem,
     drawSniffPulse, drawStunStars, drawBroichan, drawOverlay,
     draw,

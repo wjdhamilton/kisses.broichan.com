@@ -9,16 +9,13 @@ export const planPoint = (x, y) => ({ x: 80 + (x - 164) * SOURCE_TO_WORLD, y: 80
 export const planRect = (x, y, width, height) => ({ ...planPoint(x, y), width: width * SOURCE_TO_WORLD, height: height * SOURCE_TO_WORLD });
 const r = planRect;
 const p = planPoint;
-// Master corrected the trace: use one wall thickness throughout the greybox.
-// Retain the existing thin corridor partition width; this is not a new claim
-// that the thick dimension-line bands on the PDF are physical wall build-ups.
+// Use the thin corridor partition width unless a wall has a measured width.
 export const WALL_THICKNESS_SOURCE = 7;
 export const WALL_THICKNESS = WALL_THICKNESS_SOURCE * SOURCE_TO_WORLD;
 const wallFloorFills = [];
 const doorFloorFills = [];
 const floor = (id, label, material, x, y, w, h) => ({ id, label, material, rect: r(x,y,w,h) });
-const wall = (id, x,y,w,h,axis=w>=h?'x':'y') => {
-  const t=WALL_THICKNESS_SOURCE;
+const wall = (id, x,y,w,h,axis=w>=h?'x':'y',t=WALL_THICKNESS_SOURCE) => {
   // Fill the space released by thinning internal walls with the adjacent
   // room's floor finish. Room and furniture coordinates do not get rescaled.
   if(axis==='x'&&h>t)wallFloorFills.push({id:id+'-floor-infill',rect:r(x,y+t,w,h-t)});
@@ -39,13 +36,25 @@ const passage = (id, x,y,w,h) => ({ id, label:id.replaceAll('-', ' '), rect:r(x,
 const livingEastWindowX = 518;
 const livingEastWindowWidth = 217 * SOURCE_PIXELS_PER_METRE / 100;
 const livingWestWindowEnd = livingEastWindowX - 67.7 * SOURCE_PIXELS_PER_METRE / 100;
+// Photo 04 shows the dining alcove framed by returns about as deep as F39.
+const livingDiningX = 615;
+const diningReturnX = livingDiningX + WALL_THICKNESS_SOURCE;
+const diningReturnProjection = 48 * SOURCE_PIXELS_PER_METRE / 100;
+const livingDiningPassageDepth = WALL_THICKNESS_SOURCE + diningReturnProjection;
+// Retain the kitchen face of the divider so the fitted worktops still meet it.
+const kitchenDividerEastX = 787;
+const kitchenDividerWidth = 16 * SOURCE_PIXELS_PER_METRE / 100;
+const kitchenDividerWestX = kitchenDividerEastX - kitchenDividerWidth;
+const kitchenReturnProjection = 60 * SOURCE_PIXELS_PER_METRE / 100;
+// The return spans the existing gap from the partition head to the island.
+const kitchenReturnDepth = 12 * SOURCE_PIXELS_PER_METRE / 100;
 
 export const HOUSE_ARCHITECTURE = {
   floorZones: [
     floor('master-bedroom','MASTER BEDROOM','carpet',164,84,224,209),
     floor('master-store','MASTER STORE','carpet',224,299,42,60),
     floor('master-ensuite','MASTER EN-SUITE','bathroom-tile',272,299,116,60),
-    floor('master-shower','MASTER SHOWER','bathroom-tile',310,359,78,50),
+    floor('master-bath-bay','MASTER BATH BAY','bathroom-tile',310,359,78,50),
     floor('bedroom-corridor','BEDROOM CORRIDOR','oak',164,293,54,648),
     floor('elizabeth-bedroom',"ELIZABETH'S BEDROOM",'carpet',225,443,163,123),
     floor('elizabeth-ensuite',"ELIZABETH'S EN-SUITE",'bathroom-tile',225,369,79,68),
@@ -70,8 +79,7 @@ export const HOUSE_ARCHITECTURE = {
     wall('master-store-ensuite',266,299,6,60),
     wall('master-fixture-south',218,359,92,10),
     wall('elizabeth-ensuite-east',304,369,6,74),
-    // Master confirmed the unlabelled bay is the master bathroom shower.
-    wall('master-shower-south',310,409,78,7),
+    wall('master-bath-south',310,409,78,7),
     wall('elizabeth-corridor-north',218,369,7,89.6),
     wall('elizabeth-corridor-south',218,497.6,7,82.4),
     wall('elizabeth-ensuite-south',266,437,44,6),
@@ -104,9 +112,12 @@ export const HOUSE_ARCHITECTURE = {
     wall('main-north',395,940,802,7),
     wall('main-south-west',410,1173,534,7),
     // Plan-labelled clear passages: 120 cm north and 87 cm south.
-    wall('living-dining-divider',615,1001,11,132.85),
+    wall('living-dining-divider',livingDiningX,1001,11,132.85),
+    wall('living-dining-north-return',diningReturnX,1001,diningReturnProjection,WALL_THICKNESS_SOURCE),
+    wall('living-dining-south-return',diningReturnX,1133.85-WALL_THICKNESS_SOURCE,diningReturnProjection,WALL_THICKNESS_SOURCE),
     // Counter outlines on the architectural drawing are furniture, not thick walls.
-    wall('dining-kitchen-divider',780,1001,8,172),
+    wall('dining-kitchen-divider',kitchenDividerWestX,1001,788-kitchenDividerWestX,172,'y',kitchenDividerWidth),
+    wall('dining-kitchen-north-return',kitchenDividerEastX,1001,kitchenReturnProjection,kitchenReturnDepth,'x',kitchenReturnDepth),
     // The west bathroom wall continues north beyond the bathroom doorway,
     // to the same 120 cm corridor clearance as the other kitchen partition.
     wall('kitchen-service-divider',979,1001,7,143),
@@ -120,7 +131,7 @@ export const HOUSE_ARCHITECTURE = {
   ],
   doors: [
     door('master-corridor-door','Master / corridor',164,293,39,6,164,293,'north'),
-    door('master-store-door','Master store',218,321,6,36,218,357,'west'),
+    { ...door('master-store-door','Master store',218,321,6,36,218,357,'west'), closed:true },
     door('master-ensuite-door','Master en-suite',315,293,37,6,315,293,'north'),
     // Master corrected the plan: use v66 door offsets within the corrected rooms.
     // Elizabeth: 26 old world units below her north wall; Lucy: 22 units.
@@ -165,12 +176,11 @@ export const HOUSE_ARCHITECTURE = {
   ],
   columns: [],
   passages: [
-    passage('master-shower-access',310,350,78,28),
     passage('reading-living-north-passage',357.635,947,13.365,51.3),
     passage('reading-living-south-passage',357.635,1090.5,13.365,63.9),
-    passage('living-dining-north-gap',615,947,11,54),
-    passage('living-dining-south-lane',615,1133.85,11,39.15),
-    passage('dining-kitchen-north-gap',780,947,8,54),
+    passage('living-dining-north-gap',livingDiningX,947,livingDiningPassageDepth,54),
+    passage('living-dining-south-lane',livingDiningX,1133.85,livingDiningPassageDepth,39.15),
+    passage('dining-kitchen-north-gap',kitchenDividerWestX,947,kitchenDividerWidth+kitchenReturnProjection,54),
     passage('kitchen-service-north-gap',979,947,7,54),
   ],
 };
@@ -224,15 +234,18 @@ HOUSE_ARCHITECTURE.floorTransitions = [
   {id:'elizabeth-cupboard-floor',material:'carpet',rect:r(310,416,78,28)},
   {id:'julia-cupboard-floor',material:'carpet',rect:r(309.3,703,78.7,27)},
   {id:'lucy-cupboard-floor',material:'carpet',rect:r(225,787,77.3,27)},
-  ...HOUSE_ARCHITECTURE.passages.map(a=>({id:a.id+'-floor',material:a.id==='master-shower-access'?'bathroom-tile':'brick',rect:a.rect})),
+  ...HOUSE_ARCHITECTURE.passages.map(a=>({id:a.id+'-floor',material:'brick',rect:a.rect})),
   ...HOUSE_ARCHITECTURE.doors.filter(a=>!a.exterior).map(a=>({id:a.id.replace(/-door$/,'-threshold'),material:a.id.includes('bathroom')||a.id.includes('utility')?'slate':a.id==='corridor-reading-door'?'oak':'carpet',rect:a.portal})),
 ];
 
 const fixture = (id,label,kind,x,y,w,h) => ({id,label,kind,rect:r(x,y,w,h),collides:true});
 export const SANITARY_FIXTURES = [
-  fixture('master-ensuite-shower','Master shower','shower',311,369,76,39),
+  // The west-wall orientation also keeps the original-layout option clear of the bath.
+  { ...fixture('master-ensuite-shower','Master shower','shower',263,310,59,39), rotationDegrees:90 },
   fixture('master-ensuite-toilet','Master toilet','toilet',352,305,33,16),
   fixture('master-ensuite-basin','Master basin','sink',364,334,20,23),
+  // MES-2 and MES-4 show the built-in bath spanning the south end of the bay.
+  fixture('master-ensuite-bath','Master bath','bath',310,376,78,33),
   fixture('elizabeth-ensuite-toilet','Elizabeth toilet','toilet',228,377,36,24),
   fixture('elizabeth-ensuite-basin','Elizabeth basin','sink',273,377,29,18),
   fixture('elizabeth-ensuite-shower','Elizabeth shower','shower',272,402,30,34),

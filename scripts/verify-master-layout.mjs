@@ -23,8 +23,13 @@ assert.ok(westGap>0&&eastGap>0,'Both bedside tables must clear the bed.');
 assert.ok(Math.abs(westGap-eastGap)<1e-8,'Bedside tables must flank the centred bed with equal gaps.');
 assert.equal(room('bedroom-corridor').width/UNITS_PER_CM,120);
 assert.ok(Math.abs(room('reading-room').width/UNITS_PER_CM-430.3)<1e-8);
-assert.deepEqual(room('master-shower'),planRect(310,359,78,50),'The bay is the master shower, as clarified by James.');
-assert.ok(a.passages.some(p=>p.id==='master-shower-access'));
+const bathBay=room('master-bath-bay');
+assert.deepEqual(bathBay,planRect(310,359,78,50),'Keep the footprint of the marked bath bay.');
+const masterBath=d.layers.fixedFixtures.find(f=>f.id==='master-ensuite-bath');
+assert.equal(masterBath.kind,'bath');
+assert.equal(masterBath.collides,true);
+assert.deepEqual(masterBath.rect,planRect(310,376,78,33),'Keep the built-in bath across the south end of the bay.');
+assert.ok(masterBath.rect.y-bathBay.y>2*d.layers.collisionGeometry.playerRadius,'The tiled approach stays clear in front of the bath.');
 assert.ok(room('julia-ensuite').x<room('lucy-ensuite').x&&room('julia-ensuite').y<room('lucy-ensuite').y);
 // James confirmed the previous greybox bedroom-door positions, overriding the PDF.
 for(const [who,northOffset] of [['elizabeth',26],['lucy',22]]) {
@@ -58,7 +63,7 @@ assert.ok(nw.width/UNITS_PER_CM>57&&nw.width/UNITS_PER_CM<61,'North fixed pane i
 // floor and structural collision so a removed drawing cannot leave a ghost wall.
 const contains=(rect,p)=>p.x>rect.x&&p.x<rect.x+rect.width&&p.y>rect.y&&p.y<rect.y+rect.height;
 for(const [girl,x,frontY,backId] of [
- ['elizabeth',349,440,'master-shower-south'],
+ ['elizabeth',349,440,'master-bath-south'],
  ['julia',349,706,'lucy-cupboard-south'],
  ['lucy',264,810,'julia-ensuite-south'],
 ]) {
@@ -107,11 +112,12 @@ assert.deepEqual(kitchenService,planRect(979,1001,7,143),'The bathroom west wall
 assert.ok(Math.abs(kitchenService.y-kitchenNorthGap.y-kitchenNorthGap.height)<1e-8,'The wall starts at the end of the 120 cm north passage.');
 assert.deepEqual(d.layers.collisionGeometry.structuralSolids,a.wallSegments.map(w=>w.rect));
 assert.equal(new Set(a.wallSegments.map(w=>w.id)).size,a.wallSegments.length);
-for(const wall of a.wallSegments)assert.ok(Math.abs(wall.rect[wall.axis==='x'?'height':'width']-WALL_THICKNESS)<1e-8,`${wall.id}: all walls use the same thickness.`);
+const wallDepths = { 'dining-kitchen-divider': 16 * UNITS_PER_CM, 'dining-kitchen-north-return': 12 * UNITS_PER_CM };
+for(const wall of a.wallSegments)assert.ok(Math.abs(wall.rect[wall.axis==='x'?'height':'width']-(wallDepths[wall.id]??WALL_THICKNESS))<1e-8,`${wall.id}: wall thickness must match the layout.`);
 for(const door of a.doors)assert.ok(Math.abs(Math.min(door.portal.width,door.portal.height)-WALL_THICKNESS)<1e-8,`${door.id}: door frame matches wall depth.`);
 for(const window of a.windows){
  const r=window.rect;
  assert.ok(a.wallSegments.some(w=>r.x>=w.rect.x-1e-8&&r.y>=w.rect.y-1e-8&&r.x+r.width<=w.rect.x+w.rect.width+1e-8&&r.y+r.height<=w.rect.y+w.rect.height+1e-8),`${window.id}: frame lies within its wall.`);
 }
 
-console.log('Architectural source PASS: original PDF hash, one scale, labelled dimensions, master shower bay, offset en-suites, doors, windows and shared wall collision.');
+console.log('Architectural source PASS: original PDF hash, one scale, labelled dimensions, master bath bay, offset en-suites, doors, windows and shared wall collision.');

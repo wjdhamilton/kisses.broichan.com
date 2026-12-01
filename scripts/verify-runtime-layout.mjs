@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { gameHarness } from './lib/game-harness.mjs';
+import { gameHarness, addInspectionProp } from './lib/game-harness.mjs';
 import { LEVEL_DATA } from '../src/level-data.js';
 import { locomotionPose } from '../src/broichan-locomotion.js';
 
@@ -49,6 +49,7 @@ assert.ok(Math.abs(run('state.player.x')-554)<1e-9, 'fine positioning tap must m
 // beyond floor padding and east endpoint touched the first kitchen stool.
 const kitchenFloor=LEVEL_DATA.layers.architecture.floorZones.find(z=>z.id==='kitchen').rect;
 const lobbyFloor=LEVEL_DATA.layers.architecture.floorZones.find(z=>z.id==='boot-lobby').rect;
+const linenDoor=LEVEL_DATA.layers.architecture.doors.find(d=>d.id==='master-store-door').portal;
 run(`state.player.x=${kitchenFloor.x+20}; state.player.y=${kitchenFloor.y+28}; for(let i=0;i<4;i++) tap("w"); for(let i=0;i<${Math.ceil((lobbyFloor.x-kitchenFloor.x+24)/4)};i++) tap("d")`);
 assert.ok(run('state.player.x')>lobbyFloor.x,`kitchen passage ended at ${run('state.player.x')}, ${run('state.player.y')}; needed > ${lobbyFloor.x}`);
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
@@ -66,10 +67,37 @@ for (const fps of [30, 60, 120]) {
   readingRoom.keyUp('a');
   const x = readingRoom.run('state.player.x');
   assert.ok(x >= edge - 1e-6 && x <= edge + 4, `WASD must stop at the piano stool at ${fps} fps`);
+
+  const bedroom = await gameHarness('?scenario=master-bathroom');
+  const doorEdge = bedroom.run(`(() => {
+    const door = ${JSON.stringify(linenDoor)};
+    const contactX = door.x - state.player.radius;
+    Object.assign(state.player, { x: contactX - 14, y: door.y + door.height / 2,
+      velocity: { x: 0, y: 0 }, facing: { x: 1, y: 0 } });
+    return contactX;
+  })()`);
+  bedroom.key('d');
+  bedroom.advance(1, fps);
+  bedroom.keyUp('d');
+  const atDoor = bedroom.run('state.player.x');
+  assert.ok(atDoor >= doorEdge - 4 && atDoor <= doorEdge + 1e-6, `The linen door stops Broichan at ${fps} fps`);
+
+  const bathEdge = bedroom.run(`(() => {
+    const bath = fixturesById.get('master-ensuite-bath').rect;
+    const contactY = bath.y - state.player.radius;
+    Object.assign(state.player, { x: bath.x + bath.width / 2, y: contactY - 30, velocity: { x: 0, y: 0 } });
+    return contactY;
+  })()`);
+  bedroom.key('s');
+  bedroom.advance(1, fps);
+  bedroom.keyUp('s');
+  const atBath = bedroom.run('state.player.y');
+  assert.ok(atBath >= bathEdge - 4 && atBath <= bathEdge + 1e-6, `The bath stops Broichan at ${fps} fps`);
 }
 
 const sofa=LEVEL_DATA.layers.concealmentZones.find(zone=>zone.id==='living-grey-sofa-under');
 run('resetGame(); state.cats=null; finishOpening()');
+addInspectionProp(run, 'loose-shoe');
 run(`Object.assign(state.player,${JSON.stringify(sofa.entryPoint)});`);
 const sniffEvent = () => ({key:'c', code:'KeyC', repeat:false, target:{tagName:'BUTTON'},
   defaultPrevented:false, preventDefault(){this.defaultPrevented=true;}});
@@ -96,6 +124,7 @@ assert.equal(run('state.player.carryingId'),null);
 assert.equal(run('state.looseItems.find(item=>item.id==="loose-shoe").state'),'loose');
 
 run('resetGame(); state.cats=null; finishOpening()');
+addInspectionProp(run, 'loose-shoe');
 run(`Object.assign(state.player,${JSON.stringify(sofa.entryPoint)}); useDogAction(); useDogAction(); tap("w"); for(let i=0;i<12;i++) tap("s");`);
 assert.equal(run('state.player.crawlSpaceId'),null,'sofa original-side exit fails');
 assert.ok(run('canStandAt(state.player.x,state.player.y,state.player.radius)'));
@@ -151,12 +180,12 @@ console.log('Walking sniff PASS: stationary and moving sniffs, tap preservation,
 run('resetGame(); state.cats=null; finishOpening(); controlsPanel.hidden=true;');
 assert.equal(run('tuning.lornaEnabled'),false);
 const watcherBefore = run('JSON.stringify(state.watcherStates)');
-const timeBefore = run('state.timeLeft');
+const timeBefore = run('state.family.visitorElapsed');
 run('update(1)');
-assert.equal(run('state.timeLeft'),timeBefore,'Lorna-off practice clock advances');
+assert.equal(run('state.family.visitorElapsed'),timeBefore,'The guest countdown must stay paused in practice.');
 assert.equal(run('JSON.stringify(state.watcherStates)'),watcherBefore,'disabled patrol moves');
 run('setLornaEnabled(true); update(1)');
-assert.ok(run('state.timeLeft') < timeBefore,'enabled tolerance clock does not resume');
+assert.ok(run('state.family.visitorElapsed') > timeBefore,'The enabled guest countdown must run.');
 assert.equal(run('state.lorna.mode'), 'cooking', 'Ordinary Lorna must remain occupied with her visible household task.');
 assert.equal(run('JSON.stringify(state.watcherStates)'),watcherBefore,'Cooking Lorna must not also patrol the bedroom corridor.');
 // The focused restricted-wing setups still use the original patrol system.
@@ -165,9 +194,9 @@ assert.notEqual(run('JSON.stringify(state.watcherStates)'),watcherBefore,'The le
 run('state.debugTimerFrozen=true; setControlsOpen(true); toggleDebugTimer()');
 assert.equal(run('state.debugTimerFrozen'),false,'debug timer resume button must unfreeze the clock');
 assert.equal(run('controlsPanel.hidden'),true,'debug timer resume button must return to play');
-const resumedTime = run('state.timeLeft');
+const resumedTime = run('state.family.visitorElapsed');
 run('update(1)');
-assert.ok(run('state.timeLeft') < resumedTime,'resumed debug timer must advance immediately');
+assert.ok(run('state.family.visitorElapsed') > resumedTime,'resumed debug timer must advance immediately');
 run('state.player.forcedReturn={}; state.player.carryingId="loose-shoe"; setLornaEnabled(false)');
 assert.equal(run('state.player.forcedReturn'),null);
 assert.equal(run('state.player.carryingId'),'loose-shoe');
@@ -176,7 +205,7 @@ element('#wood-friction').listeners.input();
 run('resetGame(); state.cats=null; finishOpening(); controlsPanel.hidden=true; state.player.x=145; state.player.y=1360; state.player.velocity={x:0,y:355}; state.player.wasSprinting=true; updatePlayer(0.1)');
 assert.ok(Math.abs(run('state.player.velocity.y')-283)<1e-9,'slider value does not reach actual wood movement');
 assert.equal(run('tuning.woodFriction'),3,'restart loses slider setting');
-assert.deepEqual(JSON.parse(savedSettings.get('kisses-movement-tuning-v3')),{woodFriction:3,lornaEnabled:false,jamesToleranceSeconds:30,soundMuted:false});
+assert.deepEqual(JSON.parse(savedSettings.get('kisses-movement-tuning-v3')),{woodFriction:3,lornaEnabled:false,soundMuted:false});
 console.log('Practice controls PASS: live friction reaches movement, settings saved and retained on restart, Lorna patrol and clock toggle, debug resume returns to play, forced return cancelled without losing carried item.');
 run('setControlsOpen(true)');
 const switchSpace={...sniffEvent(),key:' ',code:'Space'};

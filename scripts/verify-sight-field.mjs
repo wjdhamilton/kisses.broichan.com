@@ -63,4 +63,19 @@ assert.ok(operations.some(([key]) => key === 'clip'), 'Limit the overlay to the 
 assert.ok(operations.some(([key]) => key === 'fill'), 'Practice must retain the sight display.');
 assert.ok(operations.filter(([key]) => key === 'lineTo').length > 50, 'Render the occluded polygon, not an unrestricted wedge.');
 assert.equal(game.run('state.lorna.mode'), 'cooking');
+function renderedField(change = '') {
+  operations.length = 0;
+  game.run(change + '\ndrawJamesSight()');
+  return operations.filter(([name]) => name === 'lineTo').map(([, x, y]) => ({ x, y }));
+}
+const first = renderedField(`Object.assign(state.james,{x:0,y:0,facing:{x:1,y:0}});
+  solids=[{ type:'rect', x:80, y:-1000, width:1, height:2000 }];`);
+assert.deepEqual(renderedField(), first, 'A stationary watcher paints the same clipped field each frame.');
+close(Math.max(...first.map(p => p.x)), 80);
+const movedWall = renderedField('solids[0].x=100; runtimeWorld.syncSolids(solids).rebuild(solids);');
+close(Math.max(...movedWall.map(p => p.x)), 100);
+const turned = renderedField('state.james.facing={x:-1,y:0};');
+assert.ok(turned.every(point => point.x < 0), 'Turning in place refreshes the field.');
+const movedWatcher = renderedField('state.james.x=12;');
+for (let i = 0; i < turned.length; i++) close(movedWatcher[i].x, turned[i].x + 12);
 console.log(`Sight field PASS: ${probes} display/detection comparisons, thin/rotated walls, doorway gaps, circles, live geometry, actual facing, restricted clipping and pressure-free rendering.`);

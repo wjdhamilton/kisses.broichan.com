@@ -113,6 +113,21 @@ for (const fps of [30, 60, 120]) {
   assert.equal(a.task, 'original-job'); assert.equal(b.task, 'original-job');
 }
 
+// The two walkers meet off-centre in a long narrow aisle. The open bay
+// lies directly down the aisle; backing away on their centre-to-centre
+// bearing instead runs into one of its side walls.
+{
+  const a = walker('a', -5, -12, { x: -5, y: 180 }, { movable: false });
+  const b = walker('b', 5, 12, { x: 5, y: -180 });
+  const f = fixture([a, b], { floor: (_actor, p) => Math.abs(p.x) <= (p.y >= 100 ? 80 : 5),
+    edges: [-80, -5, 5, 80, 100] });
+  let bay = null;
+  for (let frame = 0; frame < 120 && !bay; frame++) {
+    bay = f.tick(60).active.find(lease => lease.loserId === 'b' && lease.point)?.point;
+  }
+  assert.ok(bay && bay.y >= 100, 'Find the passing bay beyond the straight section of the aisle.');
+}
+
 // The preferred loser has no bay at all. Reverse only after proving the
 // original winner can get out of the way on the one wider side.
 {

@@ -5,7 +5,7 @@ import { chooseStilton, steerStilton } from './lib/stilton-flight.mjs';
 const simulation = `({status:state.status,player:state.player,james:state.james,
   family:state.family,girls:state.girls,cats:state.cats,lorna:state.lorna,
   items:state.looseItems,camera:state.camera,cameraCue:state.cameraCue,legoChapter:state.legoChapter,
-  tolerance:state.tolerance,timeLeft:state.timeLeft,animationTime:state.animationTime})`;
+  animationTime:state.animationTime})`;
 const dismiss = game => game.run('skipStory()');
 function arrangement(game, expected, message) {
   assert.equal(game.run('circusMusic.arrangement'), expected, message);
@@ -19,10 +19,10 @@ for (const fps of [30, 60, 120]) {
   assert.equal(game.run('state.status'), 'opening', 'Ordinary play retains the existing prologue.');
   arrangement(game, 'bass', 'The ordinary prologue starts with the bass arrangement.');
   assert.equal(game.run('storyOverlayPaused()'), false, 'Chapter panels wait for the real prologue handoff.');
-  const openingTolerance = game.run('state.tolerance');
+  const openingTaxiTime = game.run('state.family.visitorElapsed');
   game.until("state.status==='playing'", 30, fps);
   assert.equal(game.run('state.james.opening.complete'), true);
-  assert.equal(game.run('state.tolerance'), openingTolerance, 'The prologue spends no active-play pressure.');
+  assert.equal(game.run('state.family.visitorElapsed'), openingTaxiTime, 'The prologue does not advance the taxi clock.');
   assert.equal(game.run('currentStoryTaskId()'), 'ask-master');
   assert.equal(game.run('storyOverlayPaused()'), true);
   assert.equal(game.run('state.story.active'), null, 'The trigger freezes play before it opens the story panel.');
@@ -93,21 +93,21 @@ for (const fps of [30, 60, 120]) {
   arrangement(game, 'full', 'Later instruction panels retain the full arrangement.');
   assert.equal(game.run('state.householdSequence.phase'), 'library-gathering');
   assert.equal(game.run('state.householdSequence.parentsReady'), false);
+  assert.equal(game.run('state.cameraCue.kind'), 'library');
+  game.run('updateHud()');
+  assert.match(game.element('#mission-hint').textContent, /gather and tip the Lego out/);
+  game.until('state.girls.legoStage === "gathering"', 2, fps);
   game.run('updateHud()');
   assert.match(game.element('#mission-context').textContent, /gathering.*tip the Lego out/,
     'Authored hints must retain the live explanation while Lego is not ready.');
-  dismiss(game);
-  game.run('Object.assign(state.player,activeLevel.qaSpawns.kitchen,{action:null,velocity:{x:0,y:0}})');
   game.until("state.legoChapter.phase==='try'", 120, fps);
-  assert.equal(game.run('state.story.active'), null, 'The real Lego tip triggers the lead-in before the window opens.');
-  game.advance(1, fps);
-  assert.equal(game.run('state.story.active.taskId'), 'lego-try',
-    'The authored major intro is empty, so the real tip opens the try-Lego subtask panels.');
+  assert.equal(game.run('storyPanelsPending()'), false, 'The camera returns before the Lego signpost opens.');
   assert.equal(game.run('state.story.seen.includes("lego:intro")'), true);
-  dismiss(game);
   game.run('syncStoryGuidance()');
   assert.equal(game.run('currentStoryTaskId()'), 'lego-try');
-  assert.equal(game.run('storyOverlayPaused()'), false, 'The camera cue is not a second Lego story transition.');
+  assert.equal(game.run('storyOverlayPaused()'), false, 'The signpost lead-in leaves play live.');
+  game.until("state.story.active?.taskId==='lego-try'", 1, fps);
+  dismiss(game);
   game.run("state.status='playing';state.cameraCue=null;for(const block of state.girls.lego)block.tidy=true;updateMission(0);syncStoryGuidance();");
   assert.equal(game.run('state.householdSequence.parentsReady'), false,
     'Lego flags alone cannot bypass the ordinary Stilton chapter.');
@@ -139,13 +139,13 @@ for (const fps of [30, 60, 120]) {
   assert.equal(retrieval.run('state.cameraCue.kind'), 'retrieval', 'Recruiting Pa starts the Dyson camera tour.');
   assert.equal(retrieval.run('state.family.hoover.mode'), 'off', 'Recruitment still requires Dyson delivery before hoovering.');
   assert.equal(retrieval.run("state.looseItems.find(item=>item.id===state.bedroomStealth.config.item.id).state"), 'loose');
-  retrieval.advance(4, fps); retrieval.run('updateHud()');
+  retrieval.until("state.status==='playing'", 13, fps); retrieval.run('updateHud()');
   assert.equal(retrieval.element('#mission-location-button').hidden, false);
   assert.equal(retrieval.element('#mission-location-button').disabled, false);
   retrieval.element('#mission-location-button').listeners.click();
   assert.equal(retrieval.run('state.cameraCue.kind'), 'retrieval', 'Show Dyson remains separate from progressive Hint.');
   assert.equal(retrieval.run('storyOverlayPaused()'), false, 'Replaying the location must not repeat the introduction story.');
-  retrieval.advance(4, fps);
+  retrieval.until("state.status==='playing'", 8, fps);
   retrieval.element('#mission-hint-button').listeners.click();
   assert.equal(retrieval.run('state.story.hintLevels.dyson'), 1);
   assert.equal(retrieval.run('state.cameraCue'), null, 'Hint must not unexpectedly move the camera.');
@@ -154,16 +154,26 @@ for (const fps of [30, 60, 120]) {
   assert.equal(retrieval.run('currentStoryTaskId()'), 'hoover');
   assert.equal(retrieval.run('state.bedroomStealth.deliveries'), 1);
   assert.equal(retrieval.run('storyPanelsPending()'), false, 'Delivery hands off to Pa without a story popup.');
-  retrieval.run("state.family.hoover.mode='finished';syncStoryGuidance()");
+  retrieval.run("state.family.hoover.mode='finished';state.family.pa.mode='finished'");
+  retrieval.run("for (const item of requiredItems()) Object.assign(item, { state: 'stored', ownerId: null });");
+  retrieval.until("state.cottageCheese.phase==='delivering'", 2, fps);
+  retrieval.run('syncStoryGuidance()');
+  assert.equal(retrieval.run('storyPanelsPending()'), false, 'Master carries in supper before the authored finish introduction.');
+  retrieval.until("state.cottageCheese.delivery.phase==='lift'", 40, fps);
+  retrieval.until("state.cottageCheese.phase==='spilled'", 18, fps);
+  retrieval.until("state.status==='playing' && !state.cameraCue", 6, fps);
+  assert.equal(retrieval.run('storyPanelsPending()'), false, 'The spill reaction finishes before the story panel.');
+  retrieval.until('!state.lorna.kitchenSpeech', 4, fps);
+  retrieval.run("syncStoryGuidance()");
   assert.equal(retrieval.run('currentStoryTaskId()'), 'finish');
   retrieval.advance(1, fps);
   assert.equal(retrieval.run('state.story.active.taskId'), 'finish');
   assert.equal(retrieval.run('state.story.queue.length'), 0, 'Pa’s last pass leads directly to the next chapter.');
   dismiss(retrieval);
-  assert.equal(retrieval.run('checkCompletion()'), false, 'The final story signpost cannot bypass remaining household clutter.');
+  assert.equal(retrieval.run('checkCompletion()'), false, 'The final story signpost cannot bypass spill cleanup.');
   retrieval.run(`for(const item of state.looseItems){item.state='stored';item.ownerId=null;}
     for(const girl of state.girls.girls)girl.roomItemsRemaining=0;
-    state.player.carryingId=null;checkCompletion();syncStoryGuidance();`);
+    state.player.carryingId=null;state.cottageCheese.phase='clean';checkCompletion();syncStoryGuidance();`);
   assert.equal(retrieval.run('state.status'), 'success', 'The existing tidy rule still starts the real Kisses ending.');
   assert.equal(retrieval.run('state.story.active'), null, 'The final completion panel also has a lead-in.');
   retrieval.advance(1, fps);
@@ -174,14 +184,15 @@ for (const fps of [30, 60, 120]) {
   assert.ok(retrieval.run('state.ending.elapsed>0'), 'The existing ending resumes after the final panel.');
 
   const stilton = await gameHarness('?stage=stilton', { storyPanels: true });
+  assert.equal(stilton.run('storyPanelsPending()'), false);
   chooseStilton(stilton);
-  dismiss(stilton);
+  assert.equal(stilton.run('storyOverlayPaused()'), false, 'The next screen after the selection is the flight.');
   steerStilton(stilton, fps, 2);
-  assert.equal(stilton.run('state.legoChapter.phase'), 'eat', 'The last lump still has to reach his stomach.');
+  assert.equal(stilton.run('state.legoChapter.phase'), 'eat', 'The wedge still has to clear the last ring and reach his stomach.');
   assert.equal(stilton.run('state.legoChapter.returnRemaining'), 0);
   steerStilton(stilton, fps);
   assert.equal(stilton.run('state.legoChapter.phase'), 'return');
-  assert.equal(stilton.run('state.story.active'), null, 'Finishing the last bite triggers a lead-in.');
+  assert.equal(stilton.run('state.story.active'), null, 'Finishing the stomach sequence triggers the return lead-in.');
   stilton.advance(1, fps);
   assert.equal(stilton.run('state.story.active.taskId'), 'lego-move');
   stilton.advance(2, fps);
@@ -342,7 +353,7 @@ for (const fps of [30, 60, 120]) {
       if (key === 'createRadialGradient' || key === 'createLinearGradient') return { addColorStop() {} };
     }),
   }) });
-  const hud = backdrop.element('#tolerance-value'); let hudText = hud.textContent;
+  const hud = backdrop.element('#progress-value'); let hudText = hud.textContent;
   Object.defineProperty(hud, 'textContent', { get: () => hudText, set: value => { hudWrites++; hudText = value; } });
   backdrop.run('globalThis.editorRenders=0;storyUI={paused:true,editing:true,render(){editorRenders++}};');
   const before = backdrop.json(simulation); paints = 0;

@@ -43,6 +43,22 @@ assert.equal(qaFirst.run('heldKeys.has("d")'), true);
 assert.equal(qaOther.run('heldKeys.has("d")'), false);
 qaFirst.keyUp('d');
 assert.equal(qaFirst.run('heldKeys.has("d")'), false);
+// Listen after startup: a later capture handler still runs before game input,
+// and neither registration replaces the game's own audio or movement handlers.
+qaFirst.run(`globalThis.keyTrace = [];
+  const originalUnlock = unlockGameAudio;
+  unlockGameAudio = () => { keyTrace.push('audio'); originalUnlock(); };
+  window.addEventListener('keydown', () => keyTrace.push(heldKeys.has('d')), true);
+  window.addEventListener('keydown', () => keyTrace.push(heldKeys.has('d')));`);
+qaFirst.key('d');
+assert.deepEqual(qaFirst.json('keyTrace'), ['audio', false, true]);
+qaFirst.keyUp('d');
+const soundToggle = qaFirst.element('#sound-toggle');
+let observedMute;
+soundToggle.addEventListener('click', () => { observedMute = qaFirst.run('choir.muted'); });
+const previousMute = qaFirst.run('choir.muted');
+soundToggle.listeners.click();
+assert.equal(observedMute, !previousMute, 'Adding a button observer preserves the original click handler.');
 const scripted = [0.1, 0.8];
 const james = await gameHarness('?scenario=james', { random: () => scripted.shift() ?? 0.9 });
 assert.equal(james.run('Math.random()'), 0.1);

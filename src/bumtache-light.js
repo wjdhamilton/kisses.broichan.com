@@ -1,3 +1,5 @@
+import { isSightBlocked } from './visibility.js?v=1';
+
 export const BUMTACHE_LIGHT = Object.freeze({
   length: 120,
   startHalfWidth: 3,
@@ -33,4 +35,13 @@ export function bumtacheLightHitsCircle(origin, direction, target, radius = 0) {
   ];
   return corners.some((corner, index) =>
     segmentDistance(local, corner, corners[(index + 1) % corners.length]) <= radius);
+}
+
+export function bumtacheLightReachesActor(actor, head, { origin, direction, solids = [], seatId }) {
+  // Floor-level collision includes the full footprint of a piece the actor is
+  // sitting on. Other furniture and walls still block the flash.
+  const blockers = seatId ? solids.filter(solid => solid.id !== seatId) : solids;
+  const reaches = (point, radius) => bumtacheLightHitsCircle(origin, direction, point, radius)
+    && !isSightBlocked(origin, point, blockers);
+  return reaches(actor, 12) || reaches(head, 8);
 }

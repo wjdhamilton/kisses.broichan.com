@@ -6,16 +6,17 @@ import { furnitureLocalPoint } from './furniture-placements.js?v=115-character-f
 // the accepted architecture. The inspection route runs the ordinary actors.
 export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
   const qa = kind === 'grandma-pa' || kind === 'qa';
-  const missionArrival = kind === 'ordinary' || kind === 'normal';
+  const ordinary = kind === 'ordinary' || kind === 'normal';
+  const missionArrival = ordinary || kind === 'stealth';
+  const taxiArrivalSeconds = qa ? 85 : ordinary ? 10 * 60 : 180;
   const rug = appliedLevel.layers.furniture.find(item => item.id === 'living-rug');
   if (!rug) throw new Error('Grandma and Grandmaster Pa need the applied living-room rug.');
   const onRug = (u, v) => furnitureLocalPoint(rug, { u, v });
   return {
     id: qa ? 'grandma-pa' : 'ordinary',
-    fullLoadSeconds: qa ? 150 : 180,
-    endsOnGuestArrival: true,
+    endsOnGuestEntry: true,
     label: qa ? 'Grandma and Grandmaster Pa inspection' : 'Family visiting',
-    instruction: 'Call Grandmaster Pa with B in the east lobby. He clears the rug and hoovers. Bark on cue and dodge, or carry on tidying. Grandma goes to Mistress in the kitchen: call her there with B before the taxi arrives to delay the guests briefly. Tidy before Granny and Grandpa enter.',
+    instruction: 'Call Grandmaster Pa with B in the east lobby. He clears the rug and hoovers. When the airport taxi arrives, Granny and Grandpa wait at the door. Face Grandma and press B to send her to chat while you tidy.',
     rug: { ...rug.rect, rotationDegrees: rug.rotationDegrees ?? 0 },
     pa: {
       id: 'pa', label: 'Grandmaster Pa', relation: "Mistress’s father", arrivalSeconds: qa || missionArrival ? 0 : 40,
@@ -35,25 +36,28 @@ export function familyScenario(kind = 'ordinary', appliedLevel = LEVEL_DATA) {
       kitchenPoint: p(850, 1100),
     },
     granny: {
-      id: 'granny', label: 'Granny', relation: "Master’s mother", arrivalSeconds: qa ? 85 : 180,
+      id: 'granny', label: 'Granny', relation: "Master’s mother", arrivalSeconds: taxiArrivalSeconds,
       spawn: p(1174, 969), spawnFallbacks: [p(1155, 967), p(1138, 967)],
       waitPoint: p(1142, 970.8), facing: { x: 1, y: 0 },
     },
     grandpa: {
-      id: 'grandpa', label: 'Grandpa', relation: "Master’s father", arrivalSeconds: qa ? 85.8 : 180.8,
+      id: 'grandpa', label: 'Grandpa', relation: "Master’s father", arrivalSeconds: taxiArrivalSeconds + 0.8,
       spawn: p(1174, 996), spawnFallbacks: [p(1156, 995), p(1141, 995)],
       waitPoint: p(1157, 990), facing: { x: 0, y: -1 },
     },
     paSpeed: 140,
     visitorSpeed: 70,
+    grandmaRunSpeed: 235,
+    entrySeconds: 30,
+    entryWalkSeconds: 1.2,
     reprieveSeconds: 15,
     chatRange: 95,
     hooverWarningSeconds: 3,
     hooverSpeed: 43,
-    hooverPlayerStart: onRug(0.27, 0.72),
+    hooverPlayerStart: onRug(0.396, 0.38),
     // Four physical passes through the exposed rug; all points follow an
-    // applied translation, resize or rotation. Blocked points are approached
-    // from alternatives without moving furniture or crossing other actors.
+    // applied translation, resize or rotation. Pa clears the loose furniture
+    // before the warning, then steers around other actors during the passes.
     hooverPath: [onRug(0.20, 0.40), onRug(0.67, 0.40), onRug(0.67, 0.61),
       onRug(0.20, 0.61), onRug(0.20, 0.80), onRug(0.67, 0.80)],
     itemPlacements: [onRug(0.29, 0.53), onRug(0.57, 0.73)],
@@ -77,7 +81,7 @@ export function prepareFamilyItems(items, config) {
 export function createFamilyScenarioItems(config = familyScenario('grandma-pa')) {
   return [
     { id: 'family-paperback', label: 'Paperback', type: 'book', color: '#60b7d7' },
-    { id: 'family-atlas', label: 'Atlas', type: 'book', color: '#e7ad68' },
+    { id: 'family-atlas', label: 'Atlas', type: 'book', appearance: { cover: 'atlas' }, color: '#e7ad68' },
   ].map((item, index) => ({
     ...item, radius: 11, required: true, state: 'loose', ownerId: null,
     correctStorageId: 'library-bookcase-storage', position: { ...config.itemPlacements[index] },
@@ -86,10 +90,10 @@ export function createFamilyScenarioItems(config = familyScenario('grandma-pa'))
 
 export function createHouseholdClutter(config = familyScenario()) {
   return [
-    { id: 'house-atlas', label: 'Dog-eared atlas', type: 'book', color: '#d99051', correctStorageId: 'library-bookcase-storage' },
-    { id: 'house-storybook', label: 'Storybook', type: 'book', color: '#84b5d7', correctStorageId: 'library-bookcase-storage' },
-    { id: 'house-teacup', label: 'Teacup', type: 'mug', color: '#eed382', correctStorageId: 'kitchen-island-storage' },
-    { id: 'house-slipper', label: 'Slipper', type: 'shoe', color: '#bba877', correctStorageId: 'boot-lobby-shoe-shelf-storage' },
+    { id: 'house-atlas', label: 'Dog-eared atlas', type: 'book', appearance: { cover: 'atlas' }, color: '#d99051', correctStorageId: 'library-bookcase-storage' },
+    { id: 'house-storybook', label: 'Storybook', type: 'book', appearance: { shape: 'storybook' }, color: '#84b5d7', correctStorageId: 'library-bookcase-storage' },
+    { id: 'house-teacup', label: 'Teacup', type: 'mug', appearance: { shape: 'teacup' }, color: '#eed382', correctStorageId: 'kitchen-island-storage' },
+    { id: 'house-slipper', label: 'Oxford brogue', type: 'shoe', appearance: { shape: 'oxford' }, color: '#944846', correctStorageId: 'boot-lobby-shoe-shelf-storage' },
   ].map((item, index) => ({
     ...item, radius: 11, required: true, state: 'loose', ownerId: null,
     position: { ...config.clutterPlacements[index] },

@@ -1,4 +1,4 @@
-import { STILTON_FOODS } from './stilton-challenge.js?v=1-pipe-flight';
+import { STILTON_FOODS } from './stilton-challenge.js?v=4-hamper';
 
 function box(context, x, y, width, height, radius, fill, outline) {
   context.beginPath();
@@ -13,23 +13,6 @@ function ellipse(context, x, y, rx, ry, fill) {
   context.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
   context.fillStyle = fill;
   context.fill();
-}
-
-function wicker(context, x, y, width, height, fill) {
-  context.save();
-  box(context, x, y, width, height, 10, fill, '#e4ad69');
-  context.clip();
-  context.strokeStyle = 'rgba(238,190,123,0.22)';
-  context.lineWidth = 1.5;
-  context.beginPath();
-  for (let offset = -height; offset < width + height; offset += 12) {
-    context.moveTo(x + offset, y);
-    context.lineTo(x + offset + height, y + height);
-    context.moveTo(x + offset, y);
-    context.lineTo(x + offset - height, y + height);
-  }
-  context.stroke();
-  context.restore();
 }
 
 function drawFood(context, id, x, y, size) {
@@ -90,86 +73,79 @@ function drawFood(context, id, x, y, size) {
   context.restore();
 }
 
-function drawScent(context, x, y, time, pungent) {
-  context.lineWidth = 1.5;
-  context.strokeStyle = pungent ? '#c0dba0' : '#e9d3af';
-  for (let index = 0; index < 3; index++) {
-    const drift = (time * 12 + index * 8) % 20;
-    const left = x + index * 8 - 8;
-    context.globalAlpha = 0.75 * (1 - drift / 20);
-    context.beginPath();
-    context.moveTo(left, y - drift);
-    context.quadraticCurveTo(left + 7, y - 5 - drift, left, y - 11 - drift);
-    context.stroke();
+// Food positions in the overhead photograph, in the same order as the controls.
+const spots = [[0.296, 0.31], [0.695, 0.28], [0.269, 0.69], [0.69, 0.69]];
+let photograph;
+
+function hamperPhoto() {
+  if (!photograph && typeof Image !== 'undefined') {
+    photograph = new Image();
+    photograph.src = new URL('../assets/stilton-hamper.webp', import.meta.url).href;
   }
-  context.globalAlpha = 1;
+  return photograph?.naturalWidth ? photograph : null;
 }
 
-export function drawStiltonHamperChoice(context, { width, height, choice, time = 0, controller = false }) {
-  if (!choice || width < 120 || height < 160) return;
-
-  const panelWidth = Math.min(620, width - 24);
-  const panelHeight = Math.min(478, height - 24);
-  const x = (width - panelWidth) / 2;
-  const y = Math.min(58, (height - panelHeight) / 2);
-  const scale = panelHeight / 478;
-  const innerWidth = panelWidth - 36;
-  const trayWidth = innerWidth - 18;
-  const cellWidth = (trayWidth - 9) / 2;
-  const selected = STILTON_FOODS[choice.selected];
-  const sniffed = choice.sniffed.includes(choice.selected);
-
-  context.save();
-  context.fillStyle = 'rgba(11,18,24,0.68)';
-  context.fillRect(0, 0, width, height);
-  context.translate(x, y);
-  context.scale(1, scale);
-  context.lineWidth = 1.5;
-  box(context, 0, 0, panelWidth, 478, 14, '#18242c', '#a7855f');
-  context.textBaseline = 'alphabetic';
-  context.textAlign = 'left';
-  context.fillStyle = '#fae2b6';
-  context.font = '800 22px system-ui, sans-serif';
-  context.fillText('Grandpa’s Christmas hamper', 18, 34, innerWidth);
-
-  // Show the lid tipped back behind the four compartments.
-  wicker(context, 24, 53, innerWidth - 12, 67, '#74543f');
-  box(context, 35, 62, innerWidth - 34, 46, 7, '#a17957', '#6d4f3f');
-  context.fillStyle = '#8c5552';
-  context.fillRect(panelWidth / 2 - 8, 63, 16, 55);
-  wicker(context, 18, 111, innerWidth, 252, '#927055');
-  box(context, 26, 119, innerWidth - 16, 235, 8, '#4f4038', '#604337');
-
-  for (const [index, item] of STILTON_FOODS.entries()) {
-    const cx = 27 + (index % 2) * (cellWidth + 9);
-    const cy = 121 + Math.floor(index / 2) * 116;
-    const active = choice.selected === index;
-    const known = choice.sniffed.includes(index);
-    const cheese = item.id === 'stilton';
-    context.lineWidth = active ? 2.5 : 1.5;
-    box(context, cx, cy, cellWidth, 108, 7,
-      active ? '#635041' : '#554139', active ? '#ffe2ab' : '#896b53');
-    drawFood(context, item.id, cx + cellWidth / 2, cy + 45, Math.min(1.14, (cellWidth - 7) / 86));
-    if (active && known) drawScent(context, cx + cellWidth / 2, cy + 38, time, cheese);
-    context.fillStyle = active ? '#fff0ca' : '#e0c6a5';
-    context.font = '750 14px system-ui, sans-serif';
-    context.textAlign = 'center';
-    context.fillText(known ? item.name : item.label, cx + cellWidth / 2, cy + 94, cellWidth - 10);
+function drawFocus(ctx, x, y, rx, ry) {
+  ctx.beginPath();
+  for (const [dx, dy] of [[-1,-1], [1,-1], [-1,1], [1,1]]) {
+    const ax = x + dx * rx, ay = y + dy * ry;
+    ctx.moveTo(ax - dx * 11, ay);
+    ctx.quadraticCurveTo(ax, ay, ax, ay + dy * 9);
   }
+  ctx.lineWidth = 4; ctx.strokeStyle = '#382b1eaa'; ctx.stroke();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#fff6d8'; ctx.stroke();
+}
 
-  context.textAlign = 'left';
-  context.fillStyle = sniffed && selected?.id === 'stilton' ? '#c8e4a5' : '#f5dfbd';
-  context.font = '700 15px system-ui, sans-serif';
-  context.fillText(choice.note || (sniffed ? selected?.scent : 'Choose something to sniff.'), 18, 397, innerWidth);
-  context.strokeStyle = '#554d47';
-  context.lineWidth = 1;
-  context.beginPath(); context.moveTo(18, 416); context.lineTo(panelWidth - 18, 416); context.stroke();
-  context.fillStyle = '#bcd1d4';
-  context.font = '650 13px system-ui, sans-serif';
-  context.fillText(controller ? 'Left stick / D-pad · Browse' : 'WASD / arrows · Browse', 18, 448, innerWidth * 0.48 - 4);
-  context.fillText(controller ? '□ · Sniff' : 'C · Sniff', 18 + innerWidth * 0.5, 448, innerWidth * 0.25 - 4);
-  context.fillStyle = sniffed && selected?.id === 'stilton' ? '#c8e4a5' : '#bcd1d4';
-  context.textAlign = 'right';
-  context.fillText(controller ? '✕ · Eat' : 'E · Eat', panelWidth - 18, 448, innerWidth * 0.22);
-  context.restore();
+export function drawStiltonHamperChoice(ctx, { width, height, choice, time = 0, controller = false }) {
+  if (!choice || width < 120 || height < 160) return;
+  const w = Math.min(760, width - 20);
+  const header = 43, footer = 90;
+  const photoH = Math.min(w * 2 / 3, height - header - footer - (height > 320 ? 96 : 12));
+  const h = photoH + header + footer;
+  const left = (width - w) / 2, top = (height - h) / 2;
+  const selected = STILTON_FOODS[choice.selected];
+  const known = choice.sniffed.includes(choice.selected);
+  const [fx, fy] = spots[choice.selected];
+  const photo = hamperPhoto();
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(14,19,18,0.52)'; ctx.fillRect(0, 0, width, height);
+  ctx.translate(left, top);
+  box(ctx, 0, 0, w, h, 10, '#202a28', '#978970');
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  ctx.font = 'bold 21px Georgia, serif'; ctx.fillStyle = '#fff2d5';
+  ctx.fillText('Grandpa’s Christmas hamper', 12, 29, w - 111);
+  ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#cccfb7';
+  ctx.fillText(choice.sniffed.length + ' / 4 sniffed', w - 12, 27);
+
+  // Preserve the food proportions in shallow windows by extending the mat
+  // either side of the basket. A sniff leans in towards its selected item.
+  const photoW = Math.min(w, photoH * 1.5), padX = (w - photoW) / 2;
+  const age = choice.sniffAt == null ? Infinity : time - choice.sniffAt;
+  const zoom = age >= 0 && age < 0.72 ? 1 + 0.13 * Math.sin(Math.PI * age / 0.72) ** 2 : 1;
+  ctx.save(); ctx.translate(padX, header);
+  ctx.beginPath(); ctx.rect(0, 0, photoW, photoH); ctx.clip();
+  ctx.translate(fx * photoW, fy * photoH); ctx.scale(zoom, zoom);
+  ctx.translate(-fx * photoW, -fy * photoH);
+  if (photo) ctx.drawImage(photo, 0, 0, photoW, photoH);
+  else {
+    ctx.fillStyle = '#69563c'; ctx.fillRect(0, 0, photoW, photoH);
+    spots.forEach(([x, y], i) => drawFood(ctx, STILTON_FOODS[i].id, x * photoW, y * photoH, photoW / 300));
+  }
+  drawFocus(ctx, fx * photoW, fy * photoH, photoW * 0.14, photoH * 0.15);
+  ctx.restore();
+
+  const y = header + photoH;
+  ctx.textAlign = 'left'; ctx.fillStyle = '#ffe9b9'; ctx.font = 'bold 16px system-ui, sans-serif';
+  ctx.fillText(known ? selected.name : selected.label, 12, y + 23, w - 24);
+  const note = choice.note === 'Sniff it with C first.' && controller ? 'Sniff it with □ first.' : choice.note;
+  ctx.font = '14px system-ui, sans-serif'; ctx.fillStyle = '#f0ecda';
+  ctx.fillText(note || 'Find out what Broichan can smell.', 12, y + 45, w - 24);
+  ctx.fillStyle = '#bdc8bc'; ctx.font = '600 12px system-ui, sans-serif';
+  ctx.fillText(controller ? 'Stick / D-pad · Browse     □ · Sniff' : 'WASD / arrows · Browse     C · Sniff', 12, y + 73, w * 0.68);
+  if (known && selected.id === 'stilton' && choice.sniffed.length === 4) {
+    ctx.textAlign = 'right'; ctx.fillStyle = '#ffe8a9';
+    ctx.fillText(controller ? '✕ · Eat Stilton' : 'E · Eat Stilton', w - 12, y + 73, w * 0.28);
+  }
+  ctx.restore();
 }

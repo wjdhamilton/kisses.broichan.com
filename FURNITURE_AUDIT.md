@@ -19,7 +19,7 @@ All dimensions supplied by Master are **centimetres**. There is one house-wide s
 - Rebuilt room boundaries, wall segments, internal and external openings, and house windows from the architectural plan. Kitchen counter outlines are not treated as thick structural walls.
 - Restored Elizabeth and Lucy's previous greybox corridor-door offsets. Julia's later browser marker overrides the earlier south-end position: her door is now centred on the west wall. The girls' en-suite doors remain separate.
 - Retraced the girls' toilet, basin and shower footprints and the Julia/Lucy interlocking partitions. Master confirmed that the main bathroom differs from the plan: its old greybox toilet, basin and east-wall shower arrangement is restored, with F64 inside the shower and F66 recessed in the south wall. The obsolete bath has been removed.
-- Master clarified that the unlabelled bay east of Elizabeth's en-suite is the **master shower**. It is connected to the master bathroom above.
+- The bay east of Elizabeth's en-suite holds the **master bath**, as shown in the November reference photos. The shower tray sits on the west side of the master en-suite.
 - Centred the master bed (F10) on the divider behind it (F08), correcting a 30 cm offset, and aligned the bedside tables (F11/F12) alongside it.
 - Rebuilt the library stair enclosure and its approaches. The stair flight depth is 90 cm; its enclosing guards are separate from the flight depth.
 - Updated collision, floor admission, storage approaches, hidden-item access, patrol/return routes, starts and Master's encounters to the corrected rooms.
@@ -30,8 +30,8 @@ F09, F14, F18 and F21 were old blocks whose dimensions did not fit the architect
 
 | ID | Treatment |
 | --- | --- |
-| F09 | Identifies the whole master store bay. Its internal contents are unspecified; the bay is enterable through the plan's door. No new cupboard arrangement is invented. |
-| F14 | Elizabeth's cupboards fit the bay below the master shower. |
+| F09 | Identifies the linen cupboard bay. Its shelves occupy the space, so the existing door is closed during play. |
+| F14 | Elizabeth's cupboards fit the bay below the master bath. |
 | F18 | Lower west cupboard bay, opening into Lucy's room. The earlier inventory incorrectly called it Julia's. |
 | F21 | Upper east cupboard bay, opening into Julia's room. The earlier inventory incorrectly called it Lucy's. |
 
@@ -69,7 +69,7 @@ No height, photograph, scan or identical-design relationship has been invented.
 
 The game, generated drawing and furniture worksheet now use the same measured footprints. There is no hidden chair placement/size override. Bookcases, keyboard and chair block movement and sight using those footprints; the stool remains passable. The BOOKS destination is attached to F01, with a clear approach from the upper corridor. No library hiding or crawl volume has been added.
 
-Elsewhere, shower trays and their simplified door/screen marks are passable. Solid sanitary fixtures block normally. F09 represents an enterable storage area rather than a solid invented cabinet. Existing sofa and Lucy-bed crawl/hiding behaviour is retained at the new furniture positions.
+Elsewhere, shower trays and their simplified door/screen marks are passable. Solid sanitary fixtures block normally. The closed F09 door blocks movement and sight. Existing sofa and Lucy-bed crawl/hiding behaviour is retained at the new furniture positions.
 
 ### Architectural plan, runtime and browser differences
 
@@ -112,6 +112,7 @@ The later browser corrections and chat clarifications take precedence over the i
 | Later living-room window correction | Corrected W.G.006/W.G.007 on the south wall and the W.G.023 fixed pane on the north wall. W.G.006 and W.G.024 now use the plan's **217 cm** opening width, with aligned west jambs and **67.7 cm** separating piers. W.G.007 is approximately **172 cm** and W.G.023 approximately **59 cm**, derived from those jambs and the retained exterior doors. The 677 mm plan label is a wall pier, not a window width; the 2589 mm south dimension includes the door zone. Furniture, wall solids and doors are unchanged. No PDFs were regenerated. |
 | Later girls' cupboard-front correction | Removed the spurious bedroom-facing walls across F14 (Elizabeth), F21 (Julia's east bay) and F18 (Lucy's west bay), as Master confirmed. Bedroom carpet continues into each bay. Bathroom back/side partitions remain; Julia's bathroom north wall meets the interlocking divider. Cupboard positions, dimensions and saved furniture drafts are unchanged. |
 | Later library wall-flank and junction correction | Closed the small gaps where Lucy's corridor/east walls meet her south wall. Added the missing west end walls beside F01, F02 and F03 and the east end wall beside F03; the existing divider covers the east ends of F01/F02, extended to F02's full depth. The lower library/living passage now describes the clear opening between F02 and F03's wall ends. All shelf footprints, the 114/142 cm front aisles and saved furniture placements remain unchanged. |
+| Living/dining wall returns | Photo 04 shows a return into the dining room at each end of the cabinet alcove. The 48 cm projection is estimated from F39. The plan's 120 cm north and 87 cm south openings remain clear. The original-layout cabinet pair fits between the returns, and ordinary play uses the accepted cabinet placements. |
 
 Rugs and shower trays render beneath the furniture on them. The towel delivery point, the player's bed approach and one loose notebook were moved to clear the revised fittings. Browser checks cover the marked rooms; geometry checks cover all 71 IDs, all 47 supplied/shared measurements, the explicit refits, entrances, storage access, crawl exits and restricted-wing return routes.
 
@@ -158,7 +159,7 @@ On Master's returned worksheet, blank cells mean acceptable as is. An empty Iden
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | F07 | West-wall storage | 100 | 30 |  |  |  | `master-west-storage` |
 | F08 | Cupboard divider |  |  |  |  |  | `master-cupboard-divider` |
-| F09 | Master store bay (contents unspecified) |  |  |  |  |  | `master-cupboard-band` |
+| F09 | Master linen cupboard |  |  |  |  |  | `master-cupboard-band` |
 | F10 | Bed |  |  |  |  |  | `master-bed` |
 | F11 | West bedside table |  |  |  |  |  | `master-bedside-west` |
 | F12 | East bedside table |  |  |  |  |  | `master-bedside-east` |

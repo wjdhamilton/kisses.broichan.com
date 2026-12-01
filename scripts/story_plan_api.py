@@ -13,7 +13,7 @@ STORY_PLAN_PATH = "/__kisses_story_plan__"
 PLAN_FILE = "story/plan.json"
 MAX_BYTES = 20_000_000
 ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}\Z")
-ARTWORK = {"house", "rug", "furniture", "lego", "family", "dyson", "hoover", "kisses"}
+ARTWORK = {"house", "rug", "furniture", "lego", "family", "dyson", "hoover", "kisses", "stilton"}
 REFERENCES = {"", "rug", "furniture", "lego", "family", "dyson", "hoover", "finish"}
 
 

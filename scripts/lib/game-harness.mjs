@@ -38,6 +38,24 @@ function inputScript(source) {
   return inputScripts.get(source);
 }
 
+// The same gesture can unlock audio during capture and move Broichan during
+// bubbling. Keep the callable handlers that fixtures use to send either event.
+function registerListeners(publish) {
+  const events = new Map();
+  return (type, callback, options) => {
+    if (!events.has(type)) {
+      const capture = new Set(), bubble = new Set();
+      events.set(type, { capture, bubble });
+      publish(type, event => {
+        for (const handler of capture) handler(event);
+        for (const handler of bubble) handler(event);
+      });
+    }
+    const phases = events.get(type);
+    (options === true || options?.capture ? phases.capture : phases.bubble).add(callback);
+  };
+}
+
 // Execute the actual browser entry point and its real imported modules. DOM and
 // animation scheduling alone are replaced so inputs and time stay repeatable.
 export async function gameHarness(search = '', {
@@ -56,8 +74,11 @@ export async function gameHarness(search = '', {
   const { bindings, script } = await loadGame(gameUrl);
   const elements = new Map();
   const listeners = new Map();
+  const documentListeners = new Map();
   const element = id => {
-    if (!elements.has(id)) elements.set(id, {
+    if (elements.has(id)) return elements.get(id);
+    const handlers = Object.create(null);
+    elements.set(id, {
       hidden: true, style: {}, dataset: {}, attributes: {}, textContent: '', value: '', disabled: false,
       classList: { values: new Set(), toggle(name, force) {
         const present = force === undefined ? !this.values.has(name) : Boolean(force);
@@ -66,8 +87,8 @@ export async function gameHarness(search = '', {
         return present;
       }, contains(name) { return this.values.has(name); } },
       setAttribute(name, value) { this.attributes[name] = String(value); }, focus() {}, blur() {},
-      listeners: {},
-      addEventListener(type, callback) { this.listeners[type] = callback; },
+      listeners: handlers,
+      addEventListener: registerListeners((type, handler) => { handlers[type] = handler; }),
       getContext: () => drawing,
       getBoundingClientRect: () => ({ width: 1000, height: 800 }),
     });
@@ -90,13 +111,16 @@ export async function gameHarness(search = '', {
     performance: { now: () => 0 }, requestAnimationFrame() {},
     window: {
       location: { search: gameSearch }, navigator,
-      addEventListener: (type, callback) => listeners.set(type, callback),
+      addEventListener: registerListeners((type, handler) => listeners.set(type, handler)),
       localStorage: {
         getItem: key => storage?.get(key) ?? null,
         setItem: (key, value) => storage?.set(key, String(value)),
       },
     },
-    document: { querySelector: element, querySelectorAll: () => [] },
+    document: {
+      hidden: false, querySelector: element, querySelectorAll: () => [],
+      addEventListener: registerListeners((type, handler) => documentListeners.set(type, handler)),
+    },
   };
   // An ordinary VM global avoids expensive context-proxy lookups in the real
   // collision/navigation loops. Older Node versions retain the original mode.
@@ -125,12 +149,27 @@ export async function gameHarness(search = '', {
     // Build the potentially large failure snapshot only when the wait fails.
     // Passing assertions must not serialize actor/route state on every wait.
     if (!reached) assert.ok(reached, `Game did not reach ${predicate}; `
-      + run('JSON.stringify({family:state.family,status:state.status,tolerance:state.tolerance})'));
+      + run('JSON.stringify({family:state.family,status:state.status})'));
   };
   return {
     run, element, advance, until, listeners,
     json: expression => JSON.parse(run(`JSON.stringify(${expression})`)),
     key: (name, modifiers) => keyEvent('keydown', name, modifiers),
     keyUp: (name, modifiers) => keyEvent('keyup', name, modifiers),
+    setDocumentHidden(hidden) {
+      globals.document.hidden = hidden;
+      documentListeners.get('visibilitychange')?.({ type: 'visibilitychange', target: globals.document });
+    },
   };
+}
+
+// Exercise the retired sofa search and carrying mechanics in isolation on the
+// currently applied layout. Ordinary runs omit these inspection objects.
+export function addInspectionProp(run, id) {
+  run(`{
+    const template = layers.looseObjects.find(item => item.id === ${JSON.stringify(id)} && item.inspectionOnly);
+    if (!template || state.looseItems.some(item => item.id === template.id)) throw new Error('Invalid inspection prop');
+    state.looseItems.push({ ...template, position: { ...template.position }, state: template.initialState ?? 'loose', ownerId: null });
+    state.originalItemCount++;
+  }`);
 }
