@@ -1,5 +1,5 @@
-import { entityCollider } from './collision-geometry.js?v=2-prepared-colliders';
-import { createCollisionWorld } from './collision-world.js?v=2-indexed-sweeps';
+import { entityCollider } from './collision-geometry.js?v=5-sofa-approach';
+import { createCollisionWorld } from './collision-world.js?v=3-sofa-approach';
 import { furnitureWithPlayabilityOverrides } from './playability-overrides.js?v=3-source-plan';
 
 // Authored/applied geometry and mission furniture pass through the same rebuild.

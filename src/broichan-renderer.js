@@ -5,6 +5,7 @@ import { headTurnFrom } from './head-turn.js?v=1';
 // Canvas character rig. Coordinates are visual only: the player's collision
 // circle and movement facing remain owned by the game. `time` is in seconds.
 const TAU = Math.PI * 2;
+const TAIL_SWEEP_REACH = 24;
 // Long muzzle within a broad Labrador skull, without an oversized head
 // relative to the ribcage in the overhead reference photos.
 const HEAD_LENGTH_SCALE = 0.88;
@@ -72,7 +73,9 @@ export function bodyOutline(presentation, bend = 0) {
 
 function rig(player, pose = {}, time = 0) {
   const crawling = Boolean(player.crawlSpaceId);
+  const lyingFlat = pose.kind === 'lie-flat';
   const motion = locomotionPose(player, pose, time);
+  if (lyingFlat) Object.assign(motion, { sit: 0, crouch: 1, run: 0, moving: false, action: true });
   const attacking = pose.kind === 'hoover-attack';
   const anticipating = pose.kind === 'anticipate';
   const startled = pose.kind === 'fright';
@@ -84,7 +87,8 @@ function rig(player, pose = {}, time = 0) {
   const sitting = motion.sit > 0.99;
   const sitAmount = motion.sit;
   const scale = (player.radius || 12) / 12;
-  const movementFacing = Math.atan2((attacking ? pose.targetFacing : player.facing)?.y ?? 0, (attacking ? pose.targetFacing : player.facing)?.x ?? 1);
+  const visualFacing = attacking || lyingFlat ? pose.targetFacing : player.facing;
+  const movementFacing = Math.atan2(visualFacing?.y ?? 0, visualFacing?.x ?? 1);
   const speed = Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0);
   const amount = crawling || player.impactRecovery > 0 ? 0 : clamp(pose.amount ?? 0);
   const presentingRear = pose.kind === "bumtache" || pose.kind === "fart";
@@ -113,7 +117,8 @@ function rig(player, pose = {}, time = 0) {
   const bend = pose.kind === "sweep" ? amount * 0.65 : 0;
   const glance = pose.kind === "sweep" ? amount : 0;
   const sniff = pose.kind === "sniff" ? amount : 0;
-  const noseDip = sniff * 3 + (pose.sniff ?? 0) * 0.45;
+  const noseDip = sniff * 3 + (pose.sniff ?? 0) * 0.45 + (pose.kind === 'paw' ? amount * 1.5 : 0)
+    + (lyingFlat ? 2 : 0);
   const head = {
     ...bendBodyPoint(11 - bend * 11 + motion.crouch * 2, -bend * 10, presentation),
     angle: presentation > 0
@@ -133,8 +138,9 @@ function rig(player, pose = {}, time = 0) {
   // The neck reaches forward and down; short snuffles are head movements,
   // not translations of the whole dog. Lower height projects screen-down.
   head.x += sniff * 2 + Math.sin(facing) * noseDip + (attacking ? pose.headReach * 3 : 0);
-  head.mouthOpen = attacking ? pose.mouthOpen : 0;
-  head.tongue = anticipating ? 3.6 + Math.sin(time * 14) * 0.35 : 0;
+  const pant = anticipating ? (1 + Math.sin(time * 18)) / 2 : 0;
+  head.mouthOpen = attacking ? pose.mouthOpen : anticipating ? 0.24 + pant * 0.32 : 0;
+  head.tongue = anticipating ? 3.3 + pant * 0.8 : 0;
   if (anticipating) { head.x += 2; head.angle += Math.sin(time*9)*0.035; }
   // During a rear presentation the spine itself is curved. Measure the neck
   // turn from the direction of the coat at the shoulders, in the rig's space.
@@ -153,7 +159,7 @@ function rig(player, pose = {}, time = 0) {
   };
   return {
     freePaws: startled && motion.airborne > 0,
-    crawling, sitting, sitAmount, motion, torso, bodyOffset, scale, facing, handedness, speed, amount, bend, head, bum, presentation,
+    crawling, lyingFlat, sitting, sitAmount, motion, torso, bodyOffset, scale, facing, handedness, speed, amount, bend, head, bum, presentation,
     stride: sitting ? 0 : clamp(speed / 215),
     stepDrive: !sitting && player.stepPhase != null
       ? Math.sin(Math.PI * player.stepPhase) * (player.stepSide ?? 1) : null,
@@ -219,12 +225,11 @@ export function broichanCrawlSightPoints(player, pose = {}, time = 0) {
     anchors.bum, anchors.mouth, worldPoint(player, r, tail.root), worldPoint(player, r, tail.tip)];
 }
 
-/** The visible tail's root, tip and direction, shared with sweep interactions. */
+/** The visible tail and the full area it can sweep around its root. */
 export function sweepTailGeometry(player, pose = {}, time = 0) {
   const r = rig(player, pose, time);
   const shape = tailShape(r, pose);
-  // Sample the centre of the same curved silhouette drawn by drawTail().
-  // Interaction code uses this polyline rather than a broad root-to-tip band.
+  // Sample the centre of the curved silhouette drawn by drawTail().
   const localStart = { x: shape.root.x + 2, y: shape.root.y };
   const localControl1 = { x: shape.centre.x - 0.5, y: shape.centre.y - 0.15 };
   const localControl2 = { ...shape.tip };
@@ -238,16 +243,18 @@ export function sweepTailGeometry(player, pose = {}, time = 0) {
         + 3 * u * t ** 2 * localControl2.y + t ** 3 * shape.tip.y,
     });
   });
-  const root = arc[0];
+  const root = worldPoint(player, r, shape.root);
   const tip = arc.at(-1);
   const length = Math.hypot(tip.x - root.x, tip.y - root.y) || 1;
+  const heading = r.facing + r.handedness * r.torso.yaw;
   return {
     root,
     tip,
     arc,
-    halfWidth: 4 * r.scale,
     direction: { x: (tip.x - root.x) / length, y: (tip.y - root.y) / length },
-    active: shape.sweeping > 0.1 && Math.abs(shape.sweep) > 0.22,
+    rear: { x: -Math.cos(heading), y: -Math.sin(heading) },
+    reach: TAIL_SWEEP_REACH * r.scale,
+    active: pose.sweepActive && shape.sweeping >= 0.95,
   };
 }
 
@@ -392,11 +399,11 @@ function tailShape(r, pose) {
     tipX = rootX - Math.cos(angle) * 14; tipY = rootY - Math.sin(angle) * 14;
     centreX = rootX - Math.cos(angle) * 7; centreY = rootY - Math.sin(angle) * 7;
   }
-  return { lift, sweeping, sweep, root, tip: { x: tipX, y: tipY }, centre: { x: centreX, y: centreY } };
+  return { lift, sweeping, root, tip: { x: tipX, y: tipY }, centre: { x: centreX, y: centreY } };
 }
 
 function drawTail(ctx, r, pose, time) {
-  const { lift, sweeping, sweep, root, tip, centre } = tailShape(r, pose);
+  const { lift, sweeping, root, tip, centre } = tailShape(r, pose);
   const rootX = root.x, rootY = root.y;
   const tipX = tip.x, tipY = tip.y;
   const centreX = centre.x, centreY = centre.y;
@@ -417,13 +424,13 @@ function drawTail(ctx, r, pose, time) {
   ctx.lineWidth = 0.65;
   ctx.stroke();
 
-  if (sweeping > 0.1 && Math.abs(sweep) > 0.3) {
+  if (pose.sweepActive && sweeping >= 0.95) {
     ctx.save();
     ctx.strokeStyle = `rgba(247, 222, 165, ${sweeping * 0.65})`;
     ctx.lineWidth = 1.4;
-    for (const distance of [20, 24]) {
+    for (const distance of [TAIL_SWEEP_REACH - 4, TAIL_SWEEP_REACH]) {
       ctx.beginPath();
-      ctx.arc(rootX, 0, distance, Math.PI - 0.78, Math.PI + 0.78);
+      ctx.arc(rootX, rootY, distance, Math.PI / 2, Math.PI * 1.5);
       ctx.stroke();
     }
     ctx.restore();
@@ -625,8 +632,9 @@ export function drawBroichanBody(ctx, { player, pose = {}, time = 0 }) {
   ctx.scale(r.scale, r.scale * r.handedness);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  if (!player.jump) ellipse(ctx, -1, 2, r.sitting ? 13 : 19, r.crawling ? 8 : 10.5, "rgba(38, 23, 14, 0.23)", null);
-  if (r.speed > 241 && !r.sitting) {
+  if (!player.jump) ellipse(ctx, -1, r.lyingFlat ? 0 : 2, r.sitting ? 13 : 19,
+    r.crawling || r.lyingFlat ? 8 : 10.5, "rgba(38, 23, 14, 0.23)", null);
+  if (r.speed > 241 && !r.sitting && !r.lyingFlat) {
     ctx.strokeStyle = "rgba(255, 232, 195, 0.55)";
     ctx.lineWidth = 1.5;
     for (const side of [-1, 1]) {
@@ -644,7 +652,18 @@ export function drawBroichanBody(ctx, { player, pose = {}, time = 0 }) {
     const rearHip = bendBodyPoint(r.rear, side * hipWidth * r.breadth, r.presentation);
     const frontHip = bendBodyPoint(6 - r.bend * 6, side * hipWidth * r.breadth - r.bend * 4, r.presentation);
     drawLeg(ctx, rearHip.x, rearHip.y, supportedLeg(r,rearHip,legChain(r.motion, false, side)), side);
-    drawLeg(ctx, frontHip.x, frontHip.y, supportedLeg(r,frontHip,legChain(r.motion, true, side)), side);
+    const frontLeg = legChain(r.motion, true, side);
+    if (r.lyingFlat) {
+      frontLeg[1] = { x: 5, y: side * 4 };
+      frontLeg[2] = { x: 12, y: side * 3 };
+    } else if (pose.kind === 'paw' && side < 0) {
+      // The other three paws stay planted as this one reaches forward.
+      const reach = r.amount * r.sitAmount;
+      frontLeg[1].x += reach * 5;
+      frontLeg[2].x += reach * 12;
+      frontLeg[2].y -= reach * 2;
+    }
+    drawLeg(ctx, frontHip.x, frontHip.y, supportedLeg(r,frontHip,frontLeg), side);
   }
 
   ctx.save();

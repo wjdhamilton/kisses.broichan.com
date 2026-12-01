@@ -87,23 +87,64 @@ for (const fps of [30, 60, 120]) for (const early of [false, true]) {
   const storage = new Map([['kisses-story-plan-v1', '{"saved":"independent writing"}']]);
   const game = await gameHarness('', { storyPanels: true, storage });
   installDelivery(game);
+  game.run('globalThis.masterQuestions = 0; stiltonAudio.masterQuestion = () => { masterQuestions++; }');
   assert.equal(game.run('state.status'), 'opening');
   assert.equal(game.run('state.story.active'), null, 'Opening remains uninterrupted.');
+  game.until("state.sofaGreeting?.phase==='pawing'", 20, fps);
+  assert.equal(game.run('state.james.onSofaPhone'), true, 'Master is already seated for the greeting.');
+  const seatedAt = game.json('clonePoint(state.player)');
+  const greeting = game.run(`(() => {
+    let lifts = 0, raised = false;
+    for (let frame = 0; frame < 2 * ${fps} && state.sofaGreeting?.phase === 'pawing'; frame++) {
+      update(1 / ${fps});
+      const pawUp = playerVisualPose().kind === 'paw' && playerVisualPose().amount > 0.5;
+      if (pawUp && !raised && state.player.locomotion.sit === 1) lifts++;
+      if (pawUp && (!canAutonomousStand(state.player, state.player) || state.story.active)) return null;
+      raised = pawUp;
+    }
+    return lifts;
+  })()`);
+  assert.equal(greeting, 2, 'Broichan stays on clear floor and reaches twice from his seated pose.');
+  assert.deepEqual(game.json('clonePoint(state.player)'), seatedAt);
+  assert.equal(game.run('state.james.speech'), 'What do you want?');
+  assert.equal(game.run('masterQuestions'), 1, 'The recording is requested once at the spoken line.');
+  assert.equal(game.run('storyPanelsPending()'), false, 'The first signpost waits for the spoken line.');
   game.until("state.status==='playing'", 30, fps);
   game.until('state.story.active', 1.1, fps);
   assert.equal(game.run('state.story.active.taskId'), 'living-room');
+  assert.equal(game.run('state.story.active.panels[0].text'),
+    "He doesn't understand you! Use your mighty bumtache (Press B / △)!");
   assert.equal(game.run('currentStoryTaskId()'), 'ask-master');
   assert.equal(game.run('state.james.onSofaPhone'), true);
   const paused = game.json(world); game.advance(3, fps);
   assert.deepEqual(game.json(world), paused);
-  game.run('skipStory();syncStoryGuidance();updateHud()');
+  if (early) game.run('skipStory();syncStoryGuidance();updateHud()');
+  else assert.equal(game.run('tryOpeningBumtache()'), true);
   assert.equal(game.run('state.story.active'), null);
   assert.match(game.element('#mission-title').textContent, /bum-tache/);
   if (!early) {
-    reveal(game, fps);
+    game.until('state.james.recruitmentRefusals === 1', 2, fps);
+    assert.equal(game.run('state.james.speech'), "I can't do anything whilst the rug is so untidy.");
+    assert.equal(game.run('masterQuestions'), 1);
     assert.equal(game.run('currentStoryTaskId()'), 'rug');
     assert.equal(game.run('state.james.recruited'), false);
-    assert.equal(game.run('state.story.active'), null, 'Authored empty subtask panels never block play.');
+    assert.equal(game.run('storyPanelsPending()'), false, 'Master reacts before the storyboard queues.');
+    game.until('playerVisualPose().glory >= .99', .22, fps);
+    game.advance(.3, fps);
+    assert.ok(game.run('playerVisualPose().glory >= .99'), 'The first bum-tache holds its full shine.');
+    assert.equal(game.run('storyPanelsPending()'), false, 'The storyboard cannot freeze the shine or its fade.');
+    game.until('storyPanelsPending()', 1, fps);
+    assert.equal(game.run('state.player.action'), null, 'The bum-tache finishes before the storyboard pause.');
+    assert.equal(game.run('state.story.active'), null, 'The reveal still gets the standard lead-in before the panel.');
+    assert.equal(game.run('state.story.queue.length'), 1);
+    game.until('state.story.active', 1.1, fps);
+    assert.equal(game.run('state.story.active.panels[0].title'), 'Tidy the rug');
+    assert.match(game.run('state.story.active.panels[0].text'), /carry it to the highlighted storage spots/);
+    const beforeReading = game.json(world);
+    game.advance(.5, fps);
+    assert.deepEqual(game.json(world), beforeReading, 'Reading does not advance the room or the countdown.');
+    game.run('advanceStory();syncStoryGuidance()');
+    assert.equal(game.run('storyPanelsPending()'), false, 'Play resumes on the rug task after the storyboard.');
     assert.match(game.run('currentStoryGuidance().hint'), /loose things/);
   }
   const id = game.run('state.livingRoomMission.itemIds[0]');
@@ -126,6 +167,8 @@ for (const fps of [30, 60, 120]) for (const early of [false, true]) {
   game.run('updateMission(0);updateHud()');
   assert.equal(game.run('currentStoryTaskId()'), 'recruit-master');
   assert.equal(game.run('state.james.recruitmentRefusals'), early ? 0 : 1);
+  assert.equal(game.run('state.story.seen.includes("ask-master:completion")'), !early,
+    'Clearing the rug first skips the refusal storyboard.');
   assert.equal(game.run('state.livingRoomMission.remainingItems'), early ? 0 : 1);
   assert.match(game.element('#mission-context').textContent, /rug is clear/i);
   assert.equal(game.run('state.story.seen.includes("living-room:completion")'), false);

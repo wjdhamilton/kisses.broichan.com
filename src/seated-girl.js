@@ -1,4 +1,4 @@
-import { oval } from './girl-figure.js?v=2-seated';
+import { oval } from './girl-figure.js?v=3-julia';
 
 function drawBook(ctx) {
   // The near ends of the pages curve into the binding on her lap.
@@ -36,6 +36,10 @@ function drawBook(ctx) {
 }
 
 function drawFace(ctx, palette, figure) {
+  if (figure?.drawSeatedHead) {
+    figure.drawSeatedHead(ctx, palette);
+    return;
+  }
   // She is leaning back slightly. The hairline, eyes, nose and chin run
   // in order towards her lap, so the face reads along the seated body.
   if (figure) figure.drawBackHair(ctx, 0, 0);
@@ -102,7 +106,7 @@ export function drawSeatedGirl(ctx, palette, figure, { floor, reading, headTurn 
     ctx.moveTo(side * 4.6, -0.8);
     ctx.lineTo(side * kneeX, kneeY);
     ctx.lineTo(footX, footY);
-    ctx.strokeStyle = figure?.drawSock ? '#e6b99a' : '#403a42';
+    ctx.strokeStyle = figure?.drawSock ? '#e6b99a' : figure?.trousers ?? '#403a42';
     ctx.lineWidth = 5.4;
     ctx.stroke();
     if (figure?.drawSock) {
@@ -114,7 +118,7 @@ export function drawSeatedGirl(ctx, palette, figure, { floor, reading, headTurn 
       ctx.stroke();
       figure.drawSock(ctx, footX, footY, side * (floor ? 1.15 : 0.12));
     } else {
-      oval(ctx, footX, footY, 3.2, floor ? 3.2 : 4.2, '#302e34');
+      oval(ctx, footX, footY, 3.2, floor ? 3.2 : 4.2, figure?.socks ?? '#302e34');
     }
   }
   ctx.beginPath();
@@ -125,6 +129,7 @@ export function drawSeatedGirl(ctx, palette, figure, { floor, reading, headTurn 
   ctx.quadraticCurveTo(-11.3, -2.25, -9.8, -5.15);
   ctx.fillStyle = palette.clothing;
   ctx.fill();
+  figure?.drawTopDetail?.(ctx, true);
   const handX = reading ? 7.95 : floor ? 7.5 : 5.9;
   const handY = reading ? 9.45 : floor ? 8 : 7.55;
   for (const side of [-1, 1]) {

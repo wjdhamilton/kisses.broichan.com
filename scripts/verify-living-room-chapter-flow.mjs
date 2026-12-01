@@ -27,7 +27,7 @@ function chapter() {
   f.james.opening.complete = true; f.update();
   assert.deepEqual(f.events(), ['living-room:start', 'ask-master:start']);
   assert.equal(f.mission.currentSubtaskId, 'ask-master');
-  assert.match(jamesRecruitmentBlock(f.mission, f.context.items), /rug.*mess.*Clear it first/);
+  assert.equal(jamesRecruitmentBlock(f.mission, f.context.items), "I can't do anything whilst the rug is so untidy.");
   f.james.recruitmentRefusals++; f.update();
   assert.deepEqual(f.events().slice(-2), ['ask-master:complete', 'rug:start']);
   assert.equal(f.mission.currentSubtaskId, 'rug');
@@ -38,7 +38,7 @@ function chapter() {
   assert.equal(releaseItem(f.context.player, f.item, 'player', { x: 105, y: 50 }), true);
   f.update();
   assert.equal(f.mission.currentSubtaskId, 'rug', 'The prop still overlaps the rug even with its centre just beyond the edge.');
-  assert.match(jamesRecruitmentBlock(f.mission, f.context.items), /rug.*mess/);
+  assert.match(jamesRecruitmentBlock(f.mission, f.context.items), /rug.*untidy/);
   assert.equal(claimItem(f.context.player, f.item, 'player'), true);
   assert.equal(releaseItem(f.context.player, f.item, 'player', { x: 120, y: 50 }), true);
   f.update();

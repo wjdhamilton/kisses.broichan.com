@@ -1,7 +1,7 @@
 import { HOOVER_CHALLENGE, createHooverChallenge, updateHooverChallenge } from './hoover-attack.js?v=2-bark-dodge';
 import { createRugDirt, cleanRugAtNozzle } from './hoover-rug.js?v=1';
 import { claimItem, ownsItem, storeItem } from './item-ownership.js?v=4-target-contact';
-import { canJamesSeeReveal } from './james-recruitment.js?v=49-master-scale';
+import { canJamesSeeReveal } from './james-recruitment.js?v=50-kitchen-dialogue';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
 import { isRoutePending, routePoints } from './navigation-result.js?v=1';
@@ -44,7 +44,7 @@ export function createFamily(config = {}) {
     hoover: { mode: 'off', warningRemaining: 0, pathIndex: 0, progress: 0,
       position: null, completedCount: 0, dirt: createRugDirt(config.rug), challenge: createHooverChallenge() },
     reprieveRemaining: Math.min(15, Math.max(0, config.reprieveSeconds ?? FAMILY_PROTOTYPE.reprieveSeconds)),
-    reprieveUsed: 0, reprieveStarted: false, conversationComplete: false, chatElapsed: 0,
+    reprieveUsed: 0, conversationComplete: false, chatElapsed: 0,
     guestPhase: 'travelling', entryRemaining: config.entrySeconds ?? 30,
     milestones: { paArrived: false, grandmaArrived: false, guestsArrived: false,
       recruited: false, grandmaCalled: false, pickedUp: false, stored: false, rugCleared: false,
@@ -511,13 +511,12 @@ function updateVisitors(family, dt, context) {
   const guests = [granny, grandpa];
   const inEarshot = () => guests.every(actor => distance(actor, grandma) <= (family.config.chatRange ?? 95)
     && !isSightBlocked(actor, grandma, context.solids ?? []));
-  if (grandma.calledForGuests && !family.reprieveStarted) {
+  if (grandma.mode === 'to-guests') {
     if (!inEarshot()) {
       const middle = { x: (granny.x + grandpa.x) / 2, y: (granny.y + grandpa.y) / 2 };
       approach(family, grandma, middle, 50, dt, context, family.config.grandmaRunSpeed ?? 235);
     }
     if (inEarshot()) {
-      family.reprieveStarted = true;
       family.milestones.grandmaChat = true;
       for (const actor of [grandma, ...guests]) {
         changeMode(actor, 'chatting');
@@ -528,24 +527,26 @@ function updateVisitors(family, dt, context) {
     }
   }
   let reprieveSeconds = 0;
-  if (grandma.mode === 'chatting') {
-    const together = inEarshot();
-    if (together) {
-      const before = family.chatElapsed;
-      family.chatElapsed += dt;
-      // Let the guests answer at the door while the kitchen keeps its own cues.
-      if (before < 3 && family.chatElapsed >= 3) say(granny, 'You should have seen the hills from the plane!', {}, 4);
-      if (before < 7 && family.chatElapsed >= 7) say(grandpa, 'And then we had to find our suitcase…', {}, 5);
-    }
-    if (together && context.pressureRunning !== false) {
-      reprieveSeconds = Math.min(dt, family.reprieveRemaining);
-      family.reprieveRemaining = Math.max(0, family.reprieveRemaining - reprieveSeconds);
-      family.reprieveUsed += reprieveSeconds;
-    }
-    if (!together || family.reprieveRemaining <= 1e-8) {
-      family.conversationComplete = true;
-      family.milestones.reprieveSpent = true;
-      changeMode(grandma, 'finished');
+  const running = grandma.mode === 'to-guests';
+  const chatting = grandma.mode === 'chatting';
+  const together = chatting && inEarshot();
+  if (together) {
+    const before = family.chatElapsed;
+    family.chatElapsed += dt;
+    // Let the guests answer at the door while the kitchen keeps its own cues.
+    if (before < 3 && family.chatElapsed >= 3) say(granny, 'You should have seen the hills from the plane!', {}, 4);
+    if (before < 7 && family.chatElapsed >= 7) say(grandpa, 'And then we had to find our suitcase…', {}, 5);
+  }
+  if ((running || together) && context.pressureRunning !== false) {
+    reprieveSeconds = Math.min(dt, family.reprieveRemaining);
+    family.reprieveRemaining = Math.max(0, family.reprieveRemaining - reprieveSeconds);
+    family.reprieveUsed += reprieveSeconds;
+  }
+  if ((chatting && !together) || ((running || chatting) && family.reprieveRemaining <= 1e-8)) {
+    family.conversationComplete = true;
+    family.milestones.reprieveSpent = true;
+    changeMode(grandma, 'finished');
+    if (chatting) {
       for (const actor of guests) changeMode(actor, 'waiting');
       say(grandma, 'Lovely to see you both. I’ll let you get your coats off.', context);
     }

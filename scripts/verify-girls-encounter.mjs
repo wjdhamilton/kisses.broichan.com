@@ -1071,7 +1071,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(sweepLego(sweep, { player, pose: startingPose, tail: sweepTailGeometry(player, startingPose), dt: 1, solids: [] }), 0,
     'Starting T is not yet its active sweep window.');
   for (const girl of sweep.girls) { girl.mode = 'playing'; girl.leftPlayArea = false; }
-  const fixedPose = { kind: 'sweep', amount: 1, sweep: 0.5, held: true };
+  const fixedPose = { kind: 'sweep', amount: 1, sweep: 0.5, held: true, sweepActive: true };
   const fixedTail = sweepTailGeometry(player, fixedPose);
   assert.equal(sweepLego(sweep, { player, pose: fixedPose, tail: fixedTail, dt: 1, solids: [] }), 0,
     'Lego cannot be tidied while the girls remain in the play area.');
@@ -1107,8 +1107,20 @@ for (const fps of [30, 60, 120]) {
 }
 
 const sweepPlayer = { x: 0, y: 0, radius: 14, facing: { x: 1, y: 0 }, velocity: { x: 0, y: 0 }, impactRecovery: 0 };
-const directionalPose = { kind: 'sweep', amount: 1, sweep: 0.5, held: true };
+const directionalPose = { kind: 'sweep', amount: 1, sweep: 0, held: true, sweepActive: true };
 const directionalTail = sweepTailGeometry(sweepPlayer, directionalPose);
+const sweepPositions = [-1, 1].map(side => ({
+  x: directionalTail.root.x + 10 * directionalTail.rear.x - side * 20 * directionalTail.rear.y,
+  y: directionalTail.root.y + 10 * directionalTail.rear.y + side * 20 * directionalTail.rear.x,
+}));
+const wideSweep = createGirlsEncounter(compactConfig({
+  legoTub: { id: 'tub', position: { x: 100, y: 80 }, radius: 24 },
+  lego: sweepPositions.map((position, index) => ({ id: String(index), position })),
+}));
+for (const girl of wideSweep.girls) { girl.mode = 'tidying'; girl.leftPlayArea = true; }
+sweepLego(wideSweep, { player: sweepPlayer, pose: directionalPose, tail: directionalTail, dt: 1 / 30 });
+assert.ok(wideSweep.lego.every((piece, index) => distance(piece, sweepPositions[index]) > 0),
+  'Both edges of the visible sweep move Lego in the same frame, even as the wag crosses its neutral position.');
 const incremental = createGirlsEncounter(compactConfig({
   legoTub: { id: 'tub', label: 'tub', position: { x: 100, y: 80 }, radius: 24 },
   lego: [
@@ -1133,15 +1145,13 @@ sweepLego(incremental, {
 assert.deepEqual({ x: incremental.lego[0].x, y: incremental.lego[0].y }, afterContact,
   'A targeted block must pause when the tail is between wag passes or T is released.');
 const activeTailAway = {
-  active: true, halfWidth: directionalTail.halfWidth,
-  root: { x: 400, y: 400 }, tip: { x: 420, y: 400 },
-  arc: [{ x: 400, y: 400 }, { x: 420, y: 400 }],
+  ...directionalTail, root: { x: 400, y: 400 },
 };
 sweepLego(incremental, {
   player: sweepPlayer, pose: directionalPose, tail: activeTailAway, dt: 0.2, solids: [],
 });
 assert.deepEqual({ x: incremental.lego[0].x, y: incremental.lego[0].y }, afterContact,
-  'Even an activated block must not move during an active wag that does not touch it.');
+  'An active sweep only moves blocks that are still in reach.');
 assert.deepEqual({ x: incremental.lego[1].x, y: incremental.lego[1].y }, initialLego[1],
   'A block beyond the visible tail arc must not be affected by the old long corridor.');
 const displacement = { x: incremental.lego[0].x - initialLego[0].x, y: incremental.lego[0].y - initialLego[0].y };
@@ -1162,9 +1172,8 @@ while (contactWags < 8 && !incremental.lego[0].tidy) {
   for (let frame = 0; frame < 33 && !incremental.lego[0].tidy; frame += 1) {
     const piece = incremental.lego[0];
     const contactingTail = {
-      active: true, halfWidth: 4,
-      root: { x: piece.x - 5, y: piece.y }, tip: { x: piece.x + 5, y: piece.y },
-      arc: [{ x: piece.x - 5, y: piece.y }, { x: piece.x + 5, y: piece.y }],
+      active: true, reach: 24, rear: { x: 1, y: 0 },
+      root: { x: piece.x - 5, y: piece.y },
     };
     sweepLego(incremental, {
       player: sweepPlayer, pose: directionalPose, tail: contactingTail, dt: 1 / 60, solids: [],

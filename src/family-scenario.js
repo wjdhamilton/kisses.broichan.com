@@ -81,7 +81,7 @@ export function prepareFamilyItems(items, config) {
 export function createFamilyScenarioItems(config = familyScenario('grandma-pa')) {
   return [
     { id: 'family-paperback', label: 'Paperback', type: 'book', color: '#60b7d7' },
-    { id: 'family-atlas', label: 'Atlas', type: 'book', color: '#e7ad68' },
+    { id: 'family-atlas', label: 'Atlas', type: 'book', appearance: { cover: 'atlas' }, color: '#e7ad68' },
   ].map((item, index) => ({
     ...item, radius: 11, required: true, state: 'loose', ownerId: null,
     correctStorageId: 'library-bookcase-storage', position: { ...config.itemPlacements[index] },
@@ -90,10 +90,10 @@ export function createFamilyScenarioItems(config = familyScenario('grandma-pa'))
 
 export function createHouseholdClutter(config = familyScenario()) {
   return [
-    { id: 'house-atlas', label: 'Dog-eared atlas', type: 'book', color: '#d99051', correctStorageId: 'library-bookcase-storage' },
-    { id: 'house-storybook', label: 'Storybook', type: 'book', color: '#84b5d7', correctStorageId: 'library-bookcase-storage' },
-    { id: 'house-teacup', label: 'Teacup', type: 'mug', color: '#eed382', correctStorageId: 'kitchen-island-storage' },
-    { id: 'house-slipper', label: 'Slipper', type: 'shoe', color: '#bba877', correctStorageId: 'boot-lobby-shoe-shelf-storage' },
+    { id: 'house-atlas', label: 'Dog-eared atlas', type: 'book', appearance: { cover: 'atlas' }, color: '#d99051', correctStorageId: 'library-bookcase-storage' },
+    { id: 'house-storybook', label: 'Storybook', type: 'book', appearance: { shape: 'storybook' }, color: '#84b5d7', correctStorageId: 'library-bookcase-storage' },
+    { id: 'house-teacup', label: 'Teacup', type: 'mug', appearance: { shape: 'teacup' }, color: '#eed382', correctStorageId: 'kitchen-island-storage' },
+    { id: 'house-slipper', label: 'Oxford brogue', type: 'shoe', appearance: { shape: 'oxford' }, color: '#944846', correctStorageId: 'boot-lobby-shoe-shelf-storage' },
   ].map((item, index) => ({
     ...item, radius: 11, required: true, state: 'loose', ownerId: null,
     position: { ...config.clutterPlacements[index] },

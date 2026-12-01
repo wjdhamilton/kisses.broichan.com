@@ -40,13 +40,13 @@ export function jamesScenario(position = "passage") {
 export function createJamesScenarioItems(config = JAMES_ENCOUNTER) {
   return [
     { id: "james-paperback", label: "Paperback", type: "book", color: "#60b7d7", correctStorageId: "library-bookcase-storage" },
-    { id: "james-atlas", label: "Atlas", type: "book", color: "#e7ad68", correctStorageId: "library-bookcase-storage" },
-    { id: "james-hymnal", label: "Hymnal", type: "book", color: "#a486c8", correctStorageId: "library-bookcase-storage" },
-    { id: "james-notebook", label: "Notebook", type: "book", color: "#76b88c", correctStorageId: "library-bookcase-storage" },
-    { id: "james-magazine", label: "Magazine", type: "book", color: "#dba64a", correctStorageId: "library-bookcase-storage" },
-    { id: "james-sketchbook", label: "Sketchbook", type: "book", color: "#e58ea8", correctStorageId: "library-bookcase-storage" },
-    { id: "james-cookbook", label: "Cookbook", type: "book", color: "#e7df78", correctStorageId: "library-bookcase-storage" },
-    { id: "james-manual", label: "Manual", type: "book", color: "#8fc9d4", correctStorageId: "library-bookcase-storage" },
+    { id: "james-atlas", label: "Atlas", type: "book", appearance: { cover: "atlas" }, color: "#e7ad68", correctStorageId: "library-bookcase-storage" },
+    { id: "james-hymnal", label: "Hymnal", type: "book", appearance: { cover: "hymnal" }, color: "#a486c8", correctStorageId: "library-bookcase-storage" },
+    { id: "james-notebook", label: "Notebook", type: "book", appearance: { cover: "notebook" }, color: "#76b88c", correctStorageId: "library-bookcase-storage" },
+    { id: "james-magazine", label: "Magazine", type: "book", appearance: { shape: "magazine" }, color: "#dba64a", correctStorageId: "library-bookcase-storage" },
+    { id: "james-sketchbook", label: "Sketchbook", type: "book", appearance: { cover: "sketchbook" }, color: "#e58ea8", correctStorageId: "library-bookcase-storage" },
+    { id: "james-cookbook", label: "Cookbook", type: "book", appearance: { cover: "cookbook" }, color: "#e7df78", correctStorageId: "library-bookcase-storage" },
+    { id: "james-manual", label: "Manual", type: "book", appearance: { cover: "manual" }, color: "#8fc9d4", correctStorageId: "library-bookcase-storage" },
   ].map((item, index) => ({ ...item, radius: 11, required: true, state: "loose", ownerId: null,
     position: { ...config.items[index] } }));
 }

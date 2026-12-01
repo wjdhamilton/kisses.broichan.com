@@ -4,7 +4,7 @@ import { BUMTACHE_LIGHT, bumtacheLightReachesActor } from "./bumtache-light.js?v
 import { isSightBlocked } from "./visibility.js?v=1";
 import { claimItem, ownsItem, releaseItem, storeItem } from "./item-ownership.js?v=4-target-contact";
 import { isRoutePending, routePoints } from "./navigation-result.js?v=1";
-import { advanceKitchenDelivery, KITCHEN_DELIVERY } from './kitchen-delivery.js?v=8-master-scale';
+import { advanceKitchenDelivery, KITCHEN_DELIVERY } from './kitchen-delivery.js?v=9-kitchen-dialogue';
 import { jamesBodyPose, jamesGripPosition } from './james-pose.js?v=1';
 
 export const JAMES_RECRUITMENT = Object.freeze({

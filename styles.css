@@ -7,7 +7,7 @@
 
 * { box-sizing: border-box; }
 
-/* Story panels pause the shared game; artwork stays deliberately greybox. */
+/* Story panels and the writing editor. */
 .story-tools { margin: 18px 0; padding: 14px; border: 1px solid #597083; border-radius: 10px; background: #172632; }
 .story-tools h2 { margin-bottom: 7px; }
 .story-tools p { color: #c0cfda; font-size: 0.85rem; line-height: 1.45; }
@@ -39,6 +39,7 @@
 .story-panel-top .eyebrow { color: #d7c69f; }
 .story-art { position: relative; border-block: 1px solid #566674; background: #64727c; }
 .story-art svg { display: block; width: 100%; max-height: min(31dvh, 270px); }
+.story-art[data-scene="stilton"] img { display: block; width: 100%; aspect-ratio: 5 / 2; max-height: 34dvh; object-fit: cover; }
 .story-art span { position: absolute; bottom: 9px; right: 12px; padding: 3px 7px; border-radius: 4px; background: #17242dc9; color: #e8eef1; font-size: 0.68rem; }
 .story-panel-copy { padding: 24px 28px 10px; }
 .story-panel-copy h1 { font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.15; margin-bottom: 14px; }
@@ -837,6 +838,80 @@ body { overflow: hidden; background: #101720; }
 .furniture-editor .furniture-primary { background: #f4d69a; color: #202c38; font-weight: 750; border-color: #f4d69a; }
 .furniture-editor .furniture-hint { font-size: 0.71rem; }
 .furniture-editor hr { border: 0; border-top: 1px solid #3c5165; margin: 17px 0; }
+
+.volume-mixer, .mixer-open-button {
+  --mixer-panel: #14212f;
+  --mixer-control: #21364a;
+  --mixer-line: #4c657a;
+  --mixer-text: #edf6ff;
+  --mixer-accent: #f4d69a;
+}
+.mixer-open-button, .volume-mixer button {
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 1px solid var(--mixer-line);
+  border-radius: 7px;
+  background: var(--mixer-control);
+  color: var(--mixer-text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.mixer-open-button { margin-bottom: 12px; }
+.volume-mixer {
+  width: min(410px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(12px, 4vw, 22px);
+  overflow: auto;
+  border: 1px solid var(--mixer-line);
+  border-radius: 12px;
+  background: var(--mixer-panel);
+  color: var(--mixer-text);
+  box-shadow: 0 18px 50px #0008;
+}
+.volume-mixer::backdrop { background: #09131eb0; }
+.volume-mixer-header, .volume-mixer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.volume-mixer-header h2 { margin: 0; font-size: 1.23rem; }
+.volume-mixer-header button { font-size: 1.3rem; }
+.volume-mixer-levels { display: grid; margin-top: 16px; }
+.volume-mixer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--mixer-line);
+}
+.volume-mixer-row label { font-size: 0.88rem; font-weight: 650; }
+.volume-mixer-row output {
+  justify-self: end;
+  color: var(--mixer-accent);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.volume-mixer-row input {
+  grid-column: span 2;
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  accent-color: var(--mixer-accent);
+}
+.volume-mixer-row.has-preview input { grid-column: 1; }
+.volume-mixer-row.has-preview button { width: 4.4rem; }
+.volume-mixer button:disabled { opacity: 0.55; cursor: default; }
+.volume-mixer button:hover:not(:disabled), .mixer-open-button:hover { border-color: var(--mixer-accent); }
+.volume-mixer :focus-visible, .mixer-open-button:focus-visible {
+  outline: 2px solid var(--mixer-accent);
+  outline-offset: 2px;
+}
+.volume-mixer p { margin: 8px 0; color: #b9cbdc; font-size: 0.78rem; }
+.volume-mixer p:empty { display: none; }
+.volume-mixer-actions { margin-top: 14px; flex-wrap: wrap; }
 .furniture-navigation { margin: 9px 0; }
 .furniture-navigation button { width: auto; flex: 1; padding: 7px; margin: 0; }
 #furniture-zoom { font-size: 0.7rem; min-width: 35px; text-align: center; }
@@ -926,6 +1001,16 @@ body { overflow: hidden; background: #101720; }
 }
 .mission-strip:is([data-lego-phase="hamper"], [data-lego-phase="eat"]) button { visibility: hidden; }
 .editing-furniture .mission-strip { display: none; }
+
+/* Give the hamper and flight their own playfield. Help, music and mute
+   remain available while the house readouts return on leaving the cutaway. */
+body:not(.editing-furniture) .play-area:has(> .mission-strip:is([data-lego-phase="hamper"], [data-lego-phase="eat"])) {
+  &:has(> #controls-panel[hidden]) :is(.top-hud, .carried-indicator, .guest-entry-clock, .status-toast,
+    .camera-zoom, .furniture-mode, .info-button, .character-readout, .james-readout, .girls-readout,
+    .cats-readout, [data-dog-action]) { display: none; }
+  &:has(> #controls-panel[hidden]) .mute-button { right: 62px; }
+}
+
 
 .level-picker { margin: 0 0 16px; padding: 12px; border: 1px solid #536d83; border-radius: 9px; }
 .controls-panel .level-picker h2 { display: block; }

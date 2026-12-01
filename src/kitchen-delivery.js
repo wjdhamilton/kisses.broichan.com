@@ -2,13 +2,13 @@ import { furnitureLocalPoint } from './furniture-placements.js?v=116-jump-flags'
 import { JAMES_BODY, jamesGripPosition } from './james-pose.js?v=1';
 
 export const MASTER_DINNER_LINE = "I've made us a big pot of cottage cheese and saurkraut to go with dinner!";
-export const MISTRESS_YUK = 'yuk';
+export const MISTRESS_YUK = 'Yuk!';
 export const MASTER_SPILL_LINE = 'Oh no!!';
 export const MISTRESS_SPILL_LINE = 'Oh, come on!! Broichan tuts!';
 export const MISTRESS_POTS_LINE = 'Oh, Broichan, you never pick up your pots!';
 export const KITCHEN_DELIVERY = Object.freeze({
-  speed: 215, blockedRetrySeconds: 1.5, liftSeconds: 0.45, announceSeconds: 3.8,
-  replyAfter: 0.6, yukSeconds: 1.6, tripDistance: 50, dropSeconds: 0.23,
+  speed: 215, blockedRetrySeconds: 1.5, liftSeconds: 0.45, announceAfter: 0.6, announceSeconds: 3.8,
+  replyPanSeconds: 0.45, yukSeconds: 2.2, tripDistance: 50, dropSeconds: 0.23,
   tripSeconds: 0.65, spillCrySeconds: 0.85, spillReplySeconds: 2.5, potsLineSeconds: 3.4,
 });
 
@@ -19,7 +19,7 @@ const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
 export function createKitchenDelivery(table, mistress, kitchen, diningDoor) {
   const counter = mistress.potCounter, facing = mistress.facing;
   return {
-    phase: 'fetch', elapsed: 0, kitchenSeconds: 0, replyAt: null, speechLeft: 0,
+    phase: 'fetch', elapsed: 0, kitchenSeconds: 0,
     source: furnitureLocalPoint(table, { u: 0.93, v: 0.04 }),
     pickup: furnitureLocalPoint(table, { u: 1, v: 0, offsetX: 15, offsetY: -24 }),
     counter, worktop: { x: counter.x - 36 * facing.x - 14 * facing.y,
@@ -70,13 +70,15 @@ export function dinnerPotPosition(delivery, master) {
 export function advanceKitchenDelivery(delivery, master, dt, { walk, canStand, onEvent }) {
   const { phase, elapsed } = delivery;
   delivery.elapsed += dt;
-  delivery.speechLeft = Math.max(0, delivery.speechLeft - dt);
-  function enter(next) {
+  function setPhase(next) {
     delivery.phase = next; delivery.elapsed = 0;
+  }
+  function enter(next) {
+    setPhase(next);
     delivery.stand = null; delivery.approachIndex = 0; delivery.blockedSeconds = 0;
     delivery.passActors = false; delivery.skipEntry = false;
   }
-  if (phase === 'fetch' || phase === 'carry') {
+  if (phase === 'fetch' || phase === 'carry' || phase === 'approach') {
     const fetching = phase === 'fetch';
     const pot = fetching ? delivery.source : delivery.counter;
     // Reach the real threshold first. A blockage farther round the island
@@ -98,20 +100,18 @@ export function advanceKitchenDelivery(delivery, master, dt, { walk, canStand, o
     const wasSearching = master.routePending;
     const reached = target && walk(target);
     delivery.blockedSeconds = master.moving || reached ? 0 : delivery.blockedSeconds + dt;
-    if (!fetching && within(master, delivery.kitchen)) {
+    if (phase === 'carry' && within(master, delivery.kitchen)) {
       delivery.kitchenSeconds += dt;
-      if (delivery.replyAt == null && delivery.kitchenSeconds >= KITCHEN_DELIVERY.replyAfter) {
-        delivery.replyAt = delivery.kitchenSeconds;
-        delivery.speechLeft = 0;
-        onEvent('reply');
-      }
-      const replyClear = delivery.replyAt != null
-        && delivery.kitchenSeconds - delivery.replyAt >= KITCHEN_DELIVERY.yukSeconds - 1e-8;
-      if (replyClear && delivery.stand
-        && Math.hypot(master.x - delivery.stand.x, master.y - delivery.stand.y) <= KITCHEN_DELIVERY.tripDistance) {
-        enter('trip');
+      if (delivery.kitchenSeconds >= KITCHEN_DELIVERY.announceAfter) {
+        setPhase('announce');
+        onEvent('announce');
         return;
       }
+    }
+    if (phase === 'approach' && delivery.stand
+      && Math.hypot(master.x - delivery.stand.x, master.y - delivery.stand.y) <= KITCHEN_DELIVERY.tripDistance) {
+      enter('trip');
+      return;
     }
     if (reached && phase === 'fetch') {
       face(master, pot);
@@ -122,8 +122,16 @@ export function advanceKitchenDelivery(delivery, master, dt, { walk, canStand, o
     }
   } else if (phase === 'lift' && delivery.elapsed >= KITCHEN_DELIVERY.liftSeconds) {
     enter('carry');
-    delivery.speechLeft = KITCHEN_DELIVERY.announceSeconds;
-    onEvent('announce');
+  } else if (phase === 'announce' && delivery.elapsed >= KITCHEN_DELIVERY.announceSeconds - 1e-8) {
+    setPhase('reply');
+    onEvent('reply-pan');
+  } else if (phase === 'reply') {
+    const pan = KITCHEN_DELIVERY.replyPanSeconds;
+    if (elapsed < pan && delivery.elapsed >= pan) onEvent('reply');
+    if (delivery.elapsed >= pan + KITCHEN_DELIVERY.yukSeconds) {
+      setPhase('approach');
+      onEvent('resume');
+    }
   } else if (phase === 'trip') {
     if (elapsed < KITCHEN_DELIVERY.dropSeconds && delivery.elapsed >= KITCHEN_DELIVERY.dropSeconds) {
       onEvent('spill');

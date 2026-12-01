@@ -1,5 +1,4 @@
-// Approved Task 1 copy from kisses-story-plan (4).json. This is a static
-// implementation brief: the independently saved editor plan never drives play.
+// The living-room chapter uses this authored copy independently of the editor plan.
 // The major task's explicit rug-and-furniture criteria own completion; the
 // tentative South-wing/cat note is not an additional objective or puzzle.
 const freeze = value => {
@@ -23,9 +22,9 @@ export const LIVING_ROOM_STORY_CONTENT = freeze({
       "intro": [
         {
           "id": "living-room-intro",
-          "title": "Tidy the living room",
+          "title": "Ask Master for help",
           "speaker": "",
-          "text": "The room needs tidied, but only Master can move the furniture. Get him moving, and clear up the clutter!",
+          "text": "He doesn't understand you! Use your mighty bumtache (Press B / △)!",
           "artwork": "furniture"
         }
       ],
@@ -49,7 +48,15 @@ export const LIVING_ROOM_STORY_CONTENT = freeze({
         ""
       ],
       "intro": [],
-      "completion": []
+      "completion": [
+        {
+          "id": "ask-master-rug-refusal",
+          "title": "Tidy the rug",
+          "speaker": "",
+          "text": "Master needs the rug clear before he can fix the furniture. Pick up the clutter and carry it to the highlighted storage spots.",
+          "artwork": "rug"
+        }
+      ]
     },
     {
       "id": "rug",
@@ -88,6 +95,13 @@ export const LIVING_ROOM_STORY_CONTENT = freeze({
       "completion": []
     }
   ]
+});
+
+const [chapter, ...subtasks] = LIVING_ROOM_STORY_CONTENT.tasks;
+export const LIVING_ROOM_CHECKPOINT_CONTENT = freeze({
+  tasks: [{ ...chapter, intro: [{ ...chapter.intro[0], title: chapter.label,
+    text: 'The room needs tidied, but only Master can move the furniture. Get him moving, and clear up the clutter!' }] },
+  ...subtasks],
 });
 
 // Provisional supplemental copy belongs here, separate from the authored words.

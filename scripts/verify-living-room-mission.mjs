@@ -337,7 +337,7 @@ for (const fps of [30, 60, 120]) {
   reveal(game, fps);
   assert.equal(game.run('state.james.recruited'), false);
   assert.equal(game.run('state.james.onSofaPhone'), true);
-  assert.match(game.run('state.james.speech'), /rug.*mess/);
+  assert.match(game.run('state.james.speech'), /rug.*untidy/);
   game.run('for(const id of state.livingRoomMission.itemIds)storeMissionItem(id); updateMission(0)');
   assert.equal(game.run('state.livingRoomMission.phase'), 'notice');
   reveal(game, fps);
@@ -487,7 +487,7 @@ console.log('Opening input PASS: clear bedroom starts, 60 active seconds before 
     if(!claimItem(state.player,item,'player')||!releaseItem(state.player,item,'player',state.girls.config.playCircle.centre))
       throw new Error('Could not leave the opening book off the rug');
   }`);
-  assert.match(game.run('jamesRecruitmentBlock(state.livingRoomMission,state.looseItems)'), /rug.*mess/,
+  assert.match(game.run('jamesRecruitmentBlock(state.livingRoomMission,state.looseItems)'), /rug.*untidy/,
     'The other opening items are still on the rug.');
   game.run(`for(const id of state.livingRoomMission.itemIds)if(id!==${JSON.stringify(movedId)})storeMissionItem(id); updateMission(0)`);
   assert.equal(game.run('state.livingRoomMission.itemsOnRug'), 0);

@@ -31,13 +31,17 @@ const elizabethDoorY=elizabethDoor.y+elizabethDoor.height/2;
 const internalOpenings=[...architecture.doors.filter(d=>!d.exterior&&!d.closed).map(d=>({id:d.id,rect:d.portal})),...architecture.passages];
 const bridges=internalOpenings.map(d=>({id:d.id+'-bridge',rect:{x:d.rect.x-30,y:d.rect.y-30,width:d.rect.width+60,height:d.rect.height+60}}));
 
+export const LEGO_TUB = Object.freeze({
+  id: 'girls-lego-tub', label: 'Lego tub', shortLabel: 'LEGO', position: planPoint(246, 1075), radius: 31,
+});
+
 export const LEVEL_DATA = {
  id:'house-greybox-01',name:'Kisses — House Greybox',
  sourceReference:'floor_plan.pdf — L(2-)003 revision G; master bath and shower, girls doors, main bathroom and kitchen exceptions confirmed by Master; complete furniture worksheet F01-F71; F72 kitchen cupboards and F73 hob worktop from later browser corrections',
  sourceSha256:'503d867967d34f01472149e116b7f9f49f84a234e1c74608fc5558bd48e920c3',
  world:{width:1920,height:2010},
  layers:{
-  architecture, fixedFixtures:fixtures, furniture,
+  architecture, fixedFixtures:fixtures, furniture, legoTub:LEGO_TUB,
   collisionGeometry:{playerRadius:12,
    walkableRegions:[planRect(164,84,224,853),planRect(164,947,780,226),planRect(164,947,1026,197)],
    doorwayBridges:bridges,

@@ -1,19 +1,20 @@
 import { drawCheesePot, drawKitchenSpill, drawCheeseMouthful } from './cottage-cheese-renderer.js?v=4-hand-spill';
-import { dinnerPotPosition, kitchenTripAmount } from './kitchen-delivery.js?v=8-master-scale';
+import { dinnerPotPosition, kitchenTripAmount } from './kitchen-delivery.js?v=9-kitchen-dialogue';
 import { drawRugDirt } from './hoover-rug.js?v=1';
+import { drawTidyItem } from './tidy-item-renderer.js?v=2-oxford';
 import { drawStiltonHamper, drawStiltonScent, drawStiltonFog, drawStiltonSpill, drawStiltonFinalCountdown,
-  drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=21-stilton-levels';
-import { drawStiltonHamperChoice } from './stilton-hamper-renderer.js?v=4-stilton-levels';
-import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=21-shared-scent';
+  drawStiltonFlight, drawStiltonKaboom, drawStiltonMeter } from './stilton-presentation.js?v=22-single-wedge';
+import { drawStiltonHamperChoice } from './stilton-hamper-renderer.js?v=6-hamper';
+import { LEGO_STILTON_CONFIG } from './lego-stilton.js?v=24-stilton-wait';
 import { bedroomDeskFurniture } from './bedroom-desks.js?v=2-character-fart';
 import { clipCrawlCover, crawlCoverRect } from './concealment-sight.js?v=10-neck-turn';
 import { GRID_SIZE } from "./movement-input.js?v=3-immediate-walk";
 import { actionPose } from "./broichan-actions.js?v=13-surfaces";
-import { broichanAnchors, drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=40-neck-turn";
-import { drawJames } from "./james-renderer.js?v=23-master-scale";
-import { isJamesWatchingBedrooms } from './james-recruitment.js?v=49-master-scale';
+import { broichanAnchors, drawBroichanBody, drawBroichanGlory } from "./broichan-renderer.js?v=43-hall-chest";
+import { drawJames } from "./james-renderer.js?v=24-sofa-greeting";
+import { isJamesWatchingBedrooms } from './james-recruitment.js?v=50-kitchen-dialogue';
 import { sightFieldPolygon } from './visibility.js?v=2-sight-field';
-import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=55-seated-heads";
+import { drawGirlsEncounter, drawCuddleCountdown } from "./girls-renderer.js?v=58-julia";
 import { drawCats } from "./cat-renderer.js?v=14-character-fart";
 import { drawFamily } from "./family-renderer.js?v=11-furniture";
 import { drawLornaHousehold } from "./lorna-household.js?v=10-character-labels";
@@ -441,18 +442,10 @@ export function createSceneRenderer(runtime) {
     }
   }
 
-  function drawLabels(view, renderedFurnitureById = runtime.furnitureById) {
-    const { layers, editingFurniture } = runtime;
+  function drawDogBedLabel(view, renderedFurnitureById = runtime.furnitureById) {
     const labelSize = Math.max(11, 15 / view.scale * 0.62);
-    context.font = `800 ${labelSize}px system-ui, sans-serif`;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    for (const zone of layers.architecture.floorZones) {
-      if (zone.rect.width < 130 || zone.rect.height < 90) continue;
-      if (editingFurniture && context.measureText(zone.label).width > zone.rect.width - 8) continue;
-      context.fillStyle = zone.material === 'slate' || zone.material === 'dark-brick' ? '#f0e9dd' : 'rgba(20,31,42,.83)';
-      context.fillText(zone.label, zone.rect.x + zone.rect.width / 2, zone.rect.y + 20);
-    }
     const bed = renderedFurnitureById.get("broichan-bed");
     context.font = `800 ${labelSize * 0.8}px system-ui, sans-serif`;
     context.fillStyle = "#782f42";
@@ -590,60 +583,7 @@ export function createSceneRenderer(runtime) {
   }
 
   function drawItemToken(item, compact = false, renderContext = context) {
-    const size = compact ? 8 : item.radius;
-    renderContext.fillStyle = item.color;
-    renderContext.strokeStyle = item.appearance?.outline ?? "#1b607f";
-    renderContext.lineWidth = 2;
-    renderContext.beginPath();
-    if (item.appearance?.shape === 'parts') {
-      for (const part of item.appearance.parts) {
-        renderContext.beginPath();
-        renderContext.fillStyle = part.color ?? item.color;
-        if (part.shape === 'circle') renderContext.arc(part.x * size, part.y * size, part.radius * size, 0, Math.PI * 2);
-        else renderContext.rect(part.x * size, part.y * size, part.width * size, part.height * size);
-        renderContext.fill(); renderContext.stroke();
-      }
-    } else if (item.appearance?.shape === 'box') {
-      const width = size * item.appearance.width, height = size * item.appearance.height;
-      renderContext.rect(-width / 2, -height / 2, width, height);
-      renderContext.fill(); renderContext.stroke();
-    } else if (item.type === "mug") {
-      renderContext.arc(-1, 0, size * 0.68, 0, Math.PI * 2);
-      renderContext.fill();
-      renderContext.stroke();
-      renderContext.beginPath();
-      renderContext.arc(size * 0.62, 0, size * 0.42, -Math.PI / 2, Math.PI / 2);
-      renderContext.stroke();
-    } else if (item.type === "shoe") {
-      renderContext.moveTo(-size * 0.92, -size * 0.68);
-      renderContext.lineTo(-size * 0.18, -size * 0.58);
-      renderContext.lineTo(size * 0.14, size * 0.05);
-      renderContext.lineTo(size * 0.92, size * 0.24);
-      renderContext.quadraticCurveTo(size * 1.08, size * 0.62, size * 0.58, size * 0.72);
-      renderContext.lineTo(-size * 0.7, size * 0.55);
-      renderContext.closePath();
-      renderContext.fill();
-      renderContext.stroke();
-    } else if (item.type === "towel") {
-      renderContext.rect(-size * 0.82, -size * 0.82, size * 1.64, size * 1.64);
-      renderContext.fill();
-      renderContext.stroke();
-      renderContext.beginPath();
-      renderContext.moveTo(-size * 0.65, size * 0.35);
-      renderContext.lineTo(size * 0.65, size * 0.35);
-      renderContext.stroke();
-    } else {
-      const height = item.type === "book" ? size * 1.4 : size * 1.15;
-      renderContext.rect(-size, -height / 2, size * 2, height);
-      renderContext.fill();
-      renderContext.stroke();
-      if (item.type === "book") {
-        renderContext.beginPath();
-        renderContext.moveTo(0, -height / 2);
-        renderContext.lineTo(0, height / 2);
-        renderContext.stroke();
-      }
-    }
+    drawTidyItem(renderContext, item, compact ? 8 : item.radius);
   }
 
   function drawCarriedItemIcon(item) {
@@ -653,16 +593,16 @@ export function createSceneRenderer(runtime) {
     carriedIconContext.clearRect(0, 0, width, height);
     carriedIconContext.save();
     carriedIconContext.translate(width / 2, height / 2);
-    carriedIconContext.scale(1.45, 1.45);
-    drawItemToken(item, false, carriedIconContext);
+    drawTidyItem(carriedIconContext, item, Math.min(width, height) * 0.42);
     carriedIconContext.restore();
   }
+
+  const floorAngles = { book: -0.2, mug: 0.12, shoe: -0.32, towel: 0.2 };
 
   function drawLooseItem(item) {
     if (item.state === "stored" || item.state === "carried" || item.state === "hidden") return;
     context.save();
     context.translate(item.position.x, item.position.y);
-    context.rotate(Math.PI / 8);
     if (item.state === "revealed") {
       context.globalAlpha = 0.84;
       context.strokeStyle = "#75d9ff";
@@ -673,6 +613,11 @@ export function createSceneRenderer(runtime) {
       context.stroke();
       context.setLineDash([]);
     }
+    context.rotate(floorAngles[item.type] ?? Math.PI / 8);
+    context.fillStyle = 'rgba(43, 27, 34, .24)';
+    context.beginPath();
+    context.ellipse(0.8, item.radius * 0.38, item.radius * 0.94, item.radius * 0.54, 0, 0, Math.PI * 2);
+    context.fill();
     drawItemToken(item);
     context.restore();
   }
@@ -783,6 +728,8 @@ export function createSceneRenderer(runtime) {
       context.save(); clipCrawlCover(context, coverRect, true);
       drawBody(); context.restore();
     } else {
+      const chest = runtime.furnitureById.get(player.hallChestCoverId);
+      if (chest) clipCrawlCover(context, { ...chest.rect, rotationDegrees: chest.rotationDegrees }, true);
       drawBody();
     }
 
@@ -843,8 +790,13 @@ export function createSceneRenderer(runtime) {
   function draw() {
     const { state, layers, editingFurniture, editorUI, furniture, fixedFixtures, solids } = runtime;
     const metrics = canvasMetrics();
-    const view = viewFor(metrics);
     context.setTransform(metrics.ratio, 0, 0, metrics.ratio, 0, 0);
+    const chapter = state.legoChapter;
+    if (!editingFurniture && state.status === 'playing' && chapter?.phase === 'eat') {
+      drawStiltonFlight(context, { ...metrics, flight: chapter.flight, controller: runtime.controllerActive });
+      return;
+    }
+    const view = viewFor(metrics);
     context.clearRect(0, 0, metrics.width, metrics.height);
     context.fillStyle = "#2a333b";
     context.fillRect(0, 0, metrics.width, metrics.height);
@@ -858,7 +810,7 @@ export function createSceneRenderer(runtime) {
       const draftItems = new Map(placementStore.items().map(item => [item.id, item]));
       drawStaticEntities(layers.furniture.map(item => draftItems.get(item.id) ?? item),
         layers.fixedFixtures.map(item => draftItems.get(item.id) ?? item));
-      drawLabels(view, draftItems);
+      drawDogBedLabel(view, draftItems);
       editorUI?.draw(context);
       return;
     }
@@ -879,7 +831,7 @@ export function createSceneRenderer(runtime) {
     drawConcealmentZones();
     drawRestrictedWing();
     drawJamesSight();
-    drawLabels(view);
+    drawDogBedLabel(view);
     const scent = runtime.visibleStiltonScent?.() ?? [];
     drawStiltonScent(context, { route: scent, time: state.animationTime, from: state.player });
     for (const destination of runtime.activeStorageDestinations?.() ?? layers.storageDestinations) drawStorageDestination(destination);
@@ -889,7 +841,7 @@ export function createSceneRenderer(runtime) {
     const dinner = state.cottageCheese?.delivery;
     const potInUse = state.cottageCheese?.phase === 'delivering';
     if (state.james) drawJames(context, { james: state.james, items: state.looseItems, time: state.animationTime,
-      carryingPot: potInUse && ['lift', 'carry', 'trip'].includes(dinner.phase),
+      carryingPot: potInUse && dinner.phase !== 'fetch',
       trip: kitchenTripAmount(dinner),
       drawItem: (item, targetContext) => drawItemToken(item, true, targetContext) });
     if (state.cats) drawCats(context, { system: state.cats, time: state.animationTime,
@@ -911,18 +863,15 @@ export function createSceneRenderer(runtime) {
     drawSniffPulse();
     drawCuddleCountdown(context, { encounter: state.girls, player: state.player, scale: view.scale });
     drawOverlay(metrics);
-    const chapter = state.legoChapter;
     if (state.status !== 'playing' || !chapter) return;
     if (chapter.phase === 'hamper') {
       drawStiltonHamperChoice(context, { ...metrics, choice: chapter.hamperChoice, time: state.animationTime, controller: runtime.controllerActive });
-    } else if (chapter.phase === 'eat') {
-      drawStiltonFlight(context, { ...metrics, progress: chapter.progress, time: state.animationTime, flight: chapter.flight, controller: runtime.controllerActive });
     } else if (['return', 'retry', 'departing'].includes(chapter.phase)) {
       drawStiltonMeter(context, { ...metrics, phase: chapter.phase, progress: chapter.progress,
         time: state.animationTime,
         remaining: chapter.phase === 'return' ? chapter.returnRemaining : null,
         message: chapter.phase === 'retry'
-          ? 'C at the hamper · try again' : chapter.waiting ? 'Waiting and wagging…' : 'Back to the girls!',
+          ? 'C at the hamper · try again' : chapter.waiting ? 'Panting and wagging…' : 'Back to the girls!',
         controls: chapter.fartUnlocked ? 'F unlocked · T + WASD to sweep' : 'The first fart is automatic · F locked' });
       if (chapter.phase === 'return') drawStiltonFinalCountdown(context, { ...metrics, remaining: chapter.returnRemaining });
     }
@@ -931,7 +880,7 @@ export function createSceneRenderer(runtime) {
   return {
     withWorldTransform, fillRectShape, drawFloor, drawWalls,
     drawWindowsAndDoors, fixtureColor, furnitureColor, drawFixtureDetail,
-    drawStaticEntities, drawConcealmentZones, drawLabels, drawRestrictedWing, drawJamesSight,
+    drawStaticEntities, drawConcealmentZones, drawRestrictedWing, drawJamesSight,
     drawStorageDestination, drawItemToken, drawCarriedItemIcon, drawLooseItem,
     drawSniffPulse, drawStunStars, drawBroichan, drawOverlay,
     draw,

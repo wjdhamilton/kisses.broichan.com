@@ -124,6 +124,69 @@ async function recruitedGame(fps) {
   return game;
 }
 
+// Each end of each hall chest is reachable through ordinary movement. A
+// rounding Master can have a clear ray before he draws level with the dog.
+for (const chestId of ['back-corridor-chest-a', 'back-corridor-chest-b']) {
+  for (const side of [-1, 1]) {
+    const game = await recruitedGame(60);
+    const toward = side < 0 ? 's' : 'w';
+    const away = side < 0 ? 'w' : 's';
+    const post = game.json(`(() => {
+      const { x, y, width, height } = furnitureById.get('${chestId}').rect;
+      const edge = ${side} < 0 ? y : y + height;
+      Object.assign(state.player, { x: x + width / 2, y: edge + ${side} * 38, velocity: { x: 0, y: 0 } });
+      const position = { x: 145, y: ${side} < 0 ? y + height + 65 : y - 65 };
+      const facing = { x: 0, y: ${-side} };
+      Object.assign(state.james, position, { facing, mode: 'household-task', onSofaPhone: false, lyingAmount: 0 });
+      Object.assign(state.james.bedroomWatch, { started: true, waypointIndex: 0, dwellRemaining: 30 });
+      state.james.bedroomWatch.config.waypoints = [{ position, facing }];
+      return position;
+    })()`);
+    game.advance(0.05);
+    assert.equal(game.run('state.player.hallChestCoverId'), null, 'Standing away from the end gives no chest cover.');
+    game.key(toward);
+    game.until(`state.player.hallChestCoverId === '${chestId}'`, 1);
+    game.keyUp(toward);
+    assert.equal(game.run('playerVisualPose().kind'), 'lie-flat');
+    assert.equal(game.run('state.player.crawlSpaceId'), null, 'Broichan remains on the floor beside the chest.');
+
+    game.key(away);
+    game.until('state.player.hallChestCoverId === null', 1);
+    game.keyUp(away);
+    game.key(toward);
+    game.until(`state.player.hallChestCoverId === '${chestId}'`, 1);
+    game.keyUp(toward);
+
+    game.run(`Object.assign(state.james, { y: state.player.y - (${side}), facing: { x: -1, y: 0 } });`);
+    assert.equal(game.run('isSightBlocked(state.james, state.player, solids)'), false,
+      'The fixture must expose a direct ray around the chest just before Master draws level.');
+    game.run('checkRestrictedDetection()');
+    assert.equal(game.run('state.player.hallChestCoverId'), chestId);
+    assert.equal(game.run('state.player.forcedReturn'), null);
+
+    game.run('Object.assign(state.james, { y: state.player.y, facing: { x: 1, y: 0 } }); checkRestrictedDetection()');
+    assert.equal(game.run('state.player.hallChestCoverId'), null);
+    assert.notEqual(game.run('playerVisualPose().kind'), 'lie-flat');
+    assert.equal(game.run('state.player.forcedReturn'), null, 'Master looking away does not catch Broichan.');
+
+    game.run(`Object.assign(state.james, ${JSON.stringify(post)}); checkRestrictedDetection()`);
+    assert.equal(game.run('state.player.hallChestCoverId'), chestId);
+    game.run(`state.james.mode = 'household-roaming';
+      state.james.bedroomWatch.config.waypoints = [{
+        position: { x: state.james.x, y: state.player.y + ${side} * 30 }, facing: { x: 1, y: 0 },
+      }];`);
+    game.until('state.player.hallChestCoverId === null', 3);
+    const passed = game.run(`(state.james.y - state.player.y) * ${side}`);
+    assert.ok(passed >= 0 && passed <= 125 / 60 + 1e-6, 'The real patrol drops the pose on the frame Master draws level.');
+
+    game.run(`Object.assign(state.james, ${JSON.stringify(post)}); checkRestrictedDetection()`);
+    assert.equal(game.run('state.player.hallChestCoverId'), chestId);
+    game.run('Object.assign(state.james, { y: state.player.y, facing: { x: -1, y: 0 } }); checkRestrictedDetection()');
+    assert.equal(game.run('state.player.hallChestCoverId'), null);
+    assert.equal(game.run('state.player.forcedReturn?.returnData.watcherId'), 'james', 'Master can catch Broichan when he draws level and looks toward him.');
+  }
+}
+
 // Household jobs use the same live actor, but never take him into a bedroom.
 // Every activity must be reachable, face its actual work and keep real steps.
 for (const fps of [30, 60, 120]) {

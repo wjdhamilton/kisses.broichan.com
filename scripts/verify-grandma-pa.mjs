@@ -387,7 +387,7 @@ for (const otherId of ['james', 'player']) {
 for (const fps of [30, 60, 120]) {
   const test = fixture();
   test.advance(4.5, fps);
-  assert.equal(test.family.reprieveStarted, false, 'Guests cannot be delayed before Grandma is called.');
+  assert.equal(test.family.reprieveUsed, 0, 'Guests cannot be delayed before Grandma is called.');
   test.family.pa.recruited = true;
   test.family.grandma.mode = 'helping-lorna';
   test.family.grandma.facing = point(-1, 0);
@@ -395,8 +395,7 @@ for (const fps of [30, 60, 120]) {
     direction: point(1, 0), player: test.player, solids: [] };
   assert.ok(reactGrandmaToReveal(test.family, call));
   assert.equal(reactGrandmaToReveal(test.family, call), null, 'A second call cannot renew Grandma’s visit.');
-  test.until(() => test.family.reprieveStarted, 2, fps);
-  assert.equal(test.family.grandma.mode, 'chatting');
+  test.until(() => test.family.grandma.mode === 'chatting', 2, fps);
   test.advance(3.1, fps);
   assert.match(test.family.granny.speech, /hills from the plane/);
   test.advance(4, fps);
@@ -424,7 +423,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(test.family.grandma.calledForGuests, false);
   test.until(() => test.family.guestPhase === 'entrance', 5, fps);
   assert.ok(reactGrandmaToReveal(test.family, call));
-  test.until(() => test.family.reprieveStarted, 2, fps);
+  assert.equal(test.family.grandma.mode, 'to-guests');
   const pausedChat = { time: test.family.visitorElapsed, used: test.family.reprieveUsed,
     entry: test.family.entryRemaining, remaining: test.family.reprieveRemaining };
   test.context.pressureRunning = false;
@@ -435,9 +434,9 @@ for (const fps of [30, 60, 120]) {
   assert.equal(test.family.guestPhase, 'entrance');
   test.context.pressureRunning = true;
   test.advance(14, fps);
-  near(test.family.entryRemaining, pausedChat.entry, 'The entry clock pauses throughout the conversation.');
+  near(test.family.entryRemaining, pausedChat.entry, 'The entry clock pauses throughout the run and conversation.');
   test.until(() => test.family.conversationComplete, 2, fps);
-  near(test.family.reprieveUsed, 15, 'The actual conversation protects exactly the bounded period', 1e-6);
+  near(test.family.reprieveUsed, 15, 'The run and conversation share one fifteen-second delay', 1e-6);
   assert.deepEqual(doorLines, [], 'The taxi and the conversation both precede Grandpa’s cue.');
   test.until(() => test.family.entryRemaining < 4.5, 30, fps);
   test.context.pressureRunning = false;
@@ -455,8 +454,9 @@ for (const fps of [30, 60, 120]) {
 }
 {
   const test = fixture();
-  test.family.grandma.calledForGuests = true;
-  test.until(() => test.family.reprieveStarted);
+  test.until(() => test.family.guestPhase === 'entrance');
+  Object.assign(test.family.grandma, { calledForGuests: true, mode: 'to-guests' });
+  test.until(() => test.family.grandma.mode === 'chatting');
   const used = test.family.reprieveUsed;
   test.context.solids.push({ type: 'rect', x: 526, y: 270, width: 2, height: 70 });
   assert.equal(test.step().reprieveSeconds, 0, 'A wall cutting off the guests immediately ends protection.');
@@ -469,8 +469,9 @@ for (const fps of [30, 60, 120]) {
 }
 {
   const test = fixture({ config: { reprieveSeconds: 300 } });
-  test.family.grandma.calledForGuests = true;
-  test.until(() => test.family.reprieveStarted);
+  test.until(() => test.family.guestPhase === 'entrance');
+  Object.assign(test.family.grandma, { calledForGuests: true, mode: 'to-guests' });
+  test.until(() => test.family.grandma.mode === 'chatting');
   const result = test.step(30);
   assert.ok(result.reprieveSeconds <= 15);
   near(test.family.reprieveUsed, 15, 'Even oversized configuration/frames cannot create an unlimited delay');
@@ -653,7 +654,7 @@ advanceChecked(qa, 37);
 assert.ok(qa.run('state.family.pa.completedCount>=1'), 'Grandmaster Pa must genuinely deliver rug items through the real shared inventory.');
 assert.equal(qa.run('state.family.grandma.mode'), 'helping-lorna',
   'Grandma must leave the only entrance and help Mistress in the kitchen after Grandmaster Pa is called.');
-assert.equal(qa.run('state.family.reprieveStarted'), false,
+assert.equal(qa.run('state.family.reprieveUsed'), 0,
   'The airport taxi alone cannot trigger Grandma’s delay before Broichan calls her.');
 assert.equal(qa.run(`(() => {
   const grandma=state.family.grandma;
@@ -1074,7 +1075,7 @@ entranceDelay.run(`{const g=state.family.grandma;
 entranceDelay.key('b'); entranceDelay.advance(REVEAL_TIME + 0.05); entranceDelay.keyUp('b');
 assert.equal(entranceDelay.run('state.family.grandma.calledForGuests'), true);
 assert.equal(entranceDelay.run('state.family.grandma.speech'), 'Granny! Grandpa! Wait there, I want to hear all about your flight!');
-entranceDelay.until('state.family.reprieveStarted', 12, 30);
+entranceDelay.until('state.family.grandma.mode==="chatting"', 12, 30);
 assert.equal(entranceDelay.run('state.family.guestPhase'), 'entrance');
 const entryBeforeDelay = entranceDelay.run('state.family.entryRemaining');
 entranceDelay.advance(1, 30);

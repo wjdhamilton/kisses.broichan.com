@@ -104,7 +104,6 @@ export function createGirlsEncounter(config) {
       x: piece.position.x,
       y: piece.position.y,
       radius: GIRLS_PROTOTYPE.legoRadius,
-      scoot: null,
       tidy: false,
     })),
     legoStage: config.legoInitiallyPacked ? 'packed' : 'out',
@@ -1221,44 +1220,25 @@ export function legoPathClear(from, to, radius, solids, isWalkable = () => true)
 
 export function sweepLego(encounter, { player, pose, tail, dt, solids = [], cats = null } = {}) {
   if (!encounter || encounter.legoStage !== 'out' || girlsBlockingLegoSweep(encounter) > 0 || !player) return 0;
-  const activeSweep = pose?.kind === 'sweep' && tail?.active;
+  if (pose?.kind !== 'sweep' || !tail?.active || dt <= 0) return 0;
+  const sweepSpeed = Math.max(GIRLS_PROTOTYPE.sweepSpeed,
+    Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0));
   let moved = 0;
   for (const piece of encounter.lego) {
     if (piece.tidy) continue;
-    let touchingTail = false;
-    if (activeSweep) {
-      const arc = tail.arc?.length > 1 ? tail.arc : [tail.root, tail.tip];
-      let contactDistance = Infinity;
-      for (let index = 1; index < arc.length; index += 1) {
-        const start = arc[index - 1];
-        const end = arc[index];
-        const segment = { x: end.x - start.x, y: end.y - start.y };
-        const lengthSquared = segment.x ** 2 + segment.y ** 2;
-        const projection = lengthSquared > 0
-          ? Math.max(0, Math.min(1, ((piece.x - start.x) * segment.x + (piece.y - start.y) * segment.y) / lengthSquared))
-          : 0;
-        const nearest = { x: start.x + segment.x * projection, y: start.y + segment.y * projection };
-        contactDistance = Math.min(contactDistance, distance(piece, nearest));
-      }
-      touchingTail = contactDistance <= piece.radius + (tail.halfWidth ?? 4);
-      if (touchingTail && !piece.scoot) {
-        piece.scoot = { homing: true };
-      }
-    }
-    // The target supplies direction only. The block moves exclusively while
-    // the visible tail is physically touching it during an active wag.
-    if (!piece.scoot || !touchingTail) continue;
+    const dx = piece.x - tail.root.x, dy = piece.y - tail.root.y;
+    const rearward = dx * tail.rear.x + dy * tail.rear.y;
+    const sideways = dx * tail.rear.y - dy * tail.rear.x;
+    // A brick can overlap the rear semicircle at either its arc or its diameter.
+    const gap = rearward >= 0 ? Math.hypot(dx, dy) - tail.reach
+      : Math.hypot(rearward, Math.max(0, Math.abs(sideways) - tail.reach));
+    if (gap > piece.radius || isSightBlocked(tail.root, piece, solids)) continue;
     const toTub = {
       x: encounter.tub.position.x - piece.x,
       y: encounter.tub.position.y - piece.y,
     };
     const tubDistance = Math.hypot(toTub.x, toTub.y);
     const direction = normalise(toTub);
-    // A moving tail must not leave a contacted block behind. Diagonal
-    // tail-first movement is faster than axial movement in the greybox, so
-    // use Broichan's actual speed rather than a fixed nominal walk speed.
-    const sweepSpeed = Math.max(GIRLS_PROTOTYPE.sweepSpeed,
-      Math.hypot(player.velocity?.x ?? 0, player.velocity?.y ?? 0));
     // Only the clear floor up to the tub's receiving edge is travelled. Its
     // centre can sit against shelving, like the other storage destinations.
     const toReceivingEdge = Math.max(0, tubDistance - encounter.tub.radius - piece.radius);
@@ -1267,13 +1247,9 @@ export function sweepLego(encounter, { player, pose, tail, dt, solids = [], cats
       x: piece.x + direction.x * step,
       y: piece.y + direction.y * step,
     };
-    if (!legoPathClear(piece, next, piece.radius, solids)) {
-      piece.scoot = null;
-      continue;
-    }
+    if (!legoPathClear(piece, next, piece.radius, solids)) continue;
     if (step >= toReceivingEdge - 1e-8) {
       piece.tidy = true;
-      piece.scoot = null;
       piece.x = encounter.tub.position.x;
       piece.y = encounter.tub.position.y;
       moved += step;

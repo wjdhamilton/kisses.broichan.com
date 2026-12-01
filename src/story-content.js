@@ -11,6 +11,7 @@ export const STORY_ARTWORK = Object.freeze([
   { id: 'furniture', label: 'Furniture' }, { id: 'lego', label: 'Lego' },
   { id: 'family', label: 'Grandma and Grandmaster Pa' }, { id: 'dyson', label: 'Dyson' },
   { id: 'hoover', label: 'Hoovering' }, { id: 'kisses', label: 'Kisses' },
+  { id: 'stilton', label: 'Stinky Stilton' },
 ].map(Object.freeze));
 
 const task = (id, label, objective, hints, artwork, introduction, completion) => ({

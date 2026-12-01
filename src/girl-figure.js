@@ -63,6 +63,7 @@ export function drawGirlFigure(ctx, palette, stride, figure, hands) {
   ctx.lineJoin = 'round';
   figure.drawLegs(ctx, step);
   drawTop(ctx, palette, figure.hem, figure.seam);
+  figure.drawTopDetail?.(ctx, false);
   for (const side of [-1, 1]) {
     drawArm(ctx, side, hands ? 0 : step, strength, figure.sleeveEdge, palette.clothing, hands);
   }

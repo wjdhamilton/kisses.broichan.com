@@ -116,6 +116,7 @@ export function createGamepadInput(runtime) {
     if (mode === 'story') {
       if (pressed('circle')) runtime.skipStory();
       else if (pressed('cross') || (moved && ['right', 'down'].includes(direction))) runtime.advanceStory(1);
+      else if (pressed('triangle')) runtime.tryOpeningBumtache?.();
       else if (moved) runtime.advanceStory(-1);
       return;
     }

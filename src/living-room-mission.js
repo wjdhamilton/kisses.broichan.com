@@ -6,7 +6,7 @@ export const LIVING_ROOM_CHAPTER_CONFIG = Object.freeze({
   girlsBedroomSeconds: 60,
   jamesWork: Object.freeze({ ponderChance: 0, distractionChance: 0, distractionLimit: 0 }),
   dialogue: Object.freeze({
-    refusal: "I'd like to fix the furniture, but the rug's too much of a mess. Clear it first, Broichan.",
+    refusal: "I can't do anything whilst the rug is so untidy.",
   }),
   askHints: Object.freeze([
     'Get Master off his phone',

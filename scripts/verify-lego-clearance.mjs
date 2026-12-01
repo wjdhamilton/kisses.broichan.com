@@ -32,8 +32,8 @@ for (const search of ['?scenario=girls', '?stage=lego', '']) {
 assert.equal(JSON.stringify(GIRLS_SCENARIOS.reading.lego), baseLego, 'The authored scatter must remain immutable.');
 
 // Hold actual T through the real update loop. The fixture guides Broichan's
-// body in small collision-checked steps behind each block; contact comes from
-// his real rendered tail, not a stand-in sweep radius or a permanent homing flag.
+// body in small collision-checked steps behind each block so it stays within
+// the sweep drawn by the game.
 for (const fps of [30, 60, 120]) {
   const game = await gameHarness('?scenario=girls');
   game.run(`applyFurnitureLayout({...placementStore.applied,'reading-chair':${JSON.stringify(chairPlacement)}});
@@ -83,7 +83,7 @@ function sweptBlock({ tub, wall, dt, tubRadius = 4 }) {
   const encounter = createGirlsEncounter({ girls: [], legoTub: { position: tub, radius: tubRadius },
     lego: [{ id: 'test', position: { x: 0, y: 0 }, colour: '#f00' }] });
   sweepLego(encounter, { player: { velocity: { x: 355, y: 0 } }, pose: { kind: 'sweep' },
-    tail: { active: true, root: { x: -1, y: 0 }, tip: { x: 1, y: 0 }, halfWidth: 4 },
+    tail: { active: true, root: { x: -1, y: 0 }, rear: { x: 1, y: 0 }, reach: 24 },
     dt, solids: [wall] });
   return encounter.lego[0];
 }
@@ -95,4 +95,10 @@ for (const tub of [{ x: 100, y: 0 }, { x: 18, y: 0 }]) {
 const received = sweptBlock({ tub: { x: 100, y: 0 }, dt: 1, tubRadius: 31,
   wall: { type: 'rect', x: 95, y: -20, width: 10, height: 40 } });
 assert.equal(received.tidy, true, 'A tub against shelving must still accept a block through its clear receiving edge.');
-console.log('Lego clearance PASS: screenshot chair overlap, safe non-overlapping runtime scatter, unchanged furniture/source data, deterministic restart, real T/tail contact and collision-checked collection at 30/60/120 fps, thin-wall and receiving-edge rules.');
+const occluded = createGirlsEncounter({ girls: [], legoTub: { position: { x: 100, y: 0 }, radius: 4 },
+  lego: [{ id: 'test', position: { x: 20, y: 0 }, colour: '#f00' }] });
+sweepLego(occluded, { player: {}, pose: { kind: 'sweep' }, dt: 0.1,
+  tail: { active: true, root: { x: 0, y: 0 }, rear: { x: 1, y: 0 }, reach: 24 },
+  solids: [{ type: 'rect', x: 8, y: -20, width: 1, height: 40 }] });
+assert.equal(occluded.lego[0].x, 20, 'A block in reach on the other side of a wall cannot be swept remotely.');
+console.log('Lego clearance PASS: safe scatter, real T sweep and collision-checked collection at 30/60/120 fps, occlusion, thin walls and tub receiving edges.');

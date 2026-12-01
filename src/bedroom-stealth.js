@@ -21,15 +21,7 @@ export function bedroomStealthConfig(level) {
     item: {
       id: 'bedroom-misplaced-object', label: 'Dyson cordless hoover', shortLabel: 'DYSON', type: 'vacuum',
       color: '#a8adb2', radius: 9,
-      // Greybox cordless silhouette; dimensions are multiples of the existing
-      // item radius, so artwork changes do not change its physical footprint.
-      appearance: { shape: 'parts', outline: '#39444d', parts: [
-        { shape: 'rect', x: -0.075, y: -0.35, width: 0.15, height: 1.03, color: '#b9bec3' },
-        { shape: 'rect', x: -0.64, y: 0.6, width: 1.28, height: 0.25, color: '#78648b' },
-        { shape: 'rect', x: 0.2, y: -0.65, width: 0.25, height: 0.35, color: '#626b73' },
-        { shape: 'circle', x: 0, y: -0.5, radius: 0.3, color: '#a8adb2' },
-        { shape: 'circle', x: -0.22, y: -0.55, radius: 0.18, color: '#9772b3' },
-      ] },
+      appearance: { shape: 'cordless-vacuum' },
       // Provisional clear floor in Elizabeth's room, beyond Julia's doorway.
       // Room-relative placement stays independent of future bed/desk edits.
       position: { x: objectRoom.x + objectRoom.width * 0.6, y: objectRoom.y + objectRoom.height * 0.4 },

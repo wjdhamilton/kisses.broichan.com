@@ -1,4 +1,4 @@
-import { validateStoryPlan } from './story-plan.js?v=5-hoover-signposts';
+import { validateStoryPlan } from './story-plan.js?v=6-stilton-art';
 
 export const STORY_PLAN_ENDPOINT = '/__kisses_story_plan__';
 export const STORY_PLAN_FILE = 'story/plan.json';

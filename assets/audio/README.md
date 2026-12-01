@@ -27,12 +27,12 @@ walks, stops or turns; this matches his running cadence, without resetting his
 animation phase or changing movement. Verification measures the real gait over
 three minutes at 30/60/120 fps to catch tempo drift if the movement is retuned.
 
-`entrance-of-the-gladiators-bass.wav` contains only those same triangle-bass
-notes, with no melody, chords or percussion. It has exactly the full mix's
-sample count and uses the same normalization gain, so both arrangements share
-their musical phase and bass level. The opening and its first living-room
-instruction panel use the isolated bass; clearing that panel brings in the full
-arrangement at the current position.
+`entrance-of-the-gladiators-bass.wav` loops one bar transcribed from the
+supplied “Auldhouse Road 7” recording. The triangle bass plays C3, two quick
+C3s, G2 and B2. The figure repeats in C through the sofa prologue and the
+opening instructions. On dismissal, the current bar finishes and the melody
+enters on its first note. The gameplay bass plays on beats one and three.
+It plays C2 then G2 in the C bars and G1 then D2 in the G7 bars.
 
 Regenerate both arrangements locally using only Python's standard library:
 
@@ -40,9 +40,10 @@ Regenerate both arrangements locally using only Python's standard library:
 python3 scripts/render-circus-music.py
 ```
 
-Both files are mono 24 kHz, 16-bit PCM. The full mix peaks at 80%; the bass uses
-that same gain without independent normalization. Short note envelopes and the
-cyclic render avoid clicks at the loop boundary. Default game gain remains 32%.
+Both files are mono 24 kHz, 16-bit PCM. The full mix peaks at 80% and the
+intro keeps its original recording level. Short
+note envelopes and the cyclic render avoid clicks at the loop boundary. The
+default game gain is 32%.
 
 **Melody correction, 10 November 2026:** the two response bars now descend
 G5–D5–D5–C-sharp5–D5 before the renderer's octave shift. The former version
@@ -52,11 +53,10 @@ electronic instruments and volume are retained. Verification checks both
 the note sequence and the actual WAV frequencies, so stale or incorrectly
 rendered audio cannot pass simply because its editable note data is correct.
 
-The game requests music on entry and retains one playing source. If the browser
-blocks automatic sound, a click or key press retries playback. Arrangement
-changes normally preserve the current musical position; clearing the first instruction panel starts the full tune from its beginning. Restart does not layer loops.
-Pausing/muting remembers the position. The Music toggle leaves character effects
-available; Sound mutes both.
+The game requests music on entry. If the browser blocks automatic sound, a click
+or key press retries playback. The audio clock schedules the end of the intro
+and the start of the tune at the same instant. Pausing or muting remembers the
+position. Music controls the background track and Sound mutes all game audio.
 
 
 ## Broichan’s stun yip — real dog recording
@@ -81,26 +81,35 @@ stop controls apply. Other temporary synthesized character effects are unchanged
 
 ## Stinky Stilton fart — real recording
 
-`stilton-fart.wav` comes from **“Fart 2” by Sadiquecat**. The author describes
-recording their own fart with a Zoom H2N. This replaces the chapter's temporary
-synthesized fart; stomach gurgles remain synthesized.
+`stilton-fart.wav` uses the short, brassy burst from **“Trumpet Fart” by DSISStudios**.
 
-- Source: [Fart 2 on Freesound](https://freesound.org/people/Sadiquecat/sounds/790551/).
-- Licence: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), explicitly stated on the source page.
-- Retrieved 17 November 2026 from the public high-quality preview:
-  https://cdn.freesound.org/previews/790/790551_5287430-hq.mp3
-- Edits: decoded/downmixed to mono PCM16 at 48 kHz; kept the first 0.5 seconds
-  containing the natural low burst and sputtering tail, removing trailing room
-  tone. Normalized the peak to 96%, with 3 ms fade-in and 8 ms fade-out.
-  Natural pitch and timing are unchanged; no synthesized fart is mixed in.
-- Bundled WAV SHA-256: `a1068d577acb25de0254876d6afa545d0589474a4aa4ca3da50873326e6c5f89`.
+- Source: [Trumpet Fart on Freesound](https://freesound.org/people/DSISStudios/sounds/640803/).
+- Licence: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Retrieved 30 November 2026 from the [public preview](https://cdn.freesound.org/previews/640/640803_2628301-hq.mp3).
+- Edits: kept the burst at 0.528–0.852 seconds, played it at 90% speed for a
+  lower pitch, and gave the midrange a light boost. The 0.36-second mono
+  PCM16 file is at 48 kHz with a 96% peak and short end fades.
+- Bundled WAV SHA-256: `642af0a5b5387157851c1628e8d88e8405b21caadc7cc6275dd666d8d922789f`.
 
-The timed Stilton mega-fart plays this recording once at a provisional 92% gain.
-The WAV peaks at 96%, so the output peaks below 89% without clipping, and is
-prominent beside the existing effects. Trusted input warms its decoded buffer;
-late loading never replays a fart that already happened. Pause, master mute,
-hidden tabs and Restart stop active playback. Final listening level remains
-provisional.
+The automatic Stilton fart plays this clip once at 92% gain. Trusted input
+warms its decoded buffer. Pause, master mute, hidden tabs and Restart stop playback.
+
+## Broichan’s panting
+
+`broichan-pant.wav` uses a continuous excerpt from **“Dog panting and sniffing” by Primitv094**.
+
+- Source: [Dog panting and sniffing on Freesound](https://freesound.org/people/Primitv094/sounds/784915/).
+- Licence: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Retrieved 1 December 2026 from the [public preview](https://cdn.freesound.org/previews/784/784915_9616274-hq.mp3).
+- Edits include trimming to 16.45–19.25 seconds, applying a 70 Hz high-pass
+  filter and a fixed gain, and fading the ends over 12 ms and 24 ms. The
+  2.8-second mono PCM16 loop retains the original pitch and timing at 48 kHz.
+- Bundled WAV SHA-256: `feeada938488872ee43778982ecb337c695f21d233a39301f4fa1adda02d693a`.
+
+The loop plays at 29% gain by default from Broichan’s landing until the
+automatic fart. Open **Volume mixer** from Controls or either editor to
+adjust the mix and preview music, panting or KABOOM. The levels save in the
+current browser.
 
 
 ## Later directed toot — real recording
@@ -175,3 +184,11 @@ fade-out. The two warnings have their leading silence shortened.
 Master plays one random warning when he catches Broichan in the family wing.
 The praise plays once Broichan reaches the safe doorway. A new Master line
 replaces any of his previous lines that is still playing.
+
+## Master’s opening question
+
+`master-what-do-you-want.wav` comes from the supplied `Kisses: What do you want?.m4a`.
+The mono 48 kHz PCM16 copy preserves the recording’s pitch and timing, with a
+5 ms fade-in and 20 ms fade-out. It plays once after Broichan paws at Master
+on the sofa. The on-screen line also appears when audio is muted or blocked
+by the browser.

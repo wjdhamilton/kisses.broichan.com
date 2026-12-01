@@ -16,8 +16,7 @@ const expectedIntros = {
   ],
   'lego-find': [housePanel('intro-3', 'Need to move the girls',
     "Well, that was rude! You'll need to find another way to move the girls. Perhaps your digestive tract could assist? Hold C to sniff.")],
-  'lego-eat': [housePanel('intro-1', 'The Stinky Stilton',
-    "That's the stuff! Eat the Stinky Stilton, but try not to be sick - it has to get all the way to your stomach if it's going to work")],
+  'lego-eat': [],
 };
 const expectedFindHints = [
   'Perhaps your digestive tract could provide a solution?',
@@ -350,29 +349,14 @@ for (const fps of [30, 60, 120]) {
   assert.deepEqual(game.json(`${hamperChoice}.sniffed`), [0, 1, 2, 3], 'All four foods have an independent sniff interaction.');
   assert.deepEqual(game.json('({x:state.player.x,y:state.player.y})'), hamperPosition,
     'The hamper controls only move its selection.');
-  assert.equal(game.run('state.story.active'), null, 'The eating introduction waits after cheese selection.');
-  assert.equal(game.run('state.story.delayRemaining'), 1);
-  game.key(' ');
-  game.advance(1 - 1 / fps, fps);
-  assert.equal(game.run('state.story.active'), null, 'The panel stays closed through the last lead-in frame.');
-  game.advance(1 / fps, fps);
-  assert.equal(game.run('state.story.active.taskId'), 'lego-eat');
-  game.advance(.25, fps); game.keyUp(' ');
-  assert.equal(game.run('state.legoChapter.progress'), 0, 'Space cannot start a swallow during the lead-in or panel.');
-  assert.equal(game.run('state.legoChapter.flight.started'), false, 'The pipe stays ready until a fresh launch press.');
-  assert.deepEqual(readEveryPanel(game, fps), expectedIntros['lego-eat'].map(panel => ({
-    ...panel, taskId: 'lego-eat', beat: 'intro',
-  })), 'Selecting the Stilton plays only the authored Stilton intro.');
-  assert.equal(game.run('state.story.seen.includes("lego-eat:intro")'), true);
-  assert.equal(game.run('state.legoChapter.phase'), 'eat', 'Acknowledging the introduction cannot eat the cheese.');
-  assert.equal(game.run('state.legoChapter.progress'), 0, 'The challenge requires real eating input.');
+  assert.equal(game.run('storyPanelsPending()'), false, 'Choosing the Stilton goes directly to the flight.');
+  assert.equal(game.run('state.legoChapter.flight.started'), false, 'A fresh launch press starts the flight.');
   const ready = game.json('state.legoChapter.flight');
   press(game, 'e'); game.advance(.2, fps);
-  assert.deepEqual(game.json('state.legoChapter.flight'), ready, 'E cannot move a lump through the oesophagus.');
+  assert.deepEqual(game.json('state.legoChapter.flight'), ready, 'E cannot move the wedge through the oesophagus.');
   steerStilton(game, fps, 1);
-  assert.equal(game.run('state.legoChapter.progress'), 1 / 3,
-    'Food fills the stomach only after the first successful traversal.');
-  assert.equal(game.run('state.legoChapter.returnRemaining'), 0, 'The countdown waits until all lumps are kept down.');
+  assert.equal(game.run('state.legoChapter.progress'), 0, 'The wedge is still in the gullet.');
+  assert.equal(game.run('state.legoChapter.returnRemaining'), 0, 'The countdown waits for the landing and boiling acid.');
   steerStilton(game, fps);
   assert.equal(game.run('state.legoChapter.phase'), 'return');
   assert.equal(game.run('LEGO_STILTON_CONFIG.returnSeconds'), 10);
@@ -388,8 +372,8 @@ for (const fps of [30, 60, 120]) {
   press(game, 'f'); game.advance(.2, fps);
   assert.equal(game.run('state.legoChapter.automaticFarts'), 0, 'F cannot trigger the automatic first fart.');
   assert.equal(game.run('state.girls.gasClouds.length'), 0);
-  clearReadingApproach(game); game.advance(1 / fps, fps);
-  assert.equal(game.run('state.legoChapter.waiting'), true);
+  clearReadingApproach(game);
+  game.until('state.legoChapter.waiting', 2, fps);
   const beforeExpiry = game.run('state.legoChapter.returnRemaining');
   game.advance(beforeExpiry - 1 / fps, fps);
   assert.equal(game.run('state.legoChapter.automaticFarts'), 0, 'The first fart waits through the penultimate countdown frame.');

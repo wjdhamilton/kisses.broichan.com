@@ -16,6 +16,7 @@ export function createBumtacheAudio() {
   let impulse = null;
   let vowelWave = null;
   let muted = false;
+  let volume = 1;
   const active = new Set();
 
   function prepare() {
@@ -109,8 +110,8 @@ export function createBumtacheAudio() {
       voices.connect(reverb).connect(wet).connect(output);
       output.connect(context.destination);
       output.gain.setValueAtTime(0, start);
-      output.gain.linearRampToValueAtTime(0.17, start + CHOIR_ATTACK_SECONDS);
-      output.gain.setValueAtTime(0.17, end - fadeOut);
+      output.gain.linearRampToValueAtTime(0.17 * volume, start + CHOIR_ATTACK_SECONDS);
+      output.gain.setValueAtTime(0.17 * volume, end - fadeOut);
       output.gain.linearRampToValueAtTime(0, end);
       output.gain.setValueAtTime(0, end);
 
@@ -162,6 +163,7 @@ export function createBumtacheAudio() {
     unlock,
     play,
     stop,
+    setVolume(value) { volume = value; },
     setMuted(value) {
       muted = Boolean(value);
       if (muted) stop();

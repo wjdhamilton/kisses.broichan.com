@@ -1,7 +1,8 @@
 // Recorded gameplay effects, with synthesized swallowing cues.
 // No context is created before unlock(); loading never replays missed sounds.
-export const STILTON_SOUND = Object.freeze({ fartDuration: 0.5, fartVolume: 0.92,
-  fartUrl: new URL('../assets/audio/stilton-fart.wav?v=1-real-recording', import.meta.url).href,
+export const STILTON_SOUND = Object.freeze({ fartDuration: 0.36, fartVolume: 0.92,
+  fartUrl: new URL('../assets/audio/stilton-fart.wav?v=3-trump', import.meta.url).href,
+  pantVolume: 0.29, pantUrl: new URL('../assets/audio/broichan-pant.wav?v=3-continuous', import.meta.url).href,
   tootDuration: 0.23, tootVolume: 0.45,
   tootUrl: new URL('../assets/audio/broichan-toot.wav?v=1-real-recording', import.meta.url).href,
   meowDuration: 1.325, meowVolume: 0.82,
@@ -18,6 +19,7 @@ const MASTER_WARNING_RECORDINGS = ['masterWarning1', 'masterWarning2'];
 const MASTER_VOICE_VOLUME = 0.9;
 const RECORDINGS = Object.freeze({
   fart: { url: STILTON_SOUND.fartUrl, volume: STILTON_SOUND.fartVolume },
+  pant: { url: STILTON_SOUND.pantUrl, volume: STILTON_SOUND.pantVolume, loop: true },
   toot: { url: STILTON_SOUND.tootUrl, volume: STILTON_SOUND.tootVolume },
   meow: { url: STILTON_SOUND.meowUrl, volume: STILTON_SOUND.meowVolume },
   elizabethChase1: { url: new URL('../assets/audio/elizabeth-chase-1.wav', import.meta.url).href, volume: GIRL_CHASE_VOLUME, speaker: 'elizabeth' },
@@ -29,10 +31,13 @@ const RECORDINGS = Object.freeze({
   masterWarning1: { url: new URL('../assets/audio/master-warning-1.wav', import.meta.url).href, volume: MASTER_VOICE_VOLUME, speaker: 'master' },
   masterWarning2: { url: new URL('../assets/audio/master-warning-2.wav', import.meta.url).href, volume: MASTER_VOICE_VOLUME, speaker: 'master' },
   masterGoodDog: { url: new URL('../assets/audio/master-good-dog.wav', import.meta.url).href, volume: MASTER_VOICE_VOLUME, speaker: 'master' },
+  masterQuestion: { url: new URL('../assets/audio/master-what-do-you-want.wav', import.meta.url).href, volume: MASTER_VOICE_VOLUME, speaker: 'master' },
 });
 
 export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url), random = Math.random } = {}) {
   let context = null, muted = false;
+  let effectsVolume = 1;
+  let pantVolume = STILTON_SOUND.pantVolume, fartVolume = STILTON_SOUND.fartVolume;
   const recordings = Object.fromEntries(Object.keys(RECORDINGS).map(kind => [kind, { buffer: null, loading: null }]));
   const active = new Set();
 
@@ -52,7 +57,7 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url), 
     return loading.promise;
   }
 
-  function unlock() {
+  function unlock(kinds = Object.keys(recordings)) {
     try {
       const AudioContextClass = globalThis.AudioContext ?? globalThis.webkitAudioContext;
       if (!AudioContextClass || muted) return Promise.resolve(false);
@@ -60,7 +65,7 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url), 
       const ctx = context;
       // Resume immediately in the trusted gesture, before fetching/decoding.
       const resumed = ctx.state === 'running' ? Promise.resolve() : ctx.resume();
-      return Promise.all([resumed, ...Object.keys(recordings).map(kind => loadRecording(kind, ctx))])
+      return Promise.all([resumed, ...kinds.map(kind => loadRecording(kind, ctx))])
         .then(() => context === ctx && ctx.state === 'running', () => false);
     } catch { return Promise.resolve(false); }
   }
@@ -89,7 +94,8 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url), 
     };
     entry.output = entry.keep(context.createGain());
     const now = context.currentTime;
-    if (envelope) {
+    if (envelope) volume *= effectsVolume;
+    if (envelope && volume > 0) {
       entry.output.gain.setValueAtTime(0.0001, now);
       entry.output.gain.exponentialRampToValueAtTime(volume, now + 0.025);
       entry.output.gain.setValueAtTime(volume * 0.8, now + duration * 0.65);
@@ -100,26 +106,35 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url), 
     return entry;
   }
 
+  function recordingVolume(kind, scale) {
+    const level = kind === 'pant' ? pantVolume : kind === 'fart' ? fartVolume : RECORDINGS[kind].volume;
+    return effectsVolume * level * scale;
+  }
+
   function playRecording(kind, volumeScale = 1, delay = 0) {
     if (muted || !context || context.state !== 'running') return false;
     const buffer = recordings[kind].buffer;
     if (!buffer) { void loadRecording(kind, context); return false; }
-    const { speaker, volume } = RECORDINGS[kind];
+    const { speaker, loop = false } = RECORDINGS[kind];
     if (speaker) {
       for (const entry of active) {
         if (entry.speaker === speaker) release(entry);
       }
     }
     const duration = buffer.duration;
-    const entry = sound(duration + delay, volume * volumeScale, { envelope: false });
+    const entry = sound(duration + delay, recordingVolume(kind, volumeScale), { envelope: false });
     if (!entry) return false;
+    entry.kind = kind;
+    entry.volumeScale = volumeScale;
     entry.speaker = speaker;
     try {
       const now = context.currentTime;
       const recording = entry.source(context.createBufferSource());
       recording.buffer = buffer;
+      recording.loop = loop;
       recording.connect(entry.output);
-      recording.start(now + delay); recording.stop(now + delay + duration);
+      recording.start(now + delay);
+      if (!loop) recording.stop(now + delay + duration);
       return true;
     } catch { release(entry); return false; }
   }
@@ -143,6 +158,28 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url), 
       bubble.frequency.value = 19 + amount * 9; bubbleGain.gain.value = 40;
       bubble.connect(bubbleGain).connect(belly.frequency);
       for (const source of entry.sources) { source.start(now); source.stop(now + duration); }
+      return true;
+    } catch { release(entry); return false; }
+  }
+
+  function sniff() {
+    const duration = 0.42;
+    const entry = sound(duration, 0.2);
+    if (!entry) return false;
+    try {
+      const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate);
+      const breath = buffer.getChannelData(0);
+      for (let i = 0; i < breath.length; i++) {
+        const t = i / context.sampleRate;
+        const pulse = Math.min(1, (t < 0.19 ? t / 0.16 : (t - 0.19) / 0.22));
+        breath[i] = (2 * Math.random() - 1) * Math.sin(Math.PI * pulse) ** 2;
+      }
+      const source = entry.source(context.createBufferSource());
+      source.buffer = buffer;
+      const filter = entry.keep(context.createBiquadFilter());
+      filter.type = 'bandpass'; filter.frequency.value = 1650; filter.Q.value = 0.65;
+      source.connect(filter).connect(entry.output);
+      source.start(context.currentTime);
       return true;
     } catch { release(entry); return false; }
   }
@@ -185,6 +222,13 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url), 
     return playRecording(takes[Math.floor(random() * takes.length)]);
   }
 
+  function setPanting(playing) {
+    const pant = [...active].find(entry => entry.kind === 'pant');
+    if (playing && !pant) return playRecording('pant');
+    if (!playing && pant) release(pant);
+    return playing;
+  }
+
   return { unlock, fart: () => playRecording('fart'), toot: () => playRecording('toot'), meow,
     girlChase(girlId) {
       const takes = GIRL_CHASE_RECORDINGS.get(girlId);
@@ -192,8 +236,16 @@ export function createStiltonAudio({ fetchAudio = url => globalThis.fetch(url), 
     },
     masterWarning: () => playRandomRecording(MASTER_WARNING_RECORDINGS),
     masterGoodDog: () => playRecording('masterGoodDog'),
-    gurgle, gurk: () => gurgle(0.35, STILTON_SOUND.gurkDuration), gag,
+    preloadMasterQuestion: () => unlock(['masterQuestion']),
+    masterQuestion: () => playRecording('masterQuestion'),
+    setPanting, sniff, gurgle, gurk: () => gurgle(0.35, STILTON_SOUND.gurkDuration), gag,
     stop, dispose,
+    setMix({ effects, pant, fart }) {
+      effectsVolume = effects; pantVolume = pant; fartVolume = fart;
+      for (const entry of active) {
+        if (entry.kind) entry.output.gain.value = recordingVolume(entry.kind, entry.volumeScale);
+      }
+    },
     setMuted(value) { muted = Boolean(value); if (muted) stop(); },
     get muted() { return muted; }, get activeCount() { return active.size; } };
 }

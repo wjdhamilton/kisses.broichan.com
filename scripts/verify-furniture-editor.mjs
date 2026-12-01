@@ -30,6 +30,14 @@ assert.deepEqual(preservedStore.draft, existingDraft, 'A repository update must 
 assert.deepEqual(preservedStore.applied, DEFAULT_PLACEMENTS);
 assert.equal(preservedStore.pending, true);
 const catalogue = furnitureCatalogue(LEVEL_DATA);
+const defaultMarkers = defaultStore.items().filter(item => item.kind === 'depository');
+assert.deepEqual(defaultMarkers.map(item => item.shortLabel).sort(), ['BOOKS', 'LEGO', 'MUGS', 'SHOES', 'TOWELS']);
+for (const destination of [...DEFAULT_LEVEL_DATA.layers.storageDestinations, DEFAULT_LEVEL_DATA.layers.legoTub]) {
+  const marker = defaultMarkers.find(item => item.id === destination.id);
+  assert.deepEqual(marker.circle, { ...destination.position, radius: destination.radius });
+  assert.equal(placements.canRotateFurniture(marker), false);
+  assert.ok(!CAT_FURNITURE_ELIGIBLE_IDS.includes(marker.id));
+}
 const base = id => catalogue.find(item => item.id === id);
 const moved = (id, x, y) => { const p = furnitureOrigin(base(id)); return { x: p.x + x, y: p.y + y }; };
 const memory = new Map();
@@ -192,6 +200,63 @@ assert.deepEqual(flagsOnlyLevel.qaSpawns, LEVEL_DATA.qaSpawns);
 assert.equal(placeJamesEncounter(JAMES_ENCOUNTER, LEVEL_DATA, flagsOnly), JAMES_ENCOUNTER);
 console.log('Jump flag draft PASS: F72 selection, v4 export/import, layout and cat defaults, atomic validation, draft/Apply, reload and history.');
 
+{
+  const collisionMemory = new Map();
+  const collisionStorage = { getItem: key => collisionMemory.get(key), setItem: (key, value) => collisionMemory.set(key, value) };
+  const collisionStore = createPlacementStore(LEVEL_DATA, collisionStorage, DEFAULT_PLACEMENTS, catPreferenceOptions);
+  for (const [id, collides] of [[tree.id, true], ['bathroom-sink', false], ['bathroom-shower', true],
+    ['living-nesting-table-small', false], ['elizabeth-bunk', false]]) {
+    collisionStore.setFurnitureGroundCollision(id, collides);
+  }
+  const exported = JSON.parse(collisionStore.export());
+  assert.equal(exported.version, 6);
+  assert.equal(exported.placements['bathroom-sink'].collides, false);
+  assert.equal(exported.placements[tree.id].width, DEFAULT_PLACEMENTS[tree.id].width);
+  assert.deepEqual(exported.catFurnitureIds, SHARED_CAT_FURNITURE_IDS);
+  const reloaded = createPlacementStore(LEVEL_DATA, collisionStorage, DEFAULT_PLACEMENTS, catPreferenceOptions);
+  assert.equal(reloaded.pending, true);
+  assert.deepEqual(reloaded.applied, DEFAULT_PLACEMENTS);
+  assert.deepEqual(reloaded.draft, collisionStore.draft);
+  assert.throws(() => reloaded.import({ ...exported, version: 5 }), /version 6/);
+  assert.throws(() => reloaded.import({ ...exported, placements: {
+    ...exported.placements, [tree.id]: { ...exported.placements[tree.id], collides: 'false' },
+  } }), /true or false/);
+  assert.throws(() => reloaded.setFurnitureGroundCollision('library-bookcase-storage', true), /not eligible/);
+  assert.deepEqual(reloaded.draft, collisionStore.draft, 'Failed edits and imports preserve the draft.');
+  const importedCollision = createPlacementStore(LEVEL_DATA, undefined, DEFAULT_PLACEMENTS, catPreferenceOptions);
+  importedCollision.import(exported);
+  assert.deepEqual(importedCollision.draft, reloaded.draft);
+
+  const playtest = await gameHarness('?stage=rug', { storage: collisionMemory });
+  const treeSolid = `solids.some(solid => solid.id === '${tree.id}')`;
+  assert.equal(playtest.run(treeSolid), false, 'A pending collision edit does not affect play.');
+  playtest.run('applyFurnitureLayout(placementStore.apply())');
+  const colliderIds = playtest.json('solids.map(solid => solid.id)');
+  assert.ok(colliderIds.includes(tree.id));
+  assert.ok(colliderIds.includes('bathroom-shower'), 'A passable fixed fixture can be made solid.');
+  for (const id of ['bathroom-sink', 'living-nesting-table-small', 'elizabeth-bunk', 'elizabeth-bunk-desk']) {
+    assert.ok(!colliderIds.includes(id), `${id} must be passable in the first chapter after Apply.`);
+  }
+  assert.ok(playtest.run("state.furnitureRestoration.jobs.some(job => job.id === 'living-nesting-table-small' && !job.restored)"));
+  assert.equal(playtest.run(`(() => {
+    const { x, y } = furnitureById.get('${tree.id}').circle;
+    return canStandAt(x, y, state.player.radius);
+  })()`), false);
+  const { x, y, radius } = playtest.json(`furnitureById.get('${tree.id}').circle`);
+  playtest.run(`Object.assign(state.player, { x: ${x + radius + 20}, y: ${y}, facing: { x: -1, y: 0 } })`);
+  playtest.key('Shift', { code: 'ShiftLeft', shiftKey: true });
+  playtest.key('a', { shiftKey: true }); playtest.advance(.4, 60); playtest.keyUp('a');
+  playtest.keyUp('Shift', { code: 'ShiftLeft' });
+  assert.ok(playtest.run('state.player.x') < x + radius + 19, 'Broichan approaches the solid tree.');
+  assert.ok(playtest.run('state.player.x') >= x + radius, 'Sprinting cannot carry Broichan through the tree.');
+  playtest.key('r', { shiftKey: true }); playtest.keyUp('r');
+  assert.equal(playtest.run(treeSolid), true, 'Restart retains the applied collision override.');
+  const nextPlay = await gameHarness('?stage=rug', { storage: collisionMemory });
+  assert.equal(nextPlay.run(treeSolid), true, 'Applied collision survives a fresh page load.');
+  nextPlay.run(`placementStore.setFurnitureGroundCollision('${tree.id}', undefined); applyFurnitureLayout(placementStore.apply())`);
+  assert.equal(nextPlay.run(treeSolid), false, 'Game default restores the tree’s original collision setting.');
+}
+
 for (const bad of [
   { 'boot-lobby-coat-hooks': { x: 2, y: 2 } },
   { 'master-cupboard-band': { x: 2, y: 2 } },
@@ -313,6 +378,13 @@ assert.ok(circleTouchesSolid(transformedJames.spawn.x, transformedJames.spawn.y,
 assert.equal(transformed.layers.fixedFixtures.find(i => i.id === 'bathroom-sink').rotationDegrees, 90);
 const towelStorage = transformed.layers.storageDestinations.find(i => i.fixedFixtureId === 'bathroom-towel-rail');
 assert.deepEqual(towelStorage.position, transformed.layers.interactionPoints.find(i => i.id === 'bathroom-towel-rail-interaction').position);
+assert.deepEqual(furnitureOrigin(resizedStore.items().find(item => item.id === towelStorage.id)), towelStorage.position,
+  'The draft circle must already show the resized and rotated fixture attachment.');
+const pinnedTowel = LEVEL_DATA.layers.storageDestinations.find(d => d.id === towelStorage.id).position;
+const pinned = applyFurniturePlacements(LEVEL_DATA, { ...sizeRotationDraft, [towelStorage.id]: pinnedTowel });
+assert.deepEqual(pinned.layers.storageDestinations.find(d => d.id === towelStorage.id).position, pinnedTowel,
+  'An explicit centre equal to the authored coordinate still overrides a moved fixture.');
+assert.deepEqual(pinned.layers.interactionPoints.find(i => i.id === 'bathroom-towel-rail-interaction').position, pinnedTowel);
 const rotatedBed = transformed.layers.furniture.find(i => i.id === 'lucy-daybed');
 const rotatedZone = transformed.layers.concealmentZones[1];
 assert.equal(rotatedZone.entryRegion.rotationDegrees, 90);
@@ -339,6 +411,7 @@ const uiStore = createPlacementStore(LEVEL_DATA, { getItem: () => null, setItem(
 const fakeWindow = { addEventListener(type, fn) { (windowListeners.get(type) ?? windowListeners.set(type, []).get(type)).push(fn); } };
 const ui = mountFurnitureEditor({ document: { querySelector: element, createElement: () => element('option'), body: element('body') },
   window: fakeWindow, canvas: element('#game-canvas'), baseline: LEVEL_DATA, store: uiStore,
+  getPlayCollision: id => uiStore.applied[id]?.collides ?? base(id)?.collides,
   onMode() {}, onApply() {}, getPlayView: () => ({ scale: 1.7, offsetX: -200, offsetY: -2300 }) });
 function event(id, type, props = {}) {
   const e = { pointerId: 1, button: 0, preventDefault() {}, target: { tagName: 'CANVAS' }, key: '', ...props };
@@ -347,7 +420,31 @@ function event(id, type, props = {}) {
 }
 ui.setMode(true);
 const select = id => { element('#furniture-picker').value = id; event('#furniture-picker', 'change'); };
+const groundCollision = element('#furniture-ground-collision');
+const collisionStatus = element('#furniture-ground-collision-help');
+select(tree.id);
+assert.equal(element('#furniture-ground-collision-control').hidden, false);
+assert.equal(groundCollision.value, 'default');
+assert.match(collisionStatus.textContent, /^Passable in play/);
+groundCollision.value = 'solid'; event('#furniture-ground-collision', 'change');
+assert.equal(uiStore.draft[tree.id].collides, true);
+assert.match(collisionStatus.textContent, /^Passable in play/, 'The live setting stays visible while the draft differs.');
+event('#furniture-undo', 'click');
+assert.equal(groundCollision.value, 'default');
+event('#furniture-redo', 'click');
+assert.equal(groundCollision.value, 'solid');
+event('#furniture-apply', 'click');
+ui.setMode(true);
+select(tree.id);
+assert.match(collisionStatus.textContent, /^Solid in play/);
+groundCollision.value = 'default'; event('#furniture-ground-collision', 'change');
+assert.equal(uiStore.draft[tree.id], undefined);
+event('#furniture-apply', 'click');
+ui.setMode(true);
+select('master-cupboard-band');
+assert.equal(element('#furniture-ground-collision-control').hidden, true);
 select('living-grey-sofa');
+assert.match(collisionStatus.textContent, /^Solid in play/);
 assert.equal(element('#furniture-cat-rest').checked, true, 'A default resting surface must show as selected.');
 element('#furniture-cat-rest').checked = false; event('#furniture-cat-rest', 'change');
 assert.ok(!uiStore.draftCatFurnitureIds.includes('living-grey-sofa'));
@@ -507,6 +604,73 @@ console.log('Furniture input PASS: real controller selection, drag/click distinc
 }
 console.log('F66 PASS: inward drag and nudge, blocked outward drag, recovery of an outside draft and isolated undo.');
 
+{
+  const id = 'library-bookcase-storage';
+  const marker = () => uiStore.items().find(item => item.id === id);
+  const origin = furnitureOrigin(marker());
+  const target = placements.furnitureLocalPoint(base('kitchen-island'));
+  event('#furniture-fit', 'click');
+  const view = ui.viewFor(bounds);
+  const pointer = point => ({ clientX: bounds.left + view.offsetX + point.x * view.scale,
+    clientY: bounds.top + view.offsetY + point.y * view.scale });
+  event('#game-canvas', 'pointerdown', pointer(origin));
+  event('#game-canvas', 'pointermove', pointer(target));
+  event('#game-canvas', 'pointerup', pointer(target));
+  const dropped = furnitureOrigin(marker());
+  assert.ok(Math.hypot(dropped.x - target.x, dropped.y - target.y) < 1e-8, 'A depository can cross walls and sit on furniture.');
+  event('#game-canvas', 'pointerdown', pointer(target));
+  event('#game-canvas', 'pointerup', pointer(target));
+  assert.equal(element('#furniture-picker').value, id, 'Clicking the circle over the island selects BOOKS.');
+  for (const control of ['rotation-controls', 'block-jump-control', 'ground-collision-control', 'cat-rest-control']) {
+    assert.equal(element('#furniture-' + control).hidden, true);
+  }
+  assert.match(element('#furniture-dimensions').textContent, /Drop-off circle/);
+  event('window', 'keydown', { key: 'ArrowLeft' });
+  event('window', 'keyup', { key: 'ArrowLeft' });
+  assert.deepEqual(uiStore.draft[id], { x: dropped.x - .75, y: dropped.y });
+  event('#furniture-undo', 'click');
+  assert.deepEqual(uiStore.draft, { [id]: dropped });
+  const doc = JSON.parse(uiStore.export());
+  assert.equal(doc.version, 5);
+  assert.deepEqual(doc.catFurnitureIds, SHARED_CAT_FURNITURE_IDS);
+  for (const invalid of [
+    { ...doc, version: 4 },
+    { ...doc, placements: { [id]: { ...dropped, width: 50, height: 50 } } },
+    { ...doc, placements: { [id]: { ...dropped, rotationDegrees: 0 } } },
+    { ...doc, placements: { [id]: { ...dropped, blocksJump: true } } },
+    { ...doc, placements: { [id]: { x: 0, y: 0 } } },
+    { ...doc, catFurnitureIds: [id] },
+  ]) {
+    assert.throws(() => uiStore.import(invalid));
+    assert.deepEqual(uiStore.draft, { [id]: dropped });
+  }
+  event('#furniture-reset-depository', 'click');
+  assert.deepEqual(furnitureOrigin(marker()), origin);
+  uiStore.undo();
+  assert.deepEqual(uiStore.draft, { [id]: dropped });
+  assert.deepEqual(uiStore.applied, {});
+  const saved = createPlacementStore(LEVEL_DATA, storage, DEFAULT_PLACEMENTS, catPreferenceOptions);
+  saved.import(doc);
+  const reload = () => createPlacementStore(LEVEL_DATA, storage, DEFAULT_PLACEMENTS, catPreferenceOptions);
+  assert.deepEqual(reload().draft[id], dropped);
+  assert.equal(reload().applied[id], undefined);
+  saved.apply();
+  assert.deepEqual(reload().applied[id], dropped);
+  saved.import(DEFAULT_PLACEMENT_DOCUMENT);
+  assert.deepEqual(furnitureOrigin(saved.items().find(item => item.id === id)),
+    DEFAULT_LEVEL_DATA.layers.storageDestinations.find(d => d.id === id).position);
+  const mugsId = 'kitchen-island-storage';
+  uiStore.replace({ [id]: dropped, [mugsId]: dropped });
+  select(id);
+  event('#furniture-fit', 'click');
+  event('#game-canvas', 'pointerdown', pointer(dropped));
+  event('#game-canvas', 'pointermove', pointer(origin));
+  event('#game-canvas', 'pointerup', pointer(origin));
+  assert.equal(element('#furniture-picker').value, id, 'The chosen circle remains draggable when two depositories coincide.');
+  assert.ok(Math.hypot(marker().circle.x - origin.x, marker().circle.y - origin.y) < 1e-8);
+  assert.deepEqual(uiStore.draft[mugsId], dropped);
+}
+
 // Run the actual game through the shared loader; the editor-controller fixture
 // above keeps its own DOM/events so the two mutable contexts remain isolated.
 const { run, listeners: engineEvents } = await gameHarness('', { drawing });
@@ -630,3 +794,37 @@ assert.equal(run('solids.find(s => s.id === "bathroom-sink").rotationDegrees'), 
 assert.equal(run('solids.find(s => s.id === "bathroom-sink").width'), 30);
 assert.equal(JSON.stringify(LEVEL_DATA), baselineJSON);
 console.log('Furniture gameplay PASS: pause/input isolation, explicit Apply, rebuilt collision/navigation, James sofa, moved crawl/hide retrieval and exits, moved storage delivery and restart.');
+
+const playtest = await gameHarness('?stage=lego');
+const currentTub = playtest.json('state.girls.tub.position');
+const newTub = playtest.json('({ x: state.girls.lego[0].x, y: state.girls.lego[0].y })');
+const bookId = 'library-bookcase-storage';
+const oldBooks = DEFAULT_LEVEL_DATA.layers.storageDestinations.find(d => d.id === bookId).position;
+const newBooks = DEFAULT_LEVEL_DATA.layers.storageDestinations.find(d => d.shortLabel === 'MUGS').position;
+playtest.run(`placementStore.replace({ ...placementStore.draft, '${bookId}': ${JSON.stringify(newBooks)},
+  'girls-lego-tub': ${JSON.stringify(newTub)} });`);
+assert.deepEqual(playtest.json('state.girls.tub.position'), currentTub);
+assert.deepEqual(playtest.json(`layers.storageDestinations.find(d => d.id === '${bookId}').position`), oldBooks);
+playtest.run('applyFurnitureLayout(placementStore.apply()); resetGame();');
+assert.deepEqual(playtest.json('state.girls.tub.position'), newTub);
+assert.deepEqual(playtest.json(`layers.interactionPoints.find(p => p.id === 'library-bookcase-interaction').position`), newBooks);
+playtest.run(`const carriedBook = state.looseItems.find(item => item.id === 'loose-paperback');
+  Object.assign(carriedBook, {state: 'loose', ownerId: null});
+  claimItem(state.player, carriedBook, 'player');
+  const tryDrop = point => {
+    Object.assign(state.player, { x: point.x, y: point.y - 25, facing: { x: 0, y: 1 } });
+    maybeStore();
+  };
+  tryDrop(${JSON.stringify(oldBooks)});`);
+assert.equal(playtest.run('state.player.carryingId'), 'loose-paperback', 'The old BOOKS circle no longer accepts books.');
+playtest.run(`tryDrop(${JSON.stringify(newBooks)})`);
+assert.equal(playtest.run('carriedBook.state'), 'stored');
+assert.deepEqual(playtest.json('carriedBook.position'), newBooks);
+playtest.run(`const block = state.girls.lego[0];
+  Object.assign(block, ${JSON.stringify(newTub)}, {tidy: false});
+  for (const girl of state.girls.girls) { girl.mode = 'mischief'; girl.leftPlayArea = true; }
+  sweepLego(state.girls, { player: state.player, pose: {kind: 'sweep'}, dt: 1/60, solids,
+    tail: {active: true, root: block, rear: {x: 1, y: 0}, reach: 24} });`);
+assert.equal(playtest.run('block.tidy'), true, 'A swept block enters the repositioned tub.');
+assert.deepEqual(playtest.json('({ x: block.x, y: block.y })'), newTub);
+console.log('Item depositories PASS: draft picking, cross-room drag, nudge, reset, v5 round trip, legacy attachments, storage delivery and Lego sweeping after Apply and Restart.');

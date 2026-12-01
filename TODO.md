@@ -26,6 +26,12 @@ Each unchecked item describes work that is not implemented yet. Where an item re
 
 ## Content and pressure design
 
+- [ ] Create a new storyboard in the Story editor for when the girls enter the game.
+- [ ] Show a storyboard confirming that Master has tidied the furniture before the girls start running, to signal the end of the Living Room level.
+- [ ] Sort out the hamper part of the Stinky Stilton level.
+- [ ] Rework the fart sound into a realistic-sounding fart using the raspberry James will record.
+- [ ] Make the transition from Lego to Pa’s hoover level clearer.
+
 - [x] Use James and Lorna in adult dialogue and Master and Mistress in Broichan’s perspective. Display story dialogue according to its speaker — implemented 19 November 2026.
 - [x] Use Dad and Mum in the girls’ dialogue — implemented 19 November 2026.
 

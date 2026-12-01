@@ -153,7 +153,8 @@ export function createLivingRoomFurniture({ furniture, solids = [], isFloorClear
     const origin = furnitureOrigin(homeEntity);
     let messEntity, position;
     for (const [dx, dy] of offsets) {
-      const candidate = { ...positionedFurniture(homeEntity, { x: origin.x + dx, y: origin.y + dy }), collides: true };
+      const candidate = { ...positionedFurniture(homeEntity, { x: origin.x + dx, y: origin.y + dy }),
+        collides: homeEntity.groundCollisionOverride ?? true };
       const sweep = envelope(homeEntity, candidate);
       if (!floorFits(sweep, isFloorClear) || obstacles.some(solid => overlaps(sweep, solidBounds(solid)))
         || set.jobs.some(job => overlaps(sweep, envelope(job.homeEntity, job.messEntity)))

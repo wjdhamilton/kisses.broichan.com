@@ -4,9 +4,9 @@ import { actionPose, canPerformAction } from './broichan-actions.js?v=13-surface
 import { characterNames } from './character-names.js?v=3-stilton-followups';
 import { girlsFartAvailable, girlsBlockingLegoSweep, girlsRestrainingPlayer, legoRemaining, roomItemsRemaining } from './girls-encounter.js?v=73-shared-cooldown';
 import { floorCats, blockingCats, isCatBusyInBedroom } from './cat-system.js?v=20-character-fart';
-import { familyActors, rugItemsRemaining, FAMILY_PROTOTYPE, GRANDPA_ENTRY_LINE } from './family-system.js?v=24-entry-warning';
+import { familyActors, rugItemsRemaining, FAMILY_PROTOTYPE, GRANDPA_ENTRY_LINE } from './family-system.js?v=30-immediate-reprieve';
 import { householdMissionText, livingRoomMissionText, LIVING_ROOM_GUIDANCE } from './living-room-mission.js?v=10-bedroom-start';
-import { bedroomMissionText } from './bedroom-stealth.js?v=18-seated-sight';
+import { bedroomMissionText } from './bedroom-stealth.js?v=19-tidy-art';
 import { clampCameraZoom } from './camera-zoom.js?v=2-player-centred';
 
 // Presentation reads the current game; it never owns simulation state.
@@ -40,9 +40,10 @@ export function createGameHud(runtime) {
     if (!tuning.lornaEnabled || state.debugTimerFrozen || state.status !== 'playing') {
       mode = 'paused';
       note = tuning.lornaEnabled ? 'Timer paused' : 'Practice · paused';
-    } else if (entry && family.grandma.mode === 'chatting') {
+    } else if (entry && ['to-guests', 'chatting'].includes(family.grandma.mode)) {
       mode = 'chat';
-      note = `Grandma chatting · ${Math.ceil(family.reprieveRemaining)}s left`;
+      const activity = family.grandma.mode === 'to-guests' ? 'running to the entrance' : 'chatting';
+      note = `Grandma ${activity} · ${Math.ceil(family.reprieveRemaining - 1e-8)}s left`;
     } else if (entry && seconds <= FAMILY_PROTOTYPE.entryWarningSeconds) {
       mode = 'urgent';
       note = 'They’re about to come in!';
@@ -155,7 +156,7 @@ export function createGameHud(runtime) {
           : family.grandma.calledForGuests ? 'Grandma has finished chatting.'
           : family.grandma.arrived && family.pa.recruited ? 'Face Grandma and press B or Triangle to send her to chat.' : '';
         const atEntrance = family.grandpa.speech === GRANDPA_ENTRY_LINE && family.grandpa.speechRemaining > 0
-          && family.grandma.mode !== 'chatting'
+          && !['to-guests', 'chatting'].includes(family.grandma.mode)
           ? `Grandpa calls from the entrance, “${GRANDPA_ENTRY_LINE}”`
           : 'Airport taxi here. Granny and Grandpa are at the entrance.';
         context = [context, finishHints?.hintLevel > 0 ? finishHints.hint : '', atEntrance, grandma,
@@ -227,11 +228,14 @@ export function createGameHud(runtime) {
         ? 'His own fart startled Broichan! He spins round to investigate.' : state.message;
     let caption = cuddleMessage;
     const delivery = state.cottageCheese?.phase === 'delivering' && state.cottageCheese.delivery;
-    if (delivery?.speechLeft > 0 || (state.cameraCue?.kind === 'spill' && state.james.speechRemaining > 0)) {
+    if (delivery?.phase === 'announce' || (state.cameraCue?.kind === 'spill' && state.james.speechRemaining > 0)) {
       caption = `Master says, “${state.james.speech}”`;
     }
     const kitchenSpeech = state.lorna?.kitchenSpeech;
-    if (kitchenSpeech) caption = `Mistress ${kitchenSpeech.shouting ? 'shouts' : 'says'}, “${kitchenSpeech.text}”`;
+    if (kitchenSpeech) {
+      const speaker = delivery?.phase === 'reply' ? 'Lorna' : 'Mistress';
+      caption = `${speaker} ${kitchenSpeech.shouting ? 'shouts' : 'says'}, “${kitchenSpeech.text}”`;
+    }
     if (statusText.textContent !== caption) statusText.textContent = caption;
     const carriedItem = state.looseItems.find((item) => item.id === state.player.carryingId);
     carriedIndicator.classList.toggle("is-empty", !carriedItem);

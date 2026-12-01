@@ -18,6 +18,7 @@ export function broichanCallSchedule(duration = BROICHAN_CALL_DURATION) {
 export function createBroichanCallAudio({ fetchAudio = url => globalThis.fetch(url) } = {}) {
   let audioContext = null;
   let muted = false;
+  let volume = 1;
   let active = [];
   let yelpBuffer = null, yelpLoading = null;
 
@@ -56,7 +57,7 @@ export function createBroichanCallAudio({ fetchAudio = url => globalThis.fetch(u
   }
 
   function play(duration = BROICHAN_CALL_DURATION) {
-    if (muted) return false;
+    if (muted || volume === 0) return false;
     const ctx = context();
     if (!ctx) return false;
     stop();
@@ -64,8 +65,8 @@ export function createBroichanCallAudio({ fetchAudio = url => globalThis.fetch(u
     const now = ctx.currentTime;
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.0001, now);
-    master.gain.exponentialRampToValueAtTime(0.32, now + 0.035);
-    master.gain.setValueAtTime(0.25, now + Math.max(0.04, duration - 0.18));
+    master.gain.exponentialRampToValueAtTime(0.32 * volume, now + 0.035);
+    master.gain.setValueAtTime(0.25 * volume, now + Math.max(0.04, duration - 0.18));
     master.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     master.connect(ctx.destination);
 
@@ -111,7 +112,7 @@ export function createBroichanCallAudio({ fetchAudio = url => globalThis.fetch(u
     if (!ctx || ctx.state !== 'running') return false;
     stop();
     const now = ctx.currentTime;
-    const master = ctx.createGain(); master.gain.value = 0.45; master.connect(ctx.destination);
+    const master = ctx.createGain(); master.gain.value = 0.45 * volume; master.connect(ctx.destination);
     const voice = ctx.createOscillator(), throat = ctx.createBiquadFilter(), voiceGain = ctx.createGain();
     voice.type = 'sawtooth';
     voice.frequency.setValueAtTime(220, now); voice.frequency.exponentialRampToValueAtTime(95, now + duration * 0.8);
@@ -141,7 +142,7 @@ export function createBroichanCallAudio({ fetchAudio = url => globalThis.fetch(u
     if (!yelpBuffer) { void loadYelp(ctx); return false; }
     stop();
     const voice = ctx.createBufferSource(), gain = ctx.createGain();
-    voice.buffer = yelpBuffer; gain.gain.value = BROICHAN_YELP.volume;
+    voice.buffer = yelpBuffer; gain.gain.value = BROICHAN_YELP.volume * volume;
     voice.connect(gain).connect(ctx.destination);
     voice.start(ctx.currentTime); active.push(voice);
     return true;
@@ -154,6 +155,7 @@ export function createBroichanCallAudio({ fetchAudio = url => globalThis.fetch(u
     bark,
     yelp,
     stop,
+    setVolume(value) { volume = value; },
     setMuted(value) { muted = Boolean(value); if (muted) stop(); },
   };
 }

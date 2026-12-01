@@ -1,4 +1,4 @@
-import { circleTouchesPreparedSolid, prepareCollider, sweptCircleTouchesSolid } from './collision-geometry.js?v=4-snapshot-geometry';
+import { circleTouchesPreparedSolid, prepareCollider, sweptCircleTouchesSolid } from './collision-geometry.js?v=5-sofa-approach';
 
 const MAX_CELLS = 512;
 const MAX_CACHED_QUERIES = 4096;

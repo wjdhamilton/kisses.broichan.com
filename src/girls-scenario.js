@@ -1,5 +1,6 @@
 import { planPoint } from './house-plan.js?v=125-character-fart';
 import { CAT_CHARACTERS, catsScenario } from './cats-scenario.js?v=11-character-fart';
+import { LEGO_TUB } from './level-data.js?v=134-depositories';
 
 const p = planPoint;
 const legoPlayCentre = p(214, 1127);
@@ -75,7 +76,7 @@ export const GIRLS_SCENARIOS = Object.freeze({
     returnRoutes,
     requiredCatIds: Object.freeze([CAT_CHARACTERS.dusky.id]),
     lucyLegoDestination: p(235, 1160),
-    legoTub: Object.freeze({ id: 'girls-lego-tub', label: 'PROVISIONAL LEGO TUB', position: p(246, 1075), radius: 31 }),
+    legoTub: LEGO_TUB,
     lego: Object.freeze([
       Object.freeze({ id: 'lego-red', colour: '#e45454', position: p(214, 1127) }),
       Object.freeze({ id: 'lego-blue', colour: '#4f86dc', position: p(225, 1115) }),
@@ -108,7 +109,7 @@ export const GIRLS_SCENARIOS = Object.freeze({
     ]),
     roomRoutes,
     returnRoutes,
-    legoTub: Object.freeze({ id: 'girls-lego-tub', label: 'PROVISIONAL LEGO TUB', position: p(220, 1115), radius: 31 }),
+    legoTub: Object.freeze({ ...LEGO_TUB, position: p(220, 1115) }),
     lego: Object.freeze([
       Object.freeze({ id: 'lego-red', colour: '#e45454', position: p(255, 1135) }),
       Object.freeze({ id: 'lego-blue', colour: '#4f86dc', position: p(280, 1142) }),

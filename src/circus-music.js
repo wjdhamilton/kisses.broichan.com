@@ -2,36 +2,62 @@ export const CIRCUS_MUSIC = Object.freeze({
   title: 'Entrance of the Gladiators — electronic theme',
   performer: 'Kisses electronic arrangement of Julius Fučík',
   url: new URL('../assets/audio/entrance-of-the-gladiators-electronic.wav?v=3-running-tempo', import.meta.url).href,
-  bassUrl: new URL('../assets/audio/entrance-of-the-gladiators-bass.wav?v=1', import.meta.url).href,
+  bassUrl: new URL('../assets/audio/entrance-of-the-gladiators-bass.wav?v=2-c-figure', import.meta.url).href,
   volume: 0.32,
 });
 
-// Phase-aligned arrangements share one gain and one active looping source.
-// Start on entry when autoplay is allowed; input can retry a blocked resume.
+// The intro loops one bar. Both arrangements share the same playback gain.
 export function createCircusMusic({ createContext = () => {
   const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
   return AudioContext ? new AudioContext() : null;
 }, fetchAudio = url => globalThis.fetch(url) } = {}) {
   let context, output, source;
+  let finishingIntro = null;
   const buffers = new Map(), loading = new Map();
   let arrangement = 'full', restartPending = false;
   let enabled = true, muted = false, paused = false, offset = 0, startedAt = 0;
-  const wanted = () => enabled && !muted && !paused;
+  let previewing = false, volume = 1;
+  const wanted = () => !muted && (previewing || (enabled && !paused));
 
   function reconcile() {
     const buffer = buffers.get(arrangement);
     const now = context?.currentTime ?? 0;
-    if (source && (!wanted() || context.state !== 'running' || (buffer && (source.buffer !== buffer || restartPending)))) {
-      offset = restartPending ? 0 : (offset + Math.max(0, now - startedAt)) % source.buffer.duration;
-      source.stop(); source.disconnect(); source = null;
+    const canPlay = wanted() && context?.state === 'running';
+    let when = now;
+    if (source && (!canPlay || (buffer && (source.buffer !== buffer || restartPending)))) {
+      let position = offset + Math.max(0, now - startedAt);
+      if (finishingIntro) {
+        // A pause or a new game can interrupt the scheduled handoff.
+        if (now < startedAt && arrangement === 'bass') position = now - finishingIntro.timelineStart;
+        finishingIntro.node.stop(now);
+        finishingIntro.node.disconnect();
+        finishingIntro = null;
+      }
+      if (canPlay && restartPending && arrangement === 'full' && source.buffer === buffers.get('bass')) {
+        const intro = source;
+        const frame = Math.round(position * intro.buffer.sampleRate);
+        const boundary = Math.ceil(frame / intro.buffer.length) * intro.buffer.duration;
+        when += Math.max(0, boundary - position);
+        finishingIntro = { node: intro, timelineStart: startedAt - offset };
+        intro.onended = () => {
+          intro.disconnect();
+          if (finishingIntro?.node === intro) finishingIntro = null;
+        };
+        intro.stop(when);
+      } else {
+        source.stop(now);
+        source.disconnect();
+      }
+      offset = restartPending ? 0 : position;
+      source = null;
     }
-    if (!source && wanted() && buffer && context?.state === 'running') {
+    if (!source && canPlay && buffer) {
       if (restartPending) offset = 0;
       source = context.createBufferSource();
       source.buffer = buffer; source.loop = true;
       source.connect(output);
-      startedAt = now;
-      source.start(0, offset);
+      startedAt = when;
+      source.start(when, offset % buffer.duration);
       restartPending = false;
     }
   }
@@ -59,7 +85,7 @@ export function createCircusMusic({ createContext = () => {
       if (!context) {
         context = createContext();
         if (!context) return false;
-        output = context.createGain(); output.gain.value = CIRCUS_MUSIC.volume;
+        output = context.createGain(); output.gain.value = CIRCUS_MUSIC.volume * volume;
         output.connect(context.destination);
         context.onstatechange = reconcile;
       }
@@ -79,9 +105,14 @@ export function createCircusMusic({ createContext = () => {
     setEnabled(value) { enabled = Boolean(value); reconcile(); },
     setMuted(value) { muted = Boolean(value); reconcile(); },
     setPaused(value) { paused = Boolean(value); reconcile(); },
+    setPreviewing(value) { previewing = Boolean(value); reconcile(); },
+    setVolume(value) {
+      volume = value;
+      if (output) output.gain.value = CIRCUS_MUSIC.volume * volume;
+    },
     setArrangement(value, { restart = false } = {}) {
       if (value !== 'bass' && value !== 'full') throw new RangeError('Music arrangement must be bass or full.');
-      if (value === arrangement && !restart) return;
+      if (value === arrangement && (!restart || (finishingIntro && context.currentTime < startedAt))) return;
       arrangement = value;
       restartPending = restart;
       reconcile();

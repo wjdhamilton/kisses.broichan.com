@@ -1,4 +1,5 @@
 import { drawGasTexture } from './gas-texture.js?v=1';
+import { drawLegoBrick } from './tidy-item-renderer.js?v=2-oxford';
 import { GIRLS_PROTOTYPE } from './girls-encounter.js?v=76-seat-facing';
 import { circleTouchesSolid } from './collision-geometry.js?v=2-prepared-colliders';
 import { isSightBlocked } from './visibility.js?v=1';
@@ -6,16 +7,17 @@ import { addFurniturePath } from './cat-renderer.js?v=14-character-fart';
 import { furnitureVisualLayer } from './cat-occlusion.js?v=9-character-fart';
 import { furnitureBounds } from './furniture-placements.js?v=115-character-fart';
 import { elizabethFigure } from './elizabeth-renderer.js?v=4-seated';
+import { juliaFigure } from './julia-renderer.js?v=1';
 import { lucyFigure } from './lucy-renderer.js?v=2-seated';
-import { drawGirlFigure } from './girl-figure.js?v=2-seated';
-import { drawSeatedGirl } from './seated-girl.js?v=1';
+import { drawGirlFigure } from './girl-figure.js?v=3-julia';
+import { drawSeatedGirl } from './seated-girl.js?v=2-julia';
 import { personHeadings } from './head-turn.js?v=1';
 
-const figures = { elizabeth: elizabethFigure, lucy: lucyFigure };
+const figures = { elizabeth: elizabethFigure, julia: juliaFigure, lucy: lucyFigure };
 
 export const GIRL_PALETTES = Object.freeze({
   elizabeth: Object.freeze({ clothing: '#28272e', accent: '#d9e3ff', hair: '#694c38' }),
-  julia: Object.freeze({ clothing: '#d86f9b', accent: '#ffe0ec', hair: '#5d3a2e' }),
+  julia: Object.freeze({ clothing: '#242329', accent: '#f8d9a7', hair: '#6e4c32' }),
   lucy: Object.freeze({ clothing: '#eee6d5', accent: '#e0f5df', hair: '#4e382e' }),
 });
 
@@ -179,14 +181,10 @@ export function drawGirlsEncounter(context, { encounter, time = 0, solids = [], 
     context.fillText(['packed', 'gathering'].includes(encounter.legoStage)
       ? 'LEGO TUB · PACKED' : 'PROVISIONAL LEGO TUB', tub.position.x, tub.position.y - tub.radius - 7);
   }
-  for (const piece of encounter.lego) {
-    if (['packed', 'gathering'].includes(encounter.legoStage)) continue;
-    if (piece.tidy) continue;
-    context.fillStyle = piece.colour;
-    context.strokeStyle = '#24313d';
-    context.lineWidth = 1.5;
-    context.fillRect(piece.x - 6, piece.y - 4, 12, 8);
-    context.strokeRect(piece.x - 6, piece.y - 4, 12, 8);
+  if (!['packed', 'gathering'].includes(encounter.legoStage)) {
+    for (const [index, piece] of encounter.lego.entries()) {
+      if (!piece.tidy) drawLegoBrick(context, piece, index);
+    }
   }
   for (const cloud of encounter.gasClouds) {
     if (circularFog && cloud.radial) continue;

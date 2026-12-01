@@ -1,5 +1,6 @@
 // Patch sizes and mouthfuls use the same quantity of food.
 export const COTTAGE_CHEESE = Object.freeze({
+  extraEntrySeconds: 10,
   reach: 31, slowRate: 0.6, fastRate: 1.8, rampSeconds: 2, mouthfulLimit: 2.4,
   warnAt: 0.55, rearmAt: 0.35, settleSeconds: 1.5, retchSeconds: 0.85, tipSeconds: 0.7,
   patches: [[24, 34, 5], [73, 18, 3.3], [113, -22, 3.6], [161, 17, 3.4], [161, -56, 2.7]],

@@ -47,6 +47,7 @@ export function actionPose(action) {
     amount: amount * release,
     sniff: action.kind === "sniff" ? Math.sin(Math.max(0, action.elapsed - 0.22) * Math.PI * 9) * amount * release : 0,
     sweep: action.kind === "sweep" ? Math.sin(Math.max(0, action.elapsed - 0.25) * Math.PI * 3) * amount * release : 0,
+    sweepActive: action.kind === "sweep" && action.release === null && amount >= 0.95,
     glory: action.kind === "bumtache"
       ? smooth((action.elapsed - REVEAL_TIME) / 0.12) * smooth((end - action.elapsed) / BUMTACHE_RETURN_TIME) * release : 0,
   };

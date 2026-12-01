@@ -184,14 +184,15 @@ for (const fps of [30, 60, 120]) {
   assert.ok(retrieval.run('state.ending.elapsed>0'), 'The existing ending resumes after the final panel.');
 
   const stilton = await gameHarness('?stage=stilton', { storyPanels: true });
+  assert.equal(stilton.run('storyPanelsPending()'), false);
   chooseStilton(stilton);
-  dismiss(stilton);
+  assert.equal(stilton.run('storyOverlayPaused()'), false, 'The next screen after the selection is the flight.');
   steerStilton(stilton, fps, 2);
-  assert.equal(stilton.run('state.legoChapter.phase'), 'eat', 'The last lump still has to reach his stomach.');
+  assert.equal(stilton.run('state.legoChapter.phase'), 'eat', 'The wedge still has to clear the last ring and reach his stomach.');
   assert.equal(stilton.run('state.legoChapter.returnRemaining'), 0);
   steerStilton(stilton, fps);
   assert.equal(stilton.run('state.legoChapter.phase'), 'return');
-  assert.equal(stilton.run('state.story.active'), null, 'Finishing the last bite triggers a lead-in.');
+  assert.equal(stilton.run('state.story.active'), null, 'Finishing the stomach sequence triggers the return lead-in.');
   stilton.advance(1, fps);
   assert.equal(stilton.run('state.story.active.taskId'), 'lego-move');
   stilton.advance(2, fps);

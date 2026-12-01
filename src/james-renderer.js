@@ -397,7 +397,8 @@ export function drawJames(ctx, { james, items = [], time = 0, drawItem, carrying
     for (const side of [-1, 1]) {
       drawArm(ctx, [[-14.5, side * 12.8], [0.4, side * 16.1], [10.4, side * 5.1]]);
     }
-    drawHead(ctx, headX, { turn: distracted ? 0 : turn, faceRaised: !distracted, readingPhone: distracted });
+    const reading = distracted && !james.opening?.greetingAttention;
+    drawHead(ctx, headX, { turn: reading ? 0 : turn, faceRaised: !reading, readingPhone: reading });
     if (distracted) drawPhone(ctx, 8);
   } else {
     const footSpread = (restoring ? 12.5 : 8.7) + trip * 5;
